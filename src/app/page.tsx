@@ -1,7 +1,7 @@
 "use client";
 
 import { ChangeEvent, useMemo, useState } from "react";
-import type { AnalysisResult, Episode } from "@/lib/meetingmirror";
+import type { AnalysisResult, Episode, IpaFunction, TkiMode } from "@/lib/meetingmirror";
 import { sampleTranscript } from "@/lib/meetingmirror";
 
 type ReflectionState = Record<
@@ -21,6 +21,27 @@ const steps = [
   "Follow-up",
 ];
 
+const TKI_AXES: Record<TkiMode, { assertive: number; cooperative: number }> = {
+  competing:     { assertive: 1.0, cooperative: 0.1 },
+  collaborating: { assertive: 1.0, cooperative: 1.0 },
+  compromising:  { assertive: 0.5, cooperative: 0.5 },
+  avoiding:      { assertive: 0.1, cooperative: 0.1 },
+  accommodating: { assertive: 0.1, cooperative: 1.0 },
+  mixed:         { assertive: 0.5, cooperative: 0.5 },
+};
+
+function collectIpaCounts(episodes: Episode[]): [IpaFunction, number][] {
+  const counts: Partial<Record<IpaFunction, number>> = {};
+  for (const ep of episodes) {
+    for (const fn of ep.internalAnalysis.ipaFunctions) {
+      counts[fn] = (counts[fn] ?? 0) + 1;
+    }
+  }
+  return (Object.entries(counts) as [IpaFunction, number][]).sort(
+    (a, b) => b[1] - a[1],
+  );
+}
+
 export default function Home() {
   const [focusPerson, setFocusPerson] = useState("Suhwan");
   const [transcript, setTranscript] = useState(sampleTranscript);
@@ -32,37 +53,27 @@ export default function Home() {
   const [followUpTranscript, setFollowUpTranscript] = useState("");
 
   const activeEpisode = useMemo(() => {
-    if (!analysis) {
-      return null;
-    }
-
+    if (!analysis) return null;
     return (
-      analysis.episodes.find((episode) => episode.id === activeEpisodeId) ??
+      analysis.episodes.find((ep) => ep.id === activeEpisodeId) ??
       analysis.episodes[0]
     );
   }, [activeEpisodeId, analysis]);
 
-  const selectedGoals = Object.entries(reflections).filter(([, value]) =>
-    value.goal.trim(),
+  const selectedGoals = Object.entries(reflections).filter(([, v]) =>
+    v.goal.trim(),
   );
 
   async function analyzeTranscript() {
     setIsAnalyzing(true);
     setError("");
-
     try {
       const response = await fetch("/api/analyze", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ transcript, focusPerson }),
       });
-
-      if (!response.ok) {
-        throw new Error("Analysis request failed");
-      }
-
+      if (!response.ok) throw new Error("Analysis request failed");
       const result = (await response.json()) as AnalysisResult;
       setAnalysis(result);
       setActiveEpisodeId(result.episodes[0]?.id ?? null);
@@ -77,33 +88,21 @@ export default function Home() {
     episodeId: string,
     patch: Partial<ReflectionState[string]>,
   ) {
-    const emptyReflection = {
-      response: "",
-      context: "",
-      goal: "",
-    };
-
-    setReflections((current) => ({
-      ...current,
-      [episodeId]: {
-        ...(current[episodeId] ?? emptyReflection),
-        ...patch,
-      },
+    setReflections((cur) => ({
+      ...cur,
+      [episodeId]: { ...(cur[episodeId] ?? { response: "", context: "", goal: "" }), ...patch },
     }));
   }
 
   async function handleFileUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    if (!file) {
-      return;
-    }
-
-    const text = await file.text();
-    setTranscript(text);
+    if (!file) return;
+    setTranscript(await file.text());
   }
 
   return (
     <main className="min-h-screen bg-[#f6f3ee] text-stone-950">
+      {/* Header */}
       <section className="border-b border-stone-300 bg-[#fdfbf7]">
         <div className="mx-auto flex max-w-7xl flex-col gap-10 px-5 py-8 sm:px-8 lg:px-10">
           <nav className="flex flex-wrap items-center justify-between gap-4">
@@ -129,9 +128,7 @@ export default function Home() {
             <div className="max-w-3xl text-lg leading-8 text-stone-700">
               MeetingMirror gives one named person direct collaboration advice
               from meeting evidence: whether they listen, how they communicate,
-              what effect they have on others, and what to try next. It now uses
-              OpenAI when an API key is configured, with mock fallback for local
-              development.
+              what effect they have on others, and what to try next.
             </div>
             <div className="grid gap-3 sm:grid-cols-5 lg:grid-cols-1">
               {steps.map((step, index) => (
@@ -152,8 +149,10 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl gap-6 px-5 py-6 sm:px-8 lg:grid-cols-[420px_1fr] lg:px-10">
+      {/* Main content */}
+      <section className="mx-auto grid max-w-7xl gap-6 px-5 py-6 sm:px-8 lg:grid-cols-[360px_1fr] lg:px-10">
         <aside className="flex flex-col gap-6">
+          {/* Transcript input */}
           <section className="border border-stone-300 bg-white">
             <div className="border-b border-stone-200 px-5 py-4">
               <h2 className="text-lg font-semibold">Transcript input</h2>
@@ -171,7 +170,7 @@ export default function Home() {
                   className="mt-2 h-11 w-full border border-stone-300 bg-[#fbfaf7] px-3 text-sm outline-none transition focus:border-stone-900"
                   placeholder="Example: Soohwan"
                   value={focusPerson}
-                  onChange={(event) => setFocusPerson(event.target.value)}
+                  onChange={(e) => setFocusPerson(e.target.value)}
                 />
               </label>
               <label className="block">
@@ -179,9 +178,9 @@ export default function Home() {
                   Transcript
                 </span>
                 <textarea
-                  className="mt-2 h-80 w-full resize-none border border-stone-300 bg-[#fbfaf7] p-3 font-mono text-sm leading-6 outline-none transition focus:border-stone-900"
+                  className="mt-2 h-72 w-full resize-none border border-stone-300 bg-[#fbfaf7] p-3 font-mono text-sm leading-6 outline-none transition focus:border-stone-900"
                   value={transcript}
-                  onChange={(event) => setTranscript(event.target.value)}
+                  onChange={(e) => setTranscript(e.target.value)}
                 />
               </label>
 
@@ -259,6 +258,7 @@ function EmptyState() {
 
 function PersonalAdvicePanel({ analysis }: { analysis: AnalysisResult }) {
   const advice = analysis.personalAdvice;
+  const topMoves = collectIpaCounts(analysis.episodes).slice(0, 3);
 
   return (
     <section className="border border-stone-300 bg-white">
@@ -276,17 +276,34 @@ function PersonalAdvicePanel({ analysis }: { analysis: AnalysisResult }) {
             {analysis.usedMock ? "mock" : analysis.modelUsed}
           </span>
         </div>
+
+        {topMoves.length > 0 && (
+          <div className="mt-4 border-t border-stone-100 pt-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+              Dominant moves
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {topMoves.map(([fn, count]) => (
+                <span
+                  key={fn}
+                  className="inline-flex items-center gap-1 border border-stone-300 bg-[#fbfaf7] px-2 py-1 text-xs font-medium text-stone-700"
+                >
+                  {fn}
+                  <span className="text-stone-400">×{count}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
+
       <div className="space-y-4 p-5 text-sm leading-6 text-stone-700">
         <p className="text-base font-semibold leading-7 text-stone-950">
           {advice.headline}
         </p>
         <PatternItem label="Easy to work with?" value={advice.easyToWorkWith} />
         <PatternItem label="Listening" value={advice.listening} />
-        <PatternItem
-          label="Communication style"
-          value={advice.communicationStyle}
-        />
+        <PatternItem label="Communication style" value={advice.communicationStyle} />
         <PatternItem label="Impact on others" value={advice.impactOnOthers} />
         <PatternItem label="Leadership signal" value={advice.leadershipSignal} />
         <PatternItem label="Strongest asset" value={advice.strongestAsset} />
@@ -336,12 +353,9 @@ function AnalysisWorkspace({
   reflections: ReflectionState;
   followUpTranscript: string;
   selectedGoals: [string, ReflectionState[string]][];
-  setActiveEpisodeId: (episodeId: string) => void;
+  setActiveEpisodeId: (id: string) => void;
   setFollowUpTranscript: (value: string) => void;
-  updateReflection: (
-    episodeId: string,
-    patch: Partial<ReflectionState[string]>,
-  ) => void;
+  updateReflection: (id: string, patch: Partial<ReflectionState[string]>) => void;
 }) {
   const reflection = reflections[activeEpisode.id] ?? {
     response: "",
@@ -350,46 +364,50 @@ function AnalysisWorkspace({
   };
 
   return (
-    <div className="grid min-h-[720px] lg:grid-cols-[280px_1fr]">
+    <div className="grid min-h-[720px] lg:grid-cols-[240px_1fr]">
+      {/* Episode nav */}
       <nav className="border-b border-stone-200 bg-[#fbfaf7] lg:border-b-0 lg:border-r">
         <div className="border-b border-stone-200 px-5 py-4">
           <p className="text-sm font-medium uppercase tracking-[0.18em] text-stone-500">
             Analysis
           </p>
-          <h2 className="mt-2 text-xl font-semibold">{analysis.meetingTitle}</h2>
+          <h2 className="mt-2 text-lg font-semibold leading-snug">
+            {analysis.meetingTitle}
+          </h2>
           <p className="mt-2 text-sm font-semibold text-stone-950">
-            Coaching focus: {analysis.focusPerson}
+            Focus: {analysis.focusPerson}
           </p>
           <p className="mt-2 text-sm leading-6 text-stone-600">
             {analysis.summary}
           </p>
         </div>
         <div className="flex gap-2 overflow-x-auto p-3 lg:flex-col">
-          {analysis.episodes.map((episode, index) => (
+          {analysis.episodes.map((ep, index) => (
             <button
-              className={`min-w-64 border px-4 py-3 text-left transition lg:min-w-0 ${
-                episode.id === activeEpisode.id
+              className={`min-w-56 border px-4 py-3 text-left transition lg:min-w-0 ${
+                ep.id === activeEpisode.id
                   ? "border-stone-950 bg-white"
                   : "border-stone-200 bg-transparent hover:border-stone-400"
               }`}
-              key={episode.id}
-              onClick={() => setActiveEpisodeId(episode.id)}
+              key={ep.id}
+              onClick={() => setActiveEpisodeId(ep.id)}
               type="button"
             >
               <span className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">
                 Episode {index + 1}
               </span>
-              <span className="mt-2 block text-sm font-semibold text-stone-950">
-                {episode.title}
+              <span className="mt-1 block text-sm font-semibold text-stone-950">
+                {ep.title}
               </span>
               <span className="mt-1 block text-xs text-stone-500">
-                {episode.timestampStart}-{episode.timestampEnd}
+                {ep.timestampStart}–{ep.timestampEnd}
               </span>
             </button>
           ))}
         </div>
       </nav>
 
+      {/* Content */}
       <div className="space-y-6 p-5 sm:p-6">
         <FeedbackCard episode={activeEpisode} />
 
@@ -429,48 +447,114 @@ function FeedbackCard({ episode }: { episode: Episode }) {
           </h3>
         </div>
         <div className="border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700">
-          {episode.timestampStart}-{episode.timestampEnd}
+          {episode.timestampStart}–{episode.timestampEnd}
         </div>
       </div>
 
-      <div className="grid gap-5 p-5 lg:grid-cols-[1fr_0.9fr]">
+      <div className="grid gap-5 p-5 lg:grid-cols-[1fr_320px]">
         <div className="space-y-5">
           <TextBlock label="Transcript excerpt" value={episode.excerpt} />
           <TextBlock label="Observation" value={episode.observation} />
           <TextBlock label="Possible team impact" value={episode.possibleImpact} />
         </div>
-        <div className="border border-stone-200 bg-[#fbfaf7] p-4">
-          <p className="text-sm font-semibold text-stone-950">
-            Internal analysis preview
-          </p>
-          <p className="mt-3 text-sm leading-6 text-stone-600">
-            These labels are shown here for prototype debugging. In the final
-            product, they should remain internal and be translated into
-            behavior-level feedback.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {episode.internalAnalysis.interactionFunctions.map((item) => (
-              <span
-                className="border border-stone-300 bg-white px-2 py-1 text-xs font-medium text-stone-700"
-                key={item}
-              >
-                {item}
-              </span>
-            ))}
-          </div>
-          <div className="mt-5 space-y-3 text-sm">
-            <PatternItem
-              label="Latent pattern"
-              value={episode.internalAnalysis.latentConflictPattern}
-            />
-            <PatternItem
-              label="Confidence"
-              value={episode.internalAnalysis.confidence}
-            />
-          </div>
-        </div>
+
+        <InteractionDynamicsPanel episode={episode} />
       </div>
     </article>
+  );
+}
+
+function InteractionDynamicsPanel({ episode }: { episode: Episode }) {
+  const { ipaFunctions, tkiMode, tkiDyadPattern, confidence } =
+    episode.internalAnalysis;
+  const axes = TKI_AXES[tkiMode];
+
+  return (
+    <div className="flex flex-col gap-5 border border-stone-200 bg-[#fbfaf7] p-4">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+          Interaction dynamics
+        </p>
+      </div>
+
+      {/* IPA: focus person's moves */}
+      <div>
+        <p className="text-sm font-semibold text-stone-950">
+          Focus person&apos;s moves
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {ipaFunctions.map((fn) => (
+            <span
+              key={fn}
+              className="border border-stone-300 bg-white px-2 py-1 text-xs font-medium text-stone-700"
+            >
+              {fn}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* TKI: conflict moment axes */}
+      <div>
+        <p className="text-sm font-semibold text-stone-950">
+          Conflict moment
+          <span className="ml-2 text-xs font-normal text-stone-500">
+            ({tkiMode})
+          </span>
+        </p>
+        <div className="mt-3 space-y-3">
+          <AxisBar label="Assertive" value={axes.assertive} />
+          <AxisBar label="Cooperative" value={axes.cooperative} />
+        </div>
+      </div>
+
+      {/* TKI: dyad pattern */}
+      <div>
+        <p className="text-sm font-semibold text-stone-950">Pattern</p>
+        <p className="mt-1 text-sm leading-6 text-stone-600">
+          {tkiDyadPattern}
+        </p>
+      </div>
+
+      {/* Confidence */}
+      <div className="mt-auto flex items-center gap-2">
+        <span className="text-xs text-stone-500">Confidence</span>
+        <ConfidencePip level={confidence} />
+      </div>
+    </div>
+  );
+}
+
+function AxisBar({ label, value }: { label: string; value: number }) {
+  const pct = Math.round(value * 100);
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between">
+        <span className="text-xs text-stone-600">{label}</span>
+        <span className="text-xs text-stone-400">{pct}%</span>
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-stone-200">
+        <div
+          className="h-full rounded-full bg-stone-800 transition-all"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function ConfidencePip({ level }: { level: "low" | "medium" | "high" }) {
+  const colors = {
+    low: "bg-stone-300 text-stone-600",
+    medium: "bg-amber-200 text-amber-800",
+    high: "bg-emerald-200 text-emerald-800",
+  };
+  return (
+    <span
+      className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${colors[level]}`}
+    >
+      {level}
+    </span>
   );
 }
 
@@ -490,10 +574,7 @@ function ReflectionPanel({
 }: {
   episode: Episode;
   reflection: ReflectionState[string];
-  updateReflection: (
-    episodeId: string,
-    patch: Partial<ReflectionState[string]>,
-  ) => void;
+  updateReflection: (id: string, patch: Partial<ReflectionState[string]>) => void;
 }) {
   return (
     <section className="border border-stone-300">
@@ -538,8 +619,8 @@ function ReflectionPanel({
             className="mt-2 h-28 w-full resize-none border border-stone-300 bg-[#fbfaf7] p-3 text-sm leading-6 outline-none transition focus:border-stone-900"
             placeholder="Example: We had already discussed this risk in a previous meeting."
             value={reflection.context}
-            onChange={(event) =>
-              updateReflection(episode.id, { context: event.target.value })
+            onChange={(e) =>
+              updateReflection(episode.id, { context: e.target.value })
             }
           />
         </label>
@@ -555,10 +636,7 @@ function GoalPanel({
 }: {
   episode: Episode;
   reflection: ReflectionState[string];
-  updateReflection: (
-    episodeId: string,
-    patch: Partial<ReflectionState[string]>,
-  ) => void;
+  updateReflection: (id: string, patch: Partial<ReflectionState[string]>) => void;
 }) {
   return (
     <section className="border border-stone-300">
@@ -595,8 +673,8 @@ function GoalPanel({
                 ? ""
                 : reflection.goal
             }
-            onChange={(event) =>
-              updateReflection(episode.id, { goal: event.target.value })
+            onChange={(e) =>
+              updateReflection(episode.id, { goal: e.target.value })
             }
           />
         </label>
@@ -630,7 +708,7 @@ function FollowUpPanel({
           className="h-44 resize-none border border-stone-300 bg-[#fbfaf7] p-3 font-mono text-sm leading-6 outline-none transition focus:border-stone-900"
           placeholder="[22:16] Suhwan: Can we do a quick blocker check before deciding?"
           value={followUpTranscript}
-          onChange={(event) => setFollowUpTranscript(event.target.value)}
+          onChange={(e) => setFollowUpTranscript(e.target.value)}
         />
         <div className="border border-stone-200 bg-[#fbfaf7] p-4">
           <p className="text-sm font-semibold text-stone-950">
@@ -649,7 +727,10 @@ function FollowUpPanel({
               </p>
               <ul className="space-y-2">
                 {selectedGoals.map(([episodeId, value]) => (
-                  <li className="border border-stone-200 bg-white p-3" key={episodeId}>
+                  <li
+                    className="border border-stone-200 bg-white p-3"
+                    key={episodeId}
+                  >
                     {value.goal}
                   </li>
                 ))}

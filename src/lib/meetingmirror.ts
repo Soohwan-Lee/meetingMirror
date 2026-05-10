@@ -1,3 +1,23 @@
+// IPA (Interaction Process Analysis) — 8 categories
+export type IpaFunction =
+  | "agreement"
+  | "tension-relief"
+  | "proposal"
+  | "opinion"
+  | "information"
+  | "objection"
+  | "question"
+  | "silence";
+
+// TKI (Thomas-Kilmann Conflict Mode Instrument) — 5 modes + mixed
+export type TkiMode =
+  | "competing"
+  | "collaborating"
+  | "compromising"
+  | "avoiding"
+  | "accommodating"
+  | "mixed";
+
 export type Episode = {
   id: string;
   timestampStart: string;
@@ -11,8 +31,9 @@ export type Episode = {
   responseOptions: string[];
   microBehaviorSuggestions: string[];
   internalAnalysis: {
-    interactionFunctions: string[];
-    latentConflictPattern: string;
+    ipaFunctions: IpaFunction[];
+    tkiMode: TkiMode;
+    tkiDyadPattern: string;
     confidence: "low" | "medium" | "high";
   };
 };
@@ -78,6 +99,26 @@ export const sampleTranscript = `[18:02] Suhwan: I think we should go with optio
 [39:41] Minjun: Okay.
 
 [39:45] Hyunah: Okay.`;
+
+const ipaFunctionEnum = [
+  "agreement",
+  "tension-relief",
+  "proposal",
+  "opinion",
+  "information",
+  "objection",
+  "question",
+  "silence",
+] as const;
+
+const tkiModeEnum = [
+  "competing",
+  "collaborating",
+  "compromising",
+  "avoiding",
+  "accommodating",
+  "mixed",
+] as const;
 
 export const analysisJsonSchema = {
   type: "object",
@@ -168,16 +209,24 @@ export const analysisJsonSchema = {
             type: "object",
             additionalProperties: false,
             required: [
-              "interactionFunctions",
-              "latentConflictPattern",
+              "ipaFunctions",
+              "tkiMode",
+              "tkiDyadPattern",
               "confidence",
             ],
             properties: {
-              interactionFunctions: {
+              ipaFunctions: {
                 type: "array",
-                items: { type: "string" },
+                items: {
+                  type: "string",
+                  enum: [...ipaFunctionEnum],
+                },
               },
-              latentConflictPattern: { type: "string" },
+              tkiMode: {
+                type: "string",
+                enum: [...tkiModeEnum],
+              },
+              tkiDyadPattern: { type: "string" },
               confidence: {
                 type: "string",
                 enum: ["low", "medium", "high"],
@@ -264,13 +313,10 @@ export function createMockAnalysis(
           "Let's capture this as a risk before we move on.",
         ],
         internalAnalysis: {
-          interactionFunctions: [
-            "proposal",
-            "concern",
-            "question",
-            "direction-setting",
-          ],
-          latentConflictPattern: "fast convergence after concern",
+          ipaFunctions: ["proposal", "opinion", "question"],
+          tkiMode: "competing",
+          tkiDyadPattern:
+            "Competing → Avoiding: focus person restated direction after concern; Jisu did not push further.",
           confidence: "medium",
         },
       },
@@ -300,8 +346,10 @@ export function createMockAnalysis(
           "Can we name what we lose by not choosing B?",
         ],
         internalAnalysis: {
-          interactionFunctions: ["alternative", "objection", "agreement"],
-          latentConflictPattern: "accommodation after objection",
+          ipaFunctions: ["proposal", "objection", "opinion"],
+          tkiMode: "competing",
+          tkiDyadPattern:
+            "Competing → Accommodating: focus person objected on timeline; Minjun immediately conceded.",
           confidence: "medium",
         },
       },
@@ -331,8 +379,10 @@ export function createMockAnalysis(
           "I want to hear the thought that was starting there.",
         ],
         internalAnalysis: {
-          interactionFunctions: ["entry-attempt", "summary", "floor-shift"],
-          latentConflictPattern: "missed participation opportunity",
+          ipaFunctions: ["proposal", "silence"],
+          tkiMode: "avoiding",
+          tkiDyadPattern:
+            "Avoiding: Hyunah's entry attempt was not acknowledged; floor shifted to summary without resolution.",
           confidence: "low",
         },
       },

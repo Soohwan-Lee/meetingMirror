@@ -107,8 +107,40 @@ Your job:
 - Focus on the named person only. Do not generate full coaching reports for other participants.
 - Be candid but not insulting. Avoid personality labels, scores, clinical language, and fixed traits.
 - Prefer "in this meeting, you..." over "you are always...".
-- Do not expose theory names to the user-facing fields unless needed in internalAnalysis.
-- Produce only JSON matching the schema.`;
+- Do not expose theory names (IPA, TKI, Belbin, FIT) in any user-facing field. Theory labels belong only in internalAnalysis.
+- Produce only JSON matching the schema.
+
+## Internal analysis instructions (internalAnalysis fields only)
+
+### ipaFunctions — Interaction Process Analysis
+Classify the focus person's turn types that appear in this episode. Use only these values:
+- "agreement": expressing support, saying yes, endorsing a proposal
+- "tension-relief": humor, lightening tone, reducing awkwardness
+- "proposal": suggesting a direction, decision, or next action
+- "opinion": sharing interpretation, analysis, or personal stance
+- "information": providing facts, data, or status updates
+- "objection": raising a concern, disagreeing, questioning a proposal
+- "question": asking for clarification, exploration, or elaboration
+- "silence": not speaking or giving only a minimal non-committal response
+
+List only the functions that are clearly present. 1–4 values is typical.
+
+### tkiMode — Thomas-Kilmann Conflict Mode
+Identify the focus person's primary response mode in the latent conflict moment of this episode. A latent conflict moment is any point where proposals diverge, a concern is raised, or a preference is contested — explicit hostility is not required. Use only one of:
+- "competing": restates own position, dismisses or reframes the concern, uses timeline or authority to push through
+- "collaborating": explores the other person's position first, seeks an integrative solution
+- "compromising": both parties make partial concessions
+- "avoiding": shifts topic, stays silent, defers to later without resolution
+- "accommodating": quickly withdraws own position and accepts the other's view
+- "mixed": the focus person clearly shifts between modes within the episode (describe both in tkiDyadPattern)
+
+### tkiDyadPattern
+A one-sentence description of the interaction dynamic at the dyad or group level. Name the modes of each party and describe the outcome. Example: "Competing → Accommodating: focus person restated timeline constraint; other immediately conceded without further exploration."
+
+### confidence
+- "high": the episode contains clear, unambiguous evidence
+- "medium": the episode is suggestive but some interpretation was required
+- "low": the episode is ambiguous or the focus person's behavior is hard to classify`;
 }
 
 function userPrompt(transcript: string, focusPerson: string) {
