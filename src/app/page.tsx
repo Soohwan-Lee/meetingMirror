@@ -10,6 +10,7 @@ type ReflectionState = Record<
     response: string;
     context: string;
     goal: string;
+    refined: boolean;
   }
 >;
 
@@ -49,6 +50,7 @@ export default function Home() {
   const [activeEpisodeId, setActiveEpisodeId] = useState<string | null>(null);
   const [reflections, setReflections] = useState<ReflectionState>({});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isRefining, setIsRefining] = useState<Record<string, boolean>>({});
   const [error, setError] = useState("");
   const [followUpTranscript, setFollowUpTranscript] = useState("");
 
@@ -90,8 +92,59 @@ export default function Home() {
   ) {
     setReflections((cur) => ({
       ...cur,
-      [episodeId]: { ...(cur[episodeId] ?? { response: "", context: "", goal: "" }), ...patch },
+      [episodeId]: {
+        ...(cur[episodeId] ?? { response: "", context: "", goal: "", refined: false }),
+        ...patch,
+      },
     }));
+  }
+
+  async function refineEpisode(episodeId: string) {
+    if (!analysis) return;
+    const episode = analysis.episodes.find((ep) => ep.id === episodeId);
+    if (!episode) return;
+
+    const reflection = reflections[episodeId];
+    setIsRefining((cur) => ({ ...cur, [episodeId]: true }));
+
+    try {
+      const response = await fetch("/api/refine", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          episode,
+          userResponse: reflection?.response ?? "",
+          userContext: reflection?.context ?? "",
+          focusPerson: analysis.focusPerson,
+        }),
+      });
+
+      if (!response.ok) throw new Error("Refinement failed");
+
+      const refined = await response.json() as {
+        observation: string;
+        possibleImpact: string;
+        microBehaviorSuggestions: string[];
+      };
+
+      setAnalysis((cur) => {
+        if (!cur) return cur;
+        return {
+          ...cur,
+          episodes: cur.episodes.map((ep) =>
+            ep.id === episodeId
+              ? { ...ep, ...refined }
+              : ep,
+          ),
+        };
+      });
+
+      updateReflection(episodeId, { refined: true });
+    } catch {
+      // keep existing episode data on failure
+    } finally {
+      setIsRefining((cur) => ({ ...cur, [episodeId]: false }));
+    }
   }
 
   async function handleFileUpload(event: ChangeEvent<HTMLInputElement>) {
@@ -222,11 +275,13 @@ export default function Home() {
               activeEpisode={activeEpisode}
               analysis={analysis}
               reflections={reflections}
+              isRefining={isRefining}
               followUpTranscript={followUpTranscript}
               selectedGoals={selectedGoals}
               setActiveEpisodeId={setActiveEpisodeId}
               setFollowUpTranscript={setFollowUpTranscript}
               updateReflection={updateReflection}
+              refineEpisode={refineEpisode}
             />
           ) : (
             <EmptyState />
@@ -342,25 +397,30 @@ function AnalysisWorkspace({
   activeEpisode,
   analysis,
   reflections,
+  isRefining,
   followUpTranscript,
   selectedGoals,
   setActiveEpisodeId,
   setFollowUpTranscript,
   updateReflection,
+  refineEpisode,
 }: {
   activeEpisode: Episode;
   analysis: AnalysisResult;
   reflections: ReflectionState;
+  isRefining: Record<string, boolean>;
   followUpTranscript: string;
   selectedGoals: [string, ReflectionState[string]][];
   setActiveEpisodeId: (id: string) => void;
   setFollowUpTranscript: (value: string) => void;
   updateReflection: (id: string, patch: Partial<ReflectionState[string]>) => void;
+  refineEpisode: (id: string) => Promise<void>;
 }) {
   const reflection = reflections[activeEpisode.id] ?? {
     response: "",
     context: "",
     goal: "",
+    refined: false,
   };
 
   return (
@@ -415,7 +475,9 @@ function AnalysisWorkspace({
           <ReflectionPanel
             episode={activeEpisode}
             reflection={reflection}
+            isRefining={isRefining[activeEpisode.id] ?? false}
             updateReflection={updateReflection}
+            refineEpisode={refineEpisode}
           />
           <GoalPanel
             episode={activeEpisode}
@@ -571,12 +633,18 @@ function TextBlock({ label, value }: { label: string; value: string }) {
 function ReflectionPanel({
   episode,
   reflection,
+  isRefining,
   updateReflection,
+  refineEpisode,
 }: {
   episode: Episode;
   reflection: ReflectionState[string];
+  isRefining: boolean;
   updateReflection: (id: string, patch: Partial<ReflectionState[string]>) => void;
+  refineEpisode: (id: string) => Promise<void>;
 }) {
+  const hasResponse = reflection.response.trim().length > 0;
+
   return (
     <section className="border border-stone-300">
       <div className="border-b border-stone-200 bg-[#fdfbf7] px-5 py-4">
@@ -606,7 +674,7 @@ function ReflectionPanel({
                 className="mt-1"
                 name={episode.id}
                 onChange={() =>
-                  updateReflection(episode.id, { response: option })
+                  updateReflection(episode.id, { response: option, refined: false })
                 }
                 type="radio"
               />
@@ -619,14 +687,30 @@ function ReflectionPanel({
             Add missing context
           </span>
           <textarea
-            className="mt-2 h-28 w-full resize-none border border-stone-300 bg-[#fbfaf7] p-3 text-sm leading-6 outline-none transition focus:border-stone-900"
+            className="mt-2 h-24 w-full resize-none border border-stone-300 bg-[#fbfaf7] p-3 text-sm leading-6 outline-none transition focus:border-stone-900"
             placeholder="Example: We had already discussed this risk in a previous meeting."
             value={reflection.context}
             onChange={(e) =>
-              updateReflection(episode.id, { context: e.target.value })
+              updateReflection(episode.id, { context: e.target.value, refined: false })
             }
           />
         </label>
+
+        <div className="flex items-center gap-3">
+          <button
+            className="inline-flex h-10 items-center justify-center bg-stone-950 px-4 text-sm font-semibold text-white transition hover:bg-stone-800 disabled:cursor-not-allowed disabled:bg-stone-400"
+            disabled={!hasResponse || isRefining}
+            onClick={() => refineEpisode(episode.id)}
+            type="button"
+          >
+            {isRefining ? "Updating…" : "Update feedback"}
+          </button>
+          {reflection.refined && !isRefining && (
+            <span className="text-xs text-stone-500">
+              Feedback updated based on your response.
+            </span>
+          )}
+        </div>
       </div>
     </section>
   );
