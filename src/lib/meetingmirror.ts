@@ -17,15 +17,32 @@ export type Episode = {
   };
 };
 
+export type PersonalAdvice = {
+  headline: string;
+  easyToWorkWith: string;
+  listening: string;
+  communicationStyle: string;
+  impactOnOthers: string;
+  leadershipSignal: string;
+  strongestAsset: string;
+  biggestRisk: string;
+  oneThingToTry: string;
+};
+
 export type AnalysisResult = {
   meetingTitle: string;
+  focusPerson: string;
+  inspiredBy: string;
   summary: string;
+  personalAdvice: PersonalAdvice;
   episodes: Episode[];
   teamPattern: {
     strength: string;
     risk: string;
     experiment: string;
   };
+  modelUsed: string;
+  usedMock: boolean;
 };
 
 export const sampleTranscript = `[18:02] Suhwan: I think we should go with option A. We can build the prototype quickly and start the pilot next week.
@@ -62,15 +79,164 @@ export const sampleTranscript = `[18:02] Suhwan: I think we should go with optio
 
 [39:45] Hyunah: Okay.`;
 
-export function createMockAnalysis(transcript: string): AnalysisResult {
+export const analysisJsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "meetingTitle",
+    "focusPerson",
+    "inspiredBy",
+    "summary",
+    "personalAdvice",
+    "episodes",
+    "teamPattern",
+    "modelUsed",
+    "usedMock",
+  ],
+  properties: {
+    meetingTitle: { type: "string" },
+    focusPerson: { type: "string" },
+    inspiredBy: { type: "string" },
+    summary: { type: "string" },
+    personalAdvice: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "headline",
+        "easyToWorkWith",
+        "listening",
+        "communicationStyle",
+        "impactOnOthers",
+        "leadershipSignal",
+        "strongestAsset",
+        "biggestRisk",
+        "oneThingToTry",
+      ],
+      properties: {
+        headline: { type: "string" },
+        easyToWorkWith: { type: "string" },
+        listening: { type: "string" },
+        communicationStyle: { type: "string" },
+        impactOnOthers: { type: "string" },
+        leadershipSignal: { type: "string" },
+        strongestAsset: { type: "string" },
+        biggestRisk: { type: "string" },
+        oneThingToTry: { type: "string" },
+      },
+    },
+    episodes: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: [
+          "id",
+          "timestampStart",
+          "timestampEnd",
+          "title",
+          "participants",
+          "excerpt",
+          "observation",
+          "possibleImpact",
+          "reflectionQuestion",
+          "responseOptions",
+          "microBehaviorSuggestions",
+          "internalAnalysis",
+        ],
+        properties: {
+          id: { type: "string" },
+          timestampStart: { type: "string" },
+          timestampEnd: { type: "string" },
+          title: { type: "string" },
+          participants: {
+            type: "array",
+            items: { type: "string" },
+          },
+          excerpt: { type: "string" },
+          observation: { type: "string" },
+          possibleImpact: { type: "string" },
+          reflectionQuestion: { type: "string" },
+          responseOptions: {
+            type: "array",
+            items: { type: "string" },
+          },
+          microBehaviorSuggestions: {
+            type: "array",
+            items: { type: "string" },
+          },
+          internalAnalysis: {
+            type: "object",
+            additionalProperties: false,
+            required: [
+              "interactionFunctions",
+              "latentConflictPattern",
+              "confidence",
+            ],
+            properties: {
+              interactionFunctions: {
+                type: "array",
+                items: { type: "string" },
+              },
+              latentConflictPattern: { type: "string" },
+              confidence: {
+                type: "string",
+                enum: ["low", "medium", "high"],
+              },
+            },
+          },
+        },
+      },
+    },
+    teamPattern: {
+      type: "object",
+      additionalProperties: false,
+      required: ["strength", "risk", "experiment"],
+      properties: {
+        strength: { type: "string" },
+        risk: { type: "string" },
+        experiment: { type: "string" },
+      },
+    },
+    modelUsed: { type: "string" },
+    usedMock: { type: "boolean" },
+  },
+} as const;
+
+export function createMockAnalysis(
+  transcript: string,
+  focusPerson = "Suhwan",
+): AnalysisResult {
   const hasTranscript = transcript.trim().length > 0;
 
   return {
     meetingTitle: hasTranscript
       ? "Prototype Pilot Direction Meeting"
       : "Sample MeetingMirror Analysis",
+    focusPerson,
+    inspiredBy:
+      "David Lee LinkedIn post asking for brutally realistic interpersonal feedback from collaboration evidence.",
     summary:
-      "The meeting moved quickly toward a decision, with several moments where concerns or alternative options appeared but were resolved fast.",
+      `${focusPerson} created momentum in the meeting, but several concerns or alternative options were resolved quickly after ${focusPerson} restated direction or timeline constraints.`,
+    personalAdvice: {
+      headline:
+        "You create momentum, but you may compress dissent before it becomes useful.",
+      easyToWorkWith:
+        "You are probably easy to work with when the team needs clarity and forward motion. You may be harder to work with when others need time to develop a concern before the decision closes.",
+      listening:
+        "You acknowledge concerns, but the transcript shows limited exploration before returning to your preferred direction.",
+      communicationStyle:
+        "Fast, directive, practical, and decision-oriented. You tend to translate ambiguity into the next step quickly.",
+      impactOnOthers:
+        "Others often align after you restate timeline or direction constraints, which gives the team speed but can also reduce dissent.",
+      leadershipSignal:
+        "There is a clear leadership signal in your ownership and ability to converge the room. The growth edge is making dissent feel usable, not just tolerated.",
+      strongestAsset:
+        "You prevent drift and help the team leave the meeting with a concrete direction.",
+      biggestRisk:
+        "You may make unresolved concerns disappear by moving quickly, especially when the concern comes from someone quieter or more analytical.",
+      oneThingToTry:
+        "Before closing a decision, ask whether the concern is a blocker or a manageable risk.",
+    },
     episodes: [
       {
         id: "episode-1",
@@ -85,7 +251,7 @@ export function createMockAnalysis(transcript: string): AnalysisResult {
         possibleImpact:
           "This helped the team move toward a decision, but the concern may not have been fully tested before the decision was reinforced.",
         reflectionQuestion:
-          "What was closest to your intention when the discussion moved back to option A?",
+          `${focusPerson}, what was closest to your intention when the discussion moved back to option A?`,
         responseOptions: [
           "I felt the concern had already been discussed enough.",
           "I wanted to keep the meeting moving because of time pressure.",
@@ -173,11 +339,30 @@ export function createMockAnalysis(transcript: string): AnalysisResult {
     ],
     teamPattern: {
       strength:
-        "The team is good at converting discussion into decisions without letting the meeting drift.",
+        `${focusPerson} helps convert discussion into decisions without letting the meeting drift.`,
       risk:
-        "Concerns and alternatives tend to be absorbed quickly, which can make unresolved risks harder to see later.",
+        `Concerns and alternatives tend to be absorbed quickly after ${focusPerson} restates direction or timeline constraints.`,
       experiment:
         "When a concern appears, ask whether it is a blocker or a manageable risk before closing the decision.",
     },
+    modelUsed: "mock",
+    usedMock: true,
+  };
+}
+
+export function normalizeAnalysis(
+  value: AnalysisResult,
+  focusPerson: string,
+  modelUsed: string,
+  usedMock: boolean,
+): AnalysisResult {
+  return {
+    ...value,
+    focusPerson: value.focusPerson || focusPerson,
+    inspiredBy:
+      value.inspiredBy ||
+      "David Lee LinkedIn post asking for brutally realistic interpersonal feedback from collaboration evidence.",
+    modelUsed,
+    usedMock,
   };
 }

@@ -22,6 +22,7 @@ const steps = [
 ];
 
 export default function Home() {
+  const [focusPerson, setFocusPerson] = useState("Suhwan");
   const [transcript, setTranscript] = useState(sampleTranscript);
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [activeEpisodeId, setActiveEpisodeId] = useState<string | null>(null);
@@ -55,7 +56,7 @@ export default function Home() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ transcript }),
+        body: JSON.stringify({ transcript, focusPerson }),
       });
 
       if (!response.ok) {
@@ -126,11 +127,11 @@ export default function Home() {
 
           <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
             <div className="max-w-3xl text-lg leading-8 text-stone-700">
-              MeetingMirror turns a transcript into concrete interaction
-              episodes, asks the user to correct the AI interpretation, and
-              helps them choose one small behavior to try in the next meeting.
-              The prototype uses mock analysis now, but the interface is shaped
-              around the future LLM pipeline.
+              MeetingMirror gives one named person direct collaboration advice
+              from meeting evidence: whether they listen, how they communicate,
+              what effect they have on others, and what to try next. It now uses
+              OpenAI when an API key is configured, with mock fallback for local
+              development.
             </div>
             <div className="grid gap-3 sm:grid-cols-5 lg:grid-cols-1">
               {steps.map((step, index) => (
@@ -157,11 +158,22 @@ export default function Home() {
             <div className="border-b border-stone-200 px-5 py-4">
               <h2 className="text-lg font-semibold">Transcript input</h2>
               <p className="mt-1 text-sm leading-6 text-stone-600">
-                Paste a speaker-labeled transcript or upload a .txt file. The
-                sample is preloaded so the prototype works immediately.
+                Pick the focus person, then paste a speaker-labeled transcript
+                or upload a .txt file.
               </p>
             </div>
             <div className="space-y-4 p-5">
+              <label className="block">
+                <span className="text-sm font-medium text-stone-700">
+                  Focus person
+                </span>
+                <input
+                  className="mt-2 h-11 w-full border border-stone-300 bg-[#fbfaf7] px-3 text-sm outline-none transition focus:border-stone-900"
+                  placeholder="Example: Soohwan"
+                  value={focusPerson}
+                  onChange={(event) => setFocusPerson(event.target.value)}
+                />
+              </label>
               <label className="block">
                 <span className="text-sm font-medium text-stone-700">
                   Transcript
@@ -189,7 +201,7 @@ export default function Home() {
                   onClick={analyzeTranscript}
                   type="button"
                 >
-                  {isAnalyzing ? "Analyzing..." : "Analyze meeting"}
+                  {isAnalyzing ? "Analyzing..." : `Analyze ${focusPerson || "person"}`}
                 </button>
               </div>
 
@@ -201,6 +213,7 @@ export default function Home() {
             </div>
           </section>
 
+          {analysis ? <PersonalAdvicePanel analysis={analysis} /> : null}
           {analysis ? <TeamPattern analysis={analysis} /> : null}
         </aside>
 
@@ -244,11 +257,51 @@ function EmptyState() {
   );
 }
 
+function PersonalAdvicePanel({ analysis }: { analysis: AnalysisResult }) {
+  const advice = analysis.personalAdvice;
+
+  return (
+    <section className="border border-stone-300 bg-white">
+      <div className="border-b border-stone-200 px-5 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-sm font-medium uppercase tracking-[0.18em] text-stone-500">
+              Personal advice
+            </p>
+            <h2 className="mt-2 text-xl font-semibold">
+              For {analysis.focusPerson}
+            </h2>
+          </div>
+          <span className="border border-stone-300 bg-[#fbfaf7] px-2 py-1 text-xs font-medium text-stone-600">
+            {analysis.usedMock ? "mock" : analysis.modelUsed}
+          </span>
+        </div>
+      </div>
+      <div className="space-y-4 p-5 text-sm leading-6 text-stone-700">
+        <p className="text-base font-semibold leading-7 text-stone-950">
+          {advice.headline}
+        </p>
+        <PatternItem label="Easy to work with?" value={advice.easyToWorkWith} />
+        <PatternItem label="Listening" value={advice.listening} />
+        <PatternItem
+          label="Communication style"
+          value={advice.communicationStyle}
+        />
+        <PatternItem label="Impact on others" value={advice.impactOnOthers} />
+        <PatternItem label="Leadership signal" value={advice.leadershipSignal} />
+        <PatternItem label="Strongest asset" value={advice.strongestAsset} />
+        <PatternItem label="Biggest risk" value={advice.biggestRisk} />
+        <PatternItem label="One thing to try" value={advice.oneThingToTry} />
+      </div>
+    </section>
+  );
+}
+
 function TeamPattern({ analysis }: { analysis: AnalysisResult }) {
   return (
     <section className="border border-stone-300 bg-[#fdfbf7]">
       <div className="border-b border-stone-200 px-5 py-4">
-        <h2 className="text-lg font-semibold">Team pattern</h2>
+        <h2 className="text-lg font-semibold">Evidence pattern</h2>
       </div>
       <div className="space-y-4 p-5 text-sm leading-6 text-stone-700">
         <PatternItem label="Strength" value={analysis.teamPattern.strength} />
@@ -304,6 +357,9 @@ function AnalysisWorkspace({
             Analysis
           </p>
           <h2 className="mt-2 text-xl font-semibold">{analysis.meetingTitle}</h2>
+          <p className="mt-2 text-sm font-semibold text-stone-950">
+            Coaching focus: {analysis.focusPerson}
+          </p>
           <p className="mt-2 text-sm leading-6 text-stone-600">
             {analysis.summary}
           </p>
