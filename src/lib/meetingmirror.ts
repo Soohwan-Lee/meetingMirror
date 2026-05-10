@@ -1,0 +1,183 @@
+export type Episode = {
+  id: string;
+  timestampStart: string;
+  timestampEnd: string;
+  title: string;
+  participants: string[];
+  excerpt: string;
+  observation: string;
+  possibleImpact: string;
+  reflectionQuestion: string;
+  responseOptions: string[];
+  microBehaviorSuggestions: string[];
+  internalAnalysis: {
+    interactionFunctions: string[];
+    latentConflictPattern: string;
+    confidence: "low" | "medium" | "high";
+  };
+};
+
+export type AnalysisResult = {
+  meetingTitle: string;
+  summary: string;
+  episodes: Episode[];
+  teamPattern: {
+    strength: string;
+    risk: string;
+    experiment: string;
+  };
+};
+
+export const sampleTranscript = `[18:02] Suhwan: I think we should go with option A. We can build the prototype quickly and start the pilot next week.
+
+[18:18] Jisu: A is fast, but if we do not validate the reflection prompts before the user study, the results may be hard to interpret.
+
+[18:31] Suhwan: We can adjust that during the pilot. Right now, choosing a direction is more important.
+
+[18:44] Minjun: How much time would the prompt validation take?
+
+[18:52] Jisu: I think we need to run it on two or three dummy transcripts first.
+
+[19:03] Suhwan: I hear that, but we need to decide this week. Let's move forward with A as the main direction.
+
+[19:12] Hyunah: Yes, that sounds okay.
+
+[25:40] Minjun: I still think option B has some value, especially if we want cleaner study data.
+
+[25:54] Suhwan: B has a timeline problem. If we wait, we lose the chance to start the pilot next week.
+
+[26:09] Minjun: Right, that makes sense. Then A is probably better.
+
+[32:05] Hyunah: I was wondering if...
+
+[32:07] Suhwan: Before we go there, let me summarize the decision.
+
+[39:20] Suhwan: So we are aligned on option A.
+
+[39:26] Jisu: I still have some concern about recruitment bias.
+
+[39:34] Suhwan: Let's handle that during the pilot setup.
+
+[39:41] Minjun: Okay.
+
+[39:45] Hyunah: Okay.`;
+
+export function createMockAnalysis(transcript: string): AnalysisResult {
+  const hasTranscript = transcript.trim().length > 0;
+
+  return {
+    meetingTitle: hasTranscript
+      ? "Prototype Pilot Direction Meeting"
+      : "Sample MeetingMirror Analysis",
+    summary:
+      "The meeting moved quickly toward a decision, with several moments where concerns or alternative options appeared but were resolved fast.",
+    episodes: [
+      {
+        id: "episode-1",
+        timestampStart: "18:02",
+        timestampEnd: "19:12",
+        title: "Fast convergence after a risk concern",
+        participants: ["Suhwan", "Jisu", "Minjun", "Hyunah"],
+        excerpt:
+          "Jisu raised a concern about prompt validation, Minjun asked one clarifying question, and the discussion returned to option A within about one minute.",
+        observation:
+          "A concern was raised and briefly explored, but the meeting quickly returned to the original proposal.",
+        possibleImpact:
+          "This helped the team move toward a decision, but the concern may not have been fully tested before the decision was reinforced.",
+        reflectionQuestion:
+          "What was closest to your intention when the discussion moved back to option A?",
+        responseOptions: [
+          "I felt the concern had already been discussed enough.",
+          "I wanted to keep the meeting moving because of time pressure.",
+          "I did not think the concern was a blocker.",
+          "Looking back, I could have explored the concern a little more.",
+        ],
+        microBehaviorSuggestions: [
+          "Can we do a 30-second blocker check before deciding?",
+          "I want to keep the timeline, but let's quickly check how serious this risk is.",
+          "Let's capture this as a risk before we move on.",
+        ],
+        internalAnalysis: {
+          interactionFunctions: [
+            "proposal",
+            "concern",
+            "question",
+            "direction-setting",
+          ],
+          latentConflictPattern: "fast convergence after concern",
+          confidence: "medium",
+        },
+      },
+      {
+        id: "episode-2",
+        timestampStart: "25:40",
+        timestampEnd: "26:09",
+        title: "Alternative option softened quickly",
+        participants: ["Minjun", "Suhwan"],
+        excerpt:
+          "Minjun said option B still had value, but after Suhwan raised the timeline issue, Minjun immediately agreed that A was probably better.",
+        observation:
+          "An alternative preference appeared, but it was softened quickly after a timeline objection.",
+        possibleImpact:
+          "The exchange kept the meeting smooth, but Minjun's underlying reason for preferring B may not have entered the final decision.",
+        reflectionQuestion:
+          "If this were your moment, which interpretation would fit best?",
+        responseOptions: [
+          "I was actually persuaded by the timeline concern.",
+          "I still saw value in B but did not want to extend the disagreement.",
+          "I was not confident enough to state my preference more clearly.",
+          "I was trying to keep the discussion cooperative.",
+        ],
+        microBehaviorSuggestions: [
+          "I still see value in B. Besides timeline, what is the biggest concern?",
+          "I can align with A, but I want to preserve one thing from B.",
+          "Can we name what we lose by not choosing B?",
+        ],
+        internalAnalysis: {
+          interactionFunctions: ["alternative", "objection", "agreement"],
+          latentConflictPattern: "accommodation after objection",
+          confidence: "medium",
+        },
+      },
+      {
+        id: "episode-3",
+        timestampStart: "32:05",
+        timestampEnd: "32:07",
+        title: "A possible contribution was interrupted",
+        participants: ["Hyunah", "Suhwan"],
+        excerpt:
+          "Hyunah started to enter the discussion, but the meeting moved into a summary before the contribution was completed.",
+        observation:
+          "There was a possible entry point from a quieter participant, but the floor shifted before the thought was heard.",
+        possibleImpact:
+          "The summary helped close the decision, but it may also have reduced space for a late-emerging perspective.",
+        reflectionQuestion:
+          "What context would help interpret this moment?",
+        responseOptions: [
+          "The meeting needed to move on at that point.",
+          "I did not notice that someone was entering the conversation.",
+          "I noticed it but thought the point could wait.",
+          "This is a moment where I would want to make more space next time.",
+        ],
+        microBehaviorSuggestions: [
+          "Before I summarize, did you want to add the point you started?",
+          "Let's pause for one more perspective before closing this.",
+          "I want to hear the thought that was starting there.",
+        ],
+        internalAnalysis: {
+          interactionFunctions: ["entry-attempt", "summary", "floor-shift"],
+          latentConflictPattern: "missed participation opportunity",
+          confidence: "low",
+        },
+      },
+    ],
+    teamPattern: {
+      strength:
+        "The team is good at converting discussion into decisions without letting the meeting drift.",
+      risk:
+        "Concerns and alternatives tend to be absorbed quickly, which can make unresolved risks harder to see later.",
+      experiment:
+        "When a concern appears, ask whether it is a blocker or a manageable risk before closing the decision.",
+    },
+  };
+}
