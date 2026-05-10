@@ -150,7 +150,7 @@ export default function Home() {
       </section>
 
       {/* Main content */}
-      <section className="mx-auto grid max-w-7xl gap-6 px-5 py-6 sm:px-8 lg:grid-cols-[360px_1fr] lg:px-10">
+      <section className="mx-auto grid max-w-7xl gap-6 px-5 py-6 sm:px-8 lg:grid-cols-[320px_1fr] lg:px-10">
         <aside className="flex flex-col gap-6">
           {/* Transcript input */}
           <section className="border border-stone-300 bg-white">
@@ -364,7 +364,7 @@ function AnalysisWorkspace({
   };
 
   return (
-    <div className="grid min-h-[720px] lg:grid-cols-[240px_1fr]">
+    <div className="grid min-h-[720px] lg:grid-cols-[220px_1fr]">
       {/* Episode nav */}
       <nav className="border-b border-stone-200 bg-[#fbfaf7] lg:border-b-0 lg:border-r">
         <div className="border-b border-stone-200 px-5 py-4">
@@ -451,14 +451,15 @@ function FeedbackCard({ episode }: { episode: Episode }) {
         </div>
       </div>
 
-      <div className="grid gap-5 p-5 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-5">
-          <TextBlock label="Transcript excerpt" value={episode.excerpt} />
-          <TextBlock label="Observation" value={episode.observation} />
-          <TextBlock label="Possible team impact" value={episode.possibleImpact} />
+      <div className="p-5">
+        <div className="grid gap-6 xl:grid-cols-[1fr_280px]">
+          <div className="space-y-5 min-w-0">
+            <TextBlock label="Transcript excerpt" value={episode.excerpt} />
+            <TextBlock label="Observation" value={episode.observation} />
+            <TextBlock label="Possible team impact" value={episode.possibleImpact} />
+          </div>
+          <InteractionDynamicsPanel episode={episode} />
         </div>
-
-        <InteractionDynamicsPanel episode={episode} />
       </div>
     </article>
   );
@@ -579,9 +580,11 @@ function ReflectionPanel({
   return (
     <section className="border border-stone-300">
       <div className="border-b border-stone-200 bg-[#fdfbf7] px-5 py-4">
-        <h3 className="text-lg font-semibold">Confirm or correct</h3>
+        <h3 className="text-lg font-semibold">Was the AI reading right?</h3>
         <p className="mt-1 text-sm leading-6 text-stone-600">
-          The system asks before turning an observation into advice.
+          The observation above is based on transcript evidence alone. Select
+          the interpretation that fits best, or add context the transcript
+          cannot show.
         </p>
       </div>
       <div className="space-y-4 p-5">

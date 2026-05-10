@@ -117,14 +117,14 @@ The MVP should use a Next.js API route that sends transcript text and focus pers
 Pipeline:
 
 1. Normalize transcript into speaker turns.
-2. Detect interaction episodes.
-3. Annotate each episode with interaction functions inspired by Interaction Process Analysis.
-4. Detect latent conflict moments inspired by Thomas-Kilmann Conflict Mode Instrument.
-5. Generate direct but behavior-level advice guided by Feedback Intervention Theory.
-6. Ask for user confirmation or correction before finalizing feedback.
-7. Generate next-meeting micro-behavior goals.
+2. Detect interaction episodes (3–6 per transcript).
+3. Annotate each episode with IPA interaction functions (`ipaFunctions` enum, 8 categories) — classifies the focus person's turn types in the episode.
+4. Detect the TKI conflict mode (`tkiMode` enum, 5 modes + mixed) and describe the dyad-level interaction pattern (`tkiDyadPattern`) — identifies the focus person's response mode in each latent conflict moment.
+5. Generate direct but behavior-level advice guided by Feedback Intervention Theory — no theory labels, no personality scores, behavior-specific and meeting-specific.
+6. Ask for user confirmation or correction before the observation is treated as settled ("Was the AI reading right?" step).
+7. Generate next-meeting micro-behavior goals (2–3 options per episode).
 
-The system should not expose raw theory labels to the user by default.
+Theory labels (IPA, TKI, Belbin, FIT) must not appear in any user-facing field. They are used only in `internalAnalysis` and to inform the advice and dynamics panel.
 
 Initial model:
 
@@ -134,6 +134,12 @@ Initial model:
 - Fallback behavior: if no API key is configured in local development, return deterministic mock analysis.
 
 ## 8. Suggested JSON Shape
+
+`internalAnalysis` uses strict enums derived from IPA and TKI theory. These values are used internally by the analysis pipeline and for the Interaction Dynamics UI panel — they are never surfaced as theory labels in user-facing advice text.
+
+**IPA functions** (`ipaFunctions`): `agreement` | `tension-relief` | `proposal` | `opinion` | `information` | `objection` | `question` | `silence`
+
+**TKI modes** (`tkiMode`): `competing` | `collaborating` | `compromising` | `avoiding` | `accommodating` | `mixed`
 
 ```json
 {
@@ -172,8 +178,9 @@ Initial model:
         "Let's capture this as a risk before moving on."
       ],
       "internalAnalysis": {
-        "interactionFunctions": ["proposal", "concern", "question", "direction-setting"],
-        "latentConflictPattern": "fast convergence after concern",
+        "ipaFunctions": ["proposal", "opinion", "question"],
+        "tkiMode": "competing",
+        "tkiDyadPattern": "Competing → Avoiding: focus person restated direction after concern; other did not push further.",
         "confidence": "medium"
       }
     }
