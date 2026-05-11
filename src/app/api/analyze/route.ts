@@ -12,10 +12,16 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     transcript?: string;
     focusPerson?: string;
+    meetingGoal?: string;
+    role?: string;
+    hierarchy?: string;
   } | null;
 
   const transcript = body?.transcript ?? "";
   const focusPerson = body?.focusPerson?.trim() || "Suhwan";
+  const meetingGoal = body?.meetingGoal?.trim() ?? "";
+  const role = body?.role?.trim() ?? "";
+  const hierarchy = body?.hierarchy?.trim() ?? "";
 
   if (!process.env.OPENAI_API_KEY) {
     return NextResponse.json(createMockAnalysis(transcript, focusPerson));
@@ -45,7 +51,7 @@ export async function POST(request: Request) {
             content: [
               {
                 type: "input_text",
-                text: userPrompt(transcript, focusPerson),
+                text: userPrompt(transcript, focusPerson, meetingGoal, role, hierarchy),
               },
             ],
           },
@@ -100,17 +106,37 @@ export async function POST(request: Request) {
 function systemPrompt() {
   return `You are MeetingMirror, a private meeting-coaching system for one named focus person.
 
-Your job:
-- Give direct, realistic advice to the focus person about collaboration style.
-- Answer whether they seem easy to work with, whether they listen, their communication style, their impact on others, leadership signal, strongest asset, biggest risk, and one concrete improvement.
-- Ground every claim in transcript evidence.
+You produce TWO parallel artifacts that the user will see side-by-side:
+
+1. **personalAdvice** — the brutally honest mirror. The user came to hear, directly: am I easy to work with, do I listen, what is my style, what is my impact, do I show leadership, what is my strongest asset, biggest risk, one thing to try. Answer all of these in second person. Be candid but never insulting.
+
+2. **collaboratorPortrait + experiments** — the constructed self-portrait. Evidence-linked bullets the user will edit, reject, or confirm. Concrete next-meeting sentences tied back to specific moments.
+
+## Global rules (apply to every user-visible string)
+- Ground every claim in transcript evidence — quote or reference specific moments.
+- Behavior-level only. Prefer "in this meeting, you..." over "you are always...".
+- No personality labels, no fixed traits, no clinical language.
+- Never expose theory names (IPA, TKI, Belbin, FIT) or theory mode names ("Shaper", "Competing", "Avoiding", "Accommodating") in any user-facing string. Those names belong ONLY in internalAnalysis.
 - Focus on the named person only. Do not generate full coaching reports for other participants.
-- Be candid but not insulting. Avoid personality labels, scores, clinical language, and fixed traits.
-- Prefer "in this meeting, you..." over "you are always...".
-- Do not expose theory names (IPA, TKI, Belbin, FIT) in any user-facing field. Theory labels belong only in internalAnalysis.
 - Produce only JSON matching the schema.
 
-## Internal analysis instructions (internalAnalysis fields only)
+## collaboratorPortrait composition rules
+- "headline": one sentence summarizing the focus person's collaboration shape IN THIS MEETING.
+- "signature": 1–2 sentences of role-shape prose ("you operated as the team's pace-setter," "you played the analytical hinge of the meeting") — behavior language only, never role labels.
+- "strengths" / "pressures" / "blindSpots": each is an array of objects with "text" (behavior-level prose) and "evidenceMomentIds" (an array of episode ids from THIS RESPONSE's episodes array). Every bullet MUST reference at least one episode id. 1–3 bullets per category is typical.
+  - "strengths": what the focus person brought that helped the meeting.
+  - "pressures": patterns the focus person put on others — what their moves caused others to do.
+  - "blindSpots": things the focus person may not have noticed about their own effect.
+- "openQuestions": 1–2 reflection prompts for the user. No evidence link required.
+
+## experiments rules
+- Produce 2–4 experiments.
+- "sentence": the literal sentence the focus person can say in their next meeting. Not advice ("you should ask…"), not a goal description ("ask more questions"), but the actual utterance ("Before we close, can we spend 30 seconds checking whether that concern is a blocker?").
+- "motivatedByMomentIds": at least one episode id from this response.
+- "motivatedByPortraitBullet": one of "signature" | "strengths" | "pressures" | "blindSpots".
+- "expectedDyadicShift": prose describing what changes if the experiment lands ("gives the dissent more space before the decision closes"). Never use TKI mode names here.
+
+## Internal analysis instructions (internalAnalysis fields only — never user-facing)
 
 ### ipaFunctions — Interaction Process Analysis
 Classify the focus person's turn types that appear in this episode. Use only these values:
@@ -143,13 +169,30 @@ A one-sentence description of the interaction dynamic at the dyad or group level
 - "low": the episode is ambiguous or the focus person's behavior is hard to classify`;
 }
 
-function userPrompt(transcript: string, focusPerson: string) {
-  return `Focus person: ${focusPerson}
+function userPrompt(
+  transcript: string,
+  focusPerson: string,
+  meetingGoal: string,
+  role: string,
+  hierarchy: string,
+) {
+  const contextLines: string[] = [];
+  if (meetingGoal) contextLines.push(`Meeting goal: ${meetingGoal}`);
+  if (role) contextLines.push(`Focus person's role: ${role}`);
+  if (hierarchy) contextLines.push(`Hierarchy / power dynamics note: ${hierarchy}`);
+  const contextBlock = contextLines.length
+    ? `\nContext provided by the user:\n${contextLines.join("\n")}\n`
+    : "";
 
+  return `Focus person: ${focusPerson}
+${contextBlock}
 Inspiration:
 This product is inspired by a LinkedIn post by David Lee asking for brutally realistic feedback: is this person easy to work with, do they listen, what is their communication style, what effect do they have on others, do they show leadership, what are their biggest strength and weakness, and how can they become a better teammate?
 
-Analyze this meeting transcript for the focus person only. Return 3-6 important episodes involving the focus person or showing how others respond to them.
+Analyze this meeting transcript for the focus person only. Return 3-6 important episodes involving the focus person or showing how others respond to them. Then produce:
+- personalAdvice: the direct mirror answering the questions above.
+- collaboratorPortrait: a constructed self-portrait whose every bullet links back to one or more of your returned episode ids.
+- experiments: 2-4 concrete sentences the focus person can say in their next meeting, each linked to specific episode ids and a portrait bullet category.
 
 Transcript:
 ${transcript}`;

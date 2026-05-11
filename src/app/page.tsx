@@ -1,25 +1,37 @@
 "use client";
 
 import { ChangeEvent, useMemo, useState } from "react";
-import type { AnalysisResult, Episode, IpaFunction, TkiMode } from "@/lib/meetingmirror";
+import type {
+  AnalysisResult,
+  CollaboratorPortrait,
+  Episode,
+  Experiment,
+  FollowUpReport,
+  IpaFunction,
+  PortraitBulletCategory,
+  TkiMode,
+} from "@/lib/meetingmirror";
 import { sampleTranscript } from "@/lib/meetingmirror";
+
+type Stance = "unset" | "accepted" | "revised" | "rejected";
 
 type ReflectionState = Record<
   string,
   {
+    stance: Stance;
     response: string;
     context: string;
-    goal: string;
     refined: boolean;
   }
 >;
 
 const steps = [
-  "Transcript",
-  "Episode detection",
-  "Reflection",
-  "Micro-goal",
-  "Follow-up",
+  "Frame",
+  "Surface moments",
+  "Interpret",
+  "Self-portrait",
+  "Experiment",
+  "Follow up",
 ];
 
 const TKI_AXES: Record<TkiMode, { assertive: number; cooperative: number }> = {
@@ -29,6 +41,13 @@ const TKI_AXES: Record<TkiMode, { assertive: number; cooperative: number }> = {
   avoiding:      { assertive: 0.1, cooperative: 0.1 },
   accommodating: { assertive: 0.1, cooperative: 1.0 },
   mixed:         { assertive: 0.5, cooperative: 0.5 },
+};
+
+const PORTRAIT_CATEGORY_LABEL: Record<PortraitBulletCategory, string> = {
+  signature: "signature",
+  strengths: "strength",
+  pressures: "pressure on others",
+  blindSpots: "blind spot",
 };
 
 function collectIpaCounts(episodes: Episode[]): [IpaFunction, number][] {
@@ -46,13 +65,22 @@ function collectIpaCounts(episodes: Episode[]): [IpaFunction, number][] {
 export default function Home() {
   const [focusPerson, setFocusPerson] = useState("Suhwan");
   const [transcript, setTranscript] = useState(sampleTranscript);
+  const [meetingGoal, setMeetingGoal] = useState("");
+  const [role, setRole] = useState("");
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [activeEpisodeId, setActiveEpisodeId] = useState<string | null>(null);
   const [reflections, setReflections] = useState<ReflectionState>({});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isRefining, setIsRefining] = useState<Record<string, boolean>>({});
+  const [isRecomposing, setIsRecomposing] = useState(false);
   const [error, setError] = useState("");
+  const [chosenExperimentId, setChosenExperimentId] = useState<string | null>(null);
+  const [touchedSinceCompose, setTouchedSinceCompose] = useState<Set<string>>(
+    new Set(),
+  );
   const [followUpTranscript, setFollowUpTranscript] = useState("");
+  const [followUpReport, setFollowUpReport] = useState<FollowUpReport | null>(null);
+  const [isCheckingFollowUp, setIsCheckingFollowUp] = useState(false);
 
   const activeEpisode = useMemo(() => {
     if (!analysis) return null;
@@ -62,18 +90,28 @@ export default function Home() {
     );
   }, [activeEpisodeId, analysis]);
 
-  const selectedGoals = Object.entries(reflections).filter(([, v]) =>
-    v.goal.trim(),
-  );
+  const chosenExperiment = useMemo(() => {
+    if (!analysis || !chosenExperimentId) return null;
+    return analysis.experiments.find((exp) => exp.id === chosenExperimentId) ?? null;
+  }, [analysis, chosenExperimentId]);
 
   async function analyzeTranscript() {
     setIsAnalyzing(true);
     setError("");
+    setReflections({});
+    setChosenExperimentId(null);
+    setTouchedSinceCompose(new Set());
+    setFollowUpReport(null);
     try {
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ transcript, focusPerson }),
+        body: JSON.stringify({
+          transcript,
+          focusPerson,
+          meetingGoal: meetingGoal.trim() || undefined,
+          role: role.trim() || undefined,
+        }),
       });
       if (!response.ok) throw new Error("Analysis request failed");
       const result = (await response.json()) as AnalysisResult;
@@ -93,7 +131,7 @@ export default function Home() {
     setReflections((cur) => ({
       ...cur,
       [episodeId]: {
-        ...(cur[episodeId] ?? { response: "", context: "", goal: "", refined: false }),
+        ...(cur[episodeId] ?? { stance: "unset", response: "", context: "", refined: false }),
         ...patch,
       },
     }));
@@ -105,6 +143,9 @@ export default function Home() {
     if (!episode) return;
 
     const reflection = reflections[episodeId];
+    const stance: Stance = reflection?.stance ?? "unset";
+    if (stance === "unset") return;
+
     setIsRefining((cur) => ({ ...cur, [episodeId]: true }));
 
     try {
@@ -112,8 +153,10 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          mode: "refine-moment",
           episode,
-          userResponse: reflection?.response ?? "",
+          stance,
+          chosenResponseOption: reflection?.response ?? "",
           userContext: reflection?.context ?? "",
           focusPerson: analysis.focusPerson,
         }),
@@ -125,6 +168,8 @@ export default function Home() {
         observation: string;
         possibleImpact: string;
         microBehaviorSuggestions: string[];
+        refinedDyadPattern: string;
+        refinedConfidence: "low" | "medium" | "high";
       };
 
       setAnalysis((cur) => {
@@ -133,17 +178,110 @@ export default function Home() {
           ...cur,
           episodes: cur.episodes.map((ep) =>
             ep.id === episodeId
-              ? { ...ep, ...refined }
+              ? {
+                  ...ep,
+                  observation: refined.observation,
+                  possibleImpact: refined.possibleImpact,
+                  microBehaviorSuggestions: refined.microBehaviorSuggestions,
+                  internalAnalysis: {
+                    ...ep.internalAnalysis,
+                    tkiDyadPattern: refined.refinedDyadPattern,
+                    confidence: refined.refinedConfidence,
+                  },
+                }
               : ep,
           ),
         };
       });
 
       updateReflection(episodeId, { refined: true });
+      setTouchedSinceCompose((cur) => {
+        const next = new Set(cur);
+        next.add(episodeId);
+        return next;
+      });
     } catch {
       // keep existing episode data on failure
     } finally {
       setIsRefining((cur) => ({ ...cur, [episodeId]: false }));
+    }
+  }
+
+  async function recomposePortrait() {
+    if (!analysis) return;
+    setIsRecomposing(true);
+    try {
+      const userInterpretations = Object.fromEntries(
+        Object.entries(reflections)
+          .filter(([, v]) => v.stance !== "unset")
+          .map(([id, v]) => [
+            id,
+            {
+              stance: v.stance as "accepted" | "revised" | "rejected",
+              chosenResponseOption: v.response,
+              userIntent: v.context,
+            },
+          ]),
+      );
+
+      const response = await fetch("/api/refine", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "recompose-portrait",
+          focusPerson: analysis.focusPerson,
+          episodes: analysis.episodes,
+          userInterpretations,
+          currentPortrait: analysis.collaboratorPortrait,
+          currentExperiments: analysis.experiments,
+        }),
+      });
+      if (!response.ok) throw new Error("Recompose failed");
+      const result = (await response.json()) as {
+        collaboratorPortrait: CollaboratorPortrait;
+        experiments: Experiment[];
+      };
+      setAnalysis((cur) =>
+        cur
+          ? {
+              ...cur,
+              collaboratorPortrait: result.collaboratorPortrait,
+              experiments: result.experiments,
+            }
+          : cur,
+      );
+      setTouchedSinceCompose(new Set());
+      // If the chosen experiment no longer exists, clear it.
+      if (chosenExperimentId && !result.experiments.some((e) => e.id === chosenExperimentId)) {
+        setChosenExperimentId(null);
+      }
+    } catch {
+      // keep current portrait on failure
+    } finally {
+      setIsRecomposing(false);
+    }
+  }
+
+  async function checkFollowUp() {
+    if (!chosenExperiment || !followUpTranscript.trim()) return;
+    setIsCheckingFollowUp(true);
+    try {
+      const response = await fetch("/api/follow-up", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chosenExperiment,
+          laterTranscript: followUpTranscript,
+          focusPerson: analysis?.focusPerson ?? "",
+        }),
+      });
+      if (!response.ok) throw new Error("Follow-up failed");
+      const report = (await response.json()) as FollowUpReport;
+      setFollowUpReport(report);
+    } catch {
+      setFollowUpReport(null);
+    } finally {
+      setIsCheckingFollowUp(false);
     }
   }
 
@@ -164,7 +302,7 @@ export default function Home() {
                 MeetingMirror
               </p>
               <h1 className="mt-2 max-w-4xl text-3xl font-semibold leading-tight text-stone-950 sm:text-4xl">
-                Reflect on meeting moments before they become habits.
+                A scaffold for constructing how you showed up.
               </h1>
             </div>
             <a
@@ -179,9 +317,10 @@ export default function Home() {
 
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-2xl text-base leading-7 text-stone-700">
-              MeetingMirror gives one named person direct collaboration advice
-              from meeting evidence: whether they listen, how they communicate,
-              what effect they have on others, and what to try next.
+              MeetingMirror reads a meeting transcript and gives you both a
+              brutally honest mirror and an evidence-linked self-portrait you
+              construct moment by moment. Confirm, revise, or reject each
+              reading; commit one sentence to try next time.
             </div>
             <div className="flex flex-wrap gap-2">
               {steps.map((step, index) => (
@@ -205,13 +344,16 @@ export default function Home() {
       {/* Main content */}
       <section className="mx-auto grid max-w-7xl gap-6 px-5 py-8 sm:px-8 lg:grid-cols-[300px_1fr] lg:px-10">
         <aside className="flex flex-col gap-5">
-          {/* Transcript input */}
+          {/* M1 Frame — Transcript input */}
           <section className="border border-stone-300 bg-white">
             <div className="border-b border-stone-200 px-4 py-3">
-              <h2 className="text-lg font-semibold">Transcript input</h2>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
+                M1 · Frame
+              </p>
+              <h2 className="mt-1 text-lg font-semibold">Set the lens</h2>
               <p className="mt-1 text-sm leading-6 text-stone-600">
-                Pick the focus person, then paste a speaker-labeled transcript
-                or upload a .txt file.
+                Name the focus person, paste a speaker-labeled transcript, and
+                optionally add meeting context.
               </p>
             </div>
             <div className="space-y-3 p-4">
@@ -226,6 +368,35 @@ export default function Home() {
                   onChange={(e) => setFocusPerson(e.target.value)}
                 />
               </label>
+              <details className="border border-stone-200 bg-[#fbfaf7]">
+                <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-stone-700">
+                  Optional context
+                </summary>
+                <div className="space-y-2 border-t border-stone-200 p-3">
+                  <label className="block">
+                    <span className="text-xs font-medium text-stone-600">
+                      Meeting goal
+                    </span>
+                    <input
+                      className="mt-1 h-9 w-full border border-stone-300 bg-white px-2 text-sm outline-none transition focus:border-stone-900"
+                      placeholder="What was this meeting trying to decide?"
+                      value={meetingGoal}
+                      onChange={(e) => setMeetingGoal(e.target.value)}
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-xs font-medium text-stone-600">
+                      Focus person&apos;s role / hierarchy
+                    </span>
+                    <input
+                      className="mt-1 h-9 w-full border border-stone-300 bg-white px-2 text-sm outline-none transition focus:border-stone-900"
+                      placeholder="e.g. team lead, new joiner, advisor"
+                      value={role}
+                      onChange={(e) => setRole(e.target.value)}
+                    />
+                  </label>
+                </div>
+              </details>
               <label className="block">
                 <span className="text-sm font-medium text-stone-700">
                   Transcript
@@ -266,6 +437,15 @@ export default function Home() {
           </section>
 
           {analysis ? <PersonalAdvicePanel analysis={analysis} /> : null}
+          {analysis ? (
+            <CollaboratorPortraitPanel
+              analysis={analysis}
+              touchedCount={touchedSinceCompose.size}
+              isRecomposing={isRecomposing}
+              onRecompose={recomposePortrait}
+              onJumpToMoment={(id) => setActiveEpisodeId(id)}
+            />
+          ) : null}
           {analysis ? <TeamPattern analysis={analysis} /> : null}
         </aside>
 
@@ -277,11 +457,16 @@ export default function Home() {
               reflections={reflections}
               isRefining={isRefining}
               followUpTranscript={followUpTranscript}
-              selectedGoals={selectedGoals}
+              followUpReport={followUpReport}
+              isCheckingFollowUp={isCheckingFollowUp}
+              chosenExperiment={chosenExperiment}
+              chosenExperimentId={chosenExperimentId}
               setActiveEpisodeId={setActiveEpisodeId}
               setFollowUpTranscript={setFollowUpTranscript}
+              setChosenExperimentId={setChosenExperimentId}
               updateReflection={updateReflection}
               refineEpisode={refineEpisode}
+              checkFollowUp={checkFollowUp}
             />
           ) : (
             <EmptyState />
@@ -300,11 +485,11 @@ function EmptyState() {
           Ready for analysis
         </p>
         <h2 className="mt-4 text-3xl font-semibold text-stone-950">
-          Run the sample transcript to see feedback cards.
+          Run the sample transcript to see your mirror and self-portrait.
         </h2>
         <p className="mt-4 text-base leading-7 text-stone-600">
-          The first implementation uses deterministic mock analysis so the core
-          interaction can be tested before connecting a live model.
+          Without an API key, MeetingMirror falls back to deterministic mock
+          analysis so the full flow is testable.
         </p>
       </div>
     </div>
@@ -320,8 +505,8 @@ function PersonalAdvicePanel({ analysis }: { analysis: AnalysisResult }) {
       <div className="border-b border-stone-200 px-4 py-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-sm font-medium uppercase tracking-[0.18em] text-stone-500">
-              Personal advice
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
+              The mirror
             </p>
             <h2 className="mt-1 text-xl font-semibold">
               For {analysis.focusPerson}
@@ -371,6 +556,143 @@ function PersonalAdvicePanel({ analysis }: { analysis: AnalysisResult }) {
   );
 }
 
+function CollaboratorPortraitPanel({
+  analysis,
+  touchedCount,
+  isRecomposing,
+  onRecompose,
+  onJumpToMoment,
+}: {
+  analysis: AnalysisResult;
+  touchedCount: number;
+  isRecomposing: boolean;
+  onRecompose: () => void;
+  onJumpToMoment: (id: string) => void;
+}) {
+  const portrait = analysis.collaboratorPortrait;
+  const showRecompose = touchedCount >= 2;
+
+  return (
+    <section className="border border-stone-300 bg-white">
+      <div className="border-b border-stone-200 px-4 py-3">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
+          M4 · Self-portrait
+        </p>
+        <h2 className="mt-1 text-xl font-semibold">Constructed portrait</h2>
+        <p className="mt-1 text-xs leading-5 text-stone-600">
+          Every bullet links back to a moment. Revise interpretations in the
+          workspace, then recompose.
+        </p>
+      </div>
+      <div className="space-y-4 p-4 text-sm leading-6 text-stone-700">
+        <div>
+          <p className="text-base font-semibold leading-7 text-stone-950">
+            {portrait.headline}
+          </p>
+          <p className="mt-2 text-sm leading-6 text-stone-700">
+            {portrait.signature}
+          </p>
+        </div>
+        <PortraitBulletList
+          label="Strengths"
+          bullets={portrait.strengths}
+          onJumpToMoment={onJumpToMoment}
+          episodes={analysis.episodes}
+        />
+        <PortraitBulletList
+          label="Pressures on others"
+          bullets={portrait.pressures}
+          onJumpToMoment={onJumpToMoment}
+          episodes={analysis.episodes}
+        />
+        <PortraitBulletList
+          label="Blind spots"
+          bullets={portrait.blindSpots}
+          onJumpToMoment={onJumpToMoment}
+          episodes={analysis.episodes}
+        />
+        {portrait.openQuestions.length > 0 && (
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+              Questions to sit with
+            </p>
+            <ul className="mt-2 space-y-2">
+              {portrait.openQuestions.map((q, idx) => (
+                <li
+                  key={idx}
+                  className="border-l-2 border-stone-300 pl-3 text-sm italic text-stone-600"
+                >
+                  {q}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {showRecompose && (
+          <button
+            className="w-full border border-stone-900 bg-white px-3 py-2 text-sm font-semibold text-stone-950 transition hover:bg-stone-950 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={isRecomposing}
+            onClick={onRecompose}
+            type="button"
+          >
+            {isRecomposing
+              ? "Recomposing..."
+              : `Recompose with my interpretations (${touchedCount} touched)`}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function PortraitBulletList({
+  label,
+  bullets,
+  onJumpToMoment,
+  episodes,
+}: {
+  label: string;
+  bullets: { text: string; evidenceMomentIds: string[] }[];
+  onJumpToMoment: (id: string) => void;
+  episodes: Episode[];
+}) {
+  if (bullets.length === 0) return null;
+  return (
+    <div>
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+        {label}
+      </p>
+      <ul className="mt-2 space-y-3">
+        {bullets.map((b, idx) => (
+          <li key={idx} className="text-sm leading-6 text-stone-700">
+            <p>{b.text}</p>
+            {b.evidenceMomentIds.length > 0 && (
+              <div className="mt-1 flex flex-wrap gap-1">
+                {b.evidenceMomentIds.map((id) => {
+                  const ep = episodes.find((e) => e.id === id);
+                  const epIndex = episodes.findIndex((e) => e.id === id);
+                  if (!ep) return null;
+                  return (
+                    <button
+                      key={id}
+                      className="inline-flex border border-stone-300 bg-[#fbfaf7] px-2 py-0.5 text-xs font-medium text-stone-600 transition hover:border-stone-900 hover:text-stone-950"
+                      onClick={() => onJumpToMoment(id)}
+                      type="button"
+                      title={ep.title}
+                    >
+                      ep{epIndex + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function TeamPattern({ analysis }: { analysis: AnalysisResult }) {
   return (
     <section className="border border-stone-300 bg-[#fdfbf7]">
@@ -403,38 +725,48 @@ function AnalysisWorkspace({
   reflections,
   isRefining,
   followUpTranscript,
-  selectedGoals,
+  followUpReport,
+  isCheckingFollowUp,
+  chosenExperiment,
+  chosenExperimentId,
   setActiveEpisodeId,
   setFollowUpTranscript,
+  setChosenExperimentId,
   updateReflection,
   refineEpisode,
+  checkFollowUp,
 }: {
   activeEpisode: Episode;
   analysis: AnalysisResult;
   reflections: ReflectionState;
   isRefining: Record<string, boolean>;
   followUpTranscript: string;
-  selectedGoals: [string, ReflectionState[string]][];
+  followUpReport: FollowUpReport | null;
+  isCheckingFollowUp: boolean;
+  chosenExperiment: Experiment | null;
+  chosenExperimentId: string | null;
   setActiveEpisodeId: (id: string) => void;
   setFollowUpTranscript: (value: string) => void;
+  setChosenExperimentId: (id: string | null) => void;
   updateReflection: (id: string, patch: Partial<ReflectionState[string]>) => void;
   refineEpisode: (id: string) => Promise<void>;
+  checkFollowUp: () => Promise<void>;
 }) {
   const reflection = reflections[activeEpisode.id] ?? {
+    stance: "unset" as Stance,
     response: "",
     context: "",
-    goal: "",
     refined: false,
   };
 
   return (
     <div className="flex min-h-[720px] flex-col">
-      {/* Episode nav — horizontal strip */}
+      {/* M2 — Surface moments nav */}
       <nav className="border-b border-stone-200 bg-[#fbfaf7]">
         <div className="flex flex-col lg:flex-row">
           <div className="shrink-0 border-b border-stone-200 px-5 py-4 lg:w-64 lg:border-b-0 lg:border-r">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
-              Analysis
+              M2 · Surface moments
             </p>
             <h2 className="mt-1 text-base font-semibold leading-snug">
               {analysis.meetingTitle}
@@ -445,28 +777,32 @@ function AnalysisWorkspace({
           </div>
           <div className="flex flex-1 flex-col">
             <div className="flex gap-2 overflow-x-auto p-3">
-              {analysis.episodes.map((ep, index) => (
-                <button
-                  className={`min-w-[160px] shrink-0 border px-3 py-2 text-left transition ${
-                    ep.id === activeEpisode.id
-                      ? "border-stone-950 bg-white"
-                      : "border-stone-200 bg-transparent hover:border-stone-400"
-                  }`}
-                  key={ep.id}
-                  onClick={() => setActiveEpisodeId(ep.id)}
-                  type="button"
-                >
-                  <span className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">
-                    Episode {index + 1}
-                  </span>
-                  <span className="mt-1 block text-sm font-semibold text-stone-950 line-clamp-1">
-                    {ep.title}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-stone-500">
-                    {ep.timestampStart}–{ep.timestampEnd}
-                  </span>
-                </button>
-              ))}
+              {analysis.episodes.map((ep, index) => {
+                const stance = reflections[ep.id]?.stance ?? "unset";
+                return (
+                  <button
+                    className={`min-w-[160px] shrink-0 border px-3 py-2 text-left transition ${
+                      ep.id === activeEpisode.id
+                        ? "border-stone-950 bg-white"
+                        : "border-stone-200 bg-transparent hover:border-stone-400"
+                    }`}
+                    key={ep.id}
+                    onClick={() => setActiveEpisodeId(ep.id)}
+                    type="button"
+                  >
+                    <span className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">
+                      <span>Moment {index + 1}</span>
+                      <StanceBadge stance={stance} />
+                    </span>
+                    <span className="mt-1 block text-sm font-semibold text-stone-950 line-clamp-1">
+                      {ep.title}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-stone-500">
+                      {ep.timestampStart}–{ep.timestampEnd}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
             <p className="border-t border-stone-100 px-4 py-2 text-xs leading-5 text-stone-500">
               {analysis.summary}
@@ -477,7 +813,7 @@ function AnalysisWorkspace({
 
       {/* Content */}
       <div className="space-y-6 p-6 sm:p-8">
-        <FeedbackCard episode={activeEpisode} />
+        <MomentCard episode={activeEpisode} reflection={reflection} updateReflection={updateReflection} />
 
         <section className="grid gap-5 lg:grid-cols-2">
           <ReflectionPanel
@@ -487,37 +823,79 @@ function AnalysisWorkspace({
             updateReflection={updateReflection}
             refineEpisode={refineEpisode}
           />
-          <GoalPanel
+          <ExperimentPanel
+            analysis={analysis}
             episode={activeEpisode}
-            reflection={reflection}
-            updateReflection={updateReflection}
+            chosenExperimentId={chosenExperimentId}
+            setChosenExperimentId={setChosenExperimentId}
           />
         </section>
 
         <FollowUpPanel
+          chosenExperiment={chosenExperiment}
           followUpTranscript={followUpTranscript}
-          selectedGoals={selectedGoals}
+          followUpReport={followUpReport}
+          isCheckingFollowUp={isCheckingFollowUp}
           setFollowUpTranscript={setFollowUpTranscript}
+          checkFollowUp={checkFollowUp}
         />
       </div>
     </div>
   );
 }
 
-function FeedbackCard({ episode }: { episode: Episode }) {
+function StanceBadge({ stance }: { stance: Stance }) {
+  if (stance === "unset") return null;
+  const colors: Record<Exclude<Stance, "unset">, string> = {
+    accepted: "bg-emerald-200 text-emerald-800",
+    revised: "bg-amber-200 text-amber-800",
+    rejected: "bg-stone-300 text-stone-700",
+  };
+  const label: Record<Exclude<Stance, "unset">, string> = {
+    accepted: "✓",
+    revised: "↻",
+    rejected: "✗",
+  };
+  return (
+    <span
+      className={`inline-flex items-center justify-center rounded-full px-1.5 text-[10px] font-bold normal-case ${colors[stance]}`}
+    >
+      {label[stance]}
+    </span>
+  );
+}
+
+function MomentCard({
+  episode,
+  reflection,
+  updateReflection,
+}: {
+  episode: Episode;
+  reflection: ReflectionState[string];
+  updateReflection: (id: string, patch: Partial<ReflectionState[string]>) => void;
+}) {
   return (
     <article className="border border-stone-300">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 bg-[#fdfbf7] px-5 py-4">
         <div>
           <p className="text-sm font-medium uppercase tracking-[0.18em] text-stone-500">
-            Feedback card
+            Moment card
           </p>
           <h3 className="mt-2 text-2xl font-semibold text-stone-950">
             {episode.title}
           </h3>
+          <p className="mt-1 text-xs text-stone-500">
+            Stance: {reflection.stance === "unset" ? "not set" : reflection.stance}
+          </p>
         </div>
-        <div className="border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700">
-          {episode.timestampStart}–{episode.timestampEnd}
+        <div className="flex flex-col items-end gap-2">
+          <div className="border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700">
+            {episode.timestampStart}–{episode.timestampEnd}
+          </div>
+          <StanceButtons
+            stance={reflection.stance}
+            onChange={(stance) => updateReflection(episode.id, { stance, refined: false })}
+          />
         </div>
       </div>
 
@@ -535,6 +913,38 @@ function FeedbackCard({ episode }: { episode: Episode }) {
   );
 }
 
+function StanceButtons({
+  stance,
+  onChange,
+}: {
+  stance: Stance;
+  onChange: (stance: Stance) => void;
+}) {
+  const options: { value: Exclude<Stance, "unset">; label: string }[] = [
+    { value: "accepted", label: "Accept" },
+    { value: "revised", label: "Revise" },
+    { value: "rejected", label: "Reject" },
+  ];
+  return (
+    <div className="flex border border-stone-300">
+      {options.map(({ value, label }) => (
+        <button
+          key={value}
+          className={`px-3 py-1.5 text-xs font-semibold transition ${
+            stance === value
+              ? "bg-stone-950 text-white"
+              : "bg-white text-stone-700 hover:bg-stone-100"
+          }`}
+          onClick={() => onChange(value)}
+          type="button"
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function InteractionDynamicsPanel({ episode }: { episode: Episode }) {
   const { ipaFunctions, tkiMode, tkiDyadPattern, confidence } =
     episode.internalAnalysis;
@@ -546,9 +956,9 @@ function InteractionDynamicsPanel({ episode }: { episode: Episode }) {
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
           Interaction dynamics
         </p>
+        <p className="text-[10px] text-stone-400">internal · debug</p>
       </div>
 
-      {/* IPA: focus person's moves */}
       <div>
         <p className="text-sm font-semibold text-stone-950">
           Focus person&apos;s moves
@@ -565,7 +975,6 @@ function InteractionDynamicsPanel({ episode }: { episode: Episode }) {
         </div>
       </div>
 
-      {/* TKI: conflict moment axes */}
       <div>
         <p className="text-sm font-semibold text-stone-950">
           Conflict moment
@@ -579,7 +988,6 @@ function InteractionDynamicsPanel({ episode }: { episode: Episode }) {
         </div>
       </div>
 
-      {/* TKI: dyad pattern */}
       <div>
         <p className="text-sm font-semibold text-stone-950">Pattern</p>
         <p className="mt-1 text-sm leading-6 text-stone-600">
@@ -587,7 +995,6 @@ function InteractionDynamicsPanel({ episode }: { episode: Episode }) {
         </p>
       </div>
 
-      {/* Confidence */}
       <div className="mt-auto flex items-center gap-2">
         <span className="text-xs text-stone-500">Confidence</span>
         <ConfidencePip level={confidence} />
@@ -651,16 +1058,23 @@ function ReflectionPanel({
   updateReflection: (id: string, patch: Partial<ReflectionState[string]>) => void;
   refineEpisode: (id: string) => Promise<void>;
 }) {
-  const hasResponse = reflection.response.trim().length > 0;
+  const canSave =
+    reflection.stance === "accepted" ||
+    reflection.stance === "rejected" ||
+    (reflection.stance === "revised" &&
+      (reflection.response.trim().length > 0 ||
+        reflection.context.trim().length > 0));
 
   return (
     <section className="border border-stone-300">
       <div className="border-b border-stone-200 bg-[#fdfbf7] px-5 py-4">
-        <h3 className="text-lg font-semibold">Was the AI reading right?</h3>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
+          M3 · Interpret
+        </p>
+        <h3 className="mt-1 text-lg font-semibold">Interpret this moment</h3>
         <p className="mt-1 text-sm leading-6 text-stone-600">
-          The observation above is based on transcript evidence alone. Select
-          the interpretation that fits best, or add context the transcript
-          cannot show.
+          The observation above is transcript evidence only. Tell the system
+          how to read it: accept, revise with your intent, or reject.
         </p>
       </div>
       <div className="space-y-4 p-5">
@@ -692,7 +1106,7 @@ function ReflectionPanel({
         </div>
         <label className="block">
           <span className="text-sm font-medium text-stone-700">
-            Add missing context
+            Add missing context (intent the transcript cannot show)
           </span>
           <textarea
             className="mt-2 h-24 w-full resize-none border border-stone-300 bg-[#fbfaf7] p-3 text-sm leading-6 outline-none transition focus:border-stone-900"
@@ -707,15 +1121,15 @@ function ReflectionPanel({
         <div className="flex items-center gap-3">
           <button
             className="inline-flex h-10 items-center justify-center bg-stone-950 px-4 text-sm font-semibold text-white transition hover:bg-stone-800 disabled:cursor-not-allowed disabled:bg-stone-400"
-            disabled={!hasResponse || isRefining}
+            disabled={!canSave || isRefining}
             onClick={() => refineEpisode(episode.id)}
             type="button"
           >
-            {isRefining ? "Updating…" : "Update feedback"}
+            {isRefining ? "Saving…" : "Save my interpretation"}
           </button>
           {reflection.refined && !isRefining && (
             <span className="text-xs text-stone-500">
-              Feedback updated based on your response.
+              Saved. Recompose the portrait when ready.
             </span>
           )}
         </div>
@@ -724,112 +1138,230 @@ function ReflectionPanel({
   );
 }
 
-function GoalPanel({
+function ExperimentPanel({
+  analysis,
   episode,
-  reflection,
-  updateReflection,
+  chosenExperimentId,
+  setChosenExperimentId,
 }: {
+  analysis: AnalysisResult;
   episode: Episode;
-  reflection: ReflectionState[string];
-  updateReflection: (id: string, patch: Partial<ReflectionState[string]>) => void;
+  chosenExperimentId: string | null;
+  setChosenExperimentId: (id: string | null) => void;
 }) {
+  const tied = analysis.experiments.filter((exp) =>
+    exp.motivatedByMomentIds.includes(episode.id),
+  );
+  const others = analysis.experiments.filter(
+    (exp) => !exp.motivatedByMomentIds.includes(episode.id),
+  );
+
   return (
     <section className="border border-stone-300">
       <div className="border-b border-stone-200 bg-[#fdfbf7] px-5 py-4">
-        <h3 className="text-lg font-semibold">Choose a micro-goal</h3>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
+          M5 · Experiment
+        </p>
+        <h3 className="mt-1 text-lg font-semibold">Pick one sentence to try</h3>
         <p className="mt-1 text-sm leading-6 text-stone-600">
-          A useful goal is a sentence the user can actually try next time.
+          A useful experiment is a literal sentence you can say next meeting,
+          tied to a moment that motivated it.
         </p>
       </div>
       <div className="space-y-4 p-5">
-        {episode.microBehaviorSuggestions.map((goal) => (
+        {tied.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+              Tied to this moment
+            </p>
+            {tied.map((exp) => (
+              <ExperimentOption
+                key={exp.id}
+                experiment={exp}
+                selected={chosenExperimentId === exp.id}
+                onSelect={() => setChosenExperimentId(exp.id)}
+              />
+            ))}
+          </div>
+        )}
+        {tied.length === 0 && episode.microBehaviorSuggestions.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+              Seed suggestions from this moment
+            </p>
+            {episode.microBehaviorSuggestions.map((sentence, idx) => (
+              <div
+                key={idx}
+                className="border border-stone-200 bg-[#fbfaf7] px-3 py-2 text-sm leading-6 text-stone-700"
+              >
+                {sentence}
+              </div>
+            ))}
+            <p className="text-xs italic text-stone-500">
+              Save your interpretation, then recompose to surface tied experiments.
+            </p>
+          </div>
+        )}
+        {others.length > 0 && (
+          <details className="border border-stone-200">
+            <summary className="cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+              Other experiments ({others.length})
+            </summary>
+            <div className="space-y-2 border-t border-stone-200 p-2">
+              {others.map((exp) => (
+                <ExperimentOption
+                  key={exp.id}
+                  experiment={exp}
+                  selected={chosenExperimentId === exp.id}
+                  onSelect={() => setChosenExperimentId(exp.id)}
+                />
+              ))}
+            </div>
+          </details>
+        )}
+        {chosenExperimentId && (
           <button
-            className={`w-full border px-3 py-3 text-left text-sm font-medium leading-6 transition ${
-              reflection.goal === goal
-                ? "border-stone-950 bg-stone-950 text-white"
-                : "border-stone-200 hover:border-stone-500"
-            }`}
-            key={goal}
-            onClick={() => updateReflection(episode.id, { goal })}
+            className="text-xs text-stone-500 underline transition hover:text-stone-950"
+            onClick={() => setChosenExperimentId(null)}
             type="button"
           >
-            {goal}
+            Clear chosen experiment
           </button>
-        ))}
-        <label className="block">
-          <span className="text-sm font-medium text-stone-700">
-            Or write your own
-          </span>
-          <input
-            className="mt-2 h-11 w-full border border-stone-300 bg-[#fbfaf7] px-3 text-sm outline-none transition focus:border-stone-900"
-            placeholder="A sentence I can use next meeting..."
-            value={
-              episode.microBehaviorSuggestions.includes(reflection.goal)
-                ? ""
-                : reflection.goal
-            }
-            onChange={(e) =>
-              updateReflection(episode.id, { goal: e.target.value })
-            }
-          />
-        </label>
+        )}
       </div>
     </section>
   );
 }
 
-function FollowUpPanel({
-  followUpTranscript,
-  selectedGoals,
-  setFollowUpTranscript,
+function ExperimentOption({
+  experiment,
+  selected,
+  onSelect,
 }: {
-  followUpTranscript: string;
-  selectedGoals: [string, ReflectionState[string]][];
-  setFollowUpTranscript: (value: string) => void;
+  experiment: Experiment;
+  selected: boolean;
+  onSelect: () => void;
 }) {
-  const hasFollowUp = followUpTranscript.trim().length > 0;
+  return (
+    <button
+      className={`w-full border px-3 py-3 text-left text-sm leading-6 transition ${
+        selected
+          ? "border-stone-950 bg-stone-950 text-white"
+          : "border-stone-200 bg-white hover:border-stone-500"
+      }`}
+      onClick={onSelect}
+      type="button"
+    >
+      <p className={`font-semibold ${selected ? "text-white" : "text-stone-950"}`}>
+        “{experiment.sentence}”
+      </p>
+      <p className={`mt-1 text-xs ${selected ? "text-stone-300" : "text-stone-500"}`}>
+        based on: {PORTRAIT_CATEGORY_LABEL[experiment.motivatedByPortraitBullet]} · expected shift:{" "}
+        {experiment.expectedDyadicShift}
+      </p>
+    </button>
+  );
+}
+
+function FollowUpPanel({
+  chosenExperiment,
+  followUpTranscript,
+  followUpReport,
+  isCheckingFollowUp,
+  setFollowUpTranscript,
+  checkFollowUp,
+}: {
+  chosenExperiment: Experiment | null;
+  followUpTranscript: string;
+  followUpReport: FollowUpReport | null;
+  isCheckingFollowUp: boolean;
+  setFollowUpTranscript: (value: string) => void;
+  checkFollowUp: () => Promise<void>;
+}) {
+  const canCheck = Boolean(chosenExperiment && followUpTranscript.trim().length > 0);
 
   return (
     <section className="border border-stone-300">
       <div className="border-b border-stone-200 bg-[#fdfbf7] px-5 py-4">
-        <h3 className="text-lg font-semibold">Follow-up preview</h3>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
+          M6 · Follow up
+        </p>
+        <h3 className="mt-1 text-lg font-semibold">Did the sentence land?</h3>
         <p className="mt-1 text-sm leading-6 text-stone-600">
-          Paste a later transcript to preview how the product would check
-          whether a selected goal appeared.
+          Paste a later transcript. MeetingMirror looks for your committed
+          experiment sentence and reports the delta.
         </p>
       </div>
       <div className="grid gap-5 p-5 lg:grid-cols-2">
-        <textarea
-          className="h-44 resize-none border border-stone-300 bg-[#fbfaf7] p-3 font-mono text-sm leading-6 outline-none transition focus:border-stone-900"
-          placeholder="[22:16] Suhwan: Can we do a quick blocker check before deciding?"
-          value={followUpTranscript}
-          onChange={(e) => setFollowUpTranscript(e.target.value)}
-        />
+        <div className="flex flex-col gap-3">
+          <div className="border border-stone-200 bg-[#fbfaf7] p-3 text-sm leading-6 text-stone-700">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+              Committed experiment
+            </p>
+            {chosenExperiment ? (
+              <p className="mt-2 font-medium text-stone-950">
+                “{chosenExperiment.sentence}”
+              </p>
+            ) : (
+              <p className="mt-2 italic text-stone-500">
+                Pick an experiment in M5 to enable follow-up.
+              </p>
+            )}
+          </div>
+          <textarea
+            className="h-44 resize-none border border-stone-300 bg-[#fbfaf7] p-3 font-mono text-sm leading-6 outline-none transition focus:border-stone-900"
+            placeholder="[22:16] Suhwan: Can we do a quick blocker check before deciding?"
+            value={followUpTranscript}
+            onChange={(e) => setFollowUpTranscript(e.target.value)}
+          />
+          <button
+            className="inline-flex h-10 items-center justify-center bg-stone-950 px-4 text-sm font-semibold text-white transition hover:bg-stone-800 disabled:cursor-not-allowed disabled:bg-stone-400"
+            disabled={!canCheck || isCheckingFollowUp}
+            onClick={checkFollowUp}
+            type="button"
+          >
+            {isCheckingFollowUp ? "Checking…" : "Check follow-up"}
+          </button>
+        </div>
         <div className="border border-stone-200 bg-[#fbfaf7] p-4">
           <p className="text-sm font-semibold text-stone-950">
             Follow-up result
           </p>
-          {selectedGoals.length === 0 ? (
+          {!followUpReport ? (
             <p className="mt-3 text-sm leading-6 text-stone-600">
-              Choose at least one micro-goal to generate a follow-up summary.
+              Result will appear after you check a later transcript.
             </p>
           ) : (
             <div className="mt-3 space-y-3 text-sm leading-6 text-stone-700">
-              <p>
-                {hasFollowUp
-                  ? "The prototype would compare the later transcript against the selected goal language."
-                  : "A selected goal is ready. Paste a later transcript to test the follow-up flow."}
+              <div className="flex items-center gap-2">
+                <span
+                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    followUpReport.appeared
+                      ? "bg-emerald-200 text-emerald-800"
+                      : "bg-stone-300 text-stone-700"
+                  }`}
+                >
+                  {followUpReport.appeared ? "Appeared" : "Not detected"}
+                </span>
+              </div>
+              {followUpReport.evidenceQuotes.length > 0 && (
+                <ul className="space-y-2">
+                  {followUpReport.evidenceQuotes.map((q, idx) => (
+                    <li
+                      key={idx}
+                      className="border border-stone-200 bg-white p-2 text-xs leading-5 text-stone-700"
+                    >
+                      “{q}”
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="text-sm italic text-stone-600">
+                {followUpReport.reflectionPrompt}
               </p>
-              <ul className="space-y-2">
-                {selectedGoals.map(([episodeId, value]) => (
-                  <li
-                    className="border border-stone-200 bg-white p-3"
-                    key={episodeId}
-                  >
-                    {value.goal}
-                  </li>
-                ))}
-              </ul>
+              <p className="text-xs text-stone-500">
+                {followUpReport.portraitDelta.note}
+              </p>
             </div>
           )}
         </div>

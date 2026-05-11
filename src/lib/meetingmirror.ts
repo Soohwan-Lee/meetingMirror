@@ -50,12 +50,53 @@ export type PersonalAdvice = {
   oneThingToTry: string;
 };
 
+export type EvidenceBullet = {
+  text: string;
+  evidenceMomentIds: string[];
+};
+
+export type PortraitBulletCategory =
+  | "signature"
+  | "strengths"
+  | "pressures"
+  | "blindSpots";
+
+export type CollaboratorPortrait = {
+  headline: string;
+  signature: string;
+  strengths: EvidenceBullet[];
+  pressures: EvidenceBullet[];
+  blindSpots: EvidenceBullet[];
+  openQuestions: string[];
+};
+
+export type Experiment = {
+  id: string;
+  sentence: string;
+  motivatedByMomentIds: string[];
+  motivatedByPortraitBullet: PortraitBulletCategory;
+  expectedDyadicShift: string;
+};
+
+export type FollowUpReport = {
+  appeared: boolean;
+  evidenceQuotes: string[];
+  reflectionPrompt: string;
+  portraitDelta: {
+    addToStrengths: EvidenceBullet[];
+    addToBlindSpots: EvidenceBullet[];
+    note: string;
+  };
+};
+
 export type AnalysisResult = {
   meetingTitle: string;
   focusPerson: string;
   inspiredBy: string;
   summary: string;
   personalAdvice: PersonalAdvice;
+  collaboratorPortrait: CollaboratorPortrait;
+  experiments: Experiment[];
   episodes: Episode[];
   teamPattern: {
     strength: string;
@@ -120,6 +161,72 @@ const tkiModeEnum = [
   "mixed",
 ] as const;
 
+const evidenceBulletSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["text", "evidenceMomentIds"],
+  properties: {
+    text: { type: "string" },
+    evidenceMomentIds: {
+      type: "array",
+      items: { type: "string" },
+    },
+  },
+} as const;
+
+const portraitBulletCategoryEnum = [
+  "signature",
+  "strengths",
+  "pressures",
+  "blindSpots",
+] as const;
+
+export const collaboratorPortraitSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "headline",
+    "signature",
+    "strengths",
+    "pressures",
+    "blindSpots",
+    "openQuestions",
+  ],
+  properties: {
+    headline: { type: "string" },
+    signature: { type: "string" },
+    strengths: { type: "array", items: evidenceBulletSchema },
+    pressures: { type: "array", items: evidenceBulletSchema },
+    blindSpots: { type: "array", items: evidenceBulletSchema },
+    openQuestions: { type: "array", items: { type: "string" } },
+  },
+} as const;
+
+export const experimentSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "id",
+    "sentence",
+    "motivatedByMomentIds",
+    "motivatedByPortraitBullet",
+    "expectedDyadicShift",
+  ],
+  properties: {
+    id: { type: "string" },
+    sentence: { type: "string" },
+    motivatedByMomentIds: {
+      type: "array",
+      items: { type: "string" },
+    },
+    motivatedByPortraitBullet: {
+      type: "string",
+      enum: [...portraitBulletCategoryEnum],
+    },
+    expectedDyadicShift: { type: "string" },
+  },
+} as const;
+
 export const analysisJsonSchema = {
   type: "object",
   additionalProperties: false,
@@ -129,6 +236,8 @@ export const analysisJsonSchema = {
     "inspiredBy",
     "summary",
     "personalAdvice",
+    "collaboratorPortrait",
+    "experiments",
     "episodes",
     "teamPattern",
     "modelUsed",
@@ -164,6 +273,11 @@ export const analysisJsonSchema = {
         biggestRisk: { type: "string" },
         oneThingToTry: { type: "string" },
       },
+    },
+    collaboratorPortrait: collaboratorPortraitSchema,
+    experiments: {
+      type: "array",
+      items: experimentSchema,
     },
     episodes: {
       type: "array",
@@ -251,6 +365,27 @@ export const analysisJsonSchema = {
   },
 } as const;
 
+export const followUpReportSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["appeared", "evidenceQuotes", "reflectionPrompt", "portraitDelta"],
+  properties: {
+    appeared: { type: "boolean" },
+    evidenceQuotes: { type: "array", items: { type: "string" } },
+    reflectionPrompt: { type: "string" },
+    portraitDelta: {
+      type: "object",
+      additionalProperties: false,
+      required: ["addToStrengths", "addToBlindSpots", "note"],
+      properties: {
+        addToStrengths: { type: "array", items: evidenceBulletSchema },
+        addToBlindSpots: { type: "array", items: evidenceBulletSchema },
+        note: { type: "string" },
+      },
+    },
+  },
+} as const;
+
 export function createMockAnalysis(
   transcript: string,
   focusPerson = "Suhwan",
@@ -286,6 +421,71 @@ export function createMockAnalysis(
       oneThingToTry:
         "Before closing a decision, ask whether the concern is a blocker or a manageable risk.",
     },
+    collaboratorPortrait: {
+      headline:
+        "In this meeting you operated as the team's pace-setter — fast on convergence, light on dissent exploration.",
+      signature:
+        "You drove proposals and reframed concerns into next-step problems, keeping the meeting on a single decision track from minute one to close.",
+      strengths: [
+        {
+          text: "Converts ambiguity into a concrete direction within minutes when the team is drifting.",
+          evidenceMomentIds: ["episode-1"],
+        },
+        {
+          text: "Anchors timeline reasoning so the team has a shared cost when alternatives are proposed.",
+          evidenceMomentIds: ["episode-2"],
+        },
+      ],
+      pressures: [
+        {
+          text: "Concerns from analytical teammates tend to be reframed as 'we'll handle it later' rather than tested in the moment.",
+          evidenceMomentIds: ["episode-1"],
+        },
+        {
+          text: "Alternative proposals soften within one turn after a timeline objection from you.",
+          evidenceMomentIds: ["episode-2"],
+        },
+      ],
+      blindSpots: [
+        {
+          text: "Quieter participants who start to enter the conversation may not land their thought before the floor shifts to a summary.",
+          evidenceMomentIds: ["episode-3"],
+        },
+      ],
+      openQuestions: [
+        "When you said 'we can adjust during the pilot,' did you have a concrete check in mind, or did it function as a way to close the topic?",
+        "Of the three moments where a concern softened, which one would you re-do if you could?",
+      ],
+    },
+    experiments: [
+      {
+        id: "experiment-1",
+        sentence:
+          "Before we close, I want to spend 30 seconds on whether that concern is a blocker or a manageable risk.",
+        motivatedByMomentIds: ["episode-1"],
+        motivatedByPortraitBullet: "pressures",
+        expectedDyadicShift:
+          "Holds the room open long enough for the analytical voice to land, without giving up your convergence speed.",
+      },
+      {
+        id: "experiment-2",
+        sentence:
+          "You said B has some value — besides the timeline, what is the one thing we'd lose by choosing A?",
+        motivatedByMomentIds: ["episode-2"],
+        motivatedByPortraitBullet: "pressures",
+        expectedDyadicShift:
+          "Invites the underlying reason for the alternative into the final decision instead of accepting a quick concession.",
+      },
+      {
+        id: "experiment-3",
+        sentence:
+          "Before I summarize, was there a thought you were starting? Take it.",
+        motivatedByMomentIds: ["episode-3"],
+        motivatedByPortraitBullet: "blindSpots",
+        expectedDyadicShift:
+          "Reclaims the entry attempt from a quieter participant before closing the topic.",
+      },
+    ],
     episodes: [
       {
         id: "episode-1",
