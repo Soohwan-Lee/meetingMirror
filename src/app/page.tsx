@@ -157,13 +157,13 @@ export default function Home() {
     <main className="min-h-screen bg-[#f6f3ee] text-stone-950">
       {/* Header */}
       <section className="border-b border-stone-300 bg-[#fdfbf7]">
-        <div className="mx-auto flex max-w-7xl flex-col gap-10 px-5 py-8 sm:px-8 lg:px-10">
+        <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-5 sm:px-8 lg:px-10">
           <nav className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-sm font-medium uppercase tracking-[0.18em] text-stone-500">
                 MeetingMirror
               </p>
-              <h1 className="mt-3 max-w-4xl text-4xl font-semibold leading-tight text-stone-950 sm:text-5xl">
+              <h1 className="mt-2 max-w-4xl text-3xl font-semibold leading-tight text-stone-950 sm:text-4xl">
                 Reflect on meeting moments before they become habits.
               </h1>
             </div>
@@ -177,19 +177,19 @@ export default function Home() {
             </a>
           </nav>
 
-          <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-            <div className="max-w-3xl text-lg leading-8 text-stone-700">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+            <div className="max-w-2xl text-base leading-7 text-stone-700">
               MeetingMirror gives one named person direct collaboration advice
               from meeting evidence: whether they listen, how they communicate,
               what effect they have on others, and what to try next.
             </div>
-            <div className="grid gap-3 sm:grid-cols-5 lg:grid-cols-1">
+            <div className="flex flex-wrap gap-2">
               {steps.map((step, index) => (
                 <div
-                  className="flex items-center gap-3 border border-stone-300 bg-white px-4 py-3"
+                  className="flex items-center gap-2 border border-stone-300 bg-white px-3 py-2"
                   key={step}
                 >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-stone-900 text-sm font-semibold text-white">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-stone-900 text-xs font-semibold text-white">
                     {index + 1}
                   </span>
                   <span className="text-sm font-medium text-stone-700">
@@ -203,18 +203,18 @@ export default function Home() {
       </section>
 
       {/* Main content */}
-      <section className="mx-auto grid max-w-7xl gap-6 px-5 py-6 sm:px-8 lg:grid-cols-[320px_1fr] lg:px-10">
-        <aside className="flex flex-col gap-6">
+      <section className="mx-auto grid max-w-7xl gap-6 px-5 py-8 sm:px-8 lg:grid-cols-[300px_1fr] lg:px-10">
+        <aside className="flex flex-col gap-5">
           {/* Transcript input */}
           <section className="border border-stone-300 bg-white">
-            <div className="border-b border-stone-200 px-5 py-4">
+            <div className="border-b border-stone-200 px-4 py-3">
               <h2 className="text-lg font-semibold">Transcript input</h2>
               <p className="mt-1 text-sm leading-6 text-stone-600">
                 Pick the focus person, then paste a speaker-labeled transcript
                 or upload a .txt file.
               </p>
             </div>
-            <div className="space-y-4 p-5">
+            <div className="space-y-3 p-4">
               <label className="block">
                 <span className="text-sm font-medium text-stone-700">
                   Focus person
@@ -231,7 +231,7 @@ export default function Home() {
                   Transcript
                 </span>
                 <textarea
-                  className="mt-2 h-72 w-full resize-none border border-stone-300 bg-[#fbfaf7] p-3 font-mono text-sm leading-6 outline-none transition focus:border-stone-900"
+                  className="mt-2 h-48 w-full resize-y border border-stone-300 bg-[#fbfaf7] p-3 font-mono text-sm leading-6 outline-none transition focus:border-stone-900"
                   value={transcript}
                   onChange={(e) => setTranscript(e.target.value)}
                 />
@@ -317,13 +317,13 @@ function PersonalAdvicePanel({ analysis }: { analysis: AnalysisResult }) {
 
   return (
     <section className="border border-stone-300 bg-white">
-      <div className="border-b border-stone-200 px-5 py-4">
+      <div className="border-b border-stone-200 px-4 py-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-sm font-medium uppercase tracking-[0.18em] text-stone-500">
               Personal advice
             </p>
-            <h2 className="mt-2 text-xl font-semibold">
+            <h2 className="mt-1 text-xl font-semibold">
               For {analysis.focusPerson}
             </h2>
           </div>
@@ -352,18 +352,20 @@ function PersonalAdvicePanel({ analysis }: { analysis: AnalysisResult }) {
         )}
       </div>
 
-      <div className="space-y-4 p-5 text-sm leading-6 text-stone-700">
-        <p className="text-base font-semibold leading-7 text-stone-950">
+      <div className="p-4 text-sm leading-6 text-stone-700">
+        <p className="mb-4 text-base font-semibold leading-7 text-stone-950">
           {advice.headline}
         </p>
-        <PatternItem label="Easy to work with?" value={advice.easyToWorkWith} />
-        <PatternItem label="Listening" value={advice.listening} />
-        <PatternItem label="Communication style" value={advice.communicationStyle} />
-        <PatternItem label="Impact on others" value={advice.impactOnOthers} />
-        <PatternItem label="Leadership signal" value={advice.leadershipSignal} />
-        <PatternItem label="Strongest asset" value={advice.strongestAsset} />
-        <PatternItem label="Biggest risk" value={advice.biggestRisk} />
-        <PatternItem label="One thing to try" value={advice.oneThingToTry} />
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+          <PatternItem label="Easy to work with?" value={advice.easyToWorkWith} />
+          <PatternItem label="Listening" value={advice.listening} />
+          <PatternItem label="Communication style" value={advice.communicationStyle} />
+          <PatternItem label="Impact on others" value={advice.impactOnOthers} />
+          <PatternItem label="Leadership signal" value={advice.leadershipSignal} />
+          <PatternItem label="Strongest asset" value={advice.strongestAsset} />
+          <PatternItem label="Biggest risk" value={advice.biggestRisk} />
+          <PatternItem label="One thing to try" value={advice.oneThingToTry} />
+        </div>
       </div>
     </section>
   );
@@ -372,13 +374,15 @@ function PersonalAdvicePanel({ analysis }: { analysis: AnalysisResult }) {
 function TeamPattern({ analysis }: { analysis: AnalysisResult }) {
   return (
     <section className="border border-stone-300 bg-[#fdfbf7]">
-      <div className="border-b border-stone-200 px-5 py-4">
+      <div className="border-b border-stone-200 px-4 py-3">
         <h2 className="text-lg font-semibold">Evidence pattern</h2>
       </div>
-      <div className="space-y-4 p-5 text-sm leading-6 text-stone-700">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 p-4 text-sm leading-6 text-stone-700">
         <PatternItem label="Strength" value={analysis.teamPattern.strength} />
         <PatternItem label="Risk" value={analysis.teamPattern.risk} />
-        <PatternItem label="Experiment" value={analysis.teamPattern.experiment} />
+        <div className="col-span-2">
+          <PatternItem label="Experiment" value={analysis.teamPattern.experiment} />
+        </div>
       </div>
     </section>
   );
@@ -424,54 +428,58 @@ function AnalysisWorkspace({
   };
 
   return (
-    <div className="grid min-h-[720px] lg:grid-cols-[220px_1fr]">
-      {/* Episode nav */}
-      <nav className="border-b border-stone-200 bg-[#fbfaf7] lg:border-b-0 lg:border-r">
-        <div className="border-b border-stone-200 px-5 py-4">
-          <p className="text-sm font-medium uppercase tracking-[0.18em] text-stone-500">
-            Analysis
-          </p>
-          <h2 className="mt-2 text-lg font-semibold leading-snug">
-            {analysis.meetingTitle}
-          </h2>
-          <p className="mt-2 text-sm font-semibold text-stone-950">
-            Focus: {analysis.focusPerson}
-          </p>
-          <p className="mt-2 text-sm leading-6 text-stone-600">
-            {analysis.summary}
-          </p>
-        </div>
-        <div className="flex gap-2 overflow-x-auto p-3 lg:flex-col">
-          {analysis.episodes.map((ep, index) => (
-            <button
-              className={`min-w-56 border px-4 py-3 text-left transition lg:min-w-0 ${
-                ep.id === activeEpisode.id
-                  ? "border-stone-950 bg-white"
-                  : "border-stone-200 bg-transparent hover:border-stone-400"
-              }`}
-              key={ep.id}
-              onClick={() => setActiveEpisodeId(ep.id)}
-              type="button"
-            >
-              <span className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">
-                Episode {index + 1}
-              </span>
-              <span className="mt-1 block text-sm font-semibold text-stone-950">
-                {ep.title}
-              </span>
-              <span className="mt-1 block text-xs text-stone-500">
-                {ep.timestampStart}–{ep.timestampEnd}
-              </span>
-            </button>
-          ))}
+    <div className="flex min-h-[720px] flex-col">
+      {/* Episode nav — horizontal strip */}
+      <nav className="border-b border-stone-200 bg-[#fbfaf7]">
+        <div className="flex flex-col lg:flex-row">
+          <div className="shrink-0 border-b border-stone-200 px-5 py-4 lg:w-64 lg:border-b-0 lg:border-r">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
+              Analysis
+            </p>
+            <h2 className="mt-1 text-base font-semibold leading-snug">
+              {analysis.meetingTitle}
+            </h2>
+            <p className="mt-1 text-sm font-semibold text-stone-950">
+              Focus: {analysis.focusPerson}
+            </p>
+          </div>
+          <div className="flex flex-1 flex-col">
+            <div className="flex gap-2 overflow-x-auto p-3">
+              {analysis.episodes.map((ep, index) => (
+                <button
+                  className={`min-w-[160px] shrink-0 border px-3 py-2 text-left transition ${
+                    ep.id === activeEpisode.id
+                      ? "border-stone-950 bg-white"
+                      : "border-stone-200 bg-transparent hover:border-stone-400"
+                  }`}
+                  key={ep.id}
+                  onClick={() => setActiveEpisodeId(ep.id)}
+                  type="button"
+                >
+                  <span className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">
+                    Episode {index + 1}
+                  </span>
+                  <span className="mt-1 block text-sm font-semibold text-stone-950 line-clamp-1">
+                    {ep.title}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-stone-500">
+                    {ep.timestampStart}–{ep.timestampEnd}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <p className="border-t border-stone-100 px-4 py-2 text-xs leading-5 text-stone-500">
+              {analysis.summary}
+            </p>
+          </div>
         </div>
       </nav>
 
       {/* Content */}
-      <div className="space-y-6 p-5 sm:p-6">
+      <div className="space-y-6 p-6 sm:p-8">
         <FeedbackCard episode={activeEpisode} />
 
-        <section className="grid gap-5 xl:grid-cols-2">
+        <section className="grid gap-5 lg:grid-cols-2">
           <ReflectionPanel
             episode={activeEpisode}
             reflection={reflection}
@@ -513,8 +521,8 @@ function FeedbackCard({ episode }: { episode: Episode }) {
         </div>
       </div>
 
-      <div className="p-5">
-        <div className="grid gap-6 xl:grid-cols-[1fr_280px]">
+      <div className="p-6">
+        <div className="grid gap-6 lg:grid-cols-[1fr_260px]">
           <div className="space-y-5 min-w-0">
             <TextBlock label="Transcript excerpt" value={episode.excerpt} />
             <TextBlock label="Observation" value={episode.observation} />
