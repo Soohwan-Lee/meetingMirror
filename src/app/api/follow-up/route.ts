@@ -7,10 +7,13 @@ import {
 
 const OPENAI_MODEL = "gpt-5.4-mini";
 
+type Lang = "en" | "ko";
+
 type FollowUpRequest = {
   chosenExperiment: Experiment;
   laterTranscript: string;
   focusPerson: string;
+  lang?: Lang;
 };
 
 export async function POST(request: Request) {
@@ -24,9 +27,10 @@ export async function POST(request: Request) {
   }
 
   const { chosenExperiment, laterTranscript, focusPerson } = body;
+  const lang: Lang = body.lang === "ko" ? "ko" : "en";
 
   if (!process.env.OPENAI_API_KEY) {
-    return NextResponse.json(mockFollowUp(chosenExperiment, laterTranscript));
+    return NextResponse.json(mockFollowUp(chosenExperiment, laterTranscript, lang));
   }
 
   try {
@@ -39,7 +43,7 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         model: OPENAI_MODEL,
         input: [
-          { role: "system", content: [{ type: "input_text", text: systemPrompt() }] },
+          { role: "system", content: [{ type: "input_text", text: systemPrompt(lang) }] },
           {
             role: "user",
             content: [
@@ -67,7 +71,7 @@ export async function POST(request: Request) {
         {
           error: "OpenAI follow-up failed",
           detail: error,
-          fallback: mockFollowUp(chosenExperiment, laterTranscript),
+          fallback: mockFollowUp(chosenExperiment, laterTranscript, lang),
         },
         { status: 502 },
       );
@@ -83,15 +87,23 @@ export async function POST(request: Request) {
       {
         error: "Follow-up parsing failed",
         detail: error instanceof Error ? error.message : "Unknown error",
-        fallback: mockFollowUp(chosenExperiment, laterTranscript),
+        fallback: mockFollowUp(chosenExperiment, laterTranscript, lang),
       },
       { status: 502 },
     );
   }
 }
 
-function systemPrompt() {
-  return `You are MeetingMirror. The focus person previously committed to trying a specific sentence in their next meeting. They have now provided a later transcript. Determine whether the committed sentence (or a close paraphrase) appeared.
+function languageDirective(lang: Lang) {
+  if (lang !== "ko") return "";
+  return `
+
+## LANGUAGE
+Write EVERY user-visible natural-language string (evidenceQuotes may quote the transcript verbatim; reflectionPrompt, portraitDelta text and note) in natural Korean (한국어).`;
+}
+
+function systemPrompt(lang: Lang) {
+  return `You are MeetingMirror. The focus person previously committed to trying a specific sentence in their next meeting. They have now provided a later transcript. Determine whether the committed sentence (or a close paraphrase) appeared.${languageDirective(lang)}
 
 Produce:
 - appeared: boolean. True if the experiment sentence or a clear paraphrase showed up.
@@ -127,6 +139,7 @@ Report whether the experiment sentence appeared and produce the schema.`;
 function mockFollowUp(
   chosenExperiment: Experiment,
   laterTranscript: string,
+  lang: Lang,
 ): FollowUpReport {
   const sentenceLower = chosenExperiment.sentence.toLowerCase();
   const transcriptLower = laterTranscript.toLowerCase();
@@ -144,12 +157,45 @@ function mockFollowUp(
     )
     .slice(0, 2);
 
+  const snippet = chosenExperiment.sentence.slice(0, 80);
+
+  if (lang === "ko") {
+    return {
+      appeared,
+      evidenceQuotes,
+      reflectionPrompt: appeared
+        ? `"${snippet}"라고 말했을 때, 그 자리의 분위기는 어떻게 달라졌나요?`
+        : `이번엔 "${snippet}"를 꺼내기 어렵게 만든 건 무엇이었나요?`,
+      portraitDelta: {
+        addToStrengths: appeared
+          ? [
+              {
+                text: "이후 회의에서 약속한 실험 문장을 실제로 실행했어요.",
+                evidenceMomentIds: [],
+              },
+            ]
+          : [],
+        addToBlindSpots: appeared
+          ? []
+          : [
+              {
+                text: "약속한 실험이 다음 회의에서 나타나지 않았어요 — 어떤 마찰이 있었는지 살펴볼 만해요.",
+                evidenceMomentIds: [],
+              },
+            ],
+        note: appeared
+          ? "그 문장이 다음 회의에서 나왔어요. 작은 움직임이지만, 진짜 실행이에요."
+          : "그 문장이 다음 회의에서 나오지 않았어요. 실패가 아니라 데이터로 다루세요.",
+      },
+    };
+  }
+
   return {
     appeared,
     evidenceQuotes,
     reflectionPrompt: appeared
-      ? `What changed in the room when you said "${chosenExperiment.sentence.slice(0, 80)}"?`
-      : `What made it hard to land "${chosenExperiment.sentence.slice(0, 80)}" this time?`,
+      ? `What changed in the room when you said "${snippet}"?`
+      : `What made it hard to land "${snippet}" this time?`,
     portraitDelta: {
       addToStrengths: appeared
         ? [

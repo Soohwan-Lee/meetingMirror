@@ -15,6 +15,7 @@ export async function POST(request: Request) {
     meetingGoal?: string;
     role?: string;
     hierarchy?: string;
+    lang?: "en" | "ko";
   } | null;
 
   const transcript = body?.transcript ?? "";
@@ -22,9 +23,10 @@ export async function POST(request: Request) {
   const meetingGoal = body?.meetingGoal?.trim() ?? "";
   const role = body?.role?.trim() ?? "";
   const hierarchy = body?.hierarchy?.trim() ?? "";
+  const lang: "en" | "ko" = body?.lang === "ko" ? "ko" : "en";
 
   if (!process.env.OPENAI_API_KEY) {
-    return NextResponse.json(createMockAnalysis(transcript, focusPerson));
+    return NextResponse.json(createMockAnalysis(transcript, focusPerson, lang));
   }
 
   try {
@@ -42,7 +44,7 @@ export async function POST(request: Request) {
             content: [
               {
                 type: "input_text",
-                text: systemPrompt(),
+                text: systemPrompt(lang),
               },
             ],
           },
@@ -73,7 +75,7 @@ export async function POST(request: Request) {
         {
           error: "OpenAI analysis failed",
           detail: error,
-          fallback: createMockAnalysis(transcript, focusPerson),
+          fallback: createMockAnalysis(transcript, focusPerson, lang),
         },
         { status: 502 },
       );
@@ -103,8 +105,17 @@ export async function POST(request: Request) {
   }
 }
 
-function systemPrompt() {
-  return `You are MeetingMirror, a private meeting-coaching system for one named focus person.
+function languageDirective(lang: "en" | "ko") {
+  if (lang !== "ko") return "";
+  return `
+
+## LANGUAGE
+Write EVERY user-visible natural-language string (meetingTitle, summary, personalAdvice, collaboratorPortrait text, experiments sentence/expectedDyadicShift, every episode's title/excerpt/observation/possibleImpact/reflectionQuestion/responseOptions/microBehaviorSuggestions, teamPattern) in natural Korean (한국어).
+Keep all JSON keys and all enum values exactly as specified in English: ipaFunctions, tkiMode, confidence, and motivatedByPortraitBullet must stay English enum values. internalAnalysis.tkiDyadPattern may keep the English mode names (e.g. "Competing → Avoiding") followed by a Korean description.`;
+}
+
+function systemPrompt(lang: "en" | "ko") {
+  return `You are MeetingMirror, a private meeting-coaching system for one named focus person.${languageDirective(lang)}
 
 You produce TWO parallel artifacts that the user will see side-by-side:
 

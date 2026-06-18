@@ -18,6 +18,7 @@ import type {
   FollowUpReport,
 } from "@/lib/meetingmirror";
 import { sampleTranscript } from "@/lib/meetingmirror";
+import { useLang } from "@/i18n/LanguageProvider";
 
 export type Stance = "unset" | "accepted" | "revised" | "rejected";
 
@@ -95,6 +96,7 @@ const MeetingMirrorContext = createContext<MeetingMirrorContextValue | null>(
 );
 
 export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
+  const { lang } = useLang();
   const [focusPerson, setFocusPerson] = useState("Suhwan");
   const [transcript, setTranscript] = useState(sampleTranscript);
   const [meetingGoal, setMeetingGoal] = useState("");
@@ -218,6 +220,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           focusPerson,
           meetingGoal: meetingGoal.trim() || undefined,
           role: role.trim() || undefined,
+          lang,
         }),
       });
       if (!response.ok) throw new Error("Analysis request failed");
@@ -231,7 +234,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsAnalyzing(false);
     }
-  }, [transcript, focusPerson, meetingGoal, role]);
+  }, [transcript, focusPerson, meetingGoal, role, lang]);
 
   const updateReflection = useCallback(
     (episodeId: string, patch: Partial<ReflectionState[string]>) => {
@@ -274,6 +277,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
             chosenResponseOption: reflection?.response ?? "",
             userContext: reflection?.context ?? "",
             focusPerson: analysis.focusPerson,
+            lang,
           }),
         });
 
@@ -321,7 +325,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         setIsRefining((cur) => ({ ...cur, [episodeId]: false }));
       }
     },
-    [analysis, reflections, updateReflection],
+    [analysis, reflections, updateReflection, lang],
   );
 
   const recomposePortrait = useCallback(async () => {
@@ -351,6 +355,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           userInterpretations,
           currentPortrait: analysis.collaboratorPortrait,
           currentExperiments: analysis.experiments,
+          lang,
         }),
       });
       if (!response.ok) throw new Error("Recompose failed");
@@ -379,7 +384,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsRecomposing(false);
     }
-  }, [analysis, reflections, chosenExperimentId]);
+  }, [analysis, reflections, chosenExperimentId, lang]);
 
   const checkFollowUp = useCallback(async () => {
     if (!chosenExperiment || !followUpTranscript.trim()) return;
@@ -392,6 +397,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           chosenExperiment,
           laterTranscript: followUpTranscript,
           focusPerson: analysis?.focusPerson ?? "",
+          lang,
         }),
       });
       if (!response.ok) throw new Error("Follow-up failed");
@@ -402,7 +408,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsCheckingFollowUp(false);
     }
-  }, [chosenExperiment, followUpTranscript, analysis]);
+  }, [chosenExperiment, followUpTranscript, analysis, lang]);
 
   const value: MeetingMirrorContextValue = {
     focusPerson,

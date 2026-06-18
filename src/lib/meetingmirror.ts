@@ -389,6 +389,16 @@ export const followUpReportSchema = {
 export function createMockAnalysis(
   transcript: string,
   focusPerson = "Suhwan",
+  lang: "en" | "ko" = "en",
+): AnalysisResult {
+  return lang === "ko"
+    ? createMockAnalysisKo(transcript, focusPerson)
+    : createMockAnalysisEn(transcript, focusPerson);
+}
+
+function createMockAnalysisEn(
+  transcript: string,
+  focusPerson: string,
 ): AnalysisResult {
   const hasTranscript = transcript.trim().length > 0;
 
@@ -594,6 +604,215 @@ export function createMockAnalysis(
         `Concerns and alternatives tend to be absorbed quickly after ${focusPerson} restates direction or timeline constraints.`,
       experiment:
         "When a concern appears, ask whether it is a blocker or a manageable risk before closing the decision.",
+    },
+    modelUsed: "mock",
+    usedMock: true,
+  };
+}
+
+function createMockAnalysisKo(
+  transcript: string,
+  focusPerson: string,
+): AnalysisResult {
+  const hasTranscript = transcript.trim().length > 0;
+
+  return {
+    meetingTitle: hasTranscript
+      ? "프로토타입 파일럿 방향 회의"
+      : "샘플 MeetingMirror 분석",
+    focusPerson,
+    inspiredBy:
+      "협업 증거로부터 무섭도록 현실적인 대인 피드백을 요청한 David Lee의 LinkedIn 게시글.",
+    summary: `${focusPerson} 님은 회의에 추진력을 만들었지만, 여러 우려나 대안이 ${focusPerson} 님이 방향이나 일정 제약을 다시 언급한 직후 빠르게 정리되었어요.`,
+    personalAdvice: {
+      headline:
+        "당신은 추진력을 만들지만, 이견이 쓸모를 갖기 전에 눌러버릴 수 있어요.",
+      easyToWorkWith:
+        "팀에 명확함과 전진이 필요할 때 당신은 함께 일하기 쉬운 사람일 거예요. 다른 사람이 우려를 발전시킬 시간이 필요할 때는 함께 일하기 더 어려울 수 있어요.",
+      listening:
+        "당신은 우려를 인정하지만, 기록상으로는 선호하는 방향으로 돌아가기 전에 충분히 탐색한 흔적이 적어요.",
+      communicationStyle:
+        "빠르고, 지시적이며, 실용적이고, 결정 지향적이에요. 모호함을 빠르게 다음 단계로 옮기는 경향이 있어요.",
+      impactOnOthers:
+        "당신이 일정이나 방향 제약을 다시 말하면 사람들이 종종 동조하는데, 이는 팀에 속도를 주지만 이견을 줄일 수도 있어요.",
+      leadershipSignal:
+        "주인의식과 회의를 수렴시키는 능력에서 분명한 리더십 신호가 보여요. 성장 지점은 이견을 단지 용인하는 게 아니라 쓸모 있게 만드는 거예요.",
+      strongestAsset:
+        "표류를 막고 팀이 구체적인 방향을 가지고 회의를 떠나도록 도와요.",
+      biggestRisk:
+        "특히 더 조용하거나 분석적인 사람에게서 나온 우려를, 빠르게 움직이며 사라지게 만들 수 있어요.",
+      oneThingToTry:
+        "결정을 닫기 전에, 그 우려가 blocker인지 관리 가능한 risk인지 물어보세요.",
+    },
+    collaboratorPortrait: {
+      headline:
+        "이번 회의에서 당신은 팀의 페이스세터로 움직였어요 — 수렴은 빠르고, 이견 탐색은 가벼웠어요.",
+      signature:
+        "당신은 제안을 이끌고 우려를 다음 단계 문제로 재구성하며, 첫 순간부터 마무리까지 회의를 하나의 결정 트랙 위에 두었어요.",
+      strengths: [
+        {
+          text: "팀이 표류할 때 몇 분 안에 모호함을 구체적 방향으로 바꿔요.",
+          evidenceMomentIds: ["episode-1"],
+        },
+        {
+          text: "일정 근거를 고정해, 대안이 제시될 때 팀이 공유된 비용을 갖게 해요.",
+          evidenceMomentIds: ["episode-2"],
+        },
+      ],
+      pressures: [
+        {
+          text: "분석적인 동료의 우려가 그 자리에서 검증되기보다 '나중에 처리하자'로 재구성되는 경향이 있어요.",
+          evidenceMomentIds: ["episode-1"],
+        },
+        {
+          text: "대안 제안이 당신의 일정 이의 제기 한 번 뒤에 한 턴 만에 약해져요.",
+          evidenceMomentIds: ["episode-2"],
+        },
+      ],
+      blindSpots: [
+        {
+          text: "대화에 들어오기 시작한 조용한 참여자가, 발언권이 요약으로 넘어가기 전에 생각을 마치지 못할 수 있어요.",
+          evidenceMomentIds: ["episode-3"],
+        },
+      ],
+      openQuestions: [
+        "'파일럿하면서 조정하면 된다'고 했을 때, 구체적인 확인 계획이 있었나요, 아니면 주제를 닫는 방식으로 작동했나요?",
+        "우려가 약해진 세 순간 중, 다시 할 수 있다면 어느 것을 바꾸고 싶나요?",
+      ],
+    },
+    experiments: [
+      {
+        id: "experiment-1",
+        sentence:
+          "닫기 전에, 그 우려가 blocker인지 관리 가능한 risk인지 30초만 확인하고 싶어요.",
+        motivatedByMomentIds: ["episode-1"],
+        motivatedByPortraitBullet: "pressures",
+        expectedDyadicShift:
+          "수렴 속도를 포기하지 않으면서, 분석적인 목소리가 안착할 만큼 회의를 열어둬요.",
+      },
+      {
+        id: "experiment-2",
+        sentence:
+          "B안에도 가치가 있다고 하셨는데 — 일정 외에, A안을 택하면 우리가 잃는 한 가지는 무엇인가요?",
+        motivatedByMomentIds: ["episode-2"],
+        motivatedByPortraitBullet: "pressures",
+        expectedDyadicShift:
+          "빠른 양보를 받아들이는 대신, 대안의 근본 이유를 최종 결정에 끌어들여요.",
+      },
+      {
+        id: "experiment-3",
+        sentence: "요약하기 전에, 시작하려던 생각이 있었나요? 말씀하세요.",
+        motivatedByMomentIds: ["episode-3"],
+        motivatedByPortraitBullet: "blindSpots",
+        expectedDyadicShift:
+          "주제를 닫기 전에, 조용한 참여자의 발언 시도를 되찾아요.",
+      },
+    ],
+    episodes: [
+      {
+        id: "episode-1",
+        timestampStart: "18:02",
+        timestampEnd: "19:12",
+        title: "우려 제기 후 빠른 수렴",
+        participants: [focusPerson, "Jisu", "Minjun", "Hyunah"],
+        excerpt:
+          "지수가 프롬프트 검증에 대한 우려를 제기했고, 민준이 한 가지 확인 질문을 했지만, 약 1분 안에 논의가 A안으로 돌아왔어요.",
+        observation:
+          "우려가 제기되고 잠깐 탐색됐지만, 회의는 빠르게 원래 제안으로 돌아왔어요.",
+        possibleImpact:
+          "이는 팀이 결정으로 나아가게 도왔지만, 결정이 강화되기 전에 우려가 충분히 검증되지 않았을 수 있어요.",
+        reflectionQuestion: `${focusPerson} 님, 논의가 A안으로 돌아갔을 때 당신의 의도에 가장 가까운 것은 무엇이었나요?`,
+        responseOptions: [
+          "그 우려는 이미 충분히 논의됐다고 느꼈다.",
+          "시간 압박 때문에 일단 회의를 진행하고 싶었다.",
+          "그 우려가 blocker는 아니라고 봤다.",
+          "돌아보니 우려를 조금 더 탐색할 수 있었을 것 같다.",
+        ],
+        microBehaviorSuggestions: [
+          "정하기 전에 30초만 blocker 확인을 해볼까요?",
+          "일정은 지키고 싶지만, 이 리스크가 얼마나 심각한지 빠르게 확인해봐요.",
+          "넘어가기 전에 이걸 리스크로 기록해둡시다.",
+        ],
+        internalAnalysis: {
+          ipaFunctions: ["proposal", "opinion", "question"],
+          tkiMode: "competing",
+          tkiDyadPattern:
+            "Competing → Avoiding: 집중 대상이 우려 이후 방향을 재진술했고, 지수는 더 밀지 않았다.",
+          confidence: "medium",
+        },
+      },
+      {
+        id: "episode-2",
+        timestampStart: "25:40",
+        timestampEnd: "26:09",
+        title: "대안이 빠르게 약해짐",
+        participants: ["Minjun", focusPerson],
+        excerpt:
+          `민준이 B안에도 여전히 가치가 있다고 했지만, ${focusPerson} 님이 일정 문제를 제기하자 민준이 곧바로 A안이 낫겠다고 동의했어요.`,
+        observation:
+          "대안 선호가 나타났지만, 일정 이의 제기 후 빠르게 약해졌어요.",
+        possibleImpact:
+          "이 교환은 회의를 매끄럽게 유지했지만, 민준이 B안을 선호한 근본 이유가 최종 결정에 들어가지 못했을 수 있어요.",
+        reflectionQuestion:
+          "이 순간이 당신의 것이라면, 어떤 해석이 가장 맞을까요?",
+        responseOptions: [
+          "사실 일정 우려에 설득됐다.",
+          "B안에 가치를 봤지만 이견을 길게 끌고 싶지 않았다.",
+          "내 선호를 더 분명히 말할 만큼 확신이 없었다.",
+          "논의를 협력적으로 유지하려 했다.",
+        ],
+        microBehaviorSuggestions: [
+          "B안에 여전히 가치가 있다고 봐요. 일정 외에 가장 큰 우려는 뭔가요?",
+          "A안에 맞출 수 있지만, B안의 한 가지는 살리고 싶어요.",
+          "B안을 택하지 않으면 무엇을 잃는지 짚어볼까요?",
+        ],
+        internalAnalysis: {
+          ipaFunctions: ["proposal", "objection", "opinion"],
+          tkiMode: "competing",
+          tkiDyadPattern:
+            "Competing → Accommodating: 집중 대상이 일정으로 이의를 제기했고, 민준이 곧바로 양보했다.",
+          confidence: "medium",
+        },
+      },
+      {
+        id: "episode-3",
+        timestampStart: "32:05",
+        timestampEnd: "32:07",
+        title: "기여 가능성이 끊김",
+        participants: ["Hyunah", focusPerson],
+        excerpt:
+          "현아가 논의에 들어오려 했지만, 기여가 끝나기 전에 회의가 요약으로 넘어갔어요.",
+        observation:
+          "조용한 참여자의 진입 지점이 있었지만, 생각이 들리기 전에 발언권이 옮겨갔어요.",
+        possibleImpact:
+          "요약은 결정을 닫는 데 도움이 됐지만, 뒤늦게 나오는 관점의 공간을 줄였을 수도 있어요.",
+        reflectionQuestion:
+          "이 순간을 해석하는 데 어떤 맥락이 도움이 될까요?",
+        responseOptions: [
+          "그 시점엔 회의를 진행해야 했다.",
+          "누군가 대화에 들어오는 걸 알아채지 못했다.",
+          "알아챘지만 그 의견은 나중에 해도 된다고 생각했다.",
+          "다음엔 더 공간을 만들고 싶은 순간이다.",
+        ],
+        microBehaviorSuggestions: [
+          "요약하기 전에, 시작하려던 의견을 덧붙이시겠어요?",
+          "닫기 전에 한 가지 관점만 더 들어봅시다.",
+          "거기서 시작되던 생각을 듣고 싶어요.",
+        ],
+        internalAnalysis: {
+          ipaFunctions: ["proposal", "silence"],
+          tkiMode: "avoiding",
+          tkiDyadPattern:
+            "Avoiding: 현아의 진입 시도가 인정되지 않았고, 해결 없이 발언권이 요약으로 넘어갔다.",
+          confidence: "low",
+        },
+      },
+    ],
+    teamPattern: {
+      strength: `${focusPerson} 님은 회의가 표류하지 않게 하면서 논의를 결정으로 바꾸는 걸 도와요.`,
+      risk: `${focusPerson} 님이 방향이나 일정 제약을 다시 말한 뒤, 우려와 대안이 빠르게 흡수되는 경향이 있어요.`,
+      experiment:
+        "우려가 나오면, 결정을 닫기 전에 그것이 blocker인지 관리 가능한 risk인지 물어보세요.",
     },
     modelUsed: "mock",
     usedMock: true,

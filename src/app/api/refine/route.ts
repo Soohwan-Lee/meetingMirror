@@ -17,6 +17,8 @@ type UserInterpretation = {
   userIntent: string;
 };
 
+type Lang = "en" | "ko";
+
 type RefineMomentRequest = {
   mode: "refine-moment";
   episode: Episode;
@@ -24,6 +26,7 @@ type RefineMomentRequest = {
   chosenResponseOption: string;
   userContext: string;
   focusPerson: string;
+  lang?: Lang;
 };
 
 type RecomposePortraitRequest = {
@@ -33,7 +36,16 @@ type RecomposePortraitRequest = {
   userInterpretations: Record<string, UserInterpretation>;
   currentPortrait: CollaboratorPortrait;
   currentExperiments: Experiment[];
+  lang?: Lang;
 };
+
+function languageDirective(lang: Lang) {
+  if (lang !== "ko") return "";
+  return `
+
+## LANGUAGE
+Write EVERY user-visible natural-language string in natural Korean (한국어). Keep enum values English (refinedConfidence, motivatedByPortraitBullet, ipaFunctions, tkiMode). refinedDyadPattern may keep English mode names with a Korean description.`;
+}
 
 type RefineRequest = RefineMomentRequest | RecomposePortraitRequest;
 
@@ -103,14 +115,17 @@ async function handleRefineMoment(body: RefineMomentRequest) {
     return NextResponse.json({ error: "Missing episode" }, { status: 400 });
   }
   const { episode, stance, chosenResponseOption, userContext, focusPerson } = body;
+  const lang: Lang = body.lang === "ko" ? "ko" : "en";
 
   if (!process.env.OPENAI_API_KEY) {
-    return NextResponse.json(mockRefineMoment(episode, stance, chosenResponseOption));
+    return NextResponse.json(
+      mockRefineMoment(episode, stance, chosenResponseOption, lang),
+    );
   }
 
   try {
     const response = await callOpenAI(
-      refineMomentSystemPrompt(),
+      refineMomentSystemPrompt(lang),
       refineMomentUserPrompt(episode, stance, chosenResponseOption, userContext, focusPerson),
       "meetingmirror_refine_moment",
       refinedMomentSchema,
@@ -129,6 +144,7 @@ async function handleRefineMoment(body: RefineMomentRequest) {
 
 async function handleRecomposePortrait(body: RecomposePortraitRequest) {
   const { episodes, userInterpretations, currentPortrait, currentExperiments, focusPerson } = body;
+  const lang: Lang = body.lang === "ko" ? "ko" : "en";
 
   if (!process.env.OPENAI_API_KEY) {
     return NextResponse.json(
@@ -138,7 +154,7 @@ async function handleRecomposePortrait(body: RecomposePortraitRequest) {
 
   try {
     const response = await callOpenAI(
-      recomposePortraitSystemPrompt(),
+      recomposePortraitSystemPrompt(lang),
       recomposePortraitUserPrompt(
         focusPerson,
         episodes,
@@ -199,8 +215,8 @@ async function callOpenAI(
   return JSON.parse(outputText);
 }
 
-function refineMomentSystemPrompt() {
-  return `You are MeetingMirror. You previously read a meeting episode involving a focus person. The user has now declared how they feel about your reading and may have added intent context that the transcript could not show.
+function refineMomentSystemPrompt(lang: Lang) {
+  return `You are MeetingMirror. You previously read a meeting episode involving a focus person. The user has now declared how they feel about your reading and may have added intent context that the transcript could not show.${languageDirective(lang)}
 
 Honor the user's stance:
 - If "accepted": narrow the observation and impact to confirm what you already said; keep it specific.
@@ -251,8 +267,8 @@ function refineMomentUserPrompt(
   return parts.join("\n");
 }
 
-function recomposePortraitSystemPrompt() {
-  return `You are MeetingMirror. The focus person has revised their interpretations of several meeting moments. Recompose the collaborator portrait and experiments using ONLY interpretations the user accepted or revised. Drop any portrait bullet whose evidenceMomentIds reference only moments the user rejected.
+function recomposePortraitSystemPrompt(lang: Lang) {
+  return `You are MeetingMirror. The focus person has revised their interpretations of several meeting moments. Recompose the collaborator portrait and experiments using ONLY interpretations the user accepted or revised. Drop any portrait bullet whose evidenceMomentIds reference only moments the user rejected.${languageDirective(lang)}
 
 Rules:
 - Every bullet in strengths/pressures/blindSpots must include at least one evidenceMomentIds pointing at a non-rejected episode id.
@@ -304,7 +320,43 @@ function mockRefineMoment(
   episode: Episode,
   stance: Stance,
   chosenResponseOption: string,
+  lang: Lang,
 ): RefinedMoment {
+  if (lang === "ko") {
+    const stancePrefix =
+      stance === "accepted"
+        ? "집중 대상이 확인함: "
+        : stance === "revised"
+          ? "집중 대상이 더한 의도를 고려하면, "
+          : "돌아보니, 집중 대상은 이렇게 보지 않았어요. ";
+    return {
+      observation: `${stancePrefix}${episode.observation}`,
+      possibleImpact:
+        stance === "rejected"
+          ? "원래의 영향 해석은 맞지 않을 수 있어요. 기록상의 신호가 이 카드가 처음 시사한 것보다 약했어요."
+          : `${episode.possibleImpact} 이제 집중 대상의 입장이 더 분명해진 만큼, 핵심 질문은 그 의도가 그 순간 다른 사람들에게 읽혔는가입니다.`,
+      microBehaviorSuggestions:
+        stance === "rejected"
+          ? [
+              "거부된 해석을 메모해두고, 다음에 새로운 증거로 다시 살펴보세요.",
+              "비슷한 순간이 또 오면, 팀이 확인할 수 있도록 의도를 소리 내어 말하세요.",
+            ]
+          : [
+              chosenResponseOption
+                ? `의도를 소리 내어 말하기: "${chosenResponseOption.slice(0, 90)}"`
+                : "그 순간 의도를 소리 내어 말해, 팀이 확인하거나 바로잡게 하세요.",
+              "회의 후, 우려가 누그러진 그 사람과 짧게 이야기해보세요.",
+              episode.microBehaviorSuggestions[0] ??
+                "다음 회의에서 작은 실험 하나를 시도해보세요.",
+            ],
+      refinedDyadPattern:
+        stance === "rejected"
+          ? "기록만으로는 충분히 뒷받침되지 않는 패턴이며, 사용자 맥락이 원래 해석을 대체합니다."
+          : episode.internalAnalysis.tkiDyadPattern,
+      refinedConfidence: stance === "rejected" ? "low" : "medium",
+    };
+  }
+
   const stancePrefix =
     stance === "accepted"
       ? "Confirmed by the focus person: "
