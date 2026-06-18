@@ -7,20 +7,23 @@ import type {
 
 export type StepDef = {
   n: number;
-  label: string;
+  /** Plain, user-facing label (primary). */
+  plain: string;
+  /** Conceptual / research term (shown small, as a subtitle). */
+  concept: string;
   route: string;
   /** Requires a completed analysis before it can be opened. */
   needsAnalysis: boolean;
 };
 
-/** The six-module flow, one route per screen. */
+/** The six-module flow, one route per screen. Plain label leads; concept follows. */
 export const STEPS: StepDef[] = [
-  { n: 1, label: "Frame", route: "/", needsAnalysis: false },
-  { n: 2, label: "Mirror", route: "/mirror", needsAnalysis: true },
-  { n: 3, label: "Moments", route: "/moments", needsAnalysis: true },
-  { n: 4, label: "Self-portrait", route: "/portrait", needsAnalysis: true },
-  { n: 5, label: "Experiment", route: "/experiment", needsAnalysis: true },
-  { n: 6, label: "Follow up", route: "/follow-up", needsAnalysis: true },
+  { n: 1, plain: "Set up",       concept: "Frame",         route: "/",           needsAnalysis: false },
+  { n: 2, plain: "Honest read",  concept: "Mirror",        route: "/mirror",     needsAnalysis: true },
+  { n: 3, plain: "Key moments",  concept: "Moments",       route: "/moments",    needsAnalysis: true },
+  { n: 4, plain: "Your profile", concept: "Self-portrait", route: "/portrait",   needsAnalysis: true },
+  { n: 5, plain: "Try next",     concept: "Experiment",    route: "/experiment", needsAnalysis: true },
+  { n: 6, plain: "Check back",   concept: "Follow up",     route: "/follow-up",  needsAnalysis: true },
 ];
 
 export const TKI_AXES: Record<

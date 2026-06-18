@@ -63,14 +63,18 @@ export function Stepper() {
                 type="button"
                 disabled={locked}
                 onClick={() => router.push(step.route)}
-                className={`flex items-center gap-2 border px-3 py-2 text-sm transition ${
+                className={`flex items-center gap-2 border px-3 py-2 text-left text-sm transition ${
                   isActive
                     ? "border-stone-950 bg-stone-950 text-white"
                     : locked
                       ? "cursor-not-allowed border-stone-200 bg-stone-50 text-stone-400"
                       : "border-stone-300 bg-white text-stone-700 hover:border-stone-900"
                 }`}
-                title={locked ? "Run an analysis first" : step.label}
+                title={
+                  locked
+                    ? "Run an analysis first"
+                    : `${step.plain} (${step.concept})`
+                }
               >
                 <span
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
@@ -85,7 +89,16 @@ export function Stepper() {
                 >
                   {isDone ? "✓" : step.n}
                 </span>
-                <span className="font-medium">{step.label}</span>
+                <span className="flex flex-col leading-tight">
+                  <span className="font-medium">{step.plain}</span>
+                  <span
+                    className={`text-[10px] uppercase tracking-wide ${
+                      isActive ? "text-stone-300" : "text-stone-400"
+                    }`}
+                  >
+                    {step.concept}
+                  </span>
+                </span>
               </button>
             </li>
           );

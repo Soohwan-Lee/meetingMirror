@@ -114,52 +114,58 @@ export function InteractionDynamicsPanel({ episode }: { episode: Episode }) {
   const axes = TKI_AXES[tkiMode];
 
   return (
-    <div className="flex flex-col gap-5 border border-stone-200 bg-[#fbfaf7] p-4">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
-          Interaction dynamics
+    <details className="border border-stone-200 bg-[#fbfaf7] [&_summary::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer items-center justify-between px-4 py-3">
+        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+          Behind the scenes
+        </span>
+        <span className="text-[10px] text-stone-400">optional signals</span>
+      </summary>
+      <div className="flex flex-col gap-5 border-t border-stone-200 p-4">
+        <p className="text-xs leading-5 text-stone-500">
+          The under-the-hood signals MeetingMirror used for this moment. You can
+          ignore these — they don&apos;t change what you do.
         </p>
-        <p className="text-[10px] text-stone-400">internal · debug</p>
-      </div>
 
-      <div>
-        <p className="text-sm font-semibold text-stone-950">
-          Focus person&apos;s moves
-        </p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {ipaFunctions.map((fn) => (
-            <span
-              key={fn}
-              className="border border-stone-300 bg-white px-2 py-1 text-xs font-medium text-stone-700"
-            >
-              {fn}
+        <div>
+          <p className="text-sm font-semibold text-stone-950">
+            Focus person&apos;s moves
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {ipaFunctions.map((fn) => (
+              <span
+                key={fn}
+                className="border border-stone-300 bg-white px-2 py-1 text-xs font-medium text-stone-700"
+              >
+                {fn}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="text-sm font-semibold text-stone-950">
+            Conflict moment
+            <span className="ml-2 text-xs font-normal text-stone-500">
+              ({tkiMode})
             </span>
-          ))}
+          </p>
+          <div className="mt-3 space-y-3">
+            <AxisBar label="Assertive" value={axes.assertive} />
+            <AxisBar label="Cooperative" value={axes.cooperative} />
+          </div>
+        </div>
+
+        <div>
+          <p className="text-sm font-semibold text-stone-950">Pattern</p>
+          <p className="mt-1 text-sm leading-6 text-stone-600">{tkiDyadPattern}</p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-stone-500">Confidence</span>
+          <ConfidencePip level={confidence} />
         </div>
       </div>
-
-      <div>
-        <p className="text-sm font-semibold text-stone-950">
-          Conflict moment
-          <span className="ml-2 text-xs font-normal text-stone-500">
-            ({tkiMode})
-          </span>
-        </p>
-        <div className="mt-3 space-y-3">
-          <AxisBar label="Assertive" value={axes.assertive} />
-          <AxisBar label="Cooperative" value={axes.cooperative} />
-        </div>
-      </div>
-
-      <div>
-        <p className="text-sm font-semibold text-stone-950">Pattern</p>
-        <p className="mt-1 text-sm leading-6 text-stone-600">{tkiDyadPattern}</p>
-      </div>
-
-      <div className="mt-auto flex items-center gap-2">
-        <span className="text-xs text-stone-500">Confidence</span>
-        <ConfidencePip level={confidence} />
-      </div>
-    </div>
+    </details>
   );
 }

@@ -167,7 +167,7 @@ export function MirrorPanel() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
-                The mirror · what you came for
+                Honest read · a starting point, not a verdict
               </p>
               <h2 className="mt-1 text-2xl font-semibold">
                 For {analysis.focusPerson}
