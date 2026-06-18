@@ -18,9 +18,9 @@ Copy `.env.example` to `.env.local` and add `OPENAI_API_KEY`. Without it the app
 
 ## Architecture
 
-Single-page Next.js App Router app. All logic lives in two files:
+Next.js App Router app split into one route per module. Shared client state lives in a context provider; presentational components live in a dedicated folder.
 
-**`src/lib/meetingmirror.ts`** — shared domain layer (imported by both the page and the API route):
+**`src/lib/meetingmirror.ts`** — shared domain layer (imported by both the pages and the API routes):
 - `AnalysisResult` / `Episode` / `PersonalAdvice` types
 - `analysisJsonSchema` — strict JSON Schema passed to OpenAI Responses API for structured output
 - `createMockAnalysis()` — deterministic fallback used when no API key is set or OpenAI fails
@@ -32,11 +32,21 @@ Single-page Next.js App Router app. All logic lives in two files:
 - Falls back to `createMockAnalysis()` when `OPENAI_API_KEY` is absent or the request fails
 - Returns a 502 with a `fallback` field on OpenAI errors so the client can degrade gracefully
 
-**`src/app/page.tsx`** — entire client UI (`"use client"`):
-- Five-step flow: Transcript → Episode detection → Reflection → Micro-goal → Follow-up
-- `ReflectionState` keyed by episode ID tracks `response`, `context`, and `goal` per episode
-- Components: `PersonalAdvicePanel`, `TeamPattern`, `AnalysisWorkspace`, `FeedbackCard`, `ReflectionPanel`, `GoalPanel`, `FollowUpPanel`
-- No routing — the whole app is one page
+**`src/context/MeetingMirrorProvider.tsx`** — client context holding all UI state and the `analyzeTranscript` / `refineEpisode` / `recomposePortrait` / `checkFollowUp` actions. Persists to `sessionStorage` only (transcripts are sensitive — never `localStorage`). Mounted once in `src/app/layout.tsx` so every route shares one instance.
+
+**`src/app/layout.tsx`** — wraps all routes in the provider plus a persistent `AppHeader` and `Stepper`.
+
+**Routes (one per module, all `"use client"` thin pages):**
+- `/` — M1 Frame (transcript + focus person input); navigates to `/mirror` on a successful analyze
+- `/mirror` — the `personalAdvice` payoff (the "mirror")
+- `/moments` — M2 Surface + M3 Interpret (one moment at a time, with `MomentProgress`)
+- `/portrait` — M4 constructed self-portrait + recompose
+- `/experiment` — M5 pick one sentence
+- `/follow-up` — M6 later-transcript check
+
+Steps after Frame are gated by `useRequireAnalysis()` (redirects to `/` when there is no analysis); the `Stepper` locks them until an analysis exists.
+
+**`src/components/meetingmirror/`** — presentational components, each consuming the context: `lib.ts` (STEPS, IPA/TKI helpers), `primitives.tsx`, `Stepper.tsx`, `StepNav.tsx`, `sections.tsx` (`FrameForm`, `MirrorPanel`, `MomentStrip`, `MomentCard`, `ReflectionPanel`, `PortraitPanel`, `ExperimentPanel`, `FollowUpPanel`, …).
 
 ## Key Design Constraints
 
