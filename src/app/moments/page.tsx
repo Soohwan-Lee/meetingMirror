@@ -3,6 +3,7 @@
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import {
   MomentCard,
+  MomentProgress,
   MomentStrip,
   ReflectionPanel,
   useRequireAnalysis,
@@ -16,6 +17,7 @@ export default function MomentsPage() {
   return (
     <div className="space-y-6">
       <MomentStrip />
+      <MomentProgress />
       <MomentCard episode={activeEpisode} />
       <ReflectionPanel episode={activeEpisode} />
       <StepNav

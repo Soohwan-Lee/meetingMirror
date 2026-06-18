@@ -299,6 +299,57 @@ export function MomentStrip() {
   );
 }
 
+export function MomentProgress() {
+  const { analysis, activeEpisode, reflections, setActiveEpisodeId } =
+    useMeetingMirror();
+  if (!analysis || !activeEpisode) return null;
+
+  const episodes = analysis.episodes;
+  const interpreted = episodes.filter(
+    (ep) => (reflections[ep.id]?.stance ?? "unset") !== "unset",
+  ).length;
+  const pct = Math.round((interpreted / episodes.length) * 100);
+  const allDone = interpreted === episodes.length;
+
+  const idx = episodes.findIndex((e) => e.id === activeEpisode.id);
+  const order = [...episodes.slice(idx + 1), ...episodes.slice(0, idx)];
+  const nextUn = order.find(
+    (ep) => (reflections[ep.id]?.stance ?? "unset") === "unset",
+  );
+
+  return (
+    <div className="border border-stone-200 bg-white">
+      <div className="flex items-center justify-between gap-4 px-4 py-3">
+        <p className="text-sm font-medium text-stone-700">
+          Interpreted{" "}
+          <span className="font-semibold text-stone-950">{interpreted}</span> of{" "}
+          {episodes.length} moments
+          {allDone && (
+            <span className="ml-2 font-semibold text-emerald-700">
+              all done ✓
+            </span>
+          )}
+        </p>
+        {!allDone && nextUn && (
+          <button
+            type="button"
+            onClick={() => setActiveEpisodeId(nextUn.id)}
+            className="inline-flex h-9 items-center justify-center border border-stone-900 bg-white px-3 text-sm font-semibold text-stone-950 transition hover:bg-stone-950 hover:text-white"
+          >
+            Next moment →
+          </button>
+        )}
+      </div>
+      <div className="h-1.5 w-full overflow-hidden bg-stone-100">
+        <div
+          className="h-full bg-emerald-500 transition-all duration-500"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function MomentCard({ episode }: { episode: Episode }) {
   const { reflections, updateReflection } = useMeetingMirror();
   const reflection = reflections[episode.id] ?? {
