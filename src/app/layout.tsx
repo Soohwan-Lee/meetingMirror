@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { MeetingMirrorProvider } from "@/context/MeetingMirrorProvider";
+import { AppHeader, Stepper } from "@/components/meetingmirror/Stepper";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -28,7 +30,17 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col bg-[#f6f3ee] text-stone-950">
+        <MeetingMirrorProvider>
+          <AppHeader />
+          <Stepper />
+          <main className="flex-1">
+            <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:px-10">
+              {children}
+            </div>
+          </main>
+        </MeetingMirrorProvider>
+      </body>
     </html>
   );
 }

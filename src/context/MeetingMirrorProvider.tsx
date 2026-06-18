@@ -80,7 +80,7 @@ type MeetingMirrorContextValue = {
   error: string;
 
   // actions
-  analyzeTranscript: () => Promise<void>;
+  analyzeTranscript: () => Promise<boolean>;
   updateReflection: (
     episodeId: string,
     patch: Partial<ReflectionState[string]>,
@@ -202,7 +202,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     );
   }, [analysis, chosenExperimentId]);
 
-  const analyzeTranscript = useCallback(async () => {
+  const analyzeTranscript = useCallback(async (): Promise<boolean> => {
     setIsAnalyzing(true);
     setError("");
     setReflections({});
@@ -224,8 +224,10 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       const result = (await response.json()) as AnalysisResult;
       setAnalysis(result);
       setActiveEpisodeId(result.episodes[0]?.id ?? null);
+      return true;
     } catch {
       setError("Analysis failed. Please try again.");
+      return false;
     } finally {
       setIsAnalyzing(false);
     }
