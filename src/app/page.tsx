@@ -1,9 +1,8 @@
 "use client";
 
-import { ChangeEvent, useMemo, useState } from "react";
+import { type ChangeEvent } from "react";
 import type {
   AnalysisResult,
-  CollaboratorPortrait,
   Episode,
   Experiment,
   FollowUpReport,
@@ -11,19 +10,12 @@ import type {
   PortraitBulletCategory,
   TkiMode,
 } from "@/lib/meetingmirror";
-import { sampleTranscript } from "@/lib/meetingmirror";
-
-type Stance = "unset" | "accepted" | "revised" | "rejected";
-
-type ReflectionState = Record<
-  string,
-  {
-    stance: Stance;
-    response: string;
-    context: string;
-    refined: boolean;
-  }
->;
+import {
+  MeetingMirrorProvider,
+  useMeetingMirror,
+  type ReflectionState,
+  type Stance,
+} from "@/context/MeetingMirrorProvider";
 
 const steps = [
   "Frame",
@@ -62,228 +54,46 @@ function collectIpaCounts(episodes: Episode[]): [IpaFunction, number][] {
   );
 }
 
-export default function Home() {
-  const [focusPerson, setFocusPerson] = useState("Suhwan");
-  const [transcript, setTranscript] = useState(sampleTranscript);
-  const [meetingGoal, setMeetingGoal] = useState("");
-  const [role, setRole] = useState("");
-  const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
-  const [activeEpisodeId, setActiveEpisodeId] = useState<string | null>(null);
-  const [reflections, setReflections] = useState<ReflectionState>({});
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [isRefining, setIsRefining] = useState<Record<string, boolean>>({});
-  const [isRecomposing, setIsRecomposing] = useState(false);
-  const [error, setError] = useState("");
-  const [chosenExperimentId, setChosenExperimentId] = useState<string | null>(null);
-  const [touchedSinceCompose, setTouchedSinceCompose] = useState<Set<string>>(
-    new Set(),
+export default function Page() {
+  return (
+    <MeetingMirrorProvider>
+      <Home />
+    </MeetingMirrorProvider>
   );
-  const [followUpTranscript, setFollowUpTranscript] = useState("");
-  const [followUpReport, setFollowUpReport] = useState<FollowUpReport | null>(null);
-  const [isCheckingFollowUp, setIsCheckingFollowUp] = useState(false);
+}
 
-  const activeEpisode = useMemo(() => {
-    if (!analysis) return null;
-    return (
-      analysis.episodes.find((ep) => ep.id === activeEpisodeId) ??
-      analysis.episodes[0]
-    );
-  }, [activeEpisodeId, analysis]);
-
-  const chosenExperiment = useMemo(() => {
-    if (!analysis || !chosenExperimentId) return null;
-    return analysis.experiments.find((exp) => exp.id === chosenExperimentId) ?? null;
-  }, [analysis, chosenExperimentId]);
-
-  async function analyzeTranscript() {
-    setIsAnalyzing(true);
-    setError("");
-    setReflections({});
-    setChosenExperimentId(null);
-    setTouchedSinceCompose(new Set());
-    setFollowUpReport(null);
-    try {
-      const response = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          transcript,
-          focusPerson,
-          meetingGoal: meetingGoal.trim() || undefined,
-          role: role.trim() || undefined,
-        }),
-      });
-      if (!response.ok) throw new Error("Analysis request failed");
-      const result = (await response.json()) as AnalysisResult;
-      setAnalysis(result);
-      setActiveEpisodeId(result.episodes[0]?.id ?? null);
-    } catch {
-      setError("Analysis failed. Please try again.");
-    } finally {
-      setIsAnalyzing(false);
-    }
-  }
-
-  function updateReflection(
-    episodeId: string,
-    patch: Partial<ReflectionState[string]>,
-  ) {
-    setReflections((cur) => ({
-      ...cur,
-      [episodeId]: {
-        ...(cur[episodeId] ?? { stance: "unset", response: "", context: "", refined: false }),
-        ...patch,
-      },
-    }));
-  }
-
-  async function refineEpisode(episodeId: string) {
-    if (!analysis) return;
-    const episode = analysis.episodes.find((ep) => ep.id === episodeId);
-    if (!episode) return;
-
-    const reflection = reflections[episodeId];
-    const stance: Stance = reflection?.stance ?? "unset";
-    if (stance === "unset") return;
-
-    setIsRefining((cur) => ({ ...cur, [episodeId]: true }));
-
-    try {
-      const response = await fetch("/api/refine", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode: "refine-moment",
-          episode,
-          stance,
-          chosenResponseOption: reflection?.response ?? "",
-          userContext: reflection?.context ?? "",
-          focusPerson: analysis.focusPerson,
-        }),
-      });
-
-      if (!response.ok) throw new Error("Refinement failed");
-
-      const refined = await response.json() as {
-        observation: string;
-        possibleImpact: string;
-        microBehaviorSuggestions: string[];
-        refinedDyadPattern: string;
-        refinedConfidence: "low" | "medium" | "high";
-      };
-
-      setAnalysis((cur) => {
-        if (!cur) return cur;
-        return {
-          ...cur,
-          episodes: cur.episodes.map((ep) =>
-            ep.id === episodeId
-              ? {
-                  ...ep,
-                  observation: refined.observation,
-                  possibleImpact: refined.possibleImpact,
-                  microBehaviorSuggestions: refined.microBehaviorSuggestions,
-                  internalAnalysis: {
-                    ...ep.internalAnalysis,
-                    tkiDyadPattern: refined.refinedDyadPattern,
-                    confidence: refined.refinedConfidence,
-                  },
-                }
-              : ep,
-          ),
-        };
-      });
-
-      updateReflection(episodeId, { refined: true });
-      setTouchedSinceCompose((cur) => {
-        const next = new Set(cur);
-        next.add(episodeId);
-        return next;
-      });
-    } catch {
-      // keep existing episode data on failure
-    } finally {
-      setIsRefining((cur) => ({ ...cur, [episodeId]: false }));
-    }
-  }
-
-  async function recomposePortrait() {
-    if (!analysis) return;
-    setIsRecomposing(true);
-    try {
-      const userInterpretations = Object.fromEntries(
-        Object.entries(reflections)
-          .filter(([, v]) => v.stance !== "unset")
-          .map(([id, v]) => [
-            id,
-            {
-              stance: v.stance as "accepted" | "revised" | "rejected",
-              chosenResponseOption: v.response,
-              userIntent: v.context,
-            },
-          ]),
-      );
-
-      const response = await fetch("/api/refine", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode: "recompose-portrait",
-          focusPerson: analysis.focusPerson,
-          episodes: analysis.episodes,
-          userInterpretations,
-          currentPortrait: analysis.collaboratorPortrait,
-          currentExperiments: analysis.experiments,
-        }),
-      });
-      if (!response.ok) throw new Error("Recompose failed");
-      const result = (await response.json()) as {
-        collaboratorPortrait: CollaboratorPortrait;
-        experiments: Experiment[];
-      };
-      setAnalysis((cur) =>
-        cur
-          ? {
-              ...cur,
-              collaboratorPortrait: result.collaboratorPortrait,
-              experiments: result.experiments,
-            }
-          : cur,
-      );
-      setTouchedSinceCompose(new Set());
-      // If the chosen experiment no longer exists, clear it.
-      if (chosenExperimentId && !result.experiments.some((e) => e.id === chosenExperimentId)) {
-        setChosenExperimentId(null);
-      }
-    } catch {
-      // keep current portrait on failure
-    } finally {
-      setIsRecomposing(false);
-    }
-  }
-
-  async function checkFollowUp() {
-    if (!chosenExperiment || !followUpTranscript.trim()) return;
-    setIsCheckingFollowUp(true);
-    try {
-      const response = await fetch("/api/follow-up", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chosenExperiment,
-          laterTranscript: followUpTranscript,
-          focusPerson: analysis?.focusPerson ?? "",
-        }),
-      });
-      if (!response.ok) throw new Error("Follow-up failed");
-      const report = (await response.json()) as FollowUpReport;
-      setFollowUpReport(report);
-    } catch {
-      setFollowUpReport(null);
-    } finally {
-      setIsCheckingFollowUp(false);
-    }
-  }
+function Home() {
+  const {
+    focusPerson,
+    setFocusPerson,
+    transcript,
+    setTranscript,
+    meetingGoal,
+    setMeetingGoal,
+    role,
+    setRole,
+    analysis,
+    activeEpisode,
+    setActiveEpisodeId,
+    reflections,
+    isAnalyzing,
+    isRefining,
+    isRecomposing,
+    isCheckingFollowUp,
+    error,
+    chosenExperimentId,
+    chosenExperiment,
+    setChosenExperimentId,
+    touchedSinceCompose,
+    followUpTranscript,
+    setFollowUpTranscript,
+    followUpReport,
+    analyzeTranscript,
+    updateReflection,
+    refineEpisode,
+    recomposePortrait,
+    checkFollowUp,
+  } = useMeetingMirror();
 
   async function handleFileUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -307,7 +117,7 @@ export default function Home() {
             </div>
             <a
               className="inline-flex h-11 items-center justify-center border border-stone-900 px-4 text-sm font-medium transition hover:bg-stone-950 hover:text-white"
-              href="https://github.com/Soohwan-Lee/meetingTraining/blob/main/docs/PRD.md"
+              href="https://github.com/Soohwan-Lee/meetingMirror/blob/main/docs/PRD.md"
               rel="noreferrer"
               target="_blank"
             >
