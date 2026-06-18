@@ -2,6 +2,7 @@
 
 import type { Episode } from "@/lib/meetingmirror";
 import type { Stance } from "@/context/MeetingMirrorProvider";
+import { useLang } from "@/i18n/LanguageProvider";
 import { TKI_AXES } from "./lib";
 
 export function PatternItem({ label, value }: { label: string; value: string }) {
@@ -50,10 +51,11 @@ export function StanceButtons({
   stance: Stance;
   onChange: (stance: Stance) => void;
 }) {
+  const { t } = useLang();
   const options: { value: Exclude<Stance, "unset">; label: string }[] = [
-    { value: "accepted", label: "Accept" },
-    { value: "revised", label: "Revise" },
-    { value: "rejected", label: "Reject" },
+    { value: "accepted", label: t("stance.accepted") },
+    { value: "revised", label: t("stance.revised") },
+    { value: "rejected", label: t("stance.rejected") },
   ];
   return (
     <div className="flex border border-stone-300">
@@ -111,25 +113,23 @@ function ConfidencePip({ level }: { level: "low" | "medium" | "high" }) {
 export function InteractionDynamicsPanel({ episode }: { episode: Episode }) {
   const { ipaFunctions, tkiMode, tkiDyadPattern, confidence } =
     episode.internalAnalysis;
+  const { t } = useLang();
   const axes = TKI_AXES[tkiMode];
 
   return (
     <details className="border border-stone-200 bg-[#fbfaf7] [&_summary::-webkit-details-marker]:hidden">
       <summary className="flex cursor-pointer items-center justify-between px-4 py-3">
         <span className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
-          Behind the scenes
+          {t("dynamics.summary")}
         </span>
-        <span className="text-[10px] text-stone-400">optional signals</span>
+        <span className="text-[10px] text-stone-400">{t("dynamics.optional")}</span>
       </summary>
       <div className="flex flex-col gap-5 border-t border-stone-200 p-4">
-        <p className="text-xs leading-5 text-stone-500">
-          The under-the-hood signals MeetingMirror used for this moment. You can
-          ignore these — they don&apos;t change what you do.
-        </p>
+        <p className="text-xs leading-5 text-stone-500">{t("dynamics.explain")}</p>
 
         <div>
           <p className="text-sm font-semibold text-stone-950">
-            Focus person&apos;s moves
+            {t("dynamics.moves")}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {ipaFunctions.map((fn) => (
@@ -145,24 +145,26 @@ export function InteractionDynamicsPanel({ episode }: { episode: Episode }) {
 
         <div>
           <p className="text-sm font-semibold text-stone-950">
-            Conflict moment
+            {t("dynamics.conflict")}
             <span className="ml-2 text-xs font-normal text-stone-500">
               ({tkiMode})
             </span>
           </p>
           <div className="mt-3 space-y-3">
-            <AxisBar label="Assertive" value={axes.assertive} />
-            <AxisBar label="Cooperative" value={axes.cooperative} />
+            <AxisBar label={t("dynamics.assertive")} value={axes.assertive} />
+            <AxisBar label={t("dynamics.cooperative")} value={axes.cooperative} />
           </div>
         </div>
 
         <div>
-          <p className="text-sm font-semibold text-stone-950">Pattern</p>
+          <p className="text-sm font-semibold text-stone-950">
+            {t("dynamics.pattern")}
+          </p>
           <p className="mt-1 text-sm leading-6 text-stone-600">{tkiDyadPattern}</p>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs text-stone-500">Confidence</span>
+          <span className="text-xs text-stone-500">{t("dynamics.confidence")}</span>
           <ConfidencePip level={confidence} />
         </div>
       </div>

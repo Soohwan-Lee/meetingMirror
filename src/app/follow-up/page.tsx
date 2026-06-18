@@ -3,19 +3,22 @@
 import { FollowUpPanel, useRequireAnalysis } from "@/components/meetingmirror/sections";
 import { StepNav } from "@/components/meetingmirror/StepNav";
 import { StepIntro } from "@/components/meetingmirror/StepIntro";
+import { useLang } from "@/i18n/LanguageProvider";
 
 export default function FollowUpPage() {
   const analysis = useRequireAnalysis();
+  const { t } = useLang();
   if (!analysis) return null;
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <StepIntro badge="Step 6 of 6 · Check back" title="Did it land?">
-        After your next meeting, paste that transcript here. MeetingMirror looks
-        for the sentence you committed to and shows you what changed — closing
-        the loop on whether the small change actually happened.
+      <StepIntro
+        badge={`${t("intro.stepOf", { n: 6 })} · ${t("step.checkBack")}`}
+        title={t("intro.followup.title")}
+      >
+        {t("intro.followup.body")}
       </StepIntro>
       <FollowUpPanel />
-      <StepNav prev={{ label: "Try next", route: "/experiment" }} />
+      <StepNav prev={{ label: t("step.tryNext"), route: "/experiment" }} />
     </div>
   );
 }

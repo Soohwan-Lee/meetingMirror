@@ -4,13 +4,14 @@ import type {
   PortraitBulletCategory,
   TkiMode,
 } from "@/lib/meetingmirror";
+import type { MessageKey } from "@/i18n/messages";
 
 export type StepDef = {
   n: number;
-  /** Plain, user-facing label (primary). */
-  plain: string;
-  /** Conceptual / research term (shown small, as a subtitle). */
-  concept: string;
+  /** i18n key for the plain, user-facing label (primary). */
+  plainKey: MessageKey;
+  /** i18n key for the conceptual / research term (shown small, as a subtitle). */
+  conceptKey: MessageKey;
   route: string;
   /** Requires a completed analysis before it can be opened. */
   needsAnalysis: boolean;
@@ -18,12 +19,12 @@ export type StepDef = {
 
 /** The six-module flow, one route per screen. Plain label leads; concept follows. */
 export const STEPS: StepDef[] = [
-  { n: 1, plain: "Set up",       concept: "Frame",         route: "/",           needsAnalysis: false },
-  { n: 2, plain: "Honest read",  concept: "Mirror",        route: "/mirror",     needsAnalysis: true },
-  { n: 3, plain: "Key moments",  concept: "Moments",       route: "/moments",    needsAnalysis: true },
-  { n: 4, plain: "Your profile", concept: "Self-portrait", route: "/portrait",   needsAnalysis: true },
-  { n: 5, plain: "Try next",     concept: "Experiment",    route: "/experiment", needsAnalysis: true },
-  { n: 6, plain: "Check back",   concept: "Follow up",     route: "/follow-up",  needsAnalysis: true },
+  { n: 1, plainKey: "step.setup",       conceptKey: "concept.frame",        route: "/",           needsAnalysis: false },
+  { n: 2, plainKey: "step.honestRead",  conceptKey: "concept.mirror",       route: "/mirror",     needsAnalysis: true },
+  { n: 3, plainKey: "step.keyMoments",  conceptKey: "concept.moments",      route: "/moments",    needsAnalysis: true },
+  { n: 4, plainKey: "step.yourProfile", conceptKey: "concept.selfPortrait", route: "/portrait",   needsAnalysis: true },
+  { n: 5, plainKey: "step.tryNext",     conceptKey: "concept.experiment",   route: "/experiment", needsAnalysis: true },
+  { n: 6, plainKey: "step.checkBack",   conceptKey: "concept.followUp",     route: "/follow-up",  needsAnalysis: true },
 ];
 
 export const TKI_AXES: Record<

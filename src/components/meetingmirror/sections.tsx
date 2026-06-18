@@ -5,10 +5,8 @@ import { useRouter } from "next/navigation";
 import type { ChangeEvent } from "react";
 import type { Episode, Experiment } from "@/lib/meetingmirror";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
-import {
-  PORTRAIT_CATEGORY_LABEL,
-  collectIpaCounts,
-} from "./lib";
+import { useLang } from "@/i18n/LanguageProvider";
+import { PORTRAIT_CATEGORY_LABEL, collectIpaCounts } from "./lib";
 import {
   InteractionDynamicsPanel,
   PatternItem,
@@ -43,6 +41,7 @@ export function FrameForm() {
     error,
     analyzeTranscript,
   } = useMeetingMirror();
+  const { t } = useLang();
   const router = useRouter();
 
   async function handleFileUpload(event: ChangeEvent<HTMLInputElement>) {
@@ -62,46 +61,46 @@ export function FrameForm() {
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
           M1 · Frame
         </p>
-        <h2 className="mt-1 text-xl font-semibold">Set the lens</h2>
+        <h2 className="mt-1 text-xl font-semibold">{t("frame.setLens")}</h2>
         <p className="mt-1 text-sm leading-6 text-stone-600">
-          Name the focus person, paste a speaker-labeled transcript, and
-          optionally add meeting context. MeetingMirror returns a brutally
-          honest mirror plus a self-portrait you construct moment by moment.
+          {t("frame.setLensDesc")}
         </p>
       </div>
       <div className="space-y-4 p-5">
         <label className="block">
-          <span className="text-sm font-medium text-stone-700">Focus person</span>
+          <span className="text-sm font-medium text-stone-700">
+            {t("frame.focusPerson")}
+          </span>
           <input
             className="mt-2 h-11 w-full border border-stone-300 bg-[#fbfaf7] px-3 text-sm outline-none transition focus:border-stone-900"
-            placeholder="Example: Soohwan"
+            placeholder={t("frame.focusPlaceholder")}
             value={focusPerson}
             onChange={(e) => setFocusPerson(e.target.value)}
           />
         </label>
         <details className="border border-stone-200 bg-[#fbfaf7]">
           <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-stone-700">
-            Optional context
+            {t("frame.optionalContext")}
           </summary>
           <div className="space-y-2 border-t border-stone-200 p-3">
             <label className="block">
               <span className="text-xs font-medium text-stone-600">
-                Meeting goal
+                {t("frame.meetingGoal")}
               </span>
               <input
                 className="mt-1 h-9 w-full border border-stone-300 bg-white px-2 text-sm outline-none transition focus:border-stone-900"
-                placeholder="What was this meeting trying to decide?"
+                placeholder={t("frame.meetingGoalPlaceholder")}
                 value={meetingGoal}
                 onChange={(e) => setMeetingGoal(e.target.value)}
               />
             </label>
             <label className="block">
               <span className="text-xs font-medium text-stone-600">
-                Focus person&apos;s role / hierarchy
+                {t("frame.role")}
               </span>
               <input
                 className="mt-1 h-9 w-full border border-stone-300 bg-white px-2 text-sm outline-none transition focus:border-stone-900"
-                placeholder="e.g. team lead, new joiner, advisor"
+                placeholder={t("frame.rolePlaceholder")}
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
               />
@@ -109,7 +108,9 @@ export function FrameForm() {
           </div>
         </details>
         <label className="block">
-          <span className="text-sm font-medium text-stone-700">Transcript</span>
+          <span className="text-sm font-medium text-stone-700">
+            {t("frame.transcript")}
+          </span>
           <textarea
             className="mt-2 h-64 w-full resize-y border border-stone-300 bg-[#fbfaf7] p-3 font-mono text-sm leading-6 outline-none transition focus:border-stone-900"
             value={transcript}
@@ -119,7 +120,7 @@ export function FrameForm() {
 
         <div className="flex flex-col gap-3 sm:flex-row">
           <label className="inline-flex h-11 cursor-pointer items-center justify-center border border-stone-300 px-4 text-sm font-medium text-stone-700 transition hover:border-stone-900">
-            Upload .txt
+            {t("frame.upload")}
             <input
               accept=".txt,text/plain"
               className="hidden"
@@ -133,19 +134,20 @@ export function FrameForm() {
             onClick={runAnalysis}
             type="button"
           >
-            {isAnalyzing ? "Analyzing..." : `Analyze ${focusPerson || "person"}`}
+            {isAnalyzing
+              ? t("frame.analyzing")
+              : t("frame.analyze", {
+                  name: focusPerson || t("frame.analyzePerson"),
+                })}
           </button>
         </div>
 
         {error ? (
           <p className="border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
+            {t("frame.error")}
           </p>
         ) : null}
-        <p className="text-xs leading-5 text-stone-500">
-          Without an API key, MeetingMirror falls back to deterministic mock
-          analysis so the full flow stays testable.
-        </p>
+        <p className="text-xs leading-5 text-stone-500">{t("frame.mockNote")}</p>
       </div>
     </section>
   );
@@ -155,6 +157,7 @@ export function FrameForm() {
 
 export function MirrorPanel() {
   const { analysis } = useMeetingMirror();
+  const { t } = useLang();
   const router = useRouter();
   if (!analysis) return null;
   const advice = analysis.personalAdvice;
@@ -167,10 +170,10 @@ export function MirrorPanel() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
-                Honest read · a starting point, not a verdict
+                {t("mirror.eyebrow")}
               </p>
               <h2 className="mt-1 text-2xl font-semibold">
-                For {analysis.focusPerson}
+                {t("mirror.for", { name: analysis.focusPerson })}
               </h2>
             </div>
             <span className="border border-stone-300 bg-[#fbfaf7] px-2 py-1 text-xs font-medium text-stone-600">
@@ -180,7 +183,7 @@ export function MirrorPanel() {
           {topMoves.length > 0 && (
             <div className="mt-4 border-t border-stone-100 pt-4">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
-                Dominant moves
+                {t("mirror.dominantMoves")}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {topMoves.map(([fn, count]) => (
@@ -201,14 +204,14 @@ export function MirrorPanel() {
             {advice.headline}
           </p>
           <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-            <PatternItem label="Easy to work with?" value={advice.easyToWorkWith} />
-            <PatternItem label="Listening" value={advice.listening} />
-            <PatternItem label="Communication style" value={advice.communicationStyle} />
-            <PatternItem label="Impact on others" value={advice.impactOnOthers} />
-            <PatternItem label="Leadership signal" value={advice.leadershipSignal} />
-            <PatternItem label="Strongest asset" value={advice.strongestAsset} />
-            <PatternItem label="Biggest risk" value={advice.biggestRisk} />
-            <PatternItem label="One thing to try" value={advice.oneThingToTry} />
+            <PatternItem label={t("advice.easyToWorkWith")} value={advice.easyToWorkWith} />
+            <PatternItem label={t("advice.listening")} value={advice.listening} />
+            <PatternItem label={t("advice.communicationStyle")} value={advice.communicationStyle} />
+            <PatternItem label={t("advice.impactOnOthers")} value={advice.impactOnOthers} />
+            <PatternItem label={t("advice.leadershipSignal")} value={advice.leadershipSignal} />
+            <PatternItem label={t("advice.strongestAsset")} value={advice.strongestAsset} />
+            <PatternItem label={t("advice.biggestRisk")} value={advice.biggestRisk} />
+            <PatternItem label={t("advice.oneThingToTry")} value={advice.oneThingToTry} />
           </div>
         </div>
       </section>
@@ -221,7 +224,7 @@ export function MirrorPanel() {
           onClick={() => router.push("/moments")}
           className="inline-flex h-11 items-center justify-center bg-stone-950 px-5 text-sm font-semibold text-white transition hover:bg-stone-800"
         >
-          Build your portrait →
+          {t("mirror.build")}
         </button>
       </div>
     </div>
@@ -230,17 +233,18 @@ export function MirrorPanel() {
 
 export function TeamPattern() {
   const { analysis } = useMeetingMirror();
+  const { t } = useLang();
   if (!analysis) return null;
   return (
     <section className="border border-stone-300 bg-[#fdfbf7]">
       <div className="border-b border-stone-200 px-5 py-3">
-        <h2 className="text-lg font-semibold">Evidence pattern</h2>
+        <h2 className="text-lg font-semibold">{t("team.title")}</h2>
       </div>
       <div className="grid gap-x-6 gap-y-3 p-5 text-sm leading-6 text-stone-700 sm:grid-cols-2">
-        <PatternItem label="Strength" value={analysis.teamPattern.strength} />
-        <PatternItem label="Risk" value={analysis.teamPattern.risk} />
+        <PatternItem label={t("team.strength")} value={analysis.teamPattern.strength} />
+        <PatternItem label={t("team.risk")} value={analysis.teamPattern.risk} />
         <div className="sm:col-span-2">
-          <PatternItem label="Experiment" value={analysis.teamPattern.experiment} />
+          <PatternItem label={t("team.experiment")} value={analysis.teamPattern.experiment} />
         </div>
       </div>
     </section>
@@ -252,13 +256,14 @@ export function TeamPattern() {
 export function MomentStrip() {
   const { analysis, activeEpisode, reflections, setActiveEpisodeId } =
     useMeetingMirror();
+  const { t } = useLang();
   if (!analysis || !activeEpisode) return null;
 
   return (
     <nav className="border border-stone-200 bg-[#fbfaf7]">
       <div className="border-b border-stone-200 px-5 py-3">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
-          M2 · Surface moments
+          {t("moments.tag")}
         </p>
         <h2 className="mt-1 text-base font-semibold leading-snug">
           {analysis.meetingTitle}
@@ -279,7 +284,7 @@ export function MomentStrip() {
               type="button"
             >
               <span className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">
-                <span>Moment {index + 1}</span>
+                <span>{t("moments.moment", { n: index + 1 })}</span>
                 <StanceBadge stance={stance} />
               </span>
               <span className="mt-1 block text-sm font-semibold text-stone-950 line-clamp-1">
@@ -302,6 +307,7 @@ export function MomentStrip() {
 export function MomentProgress() {
   const { analysis, activeEpisode, reflections, setActiveEpisodeId } =
     useMeetingMirror();
+  const { t } = useLang();
   if (!analysis || !activeEpisode) return null;
 
   const episodes = analysis.episodes;
@@ -321,12 +327,10 @@ export function MomentProgress() {
     <div className="border border-stone-200 bg-white">
       <div className="flex items-center justify-between gap-4 px-4 py-3">
         <p className="text-sm font-medium text-stone-700">
-          Interpreted{" "}
-          <span className="font-semibold text-stone-950">{interpreted}</span> of{" "}
-          {episodes.length} moments
+          {t("progress.interpreted", { x: interpreted, n: episodes.length })}
           {allDone && (
             <span className="ml-2 font-semibold text-emerald-700">
-              all done ✓
+              {t("progress.allDone")}
             </span>
           )}
         </p>
@@ -336,7 +340,7 @@ export function MomentProgress() {
             onClick={() => setActiveEpisodeId(nextUn.id)}
             className="inline-flex h-9 items-center justify-center border border-stone-900 bg-white px-3 text-sm font-semibold text-stone-950 transition hover:bg-stone-950 hover:text-white"
           >
-            Next moment →
+            {t("progress.next")}
           </button>
         )}
       </div>
@@ -352,25 +356,34 @@ export function MomentProgress() {
 
 export function MomentCard({ episode }: { episode: Episode }) {
   const { reflections, updateReflection } = useMeetingMirror();
+  const { t } = useLang();
   const reflection = reflections[episode.id] ?? {
     stance: "unset" as const,
     response: "",
     context: "",
     refined: false,
   };
+  const stanceLabel =
+    reflection.stance === "accepted"
+      ? t("stance.accepted")
+      : reflection.stance === "revised"
+        ? t("stance.revised")
+        : reflection.stance === "rejected"
+          ? t("stance.rejected")
+          : t("card.notSet");
 
   return (
     <article className="border border-stone-300">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 bg-[#fdfbf7] px-5 py-4">
         <div>
           <p className="text-sm font-medium uppercase tracking-[0.18em] text-stone-500">
-            Moment card
+            {t("card.title")}
           </p>
           <h3 className="mt-2 text-2xl font-semibold text-stone-950">
             {episode.title}
           </h3>
           <p className="mt-1 text-xs text-stone-500">
-            Stance: {reflection.stance === "unset" ? "not set" : reflection.stance}
+            {t("card.stance")}: {stanceLabel}
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">
@@ -389,9 +402,9 @@ export function MomentCard({ episode }: { episode: Episode }) {
       <div className="p-6">
         <div className="grid gap-6 lg:grid-cols-[1fr_260px]">
           <div className="min-w-0 space-y-5">
-            <TextBlock label="Transcript excerpt" value={episode.excerpt} />
-            <TextBlock label="Observation" value={episode.observation} />
-            <TextBlock label="Possible team impact" value={episode.possibleImpact} />
+            <TextBlock label={t("block.excerpt")} value={episode.excerpt} />
+            <TextBlock label={t("block.observation")} value={episode.observation} />
+            <TextBlock label={t("block.impact")} value={episode.possibleImpact} />
           </div>
           <InteractionDynamicsPanel episode={episode} />
         </div>
@@ -403,6 +416,7 @@ export function MomentCard({ episode }: { episode: Episode }) {
 export function ReflectionPanel({ episode }: { episode: Episode }) {
   const { reflections, isRefining, updateReflection, refineEpisode } =
     useMeetingMirror();
+  const { t } = useLang();
   const reflection = reflections[episode.id] ?? {
     stance: "unset" as const,
     response: "",
@@ -422,13 +436,10 @@ export function ReflectionPanel({ episode }: { episode: Episode }) {
     <section className="border border-stone-300">
       <div className="border-b border-stone-200 bg-[#fdfbf7] px-5 py-4">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
-          M3 · Interpret
+          {t("reflect.tag")}
         </p>
-        <h3 className="mt-1 text-lg font-semibold">Interpret this moment</h3>
-        <p className="mt-1 text-sm leading-6 text-stone-600">
-          The observation is transcript evidence only. Tell the system how to
-          read it: accept, revise with your intent, or reject.
-        </p>
+        <h3 className="mt-1 text-lg font-semibold">{t("reflect.title")}</h3>
+        <p className="mt-1 text-sm leading-6 text-stone-600">{t("reflect.desc")}</p>
       </div>
       <div className="space-y-4 p-5">
         <p className="text-base font-medium leading-7 text-stone-950">
@@ -459,11 +470,11 @@ export function ReflectionPanel({ episode }: { episode: Episode }) {
         </div>
         <label className="block">
           <span className="text-sm font-medium text-stone-700">
-            Add missing context (intent the transcript cannot show)
+            {t("reflect.addContext")}
           </span>
           <textarea
             className="mt-2 h-24 w-full resize-none border border-stone-300 bg-[#fbfaf7] p-3 text-sm leading-6 outline-none transition focus:border-stone-900"
-            placeholder="Example: We had already discussed this risk in a previous meeting."
+            placeholder={t("reflect.contextPlaceholder")}
             value={reflection.context}
             onChange={(e) =>
               updateReflection(episode.id, { context: e.target.value, refined: false })
@@ -478,12 +489,10 @@ export function ReflectionPanel({ episode }: { episode: Episode }) {
             onClick={() => refineEpisode(episode.id)}
             type="button"
           >
-            {saving ? "Saving…" : "Save my interpretation"}
+            {saving ? t("reflect.saving") : t("reflect.save")}
           </button>
           {reflection.refined && !saving && (
-            <span className="text-xs text-stone-500">
-              Saved. Recompose the portrait when ready.
-            </span>
+            <span className="text-xs text-stone-500">{t("reflect.savedNote")}</span>
           )}
         </div>
       </div>
@@ -501,6 +510,7 @@ export function PortraitPanel() {
     recomposePortrait,
     setActiveEpisodeId,
   } = useMeetingMirror();
+  const { t } = useLang();
   const router = useRouter();
   if (!analysis) return null;
   const portrait = analysis.collaboratorPortrait;
@@ -516,13 +526,10 @@ export function PortraitPanel() {
     <section className="border border-stone-300 bg-white">
       <div className="border-b border-stone-200 px-5 py-4">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
-          M4 · Self-portrait
+          {t("portrait.tag")}
         </p>
-        <h2 className="mt-1 text-xl font-semibold">Constructed portrait</h2>
-        <p className="mt-1 text-xs leading-5 text-stone-600">
-          Every bullet links back to a moment. Revise interpretations in the
-          Moments step, then recompose.
-        </p>
+        <h2 className="mt-1 text-xl font-semibold">{t("portrait.title")}</h2>
+        <p className="mt-1 text-xs leading-5 text-stone-600">{t("portrait.desc")}</p>
       </div>
       <div className="space-y-4 p-5 text-sm leading-6 text-stone-700">
         <div>
@@ -534,19 +541,19 @@ export function PortraitPanel() {
           </p>
         </div>
         <PortraitBulletList
-          label="Strengths"
+          label={t("portrait.strengths")}
           bullets={portrait.strengths}
           onJumpToMoment={jumpToMoment}
           episodes={analysis.episodes}
         />
         <PortraitBulletList
-          label="Pressures on others"
+          label={t("portrait.pressures")}
           bullets={portrait.pressures}
           onJumpToMoment={jumpToMoment}
           episodes={analysis.episodes}
         />
         <PortraitBulletList
-          label="Blind spots"
+          label={t("portrait.blindSpots")}
           bullets={portrait.blindSpots}
           onJumpToMoment={jumpToMoment}
           episodes={analysis.episodes}
@@ -554,7 +561,7 @@ export function PortraitPanel() {
         {portrait.openQuestions.length > 0 && (
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
-              Questions to sit with
+              {t("portrait.openQuestions")}
             </p>
             <ul className="mt-2 space-y-2">
               {portrait.openQuestions.map((q, idx) => (
@@ -576,13 +583,11 @@ export function PortraitPanel() {
             type="button"
           >
             {isRecomposing
-              ? "Recomposing..."
-              : `Recompose with my interpretations (${touchedCount} touched)`}
+              ? t("portrait.recomposing")
+              : t("portrait.recompose", { n: touchedCount })}
           </button>
         ) : (
-          <p className="text-xs italic text-stone-500">
-            Interpret at least two moments to unlock recompose.
-          </p>
+          <p className="text-xs italic text-stone-500">{t("portrait.needTwo")}</p>
         )}
       </div>
     </section>
@@ -642,6 +647,7 @@ function PortraitBulletList({
 export function ExperimentPanel() {
   const { analysis, activeEpisode, chosenExperimentId, setChosenExperimentId } =
     useMeetingMirror();
+  const { t } = useLang();
   if (!analysis) return null;
 
   const episode = activeEpisode;
@@ -658,19 +664,16 @@ export function ExperimentPanel() {
     <section className="border border-stone-300 bg-white">
       <div className="border-b border-stone-200 px-5 py-4">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
-          M5 · Experiment
+          {t("exp.tag")}
         </p>
-        <h3 className="mt-1 text-lg font-semibold">Pick one sentence to try</h3>
-        <p className="mt-1 text-sm leading-6 text-stone-600">
-          A useful experiment is a literal sentence you can say next meeting,
-          tied to a moment that motivated it.
-        </p>
+        <h3 className="mt-1 text-lg font-semibold">{t("exp.title")}</h3>
+        <p className="mt-1 text-sm leading-6 text-stone-600">{t("exp.desc")}</p>
       </div>
       <div className="space-y-4 p-5">
         {tied.length > 0 && (
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
-              Tied to the current moment
+              {t("exp.tied")}
             </p>
             {tied.map((exp) => (
               <ExperimentOption
@@ -685,7 +688,7 @@ export function ExperimentPanel() {
         {others.length > 0 && (
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
-              {tied.length > 0 ? "Other experiments" : "Experiments"}
+              {tied.length > 0 ? t("exp.other") : t("exp.experiments")}
             </p>
             {others.map((exp) => (
               <ExperimentOption
@@ -703,7 +706,7 @@ export function ExperimentPanel() {
             onClick={() => setChosenExperimentId(null)}
             type="button"
           >
-            Clear chosen experiment
+            {t("exp.clear")}
           </button>
         )}
       </div>
@@ -720,6 +723,7 @@ function ExperimentOption({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const { t } = useLang();
   return (
     <button
       className={`w-full border px-3 py-3 text-left text-sm leading-6 transition ${
@@ -734,8 +738,8 @@ function ExperimentOption({
         “{experiment.sentence}”
       </p>
       <p className={`mt-1 text-xs ${selected ? "text-stone-300" : "text-stone-500"}`}>
-        based on: {PORTRAIT_CATEGORY_LABEL[experiment.motivatedByPortraitBullet]} ·
-        expected shift: {experiment.expectedDyadicShift}
+        {t("exp.basedOn")}: {PORTRAIT_CATEGORY_LABEL[experiment.motivatedByPortraitBullet]} ·{" "}
+        {t("exp.expectedShift")}: {experiment.expectedDyadicShift}
       </p>
     </button>
   );
@@ -752,6 +756,7 @@ export function FollowUpPanel() {
     setFollowUpTranscript,
     checkFollowUp,
   } = useMeetingMirror();
+  const { t } = useLang();
 
   const canCheck = Boolean(
     chosenExperiment && followUpTranscript.trim().length > 0,
@@ -761,33 +766,28 @@ export function FollowUpPanel() {
     <section className="border border-stone-300 bg-white">
       <div className="border-b border-stone-200 px-5 py-4">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
-          M6 · Follow up
+          {t("follow.tag")}
         </p>
-        <h3 className="mt-1 text-lg font-semibold">Did the sentence land?</h3>
-        <p className="mt-1 text-sm leading-6 text-stone-600">
-          Paste a later transcript. MeetingMirror looks for your committed
-          experiment sentence and reports the delta.
-        </p>
+        <h3 className="mt-1 text-lg font-semibold">{t("follow.title")}</h3>
+        <p className="mt-1 text-sm leading-6 text-stone-600">{t("follow.desc")}</p>
       </div>
       <div className="grid gap-5 p-5 lg:grid-cols-2">
         <div className="flex flex-col gap-3">
           <div className="border border-stone-200 bg-[#fbfaf7] p-3 text-sm leading-6 text-stone-700">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
-              Committed experiment
+              {t("follow.committed")}
             </p>
             {chosenExperiment ? (
               <p className="mt-2 font-medium text-stone-950">
                 “{chosenExperiment.sentence}”
               </p>
             ) : (
-              <p className="mt-2 italic text-stone-500">
-                Pick an experiment in the Experiment step to enable follow-up.
-              </p>
+              <p className="mt-2 italic text-stone-500">{t("follow.pickFirst")}</p>
             )}
           </div>
           <textarea
             className="h-44 resize-none border border-stone-300 bg-[#fbfaf7] p-3 font-mono text-sm leading-6 outline-none transition focus:border-stone-900"
-            placeholder="[22:16] Suhwan: Can we do a quick blocker check before deciding?"
+            placeholder={t("follow.placeholder")}
             value={followUpTranscript}
             onChange={(e) => setFollowUpTranscript(e.target.value)}
           />
@@ -797,14 +797,14 @@ export function FollowUpPanel() {
             onClick={checkFollowUp}
             type="button"
           >
-            {isCheckingFollowUp ? "Checking…" : "Check follow-up"}
+            {isCheckingFollowUp ? t("follow.checking") : t("follow.check")}
           </button>
         </div>
         <div className="border border-stone-200 bg-[#fbfaf7] p-4">
-          <p className="text-sm font-semibold text-stone-950">Follow-up result</p>
+          <p className="text-sm font-semibold text-stone-950">{t("follow.result")}</p>
           {!followUpReport ? (
             <p className="mt-3 text-sm leading-6 text-stone-600">
-              Result will appear after you check a later transcript.
+              {t("follow.resultPlaceholder")}
             </p>
           ) : (
             <div className="mt-3 space-y-3 text-sm leading-6 text-stone-700">
@@ -816,7 +816,9 @@ export function FollowUpPanel() {
                       : "bg-stone-300 text-stone-700"
                   }`}
                 >
-                  {followUpReport.appeared ? "Appeared" : "Not detected"}
+                  {followUpReport.appeared
+                    ? t("follow.appeared")
+                    : t("follow.notDetected")}
                 </span>
               </div>
               {followUpReport.evidenceQuotes.length > 0 && (

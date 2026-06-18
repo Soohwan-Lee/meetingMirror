@@ -2,10 +2,34 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
+import { useLang } from "@/i18n/LanguageProvider";
 import { STEPS } from "./lib";
+
+function LangToggle() {
+  const { lang, setLang } = useLang();
+  return (
+    <div className="inline-flex border border-stone-300">
+      {(["en", "ko"] as const).map((l) => (
+        <button
+          key={l}
+          type="button"
+          onClick={() => setLang(l)}
+          className={`px-3 py-2 text-xs font-semibold transition ${
+            lang === l
+              ? "bg-stone-950 text-white"
+              : "bg-white text-stone-600 hover:bg-stone-100"
+          }`}
+        >
+          {l === "en" ? "ENG" : "KOR"}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function AppHeader() {
   const { analysis, focusPerson } = useMeetingMirror();
+  const { t } = useLang();
 
   return (
     <section className="border-b border-stone-300 bg-[#fdfbf7]">
@@ -15,25 +39,26 @@ export function AppHeader() {
             MeetingMirror
           </p>
           <h1 className="mt-1 max-w-3xl text-2xl font-semibold leading-tight text-stone-950 sm:text-3xl">
-            A scaffold for constructing how you showed up.
+            {t("header.tagline")}
           </h1>
         </div>
         <div className="flex items-center gap-3">
           {analysis ? (
             <span className="border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700">
-              Focus: {focusPerson || analysis.focusPerson}
+              {t("header.focus")}: {focusPerson || analysis.focusPerson}
               <span className="ml-2 text-stone-400">
                 {analysis.usedMock ? "mock" : analysis.modelUsed}
               </span>
             </span>
           ) : null}
+          <LangToggle />
           <a
             className="inline-flex h-10 items-center justify-center border border-stone-900 px-4 text-sm font-medium transition hover:bg-stone-950 hover:text-white"
             href="https://github.com/Soohwan-Lee/meetingMirror/blob/main/docs/PRD.md"
             rel="noreferrer"
             target="_blank"
           >
-            PRD
+            {t("header.prd")}
           </a>
         </div>
       </div>
@@ -45,6 +70,7 @@ export function Stepper() {
   const pathname = usePathname();
   const router = useRouter();
   const { analysis } = useMeetingMirror();
+  const { t } = useLang();
 
   const activeIndex = STEPS.findIndex((s) =>
     s.route === "/" ? pathname === "/" : pathname.startsWith(s.route),
@@ -72,8 +98,8 @@ export function Stepper() {
                 }`}
                 title={
                   locked
-                    ? "Run an analysis first"
-                    : `${step.plain} (${step.concept})`
+                    ? t("stepper.locked")
+                    : `${t(step.plainKey)} (${t(step.conceptKey)})`
                 }
               >
                 <span
@@ -90,13 +116,13 @@ export function Stepper() {
                   {isDone ? "✓" : step.n}
                 </span>
                 <span className="flex flex-col leading-tight">
-                  <span className="font-medium">{step.plain}</span>
+                  <span className="font-medium">{t(step.plainKey)}</span>
                   <span
                     className={`text-[10px] uppercase tracking-wide ${
                       isActive ? "text-stone-300" : "text-stone-400"
                     }`}
                   >
-                    {step.concept}
+                    {t(step.conceptKey)}
                   </span>
                 </span>
               </button>
