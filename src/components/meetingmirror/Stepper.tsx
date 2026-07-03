@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
@@ -8,61 +9,97 @@ import { STEPS } from "./lib";
 function LangToggle() {
   const { lang, setLang } = useLang();
   return (
-    <div className="inline-flex border border-stone-300">
+    <div className="inline-flex rounded-md bg-sunken p-0.5">
       {(["en", "ko"] as const).map((l) => (
         <button
           key={l}
           type="button"
           onClick={() => setLang(l)}
-          className={`px-3 py-2 text-xs font-semibold transition ${
+          className={`rounded-[7px] px-2.5 py-1 text-xs font-semibold transition-colors duration-150 ${
             lang === l
-              ? "bg-stone-950 text-white"
-              : "bg-white text-stone-600 hover:bg-stone-100"
+              ? "bg-raised text-ink shadow-xs"
+              : "text-muted hover:text-secondary"
           }`}
         >
-          {l === "en" ? "ENG" : "KOR"}
+          {l === "en" ? "EN" : "KO"}
         </button>
       ))}
     </div>
   );
 }
 
-export function AppHeader() {
-  const { analysis, focusPerson } = useMeetingMirror();
-  const { t } = useLang();
+/** Light/dark toggle — stamps data-theme on <html> and remembers the choice. */
+function ThemeToggle() {
+  const [theme, setTheme] = useState<"light" | "dark" | null>(null);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    try {
+      const saved = localStorage.getItem("meetingmirror:theme");
+      const initial =
+        saved === "dark" || saved === "light"
+          ? (saved as "light" | "dark")
+          : window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+      setTheme(initial);
+      document.documentElement.setAttribute("data-theme", initial);
+    } catch {
+      setTheme("light");
+    }
+  }, []);
+
+  function toggle() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.setAttribute("data-theme", next);
+    try {
+      localStorage.setItem("meetingmirror:theme", next);
+    } catch {
+      // ignore
+    }
+  }
 
   return (
-    <section className="border-b border-stone-300 bg-[#fdfbf7]">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8 lg:px-10">
-        <div>
-          <p className="text-sm font-medium uppercase tracking-[0.18em] text-stone-500">
-            MeetingMirror
-          </p>
-          <h1 className="mt-1 max-w-3xl text-2xl font-semibold leading-tight text-stone-950 sm:text-3xl">
-            {t("header.tagline")}
-          </h1>
-        </div>
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label="Toggle theme"
+      className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-sunken text-secondary transition-colors duration-150 hover:text-ink"
+    >
+      {theme === "dark" ? "☀" : "☾"}
+    </button>
+  );
+}
+
+export function AppHeader() {
+  const { analysis, focusPerson } = useMeetingMirror();
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-line bg-base/80 backdrop-blur-md">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8 lg:px-10">
         <div className="flex items-center gap-3">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent text-[13px] font-bold text-on-accent">
+            M
+          </span>
+          <span className="text-[15px] font-semibold tracking-tight text-ink">
+            MeetingMirror
+          </span>
           {analysis ? (
-            <span className="border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700">
-              {t("header.focus")}: {focusPerson || analysis.focusPerson}
-              <span className="ml-2 text-stone-400">
-                {analysis.usedMock ? "mock" : analysis.modelUsed}
+            <span className="hidden items-center gap-1.5 rounded-full bg-sunken px-2.5 py-1 text-xs font-medium text-secondary sm:inline-flex">
+              {focusPerson || analysis.focusPerson}
+              <span className="text-muted">
+                · {analysis.usedMock ? "mock" : analysis.modelUsed}
               </span>
             </span>
           ) : null}
+        </div>
+        <div className="flex items-center gap-2">
           <LangToggle />
-          <a
-            className="inline-flex h-10 items-center justify-center border border-stone-900 px-4 text-sm font-medium transition hover:bg-stone-950 hover:text-white"
-            href="https://github.com/Soohwan-Lee/meetingMirror/blob/main/docs/PRD.md"
-            rel="noreferrer"
-            target="_blank"
-          >
-            {t("header.prd")}
-          </a>
+          <ThemeToggle />
         </div>
       </div>
-    </section>
+    </header>
   );
 }
 
@@ -77,45 +114,57 @@ export function Stepper() {
   );
 
   return (
-    <nav className="border-b border-stone-200 bg-white">
-      <ol className="mx-auto flex max-w-7xl flex-wrap gap-2 px-5 py-3 sm:px-8 lg:px-10">
+    <nav className="border-b border-line bg-base">
+      <ol className="mx-auto flex max-w-5xl items-center gap-1 overflow-x-auto px-5 py-2.5 sm:px-8 lg:px-10">
         {STEPS.map((step, index) => {
           const locked = step.needsAnalysis && !analysis;
           const isActive = index === activeIndex;
           const isDone = activeIndex > -1 && index < activeIndex && !locked;
           return (
-            <li key={step.route}>
+            <li key={step.route} className="flex items-center">
+              {index > 0 && (
+                <span
+                  aria-hidden
+                  className={`mx-1 h-px w-3 shrink-0 sm:w-4 ${
+                    isDone || isActive ? "bg-line-strong" : "bg-line"
+                  }`}
+                />
+              )}
               <button
                 type="button"
                 disabled={locked}
                 onClick={() => router.push(step.route)}
-                className={`flex items-center gap-2 border px-3 py-2 text-left text-sm transition ${
-                  isActive
-                    ? "border-stone-950 bg-stone-950 text-white"
-                    : locked
-                      ? "cursor-not-allowed border-stone-200 bg-stone-50 text-stone-400"
-                      : "border-stone-300 bg-white text-stone-700 hover:border-stone-900"
-                }`}
                 title={
                   locked
                     ? t("stepper.locked")
                     : `${t(step.plainKey)} (${t(step.conceptKey)})`
                 }
+                className={`group flex shrink-0 items-center gap-2 rounded-full px-2.5 py-1.5 text-sm transition-colors duration-150 ${
+                  isActive
+                    ? "bg-accent-soft text-accent-ink"
+                    : locked
+                      ? "cursor-not-allowed text-muted/60"
+                      : "text-secondary hover:bg-sunken hover:text-ink"
+                }`}
               >
                 <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold transition-colors duration-150 ${
                     isActive
-                      ? "bg-white text-stone-950"
+                      ? "bg-accent text-on-accent"
                       : isDone
-                        ? "bg-emerald-500 text-white"
+                        ? "bg-supported text-on-accent"
                         : locked
-                          ? "bg-stone-200 text-stone-400"
-                          : "bg-stone-900 text-white"
+                          ? "bg-sunken text-muted"
+                          : "bg-sunken text-secondary group-hover:bg-line-strong"
                   }`}
                 >
                   {isDone ? "✓" : step.n}
                 </span>
-                <span className="font-medium leading-tight">
+                <span
+                  className={`whitespace-nowrap font-medium ${
+                    isActive ? "" : "hidden sm:inline"
+                  }`}
+                >
                   {t(step.plainKey)}
                 </span>
               </button>

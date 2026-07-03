@@ -11,14 +11,15 @@ export function StepNav({
 }) {
   const router = useRouter();
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex items-center justify-between gap-3 pt-2">
       {prev ? (
         <button
           type="button"
           onClick={() => router.push(prev.route)}
-          className="inline-flex h-10 items-center justify-center border border-stone-300 bg-white px-4 text-sm font-medium text-stone-700 transition hover:border-stone-900"
+          className="inline-flex h-10 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-secondary transition-colors duration-150 hover:bg-sunken hover:text-ink"
         >
-          ← {prev.label}
+          <span aria-hidden>←</span>
+          {prev.label}
         </button>
       ) : (
         <span />
@@ -27,9 +28,10 @@ export function StepNav({
         <button
           type="button"
           onClick={() => router.push(next.route)}
-          className="inline-flex h-10 items-center justify-center bg-stone-950 px-4 text-sm font-semibold text-white transition hover:bg-stone-800"
+          className="inline-flex h-10 items-center gap-1.5 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent shadow-xs transition-all duration-150 hover:bg-accent-hover hover:-translate-y-px active:translate-y-0"
         >
-          {next.label} →
+          {next.label}
+          <span aria-hidden>→</span>
         </button>
       ) : (
         <span />

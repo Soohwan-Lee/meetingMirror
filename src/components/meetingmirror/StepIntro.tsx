@@ -14,14 +14,14 @@ export function StepIntro({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-3 border border-stone-200 bg-[#fdfbf7] px-4 py-3">
-      <span className="mt-0.5 shrink-0 rounded-full bg-stone-900 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+    <div className="animate-rise rounded-lg bg-sunken px-5 py-4">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-ink">
         {badge}
       </span>
-      <div>
-        <p className="text-sm font-semibold text-stone-950">{title}</p>
-        <p className="mt-0.5 text-sm leading-6 text-stone-600">{children}</p>
-      </div>
+      <p className="mt-1.5 text-lg font-semibold tracking-tight text-ink">
+        {title}
+      </p>
+      <p className="mt-1 text-sm leading-6 text-secondary">{children}</p>
     </div>
   );
 }
