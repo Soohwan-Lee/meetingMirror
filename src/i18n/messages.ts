@@ -186,7 +186,7 @@ export const messages = {
     "follow.committed": "Committed experiment",
     "follow.pickFirst": "Pick an experiment in the Experiment step to enable follow-up.",
     "follow.placeholder":
-      "[22:16] Suhwan: Can we do a quick blocker check before deciding?",
+      "[22:16] Ethan: Before we lock this in — Clara, what would you want one more test round to catch?",
     "follow.check": "Check follow-up",
     "follow.checking": "Checking…",
     "follow.result": "Follow-up result",
@@ -371,7 +371,8 @@ export const messages = {
       "이후 기록을 붙여넣으세요. MeetingMirror가 당신이 약속한 실험 문장을 찾아 변화를 보고합니다.",
     "follow.committed": "약속한 실험",
     "follow.pickFirst": "추적을 켜려면 실험 단계에서 한 문장을 고르세요.",
-    "follow.placeholder": "[22:16] 수환: 정하기 전에 blocker인지 30초만 확인해볼까요?",
+    "follow.placeholder":
+      "[22:16] 도현: 확정하기 전에 — 서연 님, 테스트 한 번 더 하면 뭘 잡고 싶어요?",
     "follow.check": "추적 확인",
     "follow.checking": "확인 중…",
     "follow.result": "추적 결과",

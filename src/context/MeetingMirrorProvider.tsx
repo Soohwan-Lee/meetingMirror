@@ -17,8 +17,20 @@ import type {
   Experiment,
   FollowUpReport,
 } from "@/lib/meetingmirror";
-import { sampleTranscript } from "@/lib/meetingmirror";
+import {
+  SAMPLE_FOCUS,
+  sampleTranscriptFor,
+} from "@/lib/meetingmirror";
 import { useLang } from "@/i18n/LanguageProvider";
+
+/** True if the transcript is still an untouched sample (either language). */
+function isPristineSample(value: string): boolean {
+  return (
+    value.trim() === sampleTranscriptFor("en").trim() ||
+    value.trim() === sampleTranscriptFor("ko").trim() ||
+    value.trim() === ""
+  );
+}
 
 /**
  * AEN (Accountable Evidence Negotiation) resolution states, replacing the old
@@ -104,8 +116,8 @@ const MeetingMirrorContext = createContext<MeetingMirrorContextValue | null>(
 
 export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const { lang } = useLang();
-  const [focusPerson, setFocusPerson] = useState("Suhwan");
-  const [transcript, setTranscript] = useState(sampleTranscript);
+  const [focusPerson, setFocusPerson] = useState<string>(SAMPLE_FOCUS.en);
+  const [transcript, setTranscript] = useState<string>(sampleTranscriptFor("en"));
   const [meetingGoal, setMeetingGoal] = useState("");
   const [role, setRole] = useState("");
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
@@ -160,6 +172,21 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
+
+  // When the user switches language, swap the SAMPLE transcript + default focus
+  // name to match — but only while the transcript is still an untouched sample
+  // and no analysis has run, so we never clobber the user's own input.
+  useEffect(() => {
+    if (!hydrated.current) return;
+    if (analysis) return;
+    setTranscript((cur) => (isPristineSample(cur) ? sampleTranscriptFor(lang) : cur));
+    setFocusPerson((cur) =>
+      cur === SAMPLE_FOCUS.en || cur === SAMPLE_FOCUS.ko || cur === ""
+        ? SAMPLE_FOCUS[lang]
+        : cur,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
 
   // Persist on change (session only — transcripts are sensitive, never localStorage).
   useEffect(() => {

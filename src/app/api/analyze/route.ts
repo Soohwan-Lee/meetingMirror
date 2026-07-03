@@ -19,11 +19,12 @@ export async function POST(request: Request) {
   } | null;
 
   const transcript = body?.transcript ?? "";
-  const focusPerson = body?.focusPerson?.trim() || "Suhwan";
+  const lang: "en" | "ko" = body?.lang === "ko" ? "ko" : "en";
+  const focusPerson =
+    body?.focusPerson?.trim() || (lang === "ko" ? "도현" : "Ethan");
   const meetingGoal = body?.meetingGoal?.trim() ?? "";
   const role = body?.role?.trim() ?? "";
   const hierarchy = body?.hierarchy?.trim() ?? "";
-  const lang: "en" | "ko" = body?.lang === "ko" ? "ko" : "en";
 
   if (!process.env.OPENAI_API_KEY) {
     return NextResponse.json(createMockAnalysis(transcript, focusPerson, lang));
