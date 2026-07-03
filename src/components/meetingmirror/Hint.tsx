@@ -29,16 +29,16 @@ export function Hint({
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
         onBlur={() => setOpen(false)}
-        className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-stone-400 text-[10px] font-bold leading-none text-stone-500 transition hover:border-stone-900 hover:text-stone-900"
+        className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-sunken text-[10px] font-bold leading-none text-muted transition-colors duration-150 hover:text-ink"
       >
         ?
       </button>
       {open && (
         <span
           role="tooltip"
-          className="absolute left-1/2 top-6 z-20 w-64 -translate-x-1/2 rounded-md border border-stone-300 bg-white px-3 py-2 text-left text-xs font-normal normal-case leading-5 tracking-normal text-stone-700 shadow-lg"
+          className="absolute left-1/2 top-6 z-40 w-64 -translate-x-1/2 rounded-lg bg-overlay px-3 py-2 text-left text-xs font-normal normal-case leading-5 tracking-normal text-secondary shadow-lg ring-1 ring-line"
         >
-          <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-l border-t border-stone-300 bg-white" />
+          <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 bg-overlay" />
           {children}
         </span>
       )}

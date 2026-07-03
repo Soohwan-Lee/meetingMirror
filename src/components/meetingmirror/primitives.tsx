@@ -8,8 +8,8 @@ import { TKI_AXES } from "./lib";
 export function PatternItem({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="font-semibold text-stone-950">{label}</p>
-      <p className="mt-1">{value}</p>
+      <p className="text-sm font-semibold text-ink">{label}</p>
+      <p className="mt-1 text-sm leading-6 text-secondary">{value}</p>
     </div>
   );
 }
@@ -17,19 +17,22 @@ export function PatternItem({ label, value }: { label: string; value: string }) 
 export function TextBlock({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-sm font-semibold text-stone-950">{label}</p>
-      <p className="mt-2 text-base leading-7 text-stone-700">{value}</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+        {label}
+      </p>
+      <p className="mt-2 text-[15px] leading-7 text-secondary">{value}</p>
     </div>
   );
 }
 
+const STANCE_CHIP: Record<Exclude<Stance, "unset">, string> = {
+  supported: "bg-supported-soft text-supported",
+  reframed: "bg-accent-soft text-accent-ink",
+  unresolved: "bg-tension-soft text-tension",
+};
+
 export function StanceBadge({ stance }: { stance: Stance }) {
   if (stance === "unset") return null;
-  const colors: Record<Exclude<Stance, "unset">, string> = {
-    supported: "bg-emerald-200 text-emerald-800",
-    reframed: "bg-amber-200 text-amber-800",
-    unresolved: "bg-orange-200 text-orange-800",
-  };
   const label: Record<Exclude<Stance, "unset">, string> = {
     supported: "✓",
     reframed: "↻",
@@ -37,7 +40,7 @@ export function StanceBadge({ stance }: { stance: Stance }) {
   };
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-full px-1.5 text-[10px] font-bold normal-case ${colors[stance]}`}
+      className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold normal-case ${STANCE_CHIP[stance]}`}
     >
       {label[stance]}
     </span>
@@ -52,21 +55,41 @@ export function StanceButtons({
   onChange: (stance: Stance) => void;
 }) {
   const { t } = useLang();
-  const options: { value: Exclude<Stance, "unset">; label: string; hint: string }[] = [
-    { value: "supported", label: t("stance.supported"), hint: t("stance.supportedHint") },
-    { value: "reframed", label: t("stance.reframed"), hint: t("stance.reframedHint") },
-    { value: "unresolved", label: t("stance.unresolved"), hint: t("stance.unresolvedHint") },
+  const options: {
+    value: Exclude<Stance, "unset">;
+    label: string;
+    hint: string;
+    active: string;
+  }[] = [
+    {
+      value: "supported",
+      label: t("stance.supported"),
+      hint: t("stance.supportedHint"),
+      active: "bg-supported text-on-accent",
+    },
+    {
+      value: "reframed",
+      label: t("stance.reframed"),
+      hint: t("stance.reframedHint"),
+      active: "bg-accent text-on-accent",
+    },
+    {
+      value: "unresolved",
+      label: t("stance.unresolved"),
+      hint: t("stance.unresolvedHint"),
+      active: "bg-tension text-on-accent",
+    },
   ];
   return (
-    <div className="flex border border-stone-300">
-      {options.map(({ value, label, hint }) => (
+    <div className="inline-flex gap-1 rounded-lg bg-sunken p-1">
+      {options.map(({ value, label, hint, active }) => (
         <button
           key={value}
           title={hint}
-          className={`px-3 py-1.5 text-xs font-semibold transition ${
+          className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-all duration-150 ${
             stance === value
-              ? "bg-stone-950 text-white"
-              : "bg-white text-stone-700 hover:bg-stone-100"
+              ? `${active} shadow-xs`
+              : "text-secondary hover:text-ink"
           }`}
           onClick={() => onChange(value)}
           type="button"
@@ -83,12 +106,12 @@ function AxisBar({ label, value }: { label: string; value: number }) {
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
-        <span className="text-xs text-stone-600">{label}</span>
-        <span className="text-xs text-stone-400">{pct}%</span>
+        <span className="text-xs text-secondary">{label}</span>
+        <span className="text-xs text-muted">{pct}%</span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-stone-200">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-sunken">
         <div
-          className="h-full rounded-full bg-stone-800 transition-all"
+          className="h-full rounded-full bg-accent/70 transition-all duration-500"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -98,9 +121,9 @@ function AxisBar({ label, value }: { label: string; value: number }) {
 
 function ConfidencePip({ level }: { level: "low" | "medium" | "high" }) {
   const colors = {
-    low: "bg-stone-300 text-stone-600",
-    medium: "bg-amber-200 text-amber-800",
-    high: "bg-emerald-200 text-emerald-800",
+    low: "bg-sunken text-muted",
+    medium: "bg-tension-soft text-tension",
+    high: "bg-supported-soft text-supported",
   };
   return (
     <span
@@ -118,25 +141,23 @@ export function InteractionDynamicsPanel({ episode }: { episode: Episode }) {
   const axes = TKI_AXES[tkiMode];
 
   return (
-    <details className="border border-stone-200 bg-[#fbfaf7] [&_summary::-webkit-details-marker]:hidden">
+    <details className="rounded-lg bg-sunken [&_summary::-webkit-details-marker]:hidden">
       <summary className="flex cursor-pointer items-center justify-between px-4 py-3">
-        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
           {t("dynamics.summary")}
         </span>
-        <span className="text-[10px] text-stone-400">{t("dynamics.optional")}</span>
+        <span className="text-[10px] text-muted">{t("dynamics.optional")}</span>
       </summary>
-      <div className="flex flex-col gap-5 border-t border-stone-200 p-4">
-        <p className="text-xs leading-5 text-stone-500">{t("dynamics.explain")}</p>
+      <div className="flex flex-col gap-5 border-t border-line px-4 py-4">
+        <p className="text-xs leading-5 text-muted">{t("dynamics.explain")}</p>
 
         <div>
-          <p className="text-sm font-semibold text-stone-950">
-            {t("dynamics.moves")}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <p className="text-sm font-semibold text-ink">{t("dynamics.moves")}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
             {ipaFunctions.map((fn) => (
               <span
                 key={fn}
-                className="border border-stone-300 bg-white px-2 py-1 text-xs font-medium text-stone-700"
+                className="rounded-full bg-raised px-2 py-1 text-xs font-medium text-secondary shadow-xs"
               >
                 {fn}
               </span>
@@ -145,9 +166,9 @@ export function InteractionDynamicsPanel({ episode }: { episode: Episode }) {
         </div>
 
         <div>
-          <p className="text-sm font-semibold text-stone-950">
+          <p className="text-sm font-semibold text-ink">
             {t("dynamics.conflict")}
-            <span className="ml-2 text-xs font-normal text-stone-500">
+            <span className="ml-2 text-xs font-normal text-muted">
               ({tkiMode})
             </span>
           </p>
@@ -158,14 +179,12 @@ export function InteractionDynamicsPanel({ episode }: { episode: Episode }) {
         </div>
 
         <div>
-          <p className="text-sm font-semibold text-stone-950">
-            {t("dynamics.pattern")}
-          </p>
-          <p className="mt-1 text-sm leading-6 text-stone-600">{tkiDyadPattern}</p>
+          <p className="text-sm font-semibold text-ink">{t("dynamics.pattern")}</p>
+          <p className="mt-1 text-sm leading-6 text-secondary">{tkiDyadPattern}</p>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs text-stone-500">{t("dynamics.confidence")}</span>
+          <span className="text-xs text-muted">{t("dynamics.confidence")}</span>
           <ConfidencePip level={confidence} />
         </div>
       </div>

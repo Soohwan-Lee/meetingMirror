@@ -33,7 +33,8 @@ function ThemeToggle() {
   const [theme, setTheme] = useState<"light" | "dark" | null>(null);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // Reading persisted/system theme on mount is a legitimate external-sync effect.
+    /* eslint-disable react-hooks/set-state-in-effect */
     try {
       const saved = localStorage.getItem("meetingmirror:theme");
       const initial =
@@ -47,6 +48,7 @@ function ThemeToggle() {
     } catch {
       setTheme("light");
     }
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
   function toggle() {

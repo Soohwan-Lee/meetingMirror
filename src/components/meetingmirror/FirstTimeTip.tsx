@@ -43,18 +43,18 @@ export function FirstTimeTip({
   if (!show) return null;
 
   return (
-    <div className="relative animate-[fadeIn_0.3s_ease] rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-stone-800 shadow-sm">
-      <span className="absolute -top-1.5 left-8 h-3 w-3 rotate-45 border-l border-t border-amber-300 bg-amber-50" />
+    <div className="relative animate-rise rounded-lg bg-tension-soft px-4 py-3 text-sm leading-6 text-ink ring-1 ring-tension/20">
+      <span className="absolute -top-1.5 left-8 h-3 w-3 rotate-45 bg-tension-soft" />
       <div className="flex items-start gap-3">
         <span aria-hidden className="text-base leading-6">
           💡
         </span>
-        <p className="flex-1">{children}</p>
+        <p className="flex-1 text-secondary">{children}</p>
         <button
           type="button"
           onClick={dismiss}
           aria-label="dismiss"
-          className="shrink-0 rounded px-2 py-0.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-200"
+          className="shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold text-tension transition-colors duration-150 hover:bg-tension/10"
         >
           ✕
         </button>

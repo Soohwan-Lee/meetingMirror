@@ -179,12 +179,16 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hydrated.current) return;
     if (analysis) return;
+    // Swapping the sample on a language change is a legitimate external-sync
+    // effect; the functional updaters only touch untouched sample values.
+    /* eslint-disable react-hooks/set-state-in-effect */
     setTranscript((cur) => (isPristineSample(cur) ? sampleTranscriptFor(lang) : cur));
     setFocusPerson((cur) =>
       cur === SAMPLE_FOCUS.en || cur === SAMPLE_FOCUS.ko || cur === ""
         ? SAMPLE_FOCUS[lang]
         : cur,
     );
+    /* eslint-enable react-hooks/set-state-in-effect */
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang]);
 
