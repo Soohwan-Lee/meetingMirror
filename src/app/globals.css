@@ -46,7 +46,6 @@
   --shadow-lg: 0 4px 8px rgba(28, 26, 23, 0.06), 0 16px 40px rgba(28, 26, 23, 0.08);
 }
 
-:root[data-theme="dark"],
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --color-base: #141310;
