@@ -52,16 +52,17 @@ export function StanceButtons({
   onChange: (stance: Stance) => void;
 }) {
   const { t } = useLang();
-  const options: { value: Exclude<Stance, "unset">; label: string }[] = [
-    { value: "supported", label: t("stance.supported") },
-    { value: "reframed", label: t("stance.reframed") },
-    { value: "unresolved", label: t("stance.unresolved") },
+  const options: { value: Exclude<Stance, "unset">; label: string; hint: string }[] = [
+    { value: "supported", label: t("stance.supported"), hint: t("stance.supportedHint") },
+    { value: "reframed", label: t("stance.reframed"), hint: t("stance.reframedHint") },
+    { value: "unresolved", label: t("stance.unresolved"), hint: t("stance.unresolvedHint") },
   ];
   return (
     <div className="flex border border-stone-300">
-      {options.map(({ value, label }) => (
+      {options.map(({ value, label, hint }) => (
         <button
           key={value}
+          title={hint}
           className={`px-3 py-1.5 text-xs font-semibold transition ${
             stance === value
               ? "bg-stone-950 text-white"

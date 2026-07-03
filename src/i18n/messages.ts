@@ -19,18 +19,18 @@ export const messages = {
 
     "welcome.title": "Welcome — here's the idea in 30 seconds",
     "welcome.subtitle":
-      "Paste a meeting transcript, pick one person, and see how they came across. You stay in control of what's true.",
+      "Paste a meeting transcript, pick one person, and work through how they came across — one evidence-backed moment at a time.",
     "welcome.s1.title": "1. Drop in a transcript",
     "welcome.s1.body":
       "Paste or upload a meeting transcript and choose one person to look at.",
-    "welcome.s2.title": "2. Get an honest read",
+    "welcome.s2.title": "2. Negotiate each moment",
     "welcome.s2.body":
-      "See a candid first impression of how that person showed up — a starting point, not a verdict.",
-    "welcome.s3.title": "3. Shape it yourself",
+      "For each key moment the AI shows an observation and a reading. You Support it, Reframe it with your own account, or leave it as an open tension.",
+    "welcome.s3.title": "3. See your negotiated profile",
     "welcome.s3.body":
-      "Go through the key moments and tell the AI what it got right or wrong. Your answers build the final profile.",
+      "The profile is built from what you worked through — including the tensions you couldn't resolve. The overall read comes last, not first.",
     "welcome.reassure":
-      "Nothing is locked in until you shape it. There are no wrong answers — just your perspective.",
+      "You keep the final say on interpretation — but pushing back is accountable. A reading backed by transcript evidence never just silently vanishes.",
 
     "step.setup": "Set up",
     "step.honestRead": "Honest read",
@@ -115,6 +115,12 @@ export const messages = {
     "stance.supported": "Support",
     "stance.reframed": "Reframe",
     "stance.unresolved": "Leave tension",
+    "stance.supportedHint":
+      "The reading fits the evidence — confirm it and pick which account matches.",
+    "stance.reframedHint":
+      "Give a different reading that still accounts for the same transcript evidence.",
+    "stance.unresolvedHint":
+      "You disagree but can't settle it with the evidence — keep it visible as an open tension instead of deleting it.",
     "tip.stance":
       "Start here → Support the reading, Reframe it with your own account, or Leave it as an open tension. You can push back — but an evidence-backed reading never just vanishes.",
 
@@ -200,18 +206,18 @@ export const messages = {
 
     "welcome.title": "환영합니다 — 30초 요약",
     "welcome.subtitle":
-      "회의 기록을 붙여넣고 한 사람을 고르면, 그 사람이 어떻게 비쳤는지 보여드려요. 무엇이 맞는지는 당신이 정합니다.",
+      "회의 기록을 붙여넣고 한 사람을 골라, 그 사람이 어떻게 비쳤는지 증거에 묶인 순간 하나씩 짚어봐요.",
     "welcome.s1.title": "1. 기록 넣기",
     "welcome.s1.body":
       "회의 기록을 붙여넣거나 업로드하고, 살펴볼 한 사람을 고르세요.",
-    "welcome.s2.title": "2. 솔직한 읽기 받기",
+    "welcome.s2.title": "2. 순간마다 협상하기",
     "welcome.s2.body":
-      "그 사람이 어떻게 비쳤는지 솔직한 첫인상을 봅니다 — 판결이 아니라 출발점이에요.",
-    "welcome.s3.title": "3. 직접 다듬기",
+      "각 핵심 순간마다 AI가 관찰과 해석을 보여줘요. 지지하거나, 당신의 설명으로 다시 짜거나, 열린 긴장으로 남기세요.",
+    "welcome.s3.title": "3. 협상된 프로필 보기",
     "welcome.s3.body":
-      "핵심 순간들을 하나씩 보며 AI가 맞게 읽었는지 알려주세요. 당신의 답이 최종 프로필을 만듭니다.",
+      "프로필은 당신이 다룬 것으로 만들어져요 — 풀지 못한 긴장까지 포함해서요. 종합 읽기는 처음이 아니라 맨 마지막에 나옵니다.",
     "welcome.reassure":
-      "당신이 손대기 전엔 무엇도 확정되지 않아요. 틀린 답은 없고, 당신의 관점만 있습니다.",
+      "해석의 최종 판단은 당신 몫이에요 — 단, 반박에는 책임이 따릅니다. 기록 증거로 뒷받침되는 해석은 그냥 소리 없이 사라지지 않아요.",
 
     "step.setup": "시작하기",
     "step.honestRead": "솔직한 읽기",
@@ -296,6 +302,12 @@ export const messages = {
     "stance.supported": "지지",
     "stance.reframed": "다시 짜기",
     "stance.unresolved": "긴장 남기기",
+    "stance.supportedHint":
+      "해석이 증거에 맞아요 — 확인하고 어떤 설명이 맞는지 고르세요.",
+    "stance.reframedHint":
+      "같은 기록 증거를 설명하는 다른 해석을 제시하세요.",
+    "stance.unresolvedHint":
+      "동의하지 않지만 증거로 매듭짓지 못했다면 — 삭제하지 말고 열린 긴장으로 남겨두세요.",
     "tip.stance":
       "여기서 시작 → 해석을 지지하거나, 당신의 설명으로 다시 짜거나, 열린 긴장으로 남기세요. 반박은 가능하지만, 증거로 뒷받침되는 해석이 그냥 사라지진 않아요.",
 
