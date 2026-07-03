@@ -26,14 +26,14 @@ export function TextBlock({ label, value }: { label: string; value: string }) {
 export function StanceBadge({ stance }: { stance: Stance }) {
   if (stance === "unset") return null;
   const colors: Record<Exclude<Stance, "unset">, string> = {
-    accepted: "bg-emerald-200 text-emerald-800",
-    revised: "bg-amber-200 text-amber-800",
-    rejected: "bg-stone-300 text-stone-700",
+    supported: "bg-emerald-200 text-emerald-800",
+    reframed: "bg-amber-200 text-amber-800",
+    unresolved: "bg-orange-200 text-orange-800",
   };
   const label: Record<Exclude<Stance, "unset">, string> = {
-    accepted: "✓",
-    revised: "↻",
-    rejected: "✗",
+    supported: "✓",
+    reframed: "↻",
+    unresolved: "⚠",
   };
   return (
     <span
@@ -53,9 +53,9 @@ export function StanceButtons({
 }) {
   const { t } = useLang();
   const options: { value: Exclude<Stance, "unset">; label: string }[] = [
-    { value: "accepted", label: t("stance.accepted") },
-    { value: "revised", label: t("stance.revised") },
-    { value: "rejected", label: t("stance.rejected") },
+    { value: "supported", label: t("stance.supported") },
+    { value: "reframed", label: t("stance.reframed") },
+    { value: "unresolved", label: t("stance.unresolved") },
   ];
   return (
     <div className="flex border border-stone-300">

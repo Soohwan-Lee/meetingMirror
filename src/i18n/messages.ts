@@ -112,11 +112,11 @@ export const messages = {
     "card.title": "Moment card",
     "card.stance": "Stance",
     "card.notSet": "not set",
-    "stance.accepted": "Accept",
-    "stance.revised": "Revise",
-    "stance.rejected": "Reject",
+    "stance.supported": "Support",
+    "stance.reframed": "Reframe",
+    "stance.unresolved": "Leave tension",
     "tip.stance":
-      "Start here → use Accept / Revise / Reject to tell the AI how to read this moment. This is what builds your profile.",
+      "Start here → Support the reading, Reframe it with your own account, or Leave it as an open tension. You can push back — but an evidence-backed reading never just vanishes.",
 
     "dynamics.summary": "Behind the scenes",
     "dynamics.optional": "optional signals",
@@ -134,12 +134,12 @@ export const messages = {
     "block.impact": "Possible team impact",
 
     "reflect.tag": "Your call",
-    "reflect.title": "Was this read right?",
+    "reflect.title": "Negotiate this reading",
     "reflect.desc":
-      "The observation above is only what the transcript shows. Tell the AI how to read it: Accept if it's right, Revise to add what it missed, or Reject if it's off.",
+      "The observation above is transcript evidence. The interpretation is the AI's — and it's contestable. Support it with evidence, Reframe it with your own account, or Leave it as an open tension. What you can't do is make an evidence-backed reading silently disappear.",
     "reflect.hint":
-      "This is the heart of MeetingMirror: your Accept / Revise / Reject calls are what build your profile. Don't just accept everything — revise when the AI missed your intent.",
-    "reflect.addContext": "Add missing context (intent the transcript cannot show)",
+      "This is the heart of MeetingMirror: you keep interpretive authority, but pushing back is accountable. Reframe means give an alternative that fits the same evidence; Leave tension keeps the disagreement visible instead of deleting it.",
+    "reflect.addContext": "Your account (intent or context the transcript cannot show)",
     "reflect.contextPlaceholder":
       "Example: We had already discussed this risk in a previous meeting.",
     "reflect.save": "Save my interpretation",
@@ -289,11 +289,11 @@ export const messages = {
     "card.title": "순간 카드",
     "card.stance": "입장",
     "card.notSet": "미설정",
-    "stance.accepted": "확인",
-    "stance.revised": "수정",
-    "stance.rejected": "거부",
+    "stance.supported": "지지",
+    "stance.reframed": "다시 짜기",
+    "stance.unresolved": "긴장 남기기",
     "tip.stance":
-      "여기서 시작 → 확인·수정·거부로 AI가 이 순간을 어떻게 읽을지 알려주세요. 이것이 프로필을 만듭니다.",
+      "여기서 시작 → 해석을 지지하거나, 당신의 설명으로 다시 짜거나, 열린 긴장으로 남기세요. 반박은 가능하지만, 증거로 뒷받침되는 해석이 그냥 사라지진 않아요.",
 
     "dynamics.summary": "이면 신호",
     "dynamics.optional": "선택 · 내부 신호",
@@ -311,12 +311,12 @@ export const messages = {
     "block.impact": "팀에 미칠 수 있는 영향",
 
     "reflect.tag": "당신의 판단",
-    "reflect.title": "이 읽기가 맞나요?",
+    "reflect.title": "이 해석을 협상하세요",
     "reflect.desc":
-      "위 관찰은 기록에 드러난 것뿐입니다. AI가 어떻게 읽을지 알려주세요: 맞으면 확인, 놓친 걸 더하려면 수정, 빗나갔으면 거부.",
+      "위 관찰은 기록상의 증거입니다. 해석은 AI의 것이며 — 이의를 제기할 수 있어요. 증거로 지지하거나, 당신의 설명으로 다시 짜거나, 열린 긴장으로 남기세요. 다만 증거로 뒷받침되는 해석을 소리 없이 사라지게 할 수는 없어요.",
     "reflect.hint":
-      "여기가 MeetingMirror의 핵심입니다: 당신의 확인·수정·거부가 프로필을 만듭니다. 무조건 확인만 누르지 말고, AI가 의도를 놓쳤으면 수정하세요.",
-    "reflect.addContext": "빠진 맥락 더하기 (기록이 보여줄 수 없는 의도)",
+      "여기가 MeetingMirror의 핵심: 해석 권한은 당신에게 있지만, 반박에는 책임이 따릅니다. '다시 짜기'는 같은 증거에 맞는 대안을 내는 것이고, '긴장 남기기'는 이견을 삭제하지 않고 가시화하는 거예요.",
+    "reflect.addContext": "당신의 설명 (기록이 보여줄 수 없는 의도·맥락)",
     "reflect.contextPlaceholder": "예: 이 리스크는 지난 미팅에서 이미 논의했었다.",
     "reflect.save": "내 해석 저장",
     "reflect.saving": "저장 중…",

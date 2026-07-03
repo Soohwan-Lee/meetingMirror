@@ -367,12 +367,12 @@ export function MomentCard({ episode }: { episode: Episode }) {
     refined: false,
   };
   const stanceLabel =
-    reflection.stance === "accepted"
-      ? t("stance.accepted")
-      : reflection.stance === "revised"
-        ? t("stance.revised")
-        : reflection.stance === "rejected"
-          ? t("stance.rejected")
+    reflection.stance === "supported"
+      ? t("stance.supported")
+      : reflection.stance === "reframed"
+        ? t("stance.reframed")
+        : reflection.stance === "unresolved"
+          ? t("stance.unresolved")
           : t("card.notSet");
 
   return (
@@ -435,12 +435,17 @@ export function ReflectionPanel({ episode }: { episode: Episode }) {
   };
   const saving = isRefining[episode.id] ?? false;
 
+  // AEN: every resolution must be accountable, so each state requires some
+  // input. "supported" needs the user to pick which reading fits; "reframed"
+  // needs an alternative (option or context); "unresolved" needs a reason why
+  // the evidence is insufficient — a blank dismissal is not allowed.
+  const hasInput =
+    reflection.response.trim().length > 0 ||
+    reflection.context.trim().length > 0;
   const canSave =
-    reflection.stance === "accepted" ||
-    reflection.stance === "rejected" ||
-    (reflection.stance === "revised" &&
-      (reflection.response.trim().length > 0 ||
-        reflection.context.trim().length > 0));
+    (reflection.stance === "supported" && reflection.response.trim().length > 0) ||
+    (reflection.stance === "reframed" && hasInput) ||
+    (reflection.stance === "unresolved" && reflection.context.trim().length > 0);
 
   return (
     <section className="border border-stone-300">

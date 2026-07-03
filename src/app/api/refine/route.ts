@@ -4,12 +4,15 @@ import {
   experimentSchema,
   type CollaboratorPortrait,
   type Episode,
+  type EvidenceBullet,
   type Experiment,
 } from "@/lib/meetingmirror";
 
 const OPENAI_MODEL = "gpt-5.4-mini";
 
-type Stance = "accepted" | "revised" | "rejected";
+// AEN resolution states. "unresolved" preserves the AI reading as a visible
+// tension (it is NOT dropped) — the anti-collusion guarantee.
+type Stance = "supported" | "reframed" | "unresolved";
 
 type UserInterpretation = {
   stance: Stance;
@@ -218,10 +221,10 @@ async function callOpenAI(
 function refineMomentSystemPrompt(lang: Lang) {
   return `You are MeetingMirror. You previously read a meeting episode involving a focus person. The user has now declared how they feel about your reading and may have added intent context that the transcript could not show.${languageDirective(lang)}
 
-Honor the user's stance:
-- If "accepted": narrow the observation and impact to confirm what you already said; keep it specific.
-- If "revised": integrate the user's stated intent without erasing transcript evidence. Acknowledge what they revealed; do not abandon the transcript.
-- If "rejected": soften the observation, acknowledge your reading was off, and recenter on what the transcript clearly shows without re-asserting the original interpretation.
+Honor the user's resolution (Accountable Evidence Negotiation):
+- If "supported": narrow the observation and impact to confirm what the transcript evidence supports; keep it specific.
+- If "reframed": integrate the user's alternative interpretation without erasing transcript evidence. Acknowledge what they revealed; do not abandon the transcript.
+- If "unresolved": the user could not dissolve the reading. DO NOT delete or soften away your interpretation. Keep the transcript observation and your interpretation VISIBLE, and add the user's objection as an open tension. Frame it as "AI reads X; you note Y; this stays unresolved" — never as "the reading was wrong."
 
 Produce:
 - observation: refined behavior-level reading of the moment.
@@ -268,14 +271,16 @@ function refineMomentUserPrompt(
 }
 
 function recomposePortraitSystemPrompt(lang: Lang) {
-  return `You are MeetingMirror. The focus person has revised their interpretations of several meeting moments. Recompose the collaborator portrait and experiments using ONLY interpretations the user accepted or revised. Drop any portrait bullet whose evidenceMomentIds reference only moments the user rejected.${languageDirective(lang)}
+  return `You are MeetingMirror. The focus person has negotiated their interpretations of several meeting moments (Accountable Evidence Negotiation). Recompose the collaborator portrait and experiments. CRITICAL anti-collusion rule: an evidence-backed observation the user could not dissolve must NOT disappear. A moment marked "unresolved" stays visible as an open tension — do not drop its bullet; instead phrase it as an unresolved tension the user has not accounted for.${languageDirective(lang)}
 
 Rules:
-- Every bullet in strengths/pressures/blindSpots must include at least one evidenceMomentIds pointing at a non-rejected episode id.
+- Bullets built on "supported"/"reframed" moments reflect the user's account.
+- Bullets built on "unresolved" moments are kept and framed as open tensions (AI reading + user objection), not deleted.
+- Every bullet in strengths/pressures/blindSpots must include at least one evidenceMomentIds.
 - "signature" is 1–2 sentences of role-shape prose, behavior-language only.
 - "headline" is one sentence summarizing the focus person's shape in this meeting.
 - "openQuestions" are 1–2 reflection prompts; no evidence link required.
-- experiments: 2–4 concrete next-meeting sentences. Each "sentence" is the literal utterance to say. Each links to non-rejected episode ids and a portrait bullet category.
+- experiments: 2–4 concrete next-meeting sentences. Each "sentence" is the literal utterance to say. Each links to episode ids and a portrait bullet category.
 - Behavior-level only. No theory names (IPA, TKI, FIT). No personality labels.`;
 }
 
@@ -324,22 +329,22 @@ function mockRefineMoment(
 ): RefinedMoment {
   if (lang === "ko") {
     const stancePrefix =
-      stance === "accepted"
-        ? "집중 대상이 확인함: "
-        : stance === "revised"
-          ? "집중 대상이 더한 의도를 고려하면, "
-          : "돌아보니, 집중 대상은 이렇게 보지 않았어요. ";
+      stance === "supported"
+        ? "집중 대상이 증거로 지지함: "
+        : stance === "reframed"
+          ? "집중 대상이 다시 짠 해석을 고려하면, "
+          : "⚠ 미해결 긴장 — AI는 이렇게 읽고, 집중 대상은 이견을 냈지만 증거로 풀리지 않았어요: ";
     return {
       observation: `${stancePrefix}${episode.observation}`,
       possibleImpact:
-        stance === "rejected"
-          ? "원래의 영향 해석은 맞지 않을 수 있어요. 기록상의 신호가 이 카드가 처음 시사한 것보다 약했어요."
+        stance === "unresolved"
+          ? `${episode.possibleImpact} 이 해석은 사라지지 않고, 사용자가 아직 해명하지 못한 열린 긴장으로 남습니다.`
           : `${episode.possibleImpact} 이제 집중 대상의 입장이 더 분명해진 만큼, 핵심 질문은 그 의도가 그 순간 다른 사람들에게 읽혔는가입니다.`,
       microBehaviorSuggestions:
-        stance === "rejected"
+        stance === "unresolved"
           ? [
-              "거부된 해석을 메모해두고, 다음에 새로운 증거로 다시 살펴보세요.",
-              "비슷한 순간이 또 오면, 팀이 확인할 수 있도록 의도를 소리 내어 말하세요.",
+              "이 긴장을 열어둔 채, 다음 회의에서 같은 순간이 오면 의도를 소리 내어 말해 확인받으세요.",
+              "왜 기록이 이 해석을 뒷받침하지 않는지 한 줄로 적어두면, 나중에 다시 볼 때 도움이 돼요.",
             ]
           : [
               chosenResponseOption
@@ -350,31 +355,31 @@ function mockRefineMoment(
                 "다음 회의에서 작은 실험 하나를 시도해보세요.",
             ],
       refinedDyadPattern:
-        stance === "rejected"
-          ? "기록만으로는 충분히 뒷받침되지 않는 패턴이며, 사용자 맥락이 원래 해석을 대체합니다."
+        stance === "unresolved"
+          ? "AI 해석과 사용자 이견이 공존하는 미해결 긴장 — 어느 쪽도 삭제되지 않습니다."
           : episode.internalAnalysis.tkiDyadPattern,
-      refinedConfidence: stance === "rejected" ? "low" : "medium",
+      refinedConfidence: stance === "unresolved" ? "low" : "medium",
     };
   }
 
   const stancePrefix =
-    stance === "accepted"
-      ? "Confirmed by the focus person: "
-      : stance === "revised"
-        ? "With the focus person's added intent in mind, "
-        : "On reflection, the focus person did not see it this way. ";
+    stance === "supported"
+      ? "Supported by the focus person with evidence: "
+      : stance === "reframed"
+        ? "With the focus person's reframed reading in mind, "
+        : "⚠ Unresolved tension — the AI reads it this way and the focus person objects, but the evidence did not settle it: ";
 
   return {
     observation: `${stancePrefix}${episode.observation}`,
     possibleImpact:
-      stance === "rejected"
-        ? "The original impact reading may not apply; the transcript signal was thinner than this card first suggested."
+      stance === "unresolved"
+        ? `${episode.possibleImpact} This reading is not deleted; it stays as an open tension the focus person has not yet accounted for.`
         : `${episode.possibleImpact} With the focus person's stance now clearer, the key question is whether that intent was legible to others in the moment.`,
     microBehaviorSuggestions:
-      stance === "rejected"
+      stance === "unresolved"
         ? [
-            "Note the rejected reading and revisit with fresh evidence next time.",
-            "If a similar moment appears again, name your intent out loud so the team can confirm it.",
+            "Keep this tension open: if the same moment recurs, name your intent out loud so the team can confirm it.",
+            "Jot one line on why the transcript doesn't support this reading — it helps when you revisit it later.",
           ]
         : [
             chosenResponseOption
@@ -384,10 +389,10 @@ function mockRefineMoment(
             episode.microBehaviorSuggestions[0] ?? "Try one small experiment next meeting.",
           ],
     refinedDyadPattern:
-      stance === "rejected"
-        ? "Pattern under-supported by transcript alone; user context overrides the original reading."
+      stance === "unresolved"
+        ? "An unresolved tension where the AI reading and the user's objection coexist; neither is deleted."
         : episode.internalAnalysis.tkiDyadPattern,
-    refinedConfidence: stance === "rejected" ? "low" : "medium",
+    refinedConfidence: stance === "unresolved" ? "low" : "medium",
   };
 }
 
@@ -396,25 +401,36 @@ function mockRecomposePortrait(
   currentExperiments: Experiment[],
   userInterpretations: Record<string, UserInterpretation>,
 ): RecomposeResult {
-  const rejectedIds = new Set(
+  // AEN anti-collusion rule: an "unresolved" moment is NOT dropped — its bullet
+  // is kept and re-labelled as an open tension the user could not dissolve. So,
+  // unlike Ver.1, recompose deletes nothing; it only re-frames unresolved ones.
+  const unresolvedIds = new Set(
     Object.entries(userInterpretations)
-      .filter(([, v]) => v.stance === "rejected")
+      .filter(([, v]) => v.stance === "unresolved")
       .map(([id]) => id),
   );
 
-  const filterBullet = (bullet: { evidenceMomentIds: string[] }) =>
-    bullet.evidenceMomentIds.some((id) => !rejectedIds.has(id));
+  const markTension = (bullet: EvidenceBullet): EvidenceBullet => {
+    const onlyUnresolved =
+      bullet.evidenceMomentIds.length > 0 &&
+      bullet.evidenceMomentIds.every((id) => unresolvedIds.has(id));
+    if (!onlyUnresolved) return bullet;
+    return {
+      ...bullet,
+      text: bullet.text.startsWith("⚠")
+        ? bullet.text
+        : `⚠ Unresolved tension: ${bullet.text}`,
+    };
+  };
 
   return {
     collaboratorPortrait: {
       ...currentPortrait,
-      strengths: currentPortrait.strengths.filter(filterBullet),
-      pressures: currentPortrait.pressures.filter(filterBullet),
-      blindSpots: currentPortrait.blindSpots.filter(filterBullet),
+      strengths: currentPortrait.strengths.map(markTension),
+      pressures: currentPortrait.pressures.map(markTension),
+      blindSpots: currentPortrait.blindSpots.map(markTension),
     },
-    experiments: currentExperiments.filter((exp) =>
-      exp.motivatedByMomentIds.some((id) => !rejectedIds.has(id)),
-    ),
+    experiments: currentExperiments,
   };
 }
 

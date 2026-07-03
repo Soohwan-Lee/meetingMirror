@@ -20,7 +20,14 @@ import type {
 import { sampleTranscript } from "@/lib/meetingmirror";
 import { useLang } from "@/i18n/LanguageProvider";
 
-export type Stance = "unset" | "accepted" | "revised" | "rejected";
+/**
+ * AEN (Accountable Evidence Negotiation) resolution states, replacing the old
+ * accept/revise/reject model. The key semantic shift from Ver.1: the third
+ * state is "unresolved" (the AI reading is PRESERVED as a visible tension), not
+ * "rejected" (silently dropped) — so an evidence-backed observation can never
+ * disappear without a trace. The system forces process, not conclusion.
+ */
+export type Stance = "unset" | "supported" | "reframed" | "unresolved";
 
 export type ReflectionState = Record<
   string,
@@ -338,7 +345,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           .map(([id, v]) => [
             id,
             {
-              stance: v.stance as "accepted" | "revised" | "rejected",
+              stance: v.stance as "supported" | "reframed" | "unresolved",
               chosenResponseOption: v.response,
               userIntent: v.context,
             },
