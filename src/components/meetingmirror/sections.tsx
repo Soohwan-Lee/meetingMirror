@@ -14,6 +14,8 @@ import {
   StanceButtons,
   TextBlock,
 } from "./primitives";
+import { Hint } from "./Hint";
+import { FirstTimeTip } from "./FirstTimeTip";
 
 /** Bounce back to the Frame page if there is no analysis yet. */
 export function useRequireAnalysis() {
@@ -59,7 +61,7 @@ export function FrameForm() {
     <section className="border border-stone-300 bg-white">
       <div className="border-b border-stone-200 px-5 py-4">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
-          M1 · Frame
+          {t("frame.tag")}
         </p>
         <h2 className="mt-1 text-xl font-semibold">{t("frame.setLens")}</h2>
         <p className="mt-1 text-sm leading-6 text-stone-600">
@@ -169,8 +171,9 @@ export function MirrorPanel() {
         <div className="border-b border-stone-200 px-5 py-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
+              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
                 {t("mirror.eyebrow")}
+                <Hint label={t("mirror.eyebrow")}>{t("mirror.hint")}</Hint>
               </p>
               <h2 className="mt-1 text-2xl font-semibold">
                 {t("mirror.for", { name: analysis.focusPerson })}
@@ -390,13 +393,20 @@ export function MomentCard({ episode }: { episode: Episode }) {
           <div className="border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700">
             {episode.timestampStart}–{episode.timestampEnd}
           </div>
-          <StanceButtons
-            stance={reflection.stance}
-            onChange={(stance) =>
-              updateReflection(episode.id, { stance, refined: false })
-            }
-          />
+          <div className="flex items-center gap-1.5">
+            <StanceButtons
+              stance={reflection.stance}
+              onChange={(stance) =>
+                updateReflection(episode.id, { stance, refined: false })
+              }
+            />
+            <Hint label={t("reflect.title")}>{t("reflect.hint")}</Hint>
+          </div>
         </div>
+      </div>
+
+      <div className="px-6 pt-5">
+        <FirstTimeTip id="stance">{t("tip.stance")}</FirstTimeTip>
       </div>
 
       <div className="p-6">

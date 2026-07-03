@@ -115,15 +115,8 @@ export function Stepper() {
                 >
                   {isDone ? "✓" : step.n}
                 </span>
-                <span className="flex flex-col leading-tight">
-                  <span className="font-medium">{t(step.plainKey)}</span>
-                  <span
-                    className={`text-[10px] uppercase tracking-wide ${
-                      isActive ? "text-stone-300" : "text-stone-400"
-                    }`}
-                  >
-                    {t(step.conceptKey)}
-                  </span>
+                <span className="font-medium leading-tight">
+                  {t(step.plainKey)}
                 </span>
               </button>
             </li>
