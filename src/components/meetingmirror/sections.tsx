@@ -521,6 +521,7 @@ export function ReflectionPanel({ episode }: { episode: Episode }) {
 export function PortraitPanel() {
   const {
     analysis,
+    reflections,
     touchedSinceCompose,
     isRecomposing,
     recomposePortrait,
@@ -532,6 +533,12 @@ export function PortraitPanel() {
   const portrait = analysis.collaboratorPortrait;
   const touchedCount = touchedSinceCompose.size;
   const showRecompose = touchedCount >= 2;
+
+  // AEN: moments the user could not dissolve stay VISIBLE here as open tensions
+  // — the anti-collusion guarantee made concrete in the payoff artifact.
+  const tensions = analysis.episodes.filter(
+    (ep) => (reflections[ep.id]?.stance ?? "unset") === "unresolved",
+  );
 
   function jumpToMoment(id: string) {
     setActiveEpisodeId(id);
@@ -574,6 +581,45 @@ export function PortraitPanel() {
           onJumpToMoment={jumpToMoment}
           episodes={analysis.episodes}
         />
+        {tensions.length > 0 && (
+          <div className="rounded-md border border-orange-300 bg-orange-50 p-3">
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-orange-800">
+              {t("portrait.tensions")}
+            </p>
+            <p className="mt-1 text-xs leading-5 text-orange-700">
+              {t("portrait.tensionsDesc")}
+            </p>
+            <ul className="mt-2 space-y-2">
+              {tensions.map((ep) => {
+                const epIndex = analysis.episodes.findIndex((e) => e.id === ep.id);
+                const objection = reflections[ep.id]?.context?.trim();
+                return (
+                  <li key={ep.id} className="text-sm leading-6 text-stone-700">
+                    <p>
+                      <span className="font-medium text-stone-950">
+                        {ep.observation}
+                      </span>
+                      {objection ? (
+                        <span className="text-stone-600">
+                          {" "}
+                          — {t("portrait.youNoted")}: “{objection}”
+                        </span>
+                      ) : null}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => jumpToMoment(ep.id)}
+                      className="mt-1 inline-flex border border-orange-300 bg-white px-2 py-0.5 text-xs font-medium text-orange-700 transition hover:border-orange-600"
+                      title={ep.title}
+                    >
+                      ep{epIndex + 1}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
         {portrait.openQuestions.length > 0 && (
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">

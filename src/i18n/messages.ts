@@ -153,6 +153,10 @@ export const messages = {
     "portrait.strengths": "Strengths",
     "portrait.pressures": "Pressures on others",
     "portrait.blindSpots": "Blind spots",
+    "portrait.tensions": "⚠ Unresolved tensions",
+    "portrait.tensionsDesc":
+      "Readings you pushed back on but couldn't dissolve with the evidence. They stay here on purpose — nothing evidence-backed silently disappears.",
+    "portrait.youNoted": "you noted",
     "portrait.openQuestions": "Questions to sit with",
     "portrait.recompose": "Recompose with my interpretations ({n} touched)",
     "portrait.recomposing": "Recomposing...",
@@ -329,6 +333,10 @@ export const messages = {
     "portrait.strengths": "강점",
     "portrait.pressures": "타인에게 주는 압박",
     "portrait.blindSpots": "사각지대",
+    "portrait.tensions": "⚠ 미해결 긴장",
+    "portrait.tensionsDesc":
+      "당신이 반박했지만 증거로 풀지 못한 해석들입니다. 일부러 여기 남겨둡니다 — 증거로 뒷받침되는 건 소리 없이 사라지지 않아요.",
+    "portrait.youNoted": "당신의 메모",
     "portrait.openQuestions": "곱씹어볼 질문",
     "portrait.recompose": "내 해석으로 다시 구성 ({n}개 반영)",
     "portrait.recomposing": "다시 구성 중...",
