@@ -20,7 +20,7 @@ export default function MomentsPage() {
   return (
     <div className="space-y-6">
       <StepIntro
-        badge={`${t("intro.stepOf", { n: 3 })} · ${t("step.keyMoments")}`}
+        badge={`${t("intro.stepOf", { n: 2 })} · ${t("step.keyMoments")}`}
         title={t("intro.moments.title")}
       >
         {t("intro.moments.body")}
@@ -30,7 +30,7 @@ export default function MomentsPage() {
       <MomentCard episode={activeEpisode} />
       <ReflectionPanel episode={activeEpisode} />
       <StepNav
-        prev={{ label: t("step.honestRead"), route: "/mirror" }}
+        prev={{ label: t("step.setup"), route: "/" }}
         next={{ label: t("step.yourProfile"), route: "/portrait" }}
       />
     </div>

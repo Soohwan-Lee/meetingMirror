@@ -11,7 +11,7 @@ export default function MirrorPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <StepIntro
-        badge={`${t("intro.stepOf", { n: 2 })} · ${t("step.honestRead")}`}
+        badge={`${t("intro.stepOf", { n: 4 })} · ${t("step.honestRead")}`}
         title={t("intro.mirror.title")}
       >
         {t("intro.mirror.body")}

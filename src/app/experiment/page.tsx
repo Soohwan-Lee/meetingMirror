@@ -19,7 +19,7 @@ export default function ExperimentPage() {
       </StepIntro>
       <ExperimentPanel />
       <StepNav
-        prev={{ label: t("step.yourProfile"), route: "/portrait" }}
+        prev={{ label: t("step.honestRead"), route: "/mirror" }}
         next={{ label: t("step.checkBack"), route: "/follow-up" }}
       />
     </div>

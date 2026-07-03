@@ -12,7 +12,7 @@ export default function PortraitPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <StepIntro
-        badge={`${t("intro.stepOf", { n: 4 })} · ${t("step.yourProfile")}`}
+        badge={`${t("intro.stepOf", { n: 3 })} · ${t("step.yourProfile")}`}
         title={t("intro.portrait.title")}
       >
         {t("intro.portrait.body")}
@@ -20,7 +20,7 @@ export default function PortraitPage() {
       <PortraitPanel />
       <StepNav
         prev={{ label: t("step.keyMoments"), route: "/moments" }}
-        next={{ label: t("step.tryNext"), route: "/experiment" }}
+        next={{ label: t("step.honestRead"), route: "/mirror" }}
       />
     </div>
   );

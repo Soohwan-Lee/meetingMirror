@@ -17,12 +17,18 @@ export type StepDef = {
   needsAnalysis: boolean;
 };
 
-/** The six-module flow, one route per screen. Plain label leads; concept follows. */
+/**
+ * The six-module flow, one route per screen. Plain label leads; concept follows.
+ *
+ * AEN (Ver.2.0) ordering: the Mirror (holistic read) is synthesized AFTER the
+ * user has negotiated the moments, so it no longer anchors construction. The
+ * flow is Frame → Moments → Portrait → Mirror → Try next → Check back.
+ */
 export const STEPS: StepDef[] = [
   { n: 1, plainKey: "step.setup",       conceptKey: "concept.frame",        route: "/",           needsAnalysis: false },
-  { n: 2, plainKey: "step.honestRead",  conceptKey: "concept.mirror",       route: "/mirror",     needsAnalysis: true },
-  { n: 3, plainKey: "step.keyMoments",  conceptKey: "concept.moments",      route: "/moments",    needsAnalysis: true },
-  { n: 4, plainKey: "step.yourProfile", conceptKey: "concept.selfPortrait", route: "/portrait",   needsAnalysis: true },
+  { n: 2, plainKey: "step.keyMoments",  conceptKey: "concept.moments",      route: "/moments",    needsAnalysis: true },
+  { n: 3, plainKey: "step.yourProfile", conceptKey: "concept.selfPortrait", route: "/portrait",   needsAnalysis: true },
+  { n: 4, plainKey: "step.honestRead",  conceptKey: "concept.mirror",       route: "/mirror",     needsAnalysis: true },
   { n: 5, plainKey: "step.tryNext",     conceptKey: "concept.experiment",   route: "/experiment", needsAnalysis: true },
   { n: 6, plainKey: "step.checkBack",   conceptKey: "concept.followUp",     route: "/follow-up",  needsAnalysis: true },
 ];

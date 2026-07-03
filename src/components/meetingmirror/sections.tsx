@@ -54,7 +54,8 @@ export function FrameForm() {
 
   async function runAnalysis() {
     const ok = await analyzeTranscript();
-    if (ok) router.push("/mirror");
+    // AEN: go straight into negotiating moments; the Mirror is synthesized later.
+    if (ok) router.push("/moments");
   }
 
   return (
@@ -224,10 +225,10 @@ export function MirrorPanel() {
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={() => router.push("/moments")}
+          onClick={() => router.push("/experiment")}
           className="inline-flex h-11 items-center justify-center bg-stone-950 px-5 text-sm font-semibold text-white transition hover:bg-stone-800"
         >
-          {t("mirror.build")}
+          {t("mirror.next")}
         </button>
       </div>
     </div>
