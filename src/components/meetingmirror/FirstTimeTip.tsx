@@ -19,6 +19,8 @@ export function FirstTimeTip({
   const [show, setShow] = useState(false);
 
   useEffect(() => {
+    // Reading persisted dismissal on mount is a legitimate external-sync effect.
+    /* eslint-disable react-hooks/set-state-in-effect */
     try {
       if (localStorage.getItem(`meetingmirror:tip:${id}`) !== "seen") {
         setShow(true);
@@ -26,6 +28,7 @@ export function FirstTimeTip({
     } catch {
       // ignore — no persistence available
     }
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [id]);
 
   function dismiss() {
