@@ -26,3 +26,6 @@ pnpm-debug.log*
 # editor
 .vscode/
 .idea/
+
+# oh-my-claudecode operational state
+.omc/

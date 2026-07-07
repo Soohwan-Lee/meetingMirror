@@ -1,7 +1,0 @@
-{
-  "tool_name": "mcp__claude_ai_Mermaid_Chart__validate_and_render_mermaid_diagram",
-  "tool_input_preview": "{\"diagramCode\":\"flowchart TD\\n    P[\\\"Evidence Packet<br/>(관찰 + 증거 + AI 해석 + confidence)\\\"] --> Q{\\\"사용자의 해소\\\"}\\n    Q -->|\\\"증거 확인/선택\\\"| S[\\\"✓ Supported<br/>지지된 패턴\\\"]\\n    Q -->|\\\"대안 해석 + 최소 1개 span/맥락...",
-  "error": "Streamable HTTP error: Error POSTing to endpoint: {\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: Bad gateway\",\"status\":502,\"detail\":\"The origin web server returned an invalid or incomplete response to Cloudflare. This typically indicates the origin is overloaded or misconfigured.\",\"instance\":\"a153364a1f417fb4\",\"error_code\":502,\"error_name\":\"origin_bad_gateway\",\"error_category\":\"origin\",\"ray_id\":\"a153364a1...",
-  "timestamp": "2026-07-03T04:40:31.585Z",
-  "retry_count": 1
-}
