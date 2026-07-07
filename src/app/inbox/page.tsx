@@ -70,6 +70,20 @@ export default function InboxPage() {
         <div className="flex flex-wrap gap-3">
           <Link
             className="inline-flex rounded-lg border border-line bg-raised px-4 py-3 text-sm font-semibold text-secondary shadow-xs transition duration-150 ease-rm hover:border-line-strong hover:text-ink"
+            href="/prime"
+          >
+            {t.inbox.primeNextMeeting}
+          </Link>
+          {store.activeIntention ? (
+            <Link
+              className="inline-flex rounded-lg border border-accent bg-accent-soft px-4 py-3 text-sm font-semibold text-accent-ink shadow-xs transition duration-150 ease-rm hover:bg-raised"
+              href="/during"
+            >
+              {t.inbox.during}
+            </Link>
+          ) : null}
+          <Link
+            className="inline-flex rounded-lg border border-line bg-raised px-4 py-3 text-sm font-semibold text-secondary shadow-xs transition duration-150 ease-rm hover:border-line-strong hover:text-ink"
             href="/mirror"
           >
             {t.inbox.viewRunningMirror}

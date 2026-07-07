@@ -27,6 +27,7 @@ export type StoreState = {
   role: string;
   meetings: MeetingRecord[];
   runningMirror?: RunningMirror;
+  activeIntention?: IntentionKey | string;
 };
 
 type AddMeetingInput = {
@@ -50,6 +51,7 @@ type MeetingStoreValue = StoreState & {
   addMeeting: (input: AddMeetingInput) => string;
   setPostRead: (meetingId: string, postRead: PostRead) => void;
   setPrimedIntention: (meetingId: string, intention: IntentionKey | string) => void;
+  setActiveIntention: (intention: IntentionKey | string) => void;
   setTruthCheck: (meetingId: string, value: TruthCheck) => void;
   refreshRunningMirror: () => Promise<void>;
   analyzeMeeting: (meetingId: string, lang: Lang) => Promise<PostRead | undefined>;
@@ -148,6 +150,14 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
     });
   }, [commitState]);
 
+  const setActiveIntention = useCallback((intention: IntentionKey | string) => {
+    const current = stateRef.current;
+    commitState({
+      ...current,
+      activeIntention: intention,
+    });
+  }, [commitState]);
+
   const setTruthCheck = useCallback((meetingId: string, value: TruthCheck) => {
     const current = stateRef.current;
     commitState({
@@ -237,6 +247,7 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
       addMeeting,
       setPostRead,
       setPrimedIntention,
+      setActiveIntention,
       setTruthCheck,
       refreshRunningMirror,
       analyzeMeeting,
@@ -248,6 +259,7 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
       refreshRunningMirror,
       reset,
       setMe,
+      setActiveIntention,
       setPostRead,
       setPrimedIntention,
       setTruthCheck,
@@ -293,5 +305,6 @@ function normalizeStoredState(candidate: Partial<StoreState>): StoreState {
     role: typeof candidate.role === "string" ? candidate.role : "",
     meetings: Array.isArray(candidate.meetings) ? candidate.meetings : [],
     runningMirror: candidate.runningMirror,
+    activeIntention: typeof candidate.activeIntention === "string" ? candidate.activeIntention : undefined,
   };
 }

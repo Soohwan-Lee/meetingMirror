@@ -7,6 +7,8 @@ export const messages = {
     nav: {
       inbox: "Inbox",
       mirror: "Mirror",
+      prime: "Prime",
+      during: "During",
     },
     home: {
       landingHeadline: "See the pattern you bring into the room.",
@@ -33,6 +35,8 @@ export const messages = {
       analyze: "Analyze",
       readMirror: "Read mirror",
       viewRunningMirror: "View Running Mirror",
+      primeNextMeeting: "Prime next meeting",
+      during: "During",
       participantHint: "Focus speaker",
       sourceHint: "Source",
       meetingTypes: {
@@ -87,22 +91,30 @@ export const messages = {
     },
     preMeeting: {
       title: "Before the meeting",
+      recentPatternPrefix: "In recent {type} meetings, you tend to",
+      noHistoryYet: "No recent read for {type} meetings yet. Choose one small thing to watch anyway.",
       todaysIntention: "Today's intention",
       useThis: "Use this",
       chooseAnother: "Choose another",
       recentPattern: "Recent pattern",
     },
     during: {
-      intentionChipToday: "Today's intention",
+      title: "During the meeting",
+      intentionChipToday: "Today: {intention}",
+      ambientPreviewLabel: "Preview — ambient signal in online meetings",
+      ambientNotLive: "Not live in this version",
       ambientHint: "Keep the intention visible, then return to the room.",
     },
     runningMirror: {
+      title: "Running Mirror",
       whatRepeats: "What repeats",
       whereItChanges: "Where it changes",
       whatShifted: "What shifted",
       nextToTest: "Next to test",
-      needMore: "Add at least two meeting reads to see the running mirror.",
-      comingNext: "The running view comes next. Add and read a few meetings first; this page will turn those post-reads into the longer pattern.",
+      needMore: "Read a couple more meetings and your running mirror will appear here — what repeats, and where it changes.",
+      meetingsConsidered: "{count} meetings considered",
+      refresh: "Refresh mirror",
+      readCount: "{count} read so far",
     },
     common: {
       analyzing: "Analyzing...",
@@ -116,6 +128,8 @@ export const messages = {
     nav: {
       inbox: "인박스",
       mirror: "미러",
+      prime: "프라임",
+      during: "회의 중",
     },
     home: {
       landingHeadline: "회의실에 반복해서 가져가는 내 패턴을 봅니다.",
@@ -142,6 +156,8 @@ export const messages = {
       analyze: "분석",
       readMirror: "미러 읽기",
       viewRunningMirror: "러닝 미러 보기",
+      primeNextMeeting: "다음 회의 프라임",
+      during: "회의 중",
       participantHint: "집중 화자",
       sourceHint: "소스",
       meetingTypes: {
@@ -196,22 +212,30 @@ export const messages = {
     },
     preMeeting: {
       title: "회의 전",
+      recentPatternPrefix: "최근 {type} 회의에서 당신은",
+      noHistoryYet: "아직 {type} 회의 읽기가 없습니다. 그래도 오늘 볼 작은 의도를 하나 고를 수 있습니다.",
       todaysIntention: "오늘의 의도",
       useThis: "이걸 사용",
       chooseAnother: "다른 것 선택",
       recentPattern: "최근 패턴",
     },
     during: {
-      intentionChipToday: "오늘의 의도",
+      title: "회의 중",
+      intentionChipToday: "오늘: {intention}",
+      ambientPreviewLabel: "미리보기 — 온라인 회의의 주변 신호",
+      ambientNotLive: "이번 버전에서는 실시간 기능이 아닙니다",
       ambientHint: "의도는 보이게 두고, 다시 회의에 집중하세요.",
     },
     runningMirror: {
+      title: "러닝 미러",
       whatRepeats: "반복되는 것",
       whereItChanges: "달라지는 지점",
       whatShifted: "바뀐 것",
       nextToTest: "다음 실험",
-      needMore: "러닝 미러를 보려면 최소 두 개의 회의 읽기가 필요합니다.",
-      comingNext: "러닝 뷰는 다음 단계에서 이어집니다. 먼저 몇 개의 회의를 추가하고 읽어보면, 이 페이지가 그 포스트 리드를 더 긴 패턴으로 엮어줍니다.",
+      needMore: "회의를 몇 개 더 읽으면 러닝 미러가 여기에 나타납니다 — 반복되는 것과, 달라지는 지점까지요.",
+      meetingsConsidered: "{count}개의 회의를 바탕으로 봄",
+      refresh: "미러 새로고침",
+      readCount: "지금까지 {count}개 읽음",
     },
     common: {
       analyzing: "분석 중...",
