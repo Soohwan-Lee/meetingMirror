@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { DemoBanner } from "@/components/DemoBanner";
 import { InfoNote } from "@/components/Hint";
 import { PreMeetingPrime } from "@/components/PreMeetingPrime";
 import { useMeetingStore } from "@/context/MeetingStore";
 import { useLanguage } from "@/i18n/LanguageProvider";
+import type { MeetingRecord, MeetingType } from "@/lib/runningmirror";
 
 export default function MirrorPage() {
   const router = useRouter();
@@ -25,6 +27,7 @@ export default function MirrorPage() {
     () => store.meetings.filter((meeting) => meeting.postRead).length,
     [store.meetings],
   );
+  const typeContrasts = useMemo(() => buildTypeContrasts(store.meetings), [store.meetings]);
 
   const refreshMirror = async () => {
     if (postReadCount < 2) {
@@ -62,7 +65,7 @@ export default function MirrorPage() {
   const mirror = store.runningMirror;
 
   return (
-    <section className="animate-rise mx-auto max-w-2xl py-6">
+    <section className="animate-rise mx-auto max-w-3xl py-6">
       <div className="mb-10">
         <p className="mb-3 text-sm font-medium tracking-[0.18em] text-accent-ink uppercase">
           {t.nav.mirror}
@@ -74,6 +77,12 @@ export default function MirrorPage() {
           <InfoNote>{t.runningMirror.note}</InfoNote>
         </div>
       </div>
+
+      {store.isDemo ? (
+        <div className="mb-8">
+          <DemoBanner />
+        </div>
+      ) : null}
 
       {postReadCount < 2 ? (
         <div className="rounded-lg border border-line bg-raised p-6 shadow-sm sm:p-8">
@@ -128,6 +137,21 @@ export default function MirrorPage() {
                 <p className="break-words font-serif text-2xl leading-snug font-semibold text-ink sm:text-3xl">
                   {mirror.whereItChanges}
                 </p>
+                {typeContrasts.length > 0 ? (
+                  <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                    {typeContrasts.map((contrast) => (
+                      <div
+                        className="rounded-lg border border-line bg-raised p-4 shadow-xs"
+                        key={contrast.type}
+                      >
+                        <p className={`mb-3 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${typeBadgeClass(contrast.type)}`}>
+                          {t.inbox.meetingTypes[contrast.type]}
+                        </p>
+                        <p className="text-sm leading-6 text-secondary">{contrast.pattern}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
                 {mirror.whatShifted.trim() ? (
                   <div className="mt-7 border-l-2 border-line-strong pl-5">
                     <p className="mb-2 text-xs font-semibold tracking-[0.16em] text-muted uppercase">
@@ -168,6 +192,46 @@ export default function MirrorPage() {
       )}
     </section>
   );
+}
+
+function buildTypeContrasts(meetings: MeetingRecord[]): Array<{ type: MeetingType; pattern: string }> {
+  const contrasts = new Map<MeetingType, string>();
+
+  [...meetings]
+    .sort((first, second) => new Date(second.date).getTime() - new Date(first.date).getTime())
+    .forEach((meeting) => {
+      if (!meeting.postRead || contrasts.has(meeting.type)) {
+        return;
+      }
+
+      contrasts.set(meeting.type, meeting.postRead.pattern);
+    });
+
+  const preferredOrder: MeetingType[] = ["decision", "one_on_one", "brainstorm", "team_sync", "status", "client", "other"];
+
+  return preferredOrder
+    .filter((type) => contrasts.has(type))
+    .map((type) => ({ type, pattern: contrasts.get(type) ?? "" }));
+}
+
+function typeBadgeClass(type: MeetingType): string {
+  if (type === "decision") {
+    return "bg-tension-soft text-tension";
+  }
+
+  if (type === "brainstorm") {
+    return "bg-supported-soft text-supported";
+  }
+
+  if (type === "client") {
+    return "bg-danger-soft text-danger";
+  }
+
+  if (type === "team_sync" || type === "status") {
+    return "bg-accent-soft text-accent-ink";
+  }
+
+  return "bg-sunken text-secondary";
 }
 
 function MemoSection({ eyebrow, text }: { eyebrow: string; text: string }) {

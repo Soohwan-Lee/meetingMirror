@@ -15,7 +15,7 @@ import {
 export default function OnboardingPage() {
   const router = useRouter();
   const { lang, t } = useLanguage();
-  const { addMeeting, me, setMe } = useMeetingStore();
+  const { addMeeting, loadDemo, me, setMe } = useMeetingStore();
   const [transcript, setTranscript] = useState("");
   const [selectedSpeaker, setSelectedSpeaker] = useState("");
   const [role, setRole] = useState("");
@@ -31,13 +31,17 @@ export default function OnboardingPage() {
   const useSample = () => {
     const sample = lang === "ko" ? SAMPLE_TRANSCRIPT_KO : SAMPLE_TRANSCRIPT_EN;
     setTranscript(sample);
-    setSelectedSpeaker("");
+    const sampleSpeakers = detectSpeakers(sample);
+    setSelectedSpeaker(sampleSpeakers.length === 1 ? sampleSpeakers[0] : "");
   };
 
   const updateTranscript = (nextTranscript: string) => {
     setTranscript(nextTranscript);
+    const nextSpeakers = detectSpeakers(nextTranscript);
 
-    if (selectedSpeaker && !detectSpeakers(nextTranscript).includes(selectedSpeaker)) {
+    if (nextSpeakers.length === 1) {
+      setSelectedSpeaker(nextSpeakers[0]);
+    } else if (selectedSpeaker && !nextSpeakers.includes(selectedSpeaker)) {
       setSelectedSpeaker("");
     }
   };
@@ -56,6 +60,11 @@ export default function OnboardingPage() {
       source: "manual",
       transcript,
     });
+    router.push("/inbox");
+  };
+
+  const seeDemo = () => {
+    loadDemo(lang);
     router.push("/inbox");
   };
 
@@ -106,6 +115,9 @@ export default function OnboardingPage() {
               {speakers.length > 1 ? t.onboarding.speakersFound : t.onboarding.fewSpeakersHint}
             </p>
             {speakers.length > 0 ? (
+              <p className="mt-4 text-sm font-semibold text-ink">{t.onboarding.tapNameThatsYou}</p>
+            ) : null}
+            {speakers.length > 0 ? (
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 {speakers.map((speaker) => {
                   const selected = speaker === selectedSpeaker;
@@ -117,7 +129,7 @@ export default function OnboardingPage() {
                   return (
                     <button
                       aria-pressed={selected}
-                      className={`rounded-lg border px-4 py-3 text-left shadow-xs transition duration-150 ease-rm hover:-translate-y-0.5 hover:shadow-md ${
+                      className={`flex min-w-0 items-center gap-3 rounded-lg border px-4 py-3 text-left shadow-xs transition duration-150 ease-rm hover:-translate-y-0.5 hover:shadow-md ${
                         selected
                           ? "border-accent bg-accent-soft text-ink"
                           : "border-line bg-base text-ink hover:border-line-strong"
@@ -126,8 +138,23 @@ export default function OnboardingPage() {
                       onClick={() => setSelectedSpeaker(speaker)}
                       type="button"
                     >
-                      <span className="block text-base font-semibold">{speaker}</span>
-                      <span className="mt-1 block text-sm leading-5 text-muted">{countText}</span>
+                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-base font-semibold text-accent-ink">
+                        {speakerInitial(speaker)}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-lg leading-6 font-semibold text-ink">
+                          {speaker}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-5 text-muted">{countText}</span>
+                      </span>
+                      {selected ? (
+                        <span
+                          className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold text-on-accent"
+                          aria-hidden="true"
+                        >
+                          ✓
+                        </span>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -150,7 +177,14 @@ export default function OnboardingPage() {
           />
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <button
+            className="self-start text-sm font-medium text-accent-ink underline-offset-4 transition-colors duration-150 ease-rm hover:text-accent-hover hover:underline sm:self-auto"
+            onClick={seeDemo}
+            type="button"
+          >
+            {t.onboarding.seeDemoFirst}
+          </button>
           <button
             className="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-on-accent shadow-md transition duration-150 ease-rm hover:bg-accent-hover disabled:opacity-45"
             disabled={!selectedSpeaker}
@@ -163,6 +197,10 @@ export default function OnboardingPage() {
       </div>
     </section>
   );
+}
+
+function speakerInitial(speaker: string): string {
+  return Array.from(speaker.trim())[0]?.toUpperCase() ?? "?";
 }
 
 function deriveMeetingTitle(transcript: string, fallbackTitle: string): string {

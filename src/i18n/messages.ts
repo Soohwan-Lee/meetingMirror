@@ -24,8 +24,13 @@ export const messages = {
       landingSub:
         "Meeting Mirror reads speaker-labeled meeting transcripts and reflects the recurring trade-off in how you work with people.",
       getStarted: "Get started",
+      seeDemo: "See a demo",
       howItWorks: {
-        title: "How it works",
+        title: "The loop",
+        before: "Before: choose one small thing to watch.",
+        during: "During: keep it visible.",
+        after: "After: read one honest pattern.",
+        overTime: "Over time: see what repeats and shifts.",
         paste: "Paste a real meeting transcript.",
         read: "Get one honest, evidence-backed read.",
         track: "Watch the pattern change over time.",
@@ -44,10 +49,12 @@ export const messages = {
       speakersFound: "We found these speakers. Pick yourself.",
       fewSpeakersHint:
         'This may not be speaker-labeled yet. Try lines like "Ethan: Let\'s ship it now."',
+      tapNameThatsYou: "Tap the name that's you.",
       roleOptional: "Role or context (optional)",
       rolePlaceholder: "Manager, IC, founder, student...",
       continue: "Continue",
       useSample: "Try it with a sample meeting",
+      seeDemoFirst: "or see a demo first",
       youSpokeN: "You spoke {count} times in this transcript.",
       defaultMeetingTitle: "Meeting 1",
     },
@@ -79,6 +86,8 @@ export const messages = {
         client: "Client",
         other: "Other",
       },
+      weekLabel: "Week {week}",
+      watchedTag: "watched: {intention}",
       sources: "Sources",
       sourceNames: {
         manual: "Manual paste",
@@ -169,6 +178,17 @@ export const messages = {
       refreshing: "Refreshing...",
       readCount: "{count} read so far",
     },
+    demo: {
+      banner:
+        "You're viewing demo data — this shows how patterns build up over a few weeks. Start fresh to use your own meetings.",
+      startFresh: "Start fresh",
+      loop: {
+        before: "Before: pick one small thing to watch.",
+        during: "During: keep that intention nearby.",
+        after: "After: read what happened.",
+        overTime: "Over time: notice what repeats and shifts.",
+      },
+    },
     common: {
       analyzing: "Reading...",
       analysisFailed: "Analysis failed. Try again.",
@@ -199,8 +219,13 @@ export const messages = {
       landingSub:
         "미팅 미러는 화자 이름이 붙은 회의 기록을 읽고, 사람들과 일할 때 반복되는 방식과 그 트레이드오프를 차분히 비춰줍니다.",
       getStarted: "시작하기",
+      seeDemo: "데모 보기",
       howItWorks: {
-        title: "작동 방식",
+        title: "흐름",
+        before: "회의 전: 지켜볼 작은 한 가지를 고릅니다.",
+        during: "회의 중: 그 의도를 가까이 둡니다.",
+        after: "회의 후: 솔직한 패턴 하나를 읽습니다.",
+        overTime: "시간이 지나며: 반복과 변화를 봅니다.",
         paste: "실제 회의 기록을 붙여넣습니다.",
         read: "증거가 있는 솔직한 읽기 하나를 받습니다.",
         track: "시간이 지나며 패턴이 어떻게 바뀌는지 봅니다.",
@@ -219,10 +244,12 @@ export const messages = {
       speakersFound: "이 화자들을 찾았습니다. 당신을 선택하세요.",
       fewSpeakersHint:
         '아직 화자 이름이 붙은 형식이 아닐 수 있습니다. "Ethan: 지금 배포하죠."처럼 줄을 작성해 보세요.',
+      tapNameThatsYou: "당신의 이름을 눌러 주세요.",
       roleOptional: "역할이나 맥락 (선택)",
       rolePlaceholder: "매니저, 실무자, 창업자, 학생...",
       continue: "계속",
       useSample: "샘플 회의로 해보기",
+      seeDemoFirst: "또는 먼저 데모 보기",
       youSpokeN: "이 회의 기록에서 {count}번 말했습니다.",
       defaultMeetingTitle: "회의 1",
     },
@@ -254,6 +281,8 @@ export const messages = {
         client: "클라이언트",
         other: "기타",
       },
+      weekLabel: "{week}주차",
+      watchedTag: "지켜본 것: {intention}",
       sources: "소스",
       sourceNames: {
         manual: "직접 붙여넣기",
@@ -343,6 +372,17 @@ export const messages = {
       refresh: "미러 새로고침",
       refreshing: "새로 읽는 중...",
       readCount: "지금까지 {count}개 읽음",
+    },
+    demo: {
+      banner:
+        "데모 데이터를 보고 있습니다. 몇 주에 걸쳐 패턴이 어떻게 쌓이는지 보여줍니다. 내 회의를 사용하려면 새로 시작하세요.",
+      startFresh: "새로 시작",
+      loop: {
+        before: "회의 전: 지켜볼 작은 한 가지를 고릅니다.",
+        during: "회의 중: 그 의도를 가까이 둡니다.",
+        after: "회의 후: 어떤 일이 있었는지 읽습니다.",
+        overTime: "시간이 지나며: 반복과 변화를 알아봅니다.",
+      },
     },
     common: {
       analyzing: "읽는 중...",

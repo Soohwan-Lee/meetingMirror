@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { buildDemoMeetings, buildDemoRunningMirror } from "@/lib/demoData";
 import type {
   IntentionKey,
   Lang,
@@ -28,6 +29,7 @@ export type StoreState = {
   meetings: MeetingRecord[];
   runningMirror?: RunningMirror;
   activeIntention?: IntentionKey | string;
+  isDemo: boolean;
 };
 
 type AddMeetingInput = {
@@ -55,6 +57,7 @@ type MeetingStoreValue = StoreState & {
   setTruthCheck: (meetingId: string, value: TruthCheck) => void;
   refreshRunningMirror: (lang?: Lang) => Promise<void>;
   analyzeMeeting: (meetingId: string, lang: Lang) => Promise<PostRead | undefined>;
+  loadDemo: (lang: Lang) => void;
   reset: () => void;
 };
 
@@ -62,6 +65,7 @@ const initialState: StoreState = {
   me: "",
   role: "",
   meetings: [],
+  isDemo: false,
 };
 
 const MeetingStoreContext = createContext<MeetingStoreValue | null>(null);
@@ -227,6 +231,17 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
     [setPostRead],
   );
 
+  const loadDemo = useCallback((lang: Lang) => {
+    commitState({
+      me: lang === "ko" ? "도현" : "Ethan",
+      role: lang === "ko" ? "제품 리드" : "Product lead",
+      meetings: buildDemoMeetings(lang),
+      runningMirror: buildDemoRunningMirror(lang),
+      activeIntention: "ask_before_asserting",
+      isDemo: true,
+    });
+  }, [commitState]);
+
   const reset = useCallback(() => {
     commitState(initialState);
     if (typeof window === "undefined") {
@@ -252,11 +267,13 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
       setTruthCheck,
       refreshRunningMirror,
       analyzeMeeting,
+      loadDemo,
       reset,
     }),
     [
       addMeeting,
       analyzeMeeting,
+      loadDemo,
       refreshRunningMirror,
       reset,
       setMe,
@@ -307,5 +324,6 @@ function normalizeStoredState(candidate: Partial<StoreState>): StoreState {
     meetings: Array.isArray(candidate.meetings) ? candidate.meetings : [],
     runningMirror: candidate.runningMirror,
     activeIntention: typeof candidate.activeIntention === "string" ? candidate.activeIntention : undefined,
+    isDemo: candidate.isDemo === true,
   };
 }

@@ -1,12 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMeetingStore } from "@/context/MeetingStore";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
 export default function Home() {
-  const { t } = useLanguage();
-  const { me } = useMeetingStore();
+  const router = useRouter();
+  const { lang, t } = useLanguage();
+  const { loadDemo, me } = useMeetingStore();
+
+  const seeDemo = () => {
+    loadDemo(lang);
+    router.push("/inbox");
+  };
 
   return (
     <section className="animate-rise flex min-h-[calc(100vh-13rem)] items-center justify-center py-12 text-center sm:py-20">
@@ -27,8 +34,13 @@ export default function Home() {
           <p className="mb-3 text-center text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
             {t.home.howItWorks.title}
           </p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[t.home.howItWorks.paste, t.home.howItWorks.read, t.home.howItWorks.track].map(
+          <div className="grid gap-3 sm:grid-cols-4">
+            {[
+              t.home.howItWorks.before,
+              t.home.howItWorks.during,
+              t.home.howItWorks.after,
+              t.home.howItWorks.overTime,
+            ].map(
               (step, index) => (
                 <div
                   className="flex items-start gap-3 rounded-lg bg-sunken px-3 py-3 text-sm leading-5 text-secondary"
@@ -43,13 +55,20 @@ export default function Home() {
             )}
           </div>
         </div>
-        <div className="mt-10">
+        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link
             className="inline-flex rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-on-accent shadow-md transition duration-150 ease-rm hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-lg"
             href={me ? "/inbox" : "/onboarding"}
           >
             {t.home.getStarted}
           </Link>
+          <button
+            className="inline-flex rounded-lg border border-line bg-raised px-6 py-3 text-sm font-semibold text-secondary shadow-xs transition duration-150 ease-rm hover:-translate-y-0.5 hover:border-line-strong hover:text-ink"
+            onClick={seeDemo}
+            type="button"
+          >
+            {t.home.seeDemo}
+          </button>
         </div>
       </div>
     </section>
