@@ -28,6 +28,8 @@ export const INTENTIONS = [
 ] as const;
 export type IntentionKey = (typeof INTENTIONS)[number];
 
+export type TruthCheck = "true" | "partly" | "off";
+
 /** One transcript moment cited as evidence (verbatim-ish, with its timestamp if present). */
 export type EvidenceMoment = {
   timestamp: string; // e.g. "27:15" or "" if none
@@ -60,6 +62,7 @@ export type MeetingRecord = {
   transcript: string;
   postRead?: PostRead;
   primedIntention?: IntentionKey | string; // what the user chose to watch going in
+  truthCheck?: TruthCheck;
 };
 
 /**

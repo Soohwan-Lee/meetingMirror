@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -16,6 +17,7 @@ import type {
   MeetingType,
   PostRead,
   RunningMirror,
+  TruthCheck,
 } from "@/lib/runningmirror";
 
 const STORAGE_KEY = "rm-store";
@@ -43,10 +45,12 @@ type RunningMirrorFallbackResponse = {
 };
 
 type MeetingStoreValue = StoreState & {
+  hydrated: boolean;
   setMe: (name: string, role?: string) => void;
   addMeeting: (input: AddMeetingInput) => string;
   setPostRead: (meetingId: string, postRead: PostRead) => void;
   setPrimedIntention: (meetingId: string, intention: IntentionKey | string) => void;
+  setTruthCheck: (meetingId: string, value: TruthCheck) => void;
   refreshRunningMirror: () => Promise<void>;
   analyzeMeeting: (meetingId: string, lang: Lang) => Promise<PostRead | undefined>;
   reset: () => void;
@@ -62,11 +66,13 @@ const MeetingStoreContext = createContext<MeetingStoreValue | null>(null);
 
 export function MeetingStoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<StoreState>(initialState);
+  const stateRef = useRef<StoreState>(initialState);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     const stored = readStoredState();
     if (stored) {
+      stateRef.current = stored;
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setState(stored);
     }
@@ -85,18 +91,25 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
     }
   }, [hydrated, state]);
 
+  const commitState = useCallback((nextState: StoreState) => {
+    stateRef.current = nextState;
+    setState(nextState);
+  }, []);
+
   const setMe = useCallback((name: string, role?: string) => {
-    setState((current) => ({
+    const current = stateRef.current;
+    commitState({
       ...current,
       me: name,
       role: role ?? current.role,
-    }));
-  }, []);
+    });
+  }, [commitState]);
 
   const addMeeting = useCallback((input: AddMeetingInput) => {
     const id = crypto.randomUUID();
+    const current = stateRef.current;
 
-    setState((current) => ({
+    commitState({
       ...current,
       meetings: [
         {
@@ -110,31 +123,43 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
         },
         ...current.meetings,
       ],
-    }));
+    });
 
     return id;
-  }, []);
+  }, [commitState]);
 
   const setPostRead = useCallback((meetingId: string, postRead: PostRead) => {
-    setState((current) => ({
+    const current = stateRef.current;
+    commitState({
       ...current,
       meetings: current.meetings.map((meeting) =>
         meeting.id === meetingId ? { ...meeting, postRead } : meeting,
       ),
-    }));
-  }, []);
+    });
+  }, [commitState]);
 
   const setPrimedIntention = useCallback((meetingId: string, intention: IntentionKey | string) => {
-    setState((current) => ({
+    const current = stateRef.current;
+    commitState({
       ...current,
       meetings: current.meetings.map((meeting) =>
         meeting.id === meetingId ? { ...meeting, primedIntention: intention } : meeting,
       ),
-    }));
-  }, []);
+    });
+  }, [commitState]);
+
+  const setTruthCheck = useCallback((meetingId: string, value: TruthCheck) => {
+    const current = stateRef.current;
+    commitState({
+      ...current,
+      meetings: current.meetings.map((meeting) =>
+        meeting.id === meetingId ? { ...meeting, truthCheck: value } : meeting,
+      ),
+    });
+  }, [commitState]);
 
   const refreshRunningMirror = useCallback(async () => {
-    const postReadMeetings = state.meetings.filter((meeting) => meeting.postRead);
+    const postReadMeetings = stateRef.current.meetings.filter((meeting) => meeting.postRead);
 
     if (postReadMeetings.length < 2) {
       return;
@@ -156,12 +181,13 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
       throw new Error("Running Mirror analysis failed");
     }
 
-    setState((current) => ({ ...current, runningMirror }));
-  }, [state.meetings]);
+    const current = stateRef.current;
+    commitState({ ...current, runningMirror });
+  }, [commitState]);
 
   const analyzeMeeting = useCallback(
     async (meetingId: string, lang: Lang) => {
-      const meeting = state.meetings.find((candidate) => candidate.id === meetingId);
+      const meeting = stateRef.current.meetings.find((candidate) => candidate.id === meetingId);
 
       if (!meeting) {
         return undefined;
@@ -187,11 +213,11 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
       setPostRead(meetingId, postRead);
       return postRead;
     },
-    [setPostRead, state.meetings],
+    [setPostRead],
   );
 
   const reset = useCallback(() => {
-    setState(initialState);
+    commitState(initialState);
     if (typeof window === "undefined") {
       return;
     }
@@ -201,15 +227,17 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore storage failures; reset still works in memory.
     }
-  }, []);
+  }, [commitState]);
 
   const value = useMemo<MeetingStoreValue>(
     () => ({
       ...state,
+      hydrated,
       setMe,
       addMeeting,
       setPostRead,
       setPrimedIntention,
+      setTruthCheck,
       refreshRunningMirror,
       analyzeMeeting,
       reset,
@@ -222,6 +250,8 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
       setMe,
       setPostRead,
       setPrimedIntention,
+      setTruthCheck,
+      hydrated,
       state,
     ],
   );
