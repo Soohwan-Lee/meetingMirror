@@ -8,6 +8,9 @@ export const messages = {
       inbox: "Inbox",
       mirror: "Mirror",
     },
+    home: {
+      onboardingComingNext: "Onboarding coming next.",
+    },
     onboarding: {
       whichNameIsYou: "Which speaker name is you?",
       connectOrPaste: "Connect a source or paste a transcript.",
@@ -84,6 +87,9 @@ export const messages = {
     nav: {
       inbox: "인박스",
       mirror: "미러",
+    },
+    home: {
+      onboardingComingNext: "온보딩은 다음 단계에서 추가됩니다.",
     },
     onboarding: {
       whichNameIsYou: "어떤 화자 이름이 당신인가요?",

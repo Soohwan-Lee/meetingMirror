@@ -57,12 +57,14 @@ export function LanguageToggle() {
   return (
     <div
       aria-label="Language"
-      className="inline-flex rounded-full border border-neutral-300 bg-white p-1 text-sm text-neutral-700"
+      className="inline-flex rounded-lg border border-line bg-raised/82 p-1 text-xs font-medium text-secondary shadow-xs"
       role="group"
     >
       <button
         aria-pressed={lang === "en"}
-        className={`rounded-full px-3 py-1 ${lang === "en" ? "bg-neutral-900 text-white" : "text-neutral-700"}`}
+        className={`rounded-md px-2.5 py-1.5 transition-colors duration-150 ease-rm ${
+          lang === "en" ? "bg-accent text-on-accent shadow-xs" : "hover:bg-sunken hover:text-ink"
+        }`}
         onClick={() => setLang("en")}
         type="button"
       >
@@ -70,7 +72,9 @@ export function LanguageToggle() {
       </button>
       <button
         aria-pressed={lang === "ko"}
-        className={`rounded-full px-3 py-1 ${lang === "ko" ? "bg-neutral-900 text-white" : "text-neutral-700"}`}
+        className={`rounded-md px-2.5 py-1.5 transition-colors duration-150 ease-rm ${
+          lang === "ko" ? "bg-accent text-on-accent shadow-xs" : "hover:bg-sunken hover:text-ink"
+        }`}
         onClick={() => setLang("ko")}
         type="button"
       >
