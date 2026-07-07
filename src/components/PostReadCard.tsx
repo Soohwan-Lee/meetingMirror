@@ -40,7 +40,7 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
           <p className="mb-3 text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
             {t.postRead.thePattern}
           </p>
-          <h2 className="font-serif text-3xl leading-tight font-semibold text-ink sm:text-4xl">
+          <h2 className="break-words font-serif text-3xl leading-tight font-semibold text-ink sm:text-4xl">
             {postRead.pattern}
           </h2>
         </section>
@@ -50,7 +50,7 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
           <div className="mt-5 space-y-4">
             {postRead.evidence.map((moment, index) => (
               <figure
-                className="border-l-2 border-line-strong pl-4"
+                className="overflow-x-auto border-l-2 border-line-strong pl-4"
                 key={`${moment.timestamp}-${index}`}
               >
                 {moment.timestamp ? (
@@ -58,7 +58,7 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
                     {moment.timestamp}
                   </figcaption>
                 ) : null}
-                <blockquote className="text-base leading-7 break-words text-secondary">
+                <blockquote className="whitespace-pre-wrap text-base leading-7 break-words text-secondary">
                   {moment.quote}
                 </blockquote>
               </figure>
@@ -75,7 +75,7 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
           <p className="mb-2 text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
             {t.postRead.oneThing}
           </p>
-          <p className="text-lg leading-8 font-medium text-ink">{postRead.oneThing}</p>
+          <p className="text-lg leading-8 font-medium break-words text-ink">{postRead.oneThing}</p>
         </section>
 
         <section className="mt-8 border-t border-line pt-7">
@@ -130,16 +130,16 @@ function TradeoffText({ tradeoff }: { tradeoff: string }) {
   const split = splitTradeoff(tradeoff);
 
   if (!split) {
-    return <p className="mt-4 text-lg leading-8 text-secondary">{tradeoff}</p>;
+    return <p className="mt-4 text-lg leading-8 break-words text-secondary">{tradeoff}</p>;
   }
 
   return (
     <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-start">
-      <p className="rounded-lg bg-supported-soft p-4 text-base leading-7 text-secondary">
+      <p className="rounded-lg bg-supported-soft p-4 text-base leading-7 break-words text-secondary">
         {split.helps}
       </p>
       <div className="hidden h-full w-px bg-line sm:block" aria-hidden="true" />
-      <p className="rounded-lg bg-tension-soft p-4 text-base leading-7 text-secondary">
+      <p className="rounded-lg bg-tension-soft p-4 text-base leading-7 break-words text-secondary">
         {split.costs}
       </p>
     </div>
@@ -176,15 +176,7 @@ function truthLabel(value: TruthCheck, t: ReturnType<typeof useLanguage>["t"]): 
 }
 
 function confidenceLabel(confidence: "low" | "medium" | "high", t: ReturnType<typeof useLanguage>["t"]) {
-  if (confidence === "low") {
-    return t.postRead.confidenceLow;
-  }
-
-  if (confidence === "medium") {
-    return t.postRead.confidenceMedium;
-  }
-
-  return t.postRead.confidenceHigh;
+  return t.postRead.confidence[confidence];
 }
 
 function inferIntention(oneThing: string): IntentionKey | undefined {

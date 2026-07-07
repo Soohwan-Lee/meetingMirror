@@ -50,7 +50,7 @@ export default function OnboardingPage() {
 
     setMe(speaker, role.trim());
     addMeeting({
-      title: deriveMeetingTitle(transcript, lang),
+      title: deriveMeetingTitle(transcript, t.onboarding.defaultMeetingTitle),
       type: "other",
       source: "manual",
       transcript,
@@ -80,9 +80,14 @@ export default function OnboardingPage() {
               {t.onboarding.useSample}
             </button>
           </div>
+          <label className="sr-only" htmlFor="onboarding-transcript">
+            {t.onboarding.transcriptLabel}
+          </label>
           <textarea
             className="min-h-72 w-full resize-y rounded-lg border border-line-input bg-raised px-5 py-4 font-mono text-sm leading-7 text-ink shadow-sm outline-none transition duration-150 ease-rm placeholder:text-muted focus:border-accent focus:shadow-md"
+            id="onboarding-transcript"
             onChange={(event) => updateTranscript(event.target.value)}
+            placeholder={t.onboarding.transcriptPlaceholder}
             value={transcript}
           />
         </div>
@@ -148,14 +153,14 @@ export default function OnboardingPage() {
   );
 }
 
-function deriveMeetingTitle(transcript: string, lang: "en" | "ko"): string {
+function deriveMeetingTitle(transcript: string, fallbackTitle: string): string {
   const firstLine = transcript
     .split(/\r?\n/)
     .map((line) => line.trim())
     .find(Boolean);
 
   if (!firstLine) {
-    return lang === "ko" ? "회의 1" : "Meeting 1";
+    return fallbackTitle;
   }
 
   const snippet = firstLine
@@ -164,7 +169,7 @@ function deriveMeetingTitle(transcript: string, lang: "en" | "ko"): string {
     .trim();
 
   if (!snippet) {
-    return lang === "ko" ? "회의 1" : "Meeting 1";
+    return fallbackTitle;
   }
 
   return snippet.length > 44 ? `${snippet.slice(0, 44).trim()}...` : snippet;

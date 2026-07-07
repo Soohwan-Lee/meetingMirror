@@ -32,6 +32,7 @@ export function AppHeader() {
 }
 
 function ThemeToggle() {
+  const { t } = useLanguage();
   const [theme, setTheme] = useState<ThemeMode>("system");
 
   useEffect(() => {
@@ -54,21 +55,21 @@ function ThemeToggle() {
 
   return (
     <div
-      aria-label="Theme"
+      aria-label={t.controls.theme}
       className="inline-flex rounded-lg border border-line bg-raised/82 p-1 text-xs font-medium text-secondary shadow-xs"
       role="group"
     >
       {themeOptions.map((option) => (
         <button
           aria-pressed={theme === option}
-          className={`rounded-md px-2.5 py-1.5 capitalize transition-colors duration-150 ease-rm ${
+          className={`rounded-md px-2.5 py-1.5 transition-colors duration-150 ease-rm ${
             theme === option ? "bg-accent text-on-accent shadow-xs" : "hover:bg-sunken hover:text-ink"
           }`}
           key={option}
           onClick={() => chooseTheme(option)}
           type="button"
         >
-          {option}
+          {t.controls.themes[option]}
         </button>
       ))}
     </div>

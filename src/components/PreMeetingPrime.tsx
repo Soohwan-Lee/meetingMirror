@@ -55,8 +55,12 @@ export function PreMeetingPrime() {
             {t.preMeeting.todaysIntention}
           </h2>
         </div>
+        <label className="sr-only" htmlFor="prime-meeting-type">
+          {t.addMeeting.meetingType}
+        </label>
         <select
           className="rounded-lg border border-line-input bg-base px-3 py-2 text-sm font-medium text-secondary shadow-xs outline-none transition duration-150 ease-rm focus:border-accent"
+          id="prime-meeting-type"
           onChange={(event) => chooseMeetingType(event.target.value as MeetingType)}
           value={meetingType}
         >

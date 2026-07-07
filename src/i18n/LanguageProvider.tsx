@@ -37,6 +37,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   const value = useMemo<LanguageContextValue>(() => ({ lang, setLang, t: messages[lang] }), [lang]);
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
@@ -52,11 +56,11 @@ export function useLanguage(): LanguageContextValue {
 }
 
 export function LanguageToggle() {
-  const { lang, setLang } = useLanguage();
+  const { lang, setLang, t } = useLanguage();
 
   return (
     <div
-      aria-label="Language"
+      aria-label={t.controls.language}
       className="inline-flex rounded-lg border border-line bg-raised/82 p-1 text-xs font-medium text-secondary shadow-xs"
       role="group"
     >

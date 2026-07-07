@@ -10,7 +10,7 @@ import { useLanguage } from "@/i18n/LanguageProvider";
 export default function MirrorPage() {
   const router = useRouter();
   const store = useMeetingStore();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
 
@@ -34,7 +34,7 @@ export default function MirrorPage() {
     setRefreshFailed(false);
 
     try {
-      await store.refreshRunningMirror();
+      await store.refreshRunningMirror(lang);
     } catch {
       setRefreshFailed(true);
     } finally {
@@ -103,7 +103,7 @@ export default function MirrorPage() {
               onClick={refreshMirror}
               type="button"
             >
-              {refreshing ? t.common.analyzing : t.runningMirror.refresh}
+              {refreshing ? t.runningMirror.refreshing : t.runningMirror.refresh}
             </button>
           </div>
 
@@ -121,7 +121,7 @@ export default function MirrorPage() {
                 <p className="mb-3 text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
                   {t.runningMirror.whereItChanges}
                 </p>
-                <p className="font-serif text-2xl leading-snug font-semibold text-ink sm:text-3xl">
+                <p className="break-words font-serif text-2xl leading-snug font-semibold text-ink sm:text-3xl">
                   {mirror.whereItChanges}
                 </p>
                 {mirror.whatShifted.trim() ? (
@@ -129,7 +129,7 @@ export default function MirrorPage() {
                     <p className="mb-2 text-xs font-semibold tracking-[0.16em] text-muted uppercase">
                       {t.runningMirror.whatShifted}
                     </p>
-                    <p className="text-base leading-7 text-secondary">{mirror.whatShifted}</p>
+                    <p className="text-base leading-7 break-words text-secondary">{mirror.whatShifted}</p>
                   </div>
                 ) : null}
               </section>
@@ -138,7 +138,7 @@ export default function MirrorPage() {
                 <p className="mb-3 text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
                   {t.runningMirror.nextToTest}
                 </p>
-                <p className="font-serif text-2xl leading-snug font-semibold text-ink">
+                <p className="break-words font-serif text-2xl leading-snug font-semibold text-ink">
                   {mirror.nextToTest}
                 </p>
               </section>
@@ -172,7 +172,9 @@ function MemoSection({ eyebrow, text }: { eyebrow: string; text: string }) {
       <p className="mb-3 text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
         {eyebrow}
       </p>
-      <p className="font-serif text-2xl leading-snug font-semibold text-ink sm:text-3xl">{text}</p>
+      <p className="break-words font-serif text-2xl leading-snug font-semibold text-ink sm:text-3xl">
+        {text}
+      </p>
     </section>
   );
 }

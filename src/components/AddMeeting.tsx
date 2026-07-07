@@ -35,7 +35,7 @@ export function AddMeeting({ onCancel, onComplete, onAnalyzingChange }: AddMeeti
     }
 
     const meetingId = store.addMeeting({
-      title: title.trim() || deriveMeetingTitle(trimmedTranscript, lang),
+      title: title.trim() || deriveMeetingTitle(trimmedTranscript, t.addMeeting.defaultMeetingTitle),
       type,
       source: "manual",
       transcript: trimmedTranscript,
@@ -113,6 +113,7 @@ export function AddMeeting({ onCancel, onComplete, onAnalyzingChange }: AddMeeti
               setTranscript(event.target.value);
               setError("");
             }}
+            placeholder={t.addMeeting.transcriptPlaceholder}
             value={transcript}
           />
           {error ? <p className="text-sm text-danger">{error}</p> : null}
@@ -141,14 +142,14 @@ export function AddMeeting({ onCancel, onComplete, onAnalyzingChange }: AddMeeti
   );
 }
 
-function deriveMeetingTitle(transcript: string, lang: "en" | "ko"): string {
+function deriveMeetingTitle(transcript: string, fallbackTitle: string): string {
   const firstLine = transcript
     .split(/\r?\n/)
     .map((line) => line.trim())
     .find(Boolean);
 
   if (!firstLine) {
-    return lang === "ko" ? "회의" : "Meeting";
+    return fallbackTitle;
   }
 
   const snippet = firstLine
@@ -157,7 +158,7 @@ function deriveMeetingTitle(transcript: string, lang: "en" | "ko"): string {
     .trim();
 
   if (!snippet) {
-    return lang === "ko" ? "회의" : "Meeting";
+    return fallbackTitle;
   }
 
   return snippet.length > 56 ? `${snippet.slice(0, 56).trim()}...` : snippet;

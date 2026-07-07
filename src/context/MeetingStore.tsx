@@ -53,7 +53,7 @@ type MeetingStoreValue = StoreState & {
   setPrimedIntention: (meetingId: string, intention: IntentionKey | string) => void;
   setActiveIntention: (intention: IntentionKey | string) => void;
   setTruthCheck: (meetingId: string, value: TruthCheck) => void;
-  refreshRunningMirror: () => Promise<void>;
+  refreshRunningMirror: (lang?: Lang) => Promise<void>;
   analyzeMeeting: (meetingId: string, lang: Lang) => Promise<PostRead | undefined>;
   reset: () => void;
 };
@@ -168,7 +168,7 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
     });
   }, [commitState]);
 
-  const refreshRunningMirror = useCallback(async () => {
+  const refreshRunningMirror = useCallback(async (lang: Lang = "en") => {
     const postReadMeetings = stateRef.current.meetings.filter((meeting) => meeting.postRead);
 
     if (postReadMeetings.length < 2) {
@@ -182,6 +182,7 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
         postReads: postReadMeetings.map((meeting) => meeting.postRead),
         meetingTypes: postReadMeetings.map((meeting) => meeting.type),
         primedIntentions: postReadMeetings.map((meeting) => meeting.primedIntention ?? ""),
+        lang,
       }),
     });
     const payload = (await response.json()) as RunningMirror | RunningMirrorFallbackResponse;

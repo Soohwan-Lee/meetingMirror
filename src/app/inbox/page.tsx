@@ -167,7 +167,7 @@ function MeetingRow({ analyzing, analysisError, formatDate, meeting, onAnalyze, 
           </h2>
           <p className="mt-2 text-sm leading-6 text-muted">
             {t.inbox.participantHint}: {meeting.focusSpeaker || "-"} · {t.inbox.sourceHint}:{" "}
-            {meeting.source}
+            {sourceLabel(meeting.source, t)}
           </p>
           {meeting.postRead ? (
             <p className="mt-3 line-clamp-2 text-sm leading-6 break-words text-secondary">
@@ -191,6 +191,7 @@ function MeetingRow({ analyzing, analysisError, formatDate, meeting, onAnalyze, 
           ) : (
             <button
               className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent shadow-md transition duration-150 ease-rm hover:bg-accent-hover disabled:opacity-55 sm:w-auto"
+              aria-busy={analyzing}
               disabled={analyzing}
               onClick={onAnalyze}
               type="button"
@@ -222,4 +223,12 @@ function typeBadgeClass(type: MeetingType): string {
   }
 
   return "bg-sunken text-secondary";
+}
+
+function sourceLabel(source: string, t: ReturnType<typeof useLanguage>["t"]): string {
+  if (source === "manual" || source === "zoom" || source === "otter" || source === "fireflies") {
+    return t.inbox.sourceNames[source];
+  }
+
+  return t.inbox.sourceNames.other;
 }
