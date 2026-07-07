@@ -9,13 +9,20 @@ export const messages = {
       mirror: "Mirror",
     },
     home: {
-      onboardingComingNext: "Onboarding coming next.",
+      landingHeadline: "See the pattern you bring into the room.",
+      landingSub:
+        "Paste speaker-labeled meeting transcripts and Running Mirror shows the recurring trade-off in how you work with people.",
+      getStarted: "Get started",
     },
     onboarding: {
       whichNameIsYou: "Which speaker name is you?",
-      connectOrPaste: "Connect a source or paste a transcript.",
-      selectYou: "Select you",
+      connectOrPaste: "Paste a transcript from Zoom, Meet, Otter, Fireflies... we'll find the speakers.",
+      selectYou: "Which one is you?",
+      roleOptional: "Role or context (optional)",
+      rolePlaceholder: "Manager, IC, founder, student...",
       continue: "Continue",
+      useSample: "Use sample",
+      youSpokeN: "You spoke {count} times in this transcript.",
     },
     inbox: {
       title: "Meeting inbox",
@@ -89,13 +96,20 @@ export const messages = {
       mirror: "미러",
     },
     home: {
-      onboardingComingNext: "온보딩은 다음 단계에서 추가됩니다.",
+      landingHeadline: "회의실에 반복해서 가져가는 내 패턴을 봅니다.",
+      landingSub:
+        "화자 이름이 붙은 회의 기록을 붙여넣으면, Running Mirror가 사람들과 일할 때 반복되는 방식과 그 트레이드오프를 보여줍니다.",
+      getStarted: "시작하기",
     },
     onboarding: {
       whichNameIsYou: "어떤 화자 이름이 당신인가요?",
-      connectOrPaste: "소스를 연결하거나 회의 기록을 붙여넣으세요.",
-      selectYou: "나 선택하기",
+      connectOrPaste: "Zoom, Meet, Otter, Fireflies 회의 기록을 붙여넣으세요. 화자 이름은 여기서 찾아드립니다.",
+      selectYou: "어느 이름이 당신인가요?",
+      roleOptional: "역할이나 맥락 (선택)",
+      rolePlaceholder: "매니저, 실무자, 창업자, 학생...",
       continue: "계속",
+      useSample: "샘플 사용",
+      youSpokeN: "이 회의 기록에서 {count}번 말했습니다.",
     },
     inbox: {
       title: "회의 인박스",
