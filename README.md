@@ -1,6 +1,6 @@
-# Running Mirror
+# Meeting Mirror
 
-Running Mirror is an HCI research prototype for reflecting on how a person shows up across meetings. It takes already-speaker-labeled transcripts, produces a grounded post-meeting read, and accumulates those reads into a calm longitudinal mirror: what repeats, where it changes, and one small thing worth testing next.
+Meeting Mirror is an HCI research prototype for reflecting on how a person shows up across meetings. It takes already-speaker-labeled transcripts, produces a grounded post-meeting read, and accumulates those reads into a calm longitudinal mirror: what repeats, where it changes, and one small thing worth testing next.
 
 ## Model
 
@@ -10,7 +10,7 @@ The prototype is organized around three moments:
 - **During**: keep that intention visible without pretending to provide live coaching.
 - **After**: paste a speaker-labeled transcript and receive a post-read card with the pattern, evidence, trade-off, and one thing to watch.
 
-Over time, post-read cards feed the Running Mirror view. The accumulated view is narrative rather than a dashboard: it names the recurring pattern, contrasts it across meeting types, notes whether intentions appear to shift anything, and suggests the next thing to test.
+Over time, post-read cards feed the Meeting Mirror view. The accumulated view is narrative rather than a dashboard: it names the recurring pattern, contrasts it across meeting types, notes whether intentions appear to shift anything, and suggests the next thing to test.
 
 ## Tech
 
@@ -39,11 +39,11 @@ Create `.env.local` when you want model-backed reads:
 OPENAI_API_KEY=...
 ```
 
-`OPENAI_API_KEY` is optional. Without it, the app still runs end to end with deterministic mock post-reads and Running Mirror synthesis.
+`OPENAI_API_KEY` is optional. Without it, the app still runs end to end with deterministic mock post-reads and Meeting Mirror synthesis.
 
 ## V1 Scope
 
-Running Mirror v1 assumes transcripts are already speaker-labeled, for example:
+Meeting Mirror v1 assumes transcripts are already speaker-labeled, for example:
 
 ```text
 [00:31] Ethan: I think we ship it now.

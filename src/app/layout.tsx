@@ -5,7 +5,7 @@ import { LanguageProvider } from "@/i18n/LanguageProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Running Mirror",
+  title: "Meeting Mirror",
   description: "A quiet meeting reflection tool for seeing how you show up over time.",
 };
 

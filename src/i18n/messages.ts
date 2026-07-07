@@ -2,7 +2,7 @@ export type Lang = "en" | "ko";
 
 export const messages = {
   en: {
-    appName: "Running Mirror",
+    appName: "Meeting Mirror",
     tagline: "A blunt, evidence-grounded mirror for how you show up across meetings.",
     nav: {
       inbox: "Inbox",
@@ -22,7 +22,7 @@ export const messages = {
     home: {
       landingHeadline: "See the pattern you bring into the room.",
       landingSub:
-        "Running Mirror reads speaker-labeled meeting transcripts and reflects the recurring trade-off in how you work with people.",
+        "Meeting Mirror reads speaker-labeled meeting transcripts and reflects the recurring trade-off in how you work with people.",
       getStarted: "Get started",
     },
     onboarding: {
@@ -46,7 +46,7 @@ export const messages = {
       addMeeting: "Add meeting",
       analyze: "Analyze",
       readMirror: "Read mirror",
-      viewRunningMirror: "View Running Mirror",
+      viewRunningMirror: "Your pattern over time",
       primeNextMeeting: "Prime next meeting",
       during: "During",
       participantHint: "Focus speaker",
@@ -127,12 +127,12 @@ export const messages = {
       ambientHint: "Keep the intention visible, then return to the room.",
     },
     runningMirror: {
-      title: "Running Mirror",
+      title: "Your pattern over time",
       whatRepeats: "What repeats",
       whereItChanges: "Where it changes",
       whatShifted: "What shifted",
       nextToTest: "Next to test",
-      needMore: "Read a couple more meetings and your running mirror will appear here: what repeats, and where it changes.",
+      needMore: "Read a couple more meetings and your pattern over time will appear here: what repeats, and where it changes.",
       meetingsConsidered: "{count} meetings considered",
       refresh: "Refresh mirror",
       refreshing: "Refreshing...",
@@ -145,7 +145,7 @@ export const messages = {
     },
   },
   ko: {
-    appName: "러닝 미러",
+    appName: "Meeting Mirror",
     tagline: "회의 속 내 모습이 어떻게 반복되는지, 증거를 바탕으로 솔직하게 비춰줍니다.",
     nav: {
       inbox: "인박스",
@@ -165,7 +165,7 @@ export const messages = {
     home: {
       landingHeadline: "회의실에 반복해서 가져가는 내 패턴을 봅니다.",
       landingSub:
-        "러닝 미러는 화자 이름이 붙은 회의 기록을 읽고, 사람들과 일할 때 반복되는 방식과 그 트레이드오프를 차분히 비춰줍니다.",
+        "미팅 미러는 화자 이름이 붙은 회의 기록을 읽고, 사람들과 일할 때 반복되는 방식과 그 트레이드오프를 차분히 비춰줍니다.",
       getStarted: "시작하기",
     },
     onboarding: {
@@ -189,7 +189,7 @@ export const messages = {
       addMeeting: "회의 추가",
       analyze: "분석",
       readMirror: "미러 읽기",
-      viewRunningMirror: "러닝 미러 보기",
+      viewRunningMirror: "시간에 따른 내 패턴",
       primeNextMeeting: "다음 회의 프라임",
       during: "회의 중",
       participantHint: "집중 화자",
@@ -270,12 +270,12 @@ export const messages = {
       ambientHint: "의도는 보이게 두고, 다시 회의에 집중하세요.",
     },
     runningMirror: {
-      title: "러닝 미러",
+      title: "시간에 따른 내 패턴",
       whatRepeats: "반복되는 것",
       whereItChanges: "달라지는 지점",
       whatShifted: "바뀐 것",
       nextToTest: "다음 실험",
-      needMore: "회의를 몇 개 더 읽으면 러닝 미러가 여기에 나타납니다. 반복되는 것과 달라지는 지점까지 함께 볼 수 있습니다.",
+      needMore: "회의를 몇 개 더 읽으면 시간에 따른 내 패턴 뷰가 여기에 나타납니다. 반복되는 것과 달라지는 지점까지 함께 볼 수 있습니다.",
       meetingsConsidered: "{count}개의 회의를 바탕으로 봄",
       refresh: "미러 새로고침",
       refreshing: "새로 읽는 중...",

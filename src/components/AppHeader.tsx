@@ -14,14 +14,18 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-base/78 backdrop-blur-xl">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-3 sm:px-8">
-        <div className="min-w-0">
+        <a
+          className="min-w-0 rounded-md outline-none transition-opacity duration-150 ease-rm hover:opacity-80 focus-visible:ring-2 focus-visible:ring-accent"
+          href="https://meeting-training.vercel.app/"
+        >
+          {/* Fixed brand wordmark — never translated. */}
           <p className="truncate font-serif text-xl leading-tight font-semibold tracking-normal text-ink">
-            {t.appName}
+            Meeting Mirror
           </p>
           <p className="mt-0.5 hidden max-w-md truncate text-xs leading-5 text-secondary sm:block">
             {t.tagline}
           </p>
-        </div>
+        </a>
         <div className="flex shrink-0 items-center gap-2">
           <ThemeToggle />
           <LanguageToggle />
