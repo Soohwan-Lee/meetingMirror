@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Hint, InfoNote } from "@/components/Hint";
 import { useMeetingStore } from "@/context/MeetingStore";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { INTENTIONS, type IntentionKey } from "@/lib/runningmirror";
@@ -22,10 +23,13 @@ export function DuringMeeting() {
       </div>
 
       <div className="rounded-lg border border-line bg-raised p-5 shadow-sm sm:p-6">
-        <div className="inline-flex max-w-full rounded-full border border-accent/35 bg-accent-soft px-3 py-2 text-sm font-semibold text-accent-ink">
-          <span className="truncate">
-            {t.during.intentionChipToday.replace("{intention}", intentionLabel)}
-          </span>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex max-w-full rounded-full border border-accent/35 bg-accent-soft px-3 py-2 text-sm font-semibold text-accent-ink">
+            <span className="truncate">
+              {t.during.intentionChipToday.replace("{intention}", intentionLabel)}
+            </span>
+          </div>
+          <Hint label={t.common.hintLabel}>{t.during.intentionHint}</Hint>
         </div>
         <p className="mt-4 text-sm leading-6 text-secondary">{t.during.ambientHint}</p>
       </div>
@@ -38,6 +42,10 @@ export function DuringMeeting() {
           <span className="rounded-full border border-line bg-sunken px-2.5 py-1 text-xs font-semibold text-muted">
             {t.during.ambientNotLive}
           </span>
+        </div>
+
+        <div className="mb-5">
+          <InfoNote>{t.during.previewHint}</InfoNote>
         </div>
 
         <div className="grid gap-5 sm:grid-cols-[7rem_1fr] sm:items-center">

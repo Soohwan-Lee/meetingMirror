@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { InfoNote } from "@/components/Hint";
 import { PreMeetingPrime } from "@/components/PreMeetingPrime";
 import { useMeetingStore } from "@/context/MeetingStore";
 import { useLanguage } from "@/i18n/LanguageProvider";
@@ -69,6 +70,9 @@ export default function MirrorPage() {
         <h1 className="font-serif text-4xl leading-tight font-semibold text-ink sm:text-5xl">
           {t.runningMirror.title}
         </h1>
+        <div className="mt-5">
+          <InfoNote>{t.runningMirror.note}</InfoNote>
+        </div>
       </div>
 
       {postReadCount < 2 ? (

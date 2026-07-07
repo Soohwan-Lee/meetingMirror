@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { InfoNote } from "@/components/Hint";
 import { useMeetingStore } from "@/context/MeetingStore";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { INTENTIONS, MEETING_TYPES, type IntentionKey, type MeetingType } from "@/lib/runningmirror";
@@ -70,6 +71,10 @@ export function PreMeetingPrime() {
             </option>
           ))}
         </select>
+      </div>
+
+      <div className="mt-5">
+        <InfoNote tone="accent">{t.preMeeting.note}</InfoNote>
       </div>
 
       <div className="mt-5 rounded-lg bg-sunken px-4 py-3">

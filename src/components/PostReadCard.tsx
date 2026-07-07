@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { Hint } from "@/components/Hint";
 import { useMeetingStore } from "@/context/MeetingStore";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { INTENTIONS, type IntentionKey, type MeetingRecord, type TruthCheck } from "@/lib/runningmirror";
@@ -37,16 +38,18 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
         </div>
 
         <section>
-          <p className="mb-3 text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
-            {t.postRead.thePattern}
-          </p>
+          <SectionLabel label={t.postRead.thePattern} hint={t.postRead.hints.pattern} hintLabel={t.common.hintLabel} />
           <h2 className="break-words font-serif text-3xl leading-tight font-semibold text-ink sm:text-4xl">
             {postRead.pattern}
           </h2>
         </section>
 
         <section className="mt-9 border-t border-line pt-7">
-          <h3 className="font-serif text-2xl font-semibold text-ink">{t.postRead.theEvidence}</h3>
+          <SectionHeading
+            label={t.postRead.theEvidence}
+            hint={t.postRead.hints.evidence}
+            hintLabel={t.common.hintLabel}
+          />
           <div className="mt-5 space-y-4">
             {postRead.evidence.map((moment, index) => (
               <figure
@@ -67,19 +70,24 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
         </section>
 
         <section className="mt-9 border-t border-line pt-7">
-          <h3 className="font-serif text-2xl font-semibold text-ink">{t.postRead.theTradeoff}</h3>
+          <SectionHeading
+            label={t.postRead.theTradeoff}
+            hint={t.postRead.hints.tradeoff}
+            hintLabel={t.common.hintLabel}
+          />
           <TradeoffText tradeoff={postRead.tradeoff} />
         </section>
 
         <section className="mt-8 rounded-lg bg-accent-soft p-5">
-          <p className="mb-2 text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
-            {t.postRead.oneThing}
-          </p>
+          <SectionLabel label={t.postRead.oneThing} hint={t.postRead.hints.oneThing} hintLabel={t.common.hintLabel} />
           <p className="text-lg leading-8 font-medium break-words text-ink">{postRead.oneThing}</p>
         </section>
 
         <section className="mt-8 border-t border-line pt-7">
-          <p className="mb-3 text-sm font-semibold text-secondary">{t.postRead.truthCheck}</p>
+          <div className="mb-3 flex items-center gap-2">
+            <p className="text-sm font-semibold text-secondary">{t.postRead.truthCheck}</p>
+            <Hint label={t.common.hintLabel}>{t.postRead.hints.truthCheck}</Hint>
+          </div>
           <div className="flex flex-wrap gap-2">
             {truthOptions.map((option) => (
               <button
@@ -123,6 +131,24 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
         </section>
       </div>
     </article>
+  );
+}
+
+function SectionLabel({ label, hint, hintLabel }: { label: string; hint: string; hintLabel: string }) {
+  return (
+    <div className="mb-3 flex items-center gap-2">
+      <p className="text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">{label}</p>
+      <Hint label={hintLabel}>{hint}</Hint>
+    </div>
+  );
+}
+
+function SectionHeading({ label, hint, hintLabel }: { label: string; hint: string; hintLabel: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <h3 className="font-serif text-2xl font-semibold text-ink">{label}</h3>
+      <Hint label={hintLabel}>{hint}</Hint>
+    </div>
   );
 }
 

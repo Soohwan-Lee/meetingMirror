@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AddMeeting } from "@/components/AddMeeting";
+import { Hint, InfoNote } from "@/components/Hint";
 import { PostReadCard } from "@/components/PostReadCard";
 import { useMeetingStore } from "@/context/MeetingStore";
 import { useLanguage } from "@/i18n/LanguageProvider";
@@ -69,24 +70,27 @@ export default function InboxPage() {
         </div>
         <div className="flex flex-wrap gap-3">
           <Link
-            className="inline-flex rounded-lg border border-line bg-raised px-4 py-3 text-sm font-semibold text-secondary shadow-xs transition duration-150 ease-rm hover:border-line-strong hover:text-ink"
+            className="inline-flex max-w-40 flex-col rounded-lg border border-line bg-raised px-4 py-3 text-sm font-semibold text-secondary shadow-xs transition duration-150 ease-rm hover:border-line-strong hover:text-ink"
             href="/prime"
           >
-            {t.inbox.primeNextMeeting}
+            <span>{t.inbox.primeNextMeeting}</span>
+            <span className="mt-1 text-xs leading-4 font-normal text-muted">{t.inbox.primeHint}</span>
           </Link>
           {store.activeIntention ? (
             <Link
-              className="inline-flex rounded-lg border border-accent bg-accent-soft px-4 py-3 text-sm font-semibold text-accent-ink shadow-xs transition duration-150 ease-rm hover:bg-raised"
+              className="inline-flex max-w-40 flex-col rounded-lg border border-accent bg-accent-soft px-4 py-3 text-sm font-semibold text-accent-ink shadow-xs transition duration-150 ease-rm hover:bg-raised"
               href="/during"
             >
-              {t.inbox.during}
+              <span>{t.inbox.during}</span>
+              <span className="mt-1 text-xs leading-4 font-normal text-muted">{t.inbox.duringHint}</span>
             </Link>
           ) : null}
           <Link
-            className="inline-flex rounded-lg border border-line bg-raised px-4 py-3 text-sm font-semibold text-secondary shadow-xs transition duration-150 ease-rm hover:border-line-strong hover:text-ink"
+            className="inline-flex max-w-44 flex-col rounded-lg border border-line bg-raised px-4 py-3 text-sm font-semibold text-secondary shadow-xs transition duration-150 ease-rm hover:border-line-strong hover:text-ink"
             href="/mirror"
           >
-            {t.inbox.viewRunningMirror}
+            <span>{t.inbox.viewRunningMirror}</span>
+            <span className="mt-1 text-xs leading-4 font-normal text-muted">{t.inbox.mirrorHint}</span>
           </Link>
           <button
             className="inline-flex rounded-lg bg-accent px-4 py-3 text-sm font-semibold text-on-accent shadow-md transition duration-150 ease-rm hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-lg"
@@ -96,6 +100,10 @@ export default function InboxPage() {
             {t.inbox.addMeeting}
           </button>
         </div>
+      </div>
+
+      <div className="mb-7">
+        <InfoNote>{t.inbox.note}</InfoNote>
       </div>
 
       {showAddMeeting ? (
@@ -179,7 +187,7 @@ function MeetingRow({ analyzing, analysisError, formatDate, meeting, onAnalyze, 
           ) : null}
         </div>
 
-        <div className="shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
           {meeting.postRead ? (
             <button
               className="w-full rounded-lg border border-line bg-base px-4 py-2.5 text-sm font-semibold text-accent-ink shadow-xs transition duration-150 ease-rm hover:border-accent hover:bg-accent-soft sm:w-auto"
@@ -189,15 +197,20 @@ function MeetingRow({ analyzing, analysisError, formatDate, meeting, onAnalyze, 
               {t.inbox.readMirror}
             </button>
           ) : (
-            <button
-              className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent shadow-md transition duration-150 ease-rm hover:bg-accent-hover disabled:opacity-55 sm:w-auto"
-              aria-busy={analyzing}
-              disabled={analyzing}
-              onClick={onAnalyze}
-              type="button"
-            >
-              {analyzing ? t.common.analyzing : t.inbox.analyze}
-            </button>
+            <>
+              <button
+                className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent shadow-md transition duration-150 ease-rm hover:bg-accent-hover disabled:opacity-55 sm:w-auto"
+                aria-busy={analyzing}
+                disabled={analyzing}
+                onClick={onAnalyze}
+                type="button"
+              >
+                {analyzing ? t.common.analyzing : t.inbox.analyze}
+              </button>
+              <Hint align="right" label={t.common.hintLabel}>
+                {t.inbox.analyzeHint}
+              </Hint>
+            </>
           )}
         </div>
       </div>

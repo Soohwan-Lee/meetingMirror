@@ -52,12 +52,16 @@ Meeting Mirror v1 assumes transcripts are already speaker-labeled, for example:
 
 The prototype does not do diarization, meeting capture, calendar integration, or live transcript ingestion. It is intended for HCI study use, not production performance management.
 
+## First-time guidance
+
+The UI stays deliberately light but self-explanatory: a "How it works" strip on the landing page, one-line notes under each screen, and small `?` hints (`src/components/Hint.tsx`) that explain why each step and each part of the post-read card exists. Everything is available in English and Korean via the header toggle.
+
 ## Archive
 
-Earlier MeetingMirror research notes are kept for context:
+The original single-session MeetingMirror prototype (IPA/TKI, `/mirror` `/moments` `/portrait` `/experiment` `/follow-up`) is preserved and excluded from the build:
 
-- [PRD](docs/PRD.md)
-- [Rough idea note](roughIdeaNote.md)
+- [`archive/legacy-v1/`](archive/legacy-v1) — superseded prototype
+- [PRD](docs/PRD.md) · [Rough idea note](roughIdeaNote.md) — earlier research notes
 
 ## Verification
 

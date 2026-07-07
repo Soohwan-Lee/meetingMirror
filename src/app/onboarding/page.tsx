@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Hint, InfoNote } from "@/components/Hint";
 import { useMeetingStore } from "@/context/MeetingStore";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import {
@@ -70,8 +71,14 @@ export default function OnboardingPage() {
       </div>
 
       <div className="space-y-7">
+        <InfoNote>{t.onboarding.whyName}</InfoNote>
+
         <div>
-          <div className="mb-3 flex items-center justify-end">
+          <div className="mb-3 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2 text-sm font-medium text-secondary">
+              <span>{t.onboarding.transcriptLabel}</span>
+              <Hint label={t.common.hintLabel}>{t.onboarding.transcriptHint}</Hint>
+            </div>
             <button
               className="text-sm font-medium text-accent-ink underline-offset-4 transition-colors duration-150 ease-rm hover:text-accent-hover hover:underline"
               onClick={useSample}
@@ -95,32 +102,37 @@ export default function OnboardingPage() {
         {transcript.trim() ? (
           <div className="rounded-lg border border-line bg-raised p-5 shadow-sm sm:p-6">
             <h2 className="font-serif text-2xl font-semibold text-ink">{t.onboarding.selectYou}</h2>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {speakers.map((speaker) => {
-                const selected = speaker === selectedSpeaker;
-                const countText = t.onboarding.youSpokeN.replace(
-                  "{count}",
-                  String(speakerLineCount(transcript, speaker)),
-                );
+            <p className="mt-2 text-sm leading-6 text-muted">
+              {speakers.length > 1 ? t.onboarding.speakersFound : t.onboarding.fewSpeakersHint}
+            </p>
+            {speakers.length > 0 ? (
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                {speakers.map((speaker) => {
+                  const selected = speaker === selectedSpeaker;
+                  const countText = t.onboarding.youSpokeN.replace(
+                    "{count}",
+                    String(speakerLineCount(transcript, speaker)),
+                  );
 
-                return (
-                  <button
-                    aria-pressed={selected}
-                    className={`rounded-lg border px-4 py-3 text-left shadow-xs transition duration-150 ease-rm hover:-translate-y-0.5 hover:shadow-md ${
-                      selected
-                        ? "border-accent bg-accent-soft text-ink"
-                        : "border-line bg-base text-ink hover:border-line-strong"
-                    }`}
-                    key={speaker}
-                    onClick={() => setSelectedSpeaker(speaker)}
-                    type="button"
-                  >
-                    <span className="block text-base font-semibold">{speaker}</span>
-                    <span className="mt-1 block text-sm leading-5 text-muted">{countText}</span>
-                  </button>
-                );
-              })}
-            </div>
+                  return (
+                    <button
+                      aria-pressed={selected}
+                      className={`rounded-lg border px-4 py-3 text-left shadow-xs transition duration-150 ease-rm hover:-translate-y-0.5 hover:shadow-md ${
+                        selected
+                          ? "border-accent bg-accent-soft text-ink"
+                          : "border-line bg-base text-ink hover:border-line-strong"
+                      }`}
+                      key={speaker}
+                      onClick={() => setSelectedSpeaker(speaker)}
+                      type="button"
+                    >
+                      <span className="block text-base font-semibold">{speaker}</span>
+                      <span className="mt-1 block text-sm leading-5 text-muted">{countText}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
         ) : null}
 

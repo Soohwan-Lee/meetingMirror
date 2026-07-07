@@ -24,23 +24,37 @@ export const messages = {
       landingSub:
         "Meeting Mirror reads speaker-labeled meeting transcripts and reflects the recurring trade-off in how you work with people.",
       getStarted: "Get started",
+      howItWorks: {
+        title: "How it works",
+        paste: "Paste a real meeting transcript.",
+        read: "Get one honest, evidence-backed read.",
+        track: "Watch the pattern change over time.",
+      },
     },
     onboarding: {
       whichNameIsYou: "Which speaker name is you?",
       connectOrPaste: "Paste a transcript from Zoom, Meet, Otter, Fireflies... we'll find the speakers.",
+      whyName:
+        "We read the meeting from your point of view, so we need to know which speaker is you.",
       transcriptLabel: "Speaker-labeled transcript",
       transcriptPlaceholder: "Paste a speaker-labeled transcript here.",
+      transcriptHint:
+        'A speaker-labeled transcript puts the speaker name before each turn. Example: "Ethan: Let\'s ship it now."',
       selectYou: "Which one is you?",
+      speakersFound: "We found these speakers. Pick yourself.",
+      fewSpeakersHint:
+        'This may not be speaker-labeled yet. Try lines like "Ethan: Let\'s ship it now."',
       roleOptional: "Role or context (optional)",
       rolePlaceholder: "Manager, IC, founder, student...",
       continue: "Continue",
-      useSample: "Use sample",
+      useSample: "Try it with a sample meeting",
       youSpokeN: "You spoke {count} times in this transcript.",
       defaultMeetingTitle: "Meeting 1",
     },
     inbox: {
       title: "Meeting inbox",
       yourMeetings: "Your meetings",
+      note: "Each meeting you add gets one honest read. Add a few to see what repeats.",
       empty: "Add a meeting transcript to get your first honest read.",
       seededEmpty: "Your first transcript is saved. Analyze it when you are ready, or add another meeting to start seeing what repeats.",
       addMeeting: "Add meeting",
@@ -49,6 +63,11 @@ export const messages = {
       viewRunningMirror: "Your pattern over time",
       primeNextMeeting: "Prime next meeting",
       during: "During",
+      analyzeHint:
+        "Reads this meeting and names one recurring trade-off in how you showed up.",
+      primeHint: "Before a meeting, choose one small thing to watch.",
+      duringHint: "Keep that intention visible while the meeting is happening.",
+      mirrorHint: "See what repeats across reads and what changes by meeting type.",
       participantHint: "Focus speaker",
       sourceHint: "Source",
       meetingTypes: {
@@ -87,6 +106,13 @@ export const messages = {
       theTradeoff: "The trade-off",
       oneThing: "One thing",
       truthCheck: "Truth check",
+      hints: {
+        pattern: "The one recurring way you showed up.",
+        evidence: "Exact moments from your transcript.",
+        tradeoff: "What it helps — and what it costs. Not a flaw.",
+        oneThing: "Pick one small thing for next time.",
+        truthCheck: "Tell us if this landed — it helps you reflect.",
+      },
       feltTrue: "Felt true",
       partlyTrue: "Partly true",
       off: "Off",
@@ -112,6 +138,7 @@ export const messages = {
     },
     preMeeting: {
       title: "Before the meeting",
+      note: "Before your next meeting, pick one small thing to watch.",
       recentPatternPrefix: "In recent {type} meetings, you tend to",
       noHistoryYet: "No recent read for {type} meetings yet. Choose one small thing to watch anyway.",
       todaysIntention: "Today's intention",
@@ -122,12 +149,16 @@ export const messages = {
     during: {
       title: "During the meeting",
       intentionChipToday: "Today: {intention}",
+      intentionHint: "Your chosen intention, kept visible during the meeting.",
       ambientPreviewLabel: "Preview — ambient signal in online meetings",
       ambientNotLive: "Not live in this version",
+      previewHint:
+        "This panel is only a preview of a future ambient signal. It is not listening to or reading your meeting.",
       ambientHint: "Keep the intention visible, then return to the room.",
     },
     runningMirror: {
       title: "Your pattern over time",
+      note: "Once you have a few reads, this shows what repeats and where it changes by meeting type.",
       whatRepeats: "What repeats",
       whereItChanges: "Where it changes",
       whatShifted: "What shifted",
@@ -142,6 +173,7 @@ export const messages = {
       analyzing: "Reading...",
       analysisFailed: "Analysis failed. Try again.",
       mockNotice: "Mock mode: add OPENAI_API_KEY for model-backed reads.",
+      hintLabel: "More information",
     },
   },
   ko: {
@@ -167,23 +199,37 @@ export const messages = {
       landingSub:
         "미팅 미러는 화자 이름이 붙은 회의 기록을 읽고, 사람들과 일할 때 반복되는 방식과 그 트레이드오프를 차분히 비춰줍니다.",
       getStarted: "시작하기",
+      howItWorks: {
+        title: "작동 방식",
+        paste: "실제 회의 기록을 붙여넣습니다.",
+        read: "증거가 있는 솔직한 읽기 하나를 받습니다.",
+        track: "시간이 지나며 패턴이 어떻게 바뀌는지 봅니다.",
+      },
     },
     onboarding: {
       whichNameIsYou: "어떤 화자 이름이 당신인가요?",
       connectOrPaste: "Zoom, Meet, Otter, Fireflies에서 가져온 회의 기록을 붙여넣으세요. 화자 이름은 여기서 찾아드립니다.",
+      whyName:
+        "회의를 당신의 관점에서 읽기 때문에, 어떤 화자가 당신인지 알아야 합니다.",
       transcriptLabel: "화자 이름이 붙은 회의 기록",
       transcriptPlaceholder: "화자 이름이 붙은 회의 기록을 여기에 붙여넣으세요.",
+      transcriptHint:
+        '화자 이름이 붙은 회의 기록은 각 발화 앞에 이름이 옵니다. 예: "Ethan: 지금 배포하죠."',
       selectYou: "어느 이름이 당신인가요?",
+      speakersFound: "이 화자들을 찾았습니다. 당신을 선택하세요.",
+      fewSpeakersHint:
+        '아직 화자 이름이 붙은 형식이 아닐 수 있습니다. "Ethan: 지금 배포하죠."처럼 줄을 작성해 보세요.',
       roleOptional: "역할이나 맥락 (선택)",
       rolePlaceholder: "매니저, 실무자, 창업자, 학생...",
       continue: "계속",
-      useSample: "샘플 사용",
+      useSample: "샘플 회의로 해보기",
       youSpokeN: "이 회의 기록에서 {count}번 말했습니다.",
       defaultMeetingTitle: "회의 1",
     },
     inbox: {
       title: "회의 인박스",
       yourMeetings: "내 회의",
+      note: "추가한 회의마다 솔직한 읽기 하나를 받습니다. 몇 개를 더하면 반복되는 지점이 보입니다.",
       empty: "회의 기록을 추가하면 첫 번째 솔직한 읽기를 받을 수 있습니다.",
       seededEmpty: "첫 회의 기록이 저장되어 있습니다. 준비되면 분석하거나, 회의를 하나 더 추가해 반복되는 지점을 보기 시작하세요.",
       addMeeting: "회의 추가",
@@ -192,6 +238,11 @@ export const messages = {
       viewRunningMirror: "시간에 따른 내 패턴",
       primeNextMeeting: "다음 회의 프라임",
       during: "회의 중",
+      analyzeHint:
+        "이 회의를 읽고, 내가 어떻게 나타났는지에서 반복되는 트레이드오프 하나를 이름 붙입니다.",
+      primeHint: "회의 전에 오늘 지켜볼 작은 한 가지를 고릅니다.",
+      duringHint: "회의가 진행되는 동안 그 의도를 보이게 둡니다.",
+      mirrorHint: "읽기들이 쌓이면 반복되는 것과 회의 유형별로 달라지는 지점을 봅니다.",
       participantHint: "집중 화자",
       sourceHint: "소스",
       meetingTypes: {
@@ -230,6 +281,13 @@ export const messages = {
       theTradeoff: "트레이드오프",
       oneThing: "한 가지",
       truthCheck: "진실성 확인",
+      hints: {
+        pattern: "당신이 반복해서 나타난 한 가지 방식입니다.",
+        evidence: "회의 기록에서 가져온 정확한 순간들입니다.",
+        tradeoff: "도움이 되는 점과 비용이 드는 점입니다. 결함이 아닙니다.",
+        oneThing: "다음 회의를 위해 작은 한 가지를 고릅니다.",
+        truthCheck: "이 읽기가 와닿았는지 알려주세요. 돌아보는 데 도움이 됩니다.",
+      },
       feltTrue: "맞게 느껴짐",
       partlyTrue: "일부 맞음",
       off: "빗나감",
@@ -255,6 +313,7 @@ export const messages = {
     },
     preMeeting: {
       title: "회의 전",
+      note: "다음 회의 전에 지켜볼 작은 한 가지를 고릅니다.",
       recentPatternPrefix: "최근 {type} 회의에서 당신은",
       noHistoryYet: "아직 {type} 회의 읽기가 없습니다. 그래도 오늘 지켜볼 작은 의도를 하나 고를 수 있습니다.",
       todaysIntention: "오늘의 의도",
@@ -265,12 +324,16 @@ export const messages = {
     during: {
       title: "회의 중",
       intentionChipToday: "오늘: {intention}",
+      intentionHint: "회의 중에 계속 보이게 둘, 당신이 선택한 의도입니다.",
       ambientPreviewLabel: "미리보기 — 온라인 회의의 주변 신호",
       ambientNotLive: "이번 버전에서는 실시간 기능이 아닙니다",
+      previewHint:
+        "이 패널은 앞으로 제공될 주변 신호의 미리보기일 뿐입니다. 회의를 듣거나 읽고 있지 않습니다.",
       ambientHint: "의도는 보이게 두고, 다시 회의에 집중하세요.",
     },
     runningMirror: {
       title: "시간에 따른 내 패턴",
+      note: "읽기가 몇 개 쌓이면 반복되는 지점과 회의 유형별로 달라지는 지점을 보여줍니다.",
       whatRepeats: "반복되는 것",
       whereItChanges: "달라지는 지점",
       whatShifted: "바뀐 것",
@@ -285,6 +348,7 @@ export const messages = {
       analyzing: "읽는 중...",
       analysisFailed: "분석에 실패했습니다. 다시 시도해 주세요.",
       mockNotice: "Mock 모드: 모델 기반 읽기를 사용하려면 OPENAI_API_KEY를 추가하세요.",
+      hintLabel: "자세히 보기",
     },
   },
 } as const;
