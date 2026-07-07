@@ -68,22 +68,94 @@ export const SAMPLE_TRANSCRIPT_KO = `[00:31] 도현: 자, 오늘 꼭 정해야 �
 
 export const SAMPLE_ME = { en: "Ethan", ko: "도현" } as const;
 
-const TIMESTAMP_PREFIX = /^\s*\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/;
-const SPEAKER_PREFIX = /^\s*([^:\n]{1,40}):/;
-const TIMESTAMP_LABEL = /^\[?\d{1,2}:\d{2}(?::\d{2})?\]?$/;
+// A timestamp anywhere at the start of a line, in the common forms transcript
+// tools produce: "[00:31]", "00:31", "0:31:05", "(00:31)" — with optional
+// surrounding brackets/parens and an optional trailing "AM/PM".
+const LEADING_TIMESTAMP =
+  /^\s*[[(]?\s*\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp][Mm])?\s*[\])]?\s*/;
+
+// A label that is really just a leftover timestamp / number, not a name.
+const TIMESTAMP_LABEL = /^[[(]?\s*\d{1,2}:\d{2}(?::\d{2})?\s*[\])]?$/;
+const NUMERIC_LABEL = /^\d+$/;
+
+/**
+ * Extract the speaker label from a single transcript line, or "" if none.
+ * Handles the real formats meeting tools emit:
+ *   "[00:31] Ethan: ..."      -> Ethan
+ *   "00:31 Ethan: ..."        -> Ethan   (bare timestamp; previously became "00")
+ *   "Ethan: ..."              -> Ethan
+ *   "[Ethan] 00:31: ..."      -> Ethan   (Teams-style bracketed name)
+ *   "Ethan Lee  0:31"         -> Ethan Lee (Otter: name + trailing time, no colon)
+ *   "Ethan: see https://x/y"  -> Ethan   (colon inside a URL is not a speaker split)
+ */
+function extractLabel(rawLine: string): string {
+  let line = rawLine.trim();
+  if (!line) return "";
+
+  // Teams-style "[Ethan] 00:31: ..." — a bracketed name before the timestamp.
+  const bracketedName = line.match(/^\[([^\]\n]{1,60})\]\s*/);
+  if (bracketedName) {
+    const inner = bracketedName[1].trim();
+    if (inner && !TIMESTAMP_LABEL.test(inner)) {
+      return sanitizeLabel(inner);
+    }
+    // "[00:31] ..." — bracket was a timestamp, strip it and continue.
+    line = line.slice(bracketedName[0].length).trim();
+  }
+
+  // Strip a leading timestamp ("[00:31] ", "00:31 ", "(0:31:05) ").
+  line = line.replace(LEADING_TIMESTAMP, "").trim();
+  if (!line) return "";
+
+  // Speaker line = "Name: utterance". Take the text before the FIRST colon,
+  // but only accept it as a speaker if that colon looks like a real
+  // "Name:" split (short, no whitespace-run, not a URL scheme).
+  const colonIdx = line.indexOf(":");
+  if (colonIdx > 0) {
+    const candidate = line.slice(0, colonIdx).trim();
+    // Reject URL schemes ("https", "http") and over-long / timestamp-y labels.
+    if (
+      candidate &&
+      candidate.length <= 40 &&
+      !TIMESTAMP_LABEL.test(candidate) &&
+      !NUMERIC_LABEL.test(candidate) &&
+      !/^https?$/i.test(candidate) &&
+      !/\s{2,}/.test(candidate) // "Name  0" (Otter time fragment) has a 2-space run
+    ) {
+      return sanitizeLabel(candidate);
+    }
+  }
+
+  // Otter-style: "Ethan Lee  0:31" on its own line — name then a trailing time,
+  // no colon. Strip a trailing timestamp and take what remains as the name.
+  const trailingTime = line.match(/\s{1,}[[(]?\d{1,2}:\d{2}(?::\d{2})?[\])]?\s*$/);
+  if (trailingTime) {
+    const candidate = line.slice(0, line.length - trailingTime[0].length).trim();
+    if (candidate && candidate.length <= 40 && !TIMESTAMP_LABEL.test(candidate)) {
+      return sanitizeLabel(candidate);
+    }
+  }
+
+  return "";
+}
+
+function sanitizeLabel(label: string): string {
+  // Drop a trailing "(He/Him)"-style pronoun tag and collapse inner whitespace.
+  return label
+    .replace(/\s*\([^)]*\)\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 export function detectSpeakers(transcript: string): string[] {
   const seen = new Set<string>();
   const speakers: string[] = [];
 
   for (const rawLine of transcript.split(/\r?\n/)) {
-    const line = rawLine.replace(TIMESTAMP_PREFIX, "");
-    const label = line.match(SPEAKER_PREFIX)?.[1].trim() ?? "";
-
-    if (!label || TIMESTAMP_LABEL.test(label) || seen.has(label)) {
+    const label = extractLabel(rawLine);
+    if (!label || seen.has(label)) {
       continue;
     }
-
     seen.add(label);
     speakers.push(label);
   }
@@ -93,14 +165,11 @@ export function detectSpeakers(transcript: string): string[] {
 
 export function speakerLineCount(transcript: string, speaker: string): number {
   const target = speaker.trim();
-
   if (!target) {
     return 0;
   }
 
   return transcript.split(/\r?\n/).reduce((count, rawLine) => {
-    const line = rawLine.replace(TIMESTAMP_PREFIX, "");
-    const label = line.match(SPEAKER_PREFIX)?.[1].trim() ?? "";
-    return label === target ? count + 1 : count;
+    return extractLabel(rawLine) === target ? count + 1 : count;
   }, 0);
 }
