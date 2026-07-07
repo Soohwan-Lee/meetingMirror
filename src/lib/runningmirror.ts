@@ -160,3 +160,133 @@ export function stamp<T extends { usedMock?: boolean; modelUsed?: string }>(
 ): T & { usedMock: boolean; modelUsed: string } {
   return { ...result, modelUsed, usedMock };
 }
+
+function extractTimestamp(line: string): string {
+  const match = line.match(/(?:^|\[|\()(\d{1,2}:\d{2}(?::\d{2})?)(?:\]|\)|\s|$)/);
+  return match?.[1] ?? "";
+}
+
+function cleanEvidenceLine(line: string): string {
+  return line.replace(/^\s*(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*)?/, "").trim();
+}
+
+function evidenceFromTranscript(transcript: string, focusSpeaker: string): EvidenceMoment[] {
+  const speaker = focusSpeaker.trim().toLowerCase();
+  const lines = transcript
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const speakerLines = lines.filter((line) => line.toLowerCase().includes(speaker)).slice(0, 3);
+  const fallbackLines = lines.slice(0, Math.max(2, Math.min(3, lines.length)));
+  const selected = speakerLines.length > 0 ? speakerLines : fallbackLines;
+
+  if (selected.length === 0) {
+    return [
+      {
+        timestamp: "",
+        quote: `${focusSpeaker || "Focus speaker"} appears in a transcript that is too thin to quote clearly.`,
+      },
+      {
+        timestamp: "",
+        quote: "There is not enough transcript detail to ground a stronger read.",
+      },
+    ];
+  }
+
+  const moments = selected.map((line) => ({
+    timestamp: extractTimestamp(line),
+    quote: cleanEvidenceLine(line).slice(0, 220),
+  }));
+
+  if (moments.length === 1) {
+    moments.push({
+      timestamp: "",
+      quote: "Only one clear focus-speaker moment was available, so this read stays deliberately tentative.",
+    });
+  }
+
+  return moments;
+}
+
+export function createMockPostRead(
+  transcript: string,
+  focusSpeaker: string,
+  lang: Lang = "en",
+): PostRead {
+  const name = focusSpeaker.trim() || (lang === "ko" ? "집중 화자" : "the focus speaker");
+  const evidence = evidenceFromTranscript(transcript, name);
+
+  if (lang === "ko") {
+    return {
+      meetingType: "decision",
+      pattern: `${name}님은 논의가 퍼질 때 빠르게 결론 쪽으로 당기는 방식으로 보입니다.`,
+      evidence,
+      tradeoff:
+        "이 방식은 회의가 멈추지 않게 하고 다음 행동을 분명하게 만드는 장점이 있지만, 다른 사람이 아직 덜 정리된 우려나 대안을 꺼낼 시간을 줄일 수 있습니다.",
+      oneThing:
+        "다음 결정 순간에는 본인 의견을 말한 뒤 바로 정리하지 말고, '여기서 빠진 반대 의견이 있나요?'를 한 번 묻고 3초 기다려보세요.",
+      confidence: "medium",
+      usedMock: true,
+      modelUsed: "mock",
+    };
+  }
+
+  return {
+    meetingType: "decision",
+    pattern: `${name} tends to pull the room toward closure when the discussion starts to spread out.`,
+    evidence,
+    tradeoff:
+      "That helps the meeting keep momentum and turns ambiguity into next steps, but it can also narrow the window for half-formed concerns or alternatives from other people.",
+    oneThing:
+      "In the next decision moment, state your view, then ask, 'What objection have we not made room for yet?' and wait three seconds before closing it down.",
+    confidence: "medium",
+    usedMock: true,
+    modelUsed: "mock",
+  };
+}
+
+export function createMockRunningMirror(
+  postReads: PostRead[],
+  lang: Lang = "en",
+): RunningMirror {
+  const meetingsConsidered = postReads.length;
+
+  if (lang === "ko") {
+    return {
+      whatRepeats:
+        meetingsConsidered === 0
+          ? "아직 누적해서 볼 회의가 없습니다."
+          : "여러 회의에서 반복되는 모습은 논의가 흩어질 때 결론과 다음 행동으로 빠르게 압축하려는 경향입니다.",
+      whereItChanges:
+        "결정 회의에서는 이 경향이 추진력으로 보이고, 브레인스토밍이나 1:1에서는 상대가 덜 완성된 생각을 꺼내기 전에 흐름이 정리될 수 있습니다.",
+      whatShifted:
+        meetingsConsidered < 2
+          ? ""
+          : "의도를 미리 세운 회의에서는 질문을 한 번 더 두는 신호가 보이지만, 아직 안정적인 변화라고 말하기에는 근거가 적습니다.",
+      nextToTest:
+        "다음 회의에서는 결론을 제안하기 직전에 반대 의견을 하나 초대하고, 그 답을 들은 뒤에만 정리해보세요.",
+      meetingsConsidered,
+      usedMock: true,
+      modelUsed: "mock",
+    };
+  }
+
+  return {
+    whatRepeats:
+      meetingsConsidered === 0
+        ? "There are not enough meetings yet to name a recurring pattern."
+        : "Across the available meetings, the recurring pattern is a move toward closure when the conversation starts to widen.",
+    whereItChanges:
+      "In decision meetings, that reads as useful momentum. In brainstorms or one-on-ones, the same move can compress the space before others have finished shaping their concerns.",
+    whatShifted:
+      meetingsConsidered < 2
+        ? ""
+        : "When an intention was primed, there are early signs of leaving more room for a question, but there is not enough signal yet to call it a stable shift.",
+    nextToTest:
+      "Before proposing the wrap-up, invite one missing objection and only summarize after someone has had a real chance to answer.",
+    meetingsConsidered,
+    usedMock: true,
+    modelUsed: "mock",
+  };
+}
