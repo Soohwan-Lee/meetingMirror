@@ -12,6 +12,7 @@ export function PreMeetingPrime() {
   const { t } = useLanguage();
   const [meetingType, setMeetingType] = useState<MeetingType>("decision");
   const [choosing, setChoosing] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const [selectedIntention, setSelectedIntention] = useState<IntentionKey>(() => {
     const latestDecisionRead = findLatestPostRead(store.meetings, "decision");
 
@@ -27,6 +28,7 @@ export function PreMeetingPrime() {
   const chooseIntention = (intention: IntentionKey) => {
     setSelectedIntention(intention);
     setChoosing(false);
+    setConfirmed(false);
   };
 
   const chooseMeetingType = (type: MeetingType) => {
@@ -39,110 +41,128 @@ export function PreMeetingPrime() {
     setMeetingType(type);
     setSelectedIntention(nextSuggestion);
     setChoosing(false);
+    setConfirmed(false);
   };
 
   const useIntention = () => {
     store.setActiveIntention(selectedIntention);
+    setConfirmed(true);
   };
 
   return (
     <section className="rounded-lg border border-line bg-raised p-5 shadow-sm sm:p-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="mb-2 text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
-            {t.preMeeting.title}
-          </p>
-          <h2 className="font-serif text-2xl leading-snug font-semibold text-ink">
-            {t.preMeeting.todaysIntention}
-          </h2>
+      <div className="mb-6">
+        <p className="mb-2 text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
+          {t.stages.before.title}
+        </p>
+        <h2 className="font-serif text-3xl leading-tight font-semibold text-ink">
+          {t.preMeeting.title}
+        </h2>
+        <p className="mt-3 text-sm leading-6 text-secondary">{t.preMeeting.note}</p>
+      </div>
+
+      <div className="space-y-5">
+        <div className="rounded-lg border border-line bg-base p-4">
+          <StepLabel number={1} label={t.preMeeting.stepChooseType} />
+          <label className="sr-only" htmlFor="prime-meeting-type">
+            {t.addMeeting.meetingType}
+          </label>
+          <select
+            className="mt-3 w-full rounded-lg border border-line-input bg-base px-3 py-2 text-sm font-medium text-secondary shadow-xs outline-none transition duration-150 ease-rm focus:border-accent"
+            id="prime-meeting-type"
+            onChange={(event) => chooseMeetingType(event.target.value as MeetingType)}
+            value={meetingType}
+          >
+            {MEETING_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {t.inbox.meetingTypes[type]}
+              </option>
+            ))}
+          </select>
         </div>
-        <label className="sr-only" htmlFor="prime-meeting-type">
-          {t.addMeeting.meetingType}
-        </label>
-        <select
-          className="rounded-lg border border-line-input bg-base px-3 py-2 text-sm font-medium text-secondary shadow-xs outline-none transition duration-150 ease-rm focus:border-accent"
-          id="prime-meeting-type"
-          onChange={(event) => chooseMeetingType(event.target.value as MeetingType)}
-          value={meetingType}
-        >
-          {MEETING_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {t.inbox.meetingTypes[type]}
-            </option>
-          ))}
-        </select>
-      </div>
 
-      <div className="mt-5">
-        <InfoNote tone="accent">{t.preMeeting.note}</InfoNote>
-      </div>
+        <div className="rounded-lg border border-line bg-sunken px-4 py-3">
+          <StepLabel number={2} label={t.preMeeting.stepReviewPattern} />
+          <p className="mt-3 text-sm leading-6 text-secondary">
+            {latestPostRead
+              ? `${t.preMeeting.recentPatternPrefix.replace("{type}", t.inbox.meetingTypes[meetingType])} ${latestPostRead.pattern}`
+              : t.preMeeting.noHistoryYet.replace("{type}", t.inbox.meetingTypes[meetingType])}
+          </p>
+        </div>
 
-      <div className="mt-5 rounded-lg bg-sunken px-4 py-3">
-        <p className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-          {t.preMeeting.recentPattern}
-        </p>
-        <p className="mt-2 text-sm leading-6 text-secondary">
-          {latestPostRead
-            ? `${t.preMeeting.recentPatternPrefix.replace("{type}", t.inbox.meetingTypes[meetingType])} ${latestPostRead.pattern}`
-            : t.preMeeting.noHistoryYet.replace("{type}", t.inbox.meetingTypes[meetingType])}
-        </p>
-      </div>
-
-      <div className="mt-5">
-        <button
-          aria-pressed
-          className="rounded-full border border-accent bg-accent-soft px-3 py-2 text-sm font-semibold text-accent-ink"
-          type="button"
-        >
-          {t.intentions[selectedIntention]}
-        </button>
-      </div>
-
-      {choosing ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {INTENTIONS.map((intention) => (
+        <div>
+          <StepLabel number={3} label={t.preMeeting.stepPickIntention} />
+          <div className="mt-3">
             <button
-              aria-pressed={selectedIntention === intention}
-              className={`rounded-lg border px-3 py-2 text-sm font-medium transition duration-150 ease-rm ${
-                selectedIntention === intention
-                  ? "border-accent bg-accent text-on-accent shadow-xs"
-                  : "border-line bg-base text-secondary hover:border-line-strong hover:text-ink"
-              }`}
-              key={intention}
-              onClick={() => chooseIntention(intention)}
+              aria-pressed
+              className="max-w-full rounded-full border border-accent bg-accent-soft px-3 py-2 text-sm font-semibold break-words text-accent-ink"
               type="button"
             >
-              {t.intentions[intention]}
+              {t.intentions[selectedIntention]}
             </button>
-          ))}
+          </div>
         </div>
-      ) : null}
 
-      <div className="mt-5 flex flex-wrap gap-3">
-        <button
-          className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent shadow-md transition duration-150 ease-rm hover:bg-accent-hover"
-          onClick={useIntention}
-          type="button"
-        >
-          {t.preMeeting.useThis}
-        </button>
-        <button
-          className="rounded-lg border border-line bg-base px-4 py-2.5 text-sm font-semibold text-secondary shadow-xs transition duration-150 ease-rm hover:border-line-strong hover:text-ink"
-          onClick={() => setChoosing((current) => !current)}
-          type="button"
-        >
-          {t.preMeeting.chooseAnother}
-        </button>
-        {store.activeIntention ? (
-          <Link
-            className="rounded-lg border border-line bg-raised px-4 py-2.5 text-sm font-semibold text-accent-ink shadow-xs transition duration-150 ease-rm hover:border-accent hover:bg-accent-soft"
-            href="/during"
+        {choosing ? (
+          <div className="flex flex-wrap gap-2">
+            {INTENTIONS.map((intention) => (
+              <button
+                aria-pressed={selectedIntention === intention}
+                className={`rounded-lg border px-3 py-2 text-sm font-medium transition duration-150 ease-rm ${
+                  selectedIntention === intention
+                    ? "border-accent bg-accent text-on-accent shadow-xs"
+                    : "border-line bg-base text-secondary hover:border-line-strong hover:text-ink"
+                }`}
+                key={intention}
+                onClick={() => chooseIntention(intention)}
+                type="button"
+              >
+                {t.intentions[intention]}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent shadow-md transition duration-150 ease-rm hover:bg-accent-hover"
+            onClick={useIntention}
+            type="button"
           >
-            {t.nav.during}
-          </Link>
+            {t.preMeeting.useThis}
+          </button>
+          <button
+            className="rounded-lg border border-line bg-base px-4 py-2.5 text-sm font-semibold text-secondary shadow-xs transition duration-150 ease-rm hover:border-line-strong hover:text-ink"
+            onClick={() => setChoosing((current) => !current)}
+            type="button"
+          >
+            {t.preMeeting.chooseAnother}
+          </button>
+        </div>
+
+        {confirmed || store.activeIntention ? (
+          <InfoNote tone="accent">
+            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>{t.preMeeting.nextNote}</span>
+              <Link className="font-semibold text-accent-ink underline underline-offset-4" href="/during">
+                {t.preMeeting.openDuring}
+              </Link>
+            </span>
+          </InfoNote>
         ) : null}
       </div>
     </section>
+  );
+}
+
+function StepLabel({ number, label }: { number: number; label: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent-ink">
+        {number}
+      </span>
+      <p className="text-sm font-semibold text-ink">{label}</p>
+    </div>
   );
 }
 

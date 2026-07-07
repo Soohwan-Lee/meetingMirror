@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { DemoBanner } from "@/components/DemoBanner";
 import { InfoNote } from "@/components/Hint";
-import { PreMeetingPrime } from "@/components/PreMeetingPrime";
+import { StageNav } from "@/components/StageNav";
 import { useMeetingStore } from "@/context/MeetingStore";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import type { MeetingRecord, MeetingType } from "@/lib/runningmirror";
@@ -68,7 +68,7 @@ export default function MirrorPage() {
     <section className="animate-rise mx-auto max-w-3xl py-6">
       <div className="mb-10">
         <p className="mb-3 text-sm font-medium tracking-[0.18em] text-accent-ink uppercase">
-          {t.nav.mirror}
+          {t.stages.overTime.title}
         </p>
         <h1 className="font-serif text-4xl leading-tight font-semibold text-ink sm:text-5xl">
           {t.runningMirror.title}
@@ -84,6 +84,10 @@ export default function MirrorPage() {
         </div>
       ) : null}
 
+      <div className="mb-8">
+        <StageNav current="overTime" />
+      </div>
+
       {postReadCount < 2 ? (
         <div className="rounded-lg border border-line bg-raised p-6 shadow-sm sm:p-8">
           <p className="font-serif text-2xl leading-snug font-semibold text-ink">
@@ -96,7 +100,7 @@ export default function MirrorPage() {
             className="mt-6 inline-flex rounded-lg border border-line bg-base px-4 py-3 text-sm font-semibold text-secondary shadow-xs transition duration-150 ease-rm hover:border-line-strong hover:text-ink"
             href="/inbox"
           >
-            {t.nav.inbox}
+            {t.runningMirror.backToInbox}
           </Link>
         </div>
       ) : (
@@ -138,16 +142,16 @@ export default function MirrorPage() {
                   {mirror.whereItChanges}
                 </p>
                 {typeContrasts.length > 0 ? (
-                  <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                  <div className="mt-6 grid gap-3">
                     {typeContrasts.map((contrast) => (
                       <div
-                        className="rounded-lg border border-line bg-raised p-4 shadow-xs"
+                        className="grid gap-3 rounded-lg border border-line bg-raised p-4 shadow-xs sm:grid-cols-[9rem_1fr] sm:items-start"
                         key={contrast.type}
                       >
-                        <p className={`mb-3 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${typeBadgeClass(contrast.type)}`}>
+                        <p className={`inline-flex w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${typeBadgeClass(contrast.type)}`}>
                           {t.inbox.meetingTypes[contrast.type]}
                         </p>
-                        <p className="text-sm leading-6 text-secondary">{contrast.pattern}</p>
+                        <p className="min-w-0 text-sm leading-6 break-words text-secondary">{contrast.pattern}</p>
                       </div>
                     ))}
                   </div>
@@ -184,10 +188,6 @@ export default function MirrorPage() {
               </div>
             </article>
           ) : null}
-
-          <div className="mt-14">
-            <PreMeetingPrime />
-          </div>
         </>
       )}
     </section>

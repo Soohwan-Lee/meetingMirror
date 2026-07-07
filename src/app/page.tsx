@@ -34,22 +34,24 @@ export default function Home() {
           <p className="mb-3 text-center text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
             {t.home.howItWorks.title}
           </p>
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-3">
             {[
               t.home.howItWorks.before,
-              t.home.howItWorks.during,
               t.home.howItWorks.after,
               t.home.howItWorks.overTime,
             ].map(
               (step, index) => (
                 <div
-                  className="flex items-start gap-3 rounded-lg bg-sunken px-3 py-3 text-sm leading-5 text-secondary"
-                  key={step}
+                  className="rounded-lg bg-sunken px-3 py-3"
+                  key={step.title}
                 >
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-raised text-xs font-semibold text-accent-ink shadow-xs">
-                    {index + 1}
-                  </span>
-                  <span>{step}</span>
+                  <div className="mb-3 flex items-center gap-2">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-raised text-xs font-semibold text-accent-ink shadow-xs">
+                      {index + 1}
+                    </span>
+                    <p className="truncate text-sm font-semibold text-ink">{step.title}</p>
+                  </div>
+                  <p className="text-sm leading-5 text-secondary">{step.description}</p>
                 </div>
               ),
             )}

@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AddMeeting } from "@/components/AddMeeting";
 import { DemoBanner } from "@/components/DemoBanner";
-import { Hint, InfoNote } from "@/components/Hint";
+import { Hint } from "@/components/Hint";
 import { PostReadCard } from "@/components/PostReadCard";
+import { StageNav } from "@/components/StageNav";
 import { useMeetingStore } from "@/context/MeetingStore";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import type { MeetingRecord, MeetingType } from "@/lib/runningmirror";
@@ -61,51 +61,20 @@ export default function InboxPage() {
 
   return (
     <section className="animate-rise mx-auto max-w-3xl">
-      <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-8">
         <div>
           <p className="mb-3 text-sm font-medium tracking-[0.18em] text-accent-ink uppercase">
-            {t.nav.inbox}
+            {t.stages.after.title}
           </p>
           <h1 className="font-serif text-4xl leading-tight font-semibold text-ink sm:text-5xl">
             {t.inbox.yourMeetings}
           </h1>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            className="inline-flex max-w-40 flex-col rounded-lg border border-line bg-raised px-4 py-3 text-sm font-semibold text-secondary shadow-xs transition duration-150 ease-rm hover:border-line-strong hover:text-ink"
-            href="/prime"
-          >
-            <span>{t.inbox.primeNextMeeting}</span>
-            <span className="mt-1 text-xs leading-4 font-normal text-muted">{t.inbox.primeHint}</span>
-          </Link>
-          {store.activeIntention ? (
-            <Link
-              className="inline-flex max-w-40 flex-col rounded-lg border border-accent bg-accent-soft px-4 py-3 text-sm font-semibold text-accent-ink shadow-xs transition duration-150 ease-rm hover:bg-raised"
-              href="/during"
-            >
-              <span>{t.inbox.during}</span>
-              <span className="mt-1 text-xs leading-4 font-normal text-muted">{t.inbox.duringHint}</span>
-            </Link>
-          ) : null}
-          <Link
-            className="inline-flex max-w-44 flex-col rounded-lg border border-line bg-raised px-4 py-3 text-sm font-semibold text-secondary shadow-xs transition duration-150 ease-rm hover:border-line-strong hover:text-ink"
-            href="/mirror"
-          >
-            <span>{t.inbox.viewRunningMirror}</span>
-            <span className="mt-1 text-xs leading-4 font-normal text-muted">{t.inbox.mirrorHint}</span>
-          </Link>
-          <button
-            className="inline-flex rounded-lg bg-accent px-4 py-3 text-sm font-semibold text-on-accent shadow-md transition duration-150 ease-rm hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-lg"
-            onClick={() => setShowAddMeeting((current) => !current)}
-            type="button"
-          >
-            {t.inbox.addMeeting}
-          </button>
+          <p className="mt-4 text-base leading-7 text-secondary">{t.inbox.note}</p>
         </div>
       </div>
 
-      <div className="mb-7">
-        <InfoNote>{t.inbox.note}</InfoNote>
+      <div className="mb-8">
+        <StageNav current="after" />
       </div>
 
       {store.isDemo ? (
@@ -114,20 +83,17 @@ export default function InboxPage() {
         </div>
       ) : null}
 
-      <div className="mb-7 grid gap-3 rounded-lg border border-line bg-raised p-4 shadow-xs sm:grid-cols-4">
-        {[
-          t.demo.loop.before,
-          t.demo.loop.during,
-          t.demo.loop.after,
-          t.demo.loop.overTime,
-        ].map((step, index) => (
-          <div className="flex items-start gap-3" key={step}>
-            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-sunken text-xs font-semibold text-accent-ink">
-              {index + 1}
-            </span>
-            <p className="text-sm leading-5 text-secondary">{step}</p>
-          </div>
-        ))}
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm font-semibold tracking-[0.14em] text-accent-ink uppercase">
+          {t.inbox.listTitle}
+        </p>
+        <button
+          className="inline-flex justify-center rounded-lg bg-accent px-4 py-3 text-sm font-semibold text-on-accent shadow-md transition duration-150 ease-rm hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-lg"
+          onClick={() => setShowAddMeeting((current) => !current)}
+          type="button"
+        >
+          {t.inbox.addMeeting}
+        </button>
       </div>
 
       {showAddMeeting ? (
@@ -152,14 +118,14 @@ export default function InboxPage() {
       <div className="space-y-7">
         {timelineGroups.map((group) => (
           <div key={group.label}>
-            <p className="mb-3 text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
+            <p className="mb-3 text-xs font-semibold tracking-[0.16em] text-muted uppercase">
               {t.inbox.weekLabel.replace("{week}", String(group.week))}
             </p>
-            <div className="relative space-y-4 pl-6 before:absolute before:top-3 before:bottom-3 before:left-2 before:w-px before:bg-line">
+            <div className="relative space-y-4 pl-5 before:absolute before:top-3 before:bottom-3 before:left-1.5 before:w-px before:bg-line">
               {group.meetings.map((meeting) => (
                 <div className="relative space-y-3" key={meeting.id}>
                   <span
-                    className="absolute top-6 -left-[1.15rem] size-3 rounded-full border-2 border-base bg-accent shadow-xs"
+                    className="absolute top-6 -left-[1.06rem] size-3 rounded-full border-2 border-base bg-accent shadow-xs"
                     aria-hidden="true"
                   />
                   <MeetingRow
@@ -197,7 +163,7 @@ type MeetingRowProps = {
 function MeetingRow({ analyzing, analysisError, formatDate, meeting, onAnalyze, onRead, t }: MeetingRowProps) {
   return (
     <article className="rounded-lg border border-line bg-raised p-5 shadow-sm transition duration-150 ease-rm hover:-translate-y-0.5 hover:shadow-md sm:p-6">
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+      <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
         <div className="min-w-0">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${typeBadgeClass(meeting.type)}`}>
@@ -210,10 +176,11 @@ function MeetingRow({ analyzing, analysisError, formatDate, meeting, onAnalyze, 
           <h2 className="break-words font-serif text-2xl leading-snug font-semibold text-ink">
             {meeting.title}
           </h2>
-          <p className="mt-2 text-sm leading-6 text-muted">
-            {t.inbox.participantHint}: {meeting.focusSpeaker || "-"} · {t.inbox.sourceHint}:{" "}
-            {sourceLabel(meeting.source, t)}
-          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm leading-6 text-muted">
+            <span>{t.inbox.participantHint}: {meeting.focusSpeaker || "-"}</span>
+            <span aria-hidden="true">·</span>
+            <span>{t.inbox.sourceHint}: {sourceLabel(meeting.source, t)}</span>
+          </div>
           {meeting.postRead ? (
             <p className="mt-3 line-clamp-2 text-sm leading-6 break-words text-secondary">
               {meeting.postRead.pattern}
@@ -236,7 +203,7 @@ function MeetingRow({ analyzing, analysisError, formatDate, meeting, onAnalyze, 
           ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 sm:justify-end">
           {meeting.postRead ? (
             <button
               className="w-full rounded-lg border border-line bg-base px-4 py-2.5 text-sm font-semibold text-accent-ink shadow-xs transition duration-150 ease-rm hover:border-accent hover:bg-accent-soft sm:w-auto"

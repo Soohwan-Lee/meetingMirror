@@ -15,11 +15,12 @@ export function DuringMeeting() {
     <section className="animate-rise mx-auto max-w-2xl py-6">
       <div className="mb-8">
         <p className="mb-3 text-sm font-medium tracking-[0.18em] text-accent-ink uppercase">
-          {t.nav.during}
+          {t.stages.before.title}
         </p>
         <h1 className="font-serif text-4xl leading-tight font-semibold text-ink sm:text-5xl">
           {t.during.title}
         </h1>
+        <p className="mt-4 text-base leading-7 text-secondary">{t.during.note}</p>
       </div>
 
       <div className="rounded-lg border border-line bg-raised p-5 shadow-sm sm:p-6">
@@ -78,13 +79,13 @@ export function DuringMeeting() {
           className="rounded-lg border border-line bg-raised px-4 py-3 text-sm font-semibold text-secondary shadow-xs transition duration-150 ease-rm hover:border-line-strong hover:text-ink"
           href="/prime"
         >
-          {t.nav.prime}
+          {t.during.backToBefore}
         </Link>
         <Link
           className="rounded-lg border border-line bg-raised px-4 py-3 text-sm font-semibold text-secondary shadow-xs transition duration-150 ease-rm hover:border-line-strong hover:text-ink"
           href="/inbox"
         >
-          {t.nav.inbox}
+          {t.during.backToInbox}
         </Link>
       </div>
     </section>
