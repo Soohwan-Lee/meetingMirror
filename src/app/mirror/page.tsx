@@ -204,7 +204,7 @@ function buildTypeContrasts(meetings: MeetingRecord[]): Array<{ type: MeetingTyp
         return;
       }
 
-      contrasts.set(meeting.type, meeting.postRead.pattern);
+      contrasts.set(meeting.type, meeting.postRead.claim);
     });
 
   const preferredOrder: MeetingType[] = ["decision", "one_on_one", "brainstorm", "team_sync", "status", "client", "other"];

@@ -30,6 +30,19 @@ export type IntentionKey = (typeof INTENTIONS)[number];
 
 export type TruthCheck = "true" | "partly" | "off";
 
+/** The three honesty intensities of the post-read. Same claim + same evidence; only directness changes. */
+export const HONESTY_LEVELS = ["gentle", "honest", "unflinching"] as const;
+export type HonestyLevel = (typeof HONESTY_LEVELS)[number];
+
+/**
+ * Research log for the honesty dial. Records which intensity the user first landed on
+ * (never "gentle" by design) and every time they dialed to a different level.
+ */
+export type DialLog = {
+  initialShown: "honest" | "unflinching";
+  adjustments: Array<{ to: HonestyLevel; at: string /* ISO timestamp */ }>;
+};
+
 /** One transcript moment cited as evidence (verbatim-ish, with its timestamp if present). */
 export type EvidenceMoment = {
   timestamp: string; // e.g. "27:15" or "" if none
@@ -38,14 +51,21 @@ export type EvidenceMoment = {
 
 /**
  * The Post-Read Card — the core artifact produced after each meeting.
- * pattern → evidence → tradeoff → one thing to watch. No scores, no dashboard.
+ *
+ * The SAME observation is delivered at three honesty intensities (the honesty dial).
+ * `claim` (level-neutral) and `evidence` are identical across all three; only the
+ * directness of the gentle/honest/unflinching prose bodies differs. Each prose body
+ * weaves the function AND the cost together (no separate tradeoff field). No scores,
+ * no dashboard, no personality labels.
  */
 export type PostRead = {
   meetingType: MeetingType; // model's classification of this meeting
-  pattern: string; // the ONE recurring way the user shows up, blunt plain language
-  evidence: EvidenceMoment[]; // 2-3 grounded moments
-  tradeoff: string; // the function AND the cost — never a bare deficit
-  oneThing: string; // one concrete behavior to watch next meeting
+  claim: string; // the level-neutral one-sentence observation (identical across levels)
+  gentle: string; // softened, hedged, warm — still states the same uncomfortable cost
+  honest: string; // direct, plain, brutally honest but never shaming (the default)
+  unflinching: string; // honest + names the dismissal, then holds the evidence up against it
+  evidence: EvidenceMoment[]; // 2-3 grounded moments, identical across levels
+  oneThing: string; // one concrete NEXT-MEETING action, phrased as a self-instruction
   confidence: "low" | "medium" | "high"; // honesty about thin transcripts
   usedMock: boolean;
   modelUsed: string;
@@ -63,6 +83,8 @@ export type MeetingRecord = {
   postRead?: PostRead;
   primedIntention?: IntentionKey | string; // what the user chose to watch going in
   truthCheck?: TruthCheck;
+  dialLog?: DialLog; // research log of honesty-dial usage
+  flinchResponse?: string; // the user's line when they hit the flinch guard (truthCheck "off")
 };
 
 /**
@@ -83,17 +105,41 @@ export type RunningMirror = {
 export const postReadJsonSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["meetingType", "pattern", "evidence", "tradeoff", "oneThing", "confidence"],
+  required: [
+    "meetingType",
+    "claim",
+    "gentle",
+    "honest",
+    "unflinching",
+    "evidence",
+    "oneThing",
+    "confidence",
+  ],
   properties: {
     meetingType: {
       type: "string",
       enum: MEETING_TYPES,
       description: "Your best classification of this meeting's type.",
     },
-    pattern: {
+    claim: {
       type: "string",
       description:
-        "The ONE clearest recurring way the focus person shows up with others in this meeting. Blunt, plain, specific. Not a compliment, not a scolding.",
+        "The level-neutral one-sentence observation — the single most identity-threatening thing about how the focus person showed up, framed as a trade-off (function AND cost). This exact claim must hold across all three intensities.",
+    },
+    gentle: {
+      type: "string",
+      description:
+        "The SAME observation, softened and warm — but it MUST still state the same uncomfortable cost. Cushion the delivery, never drop the painful content. Quote the person's words inside 「」 or \"\" without splicing raw [mm:ss] timestamps into sentences.",
+    },
+    honest: {
+      type: "string",
+      description:
+        "The SAME observation, direct and plain — brutally honest but never shaming. Quote the person's words inside 「」 or \"\" without splicing raw [mm:ss] timestamps into sentences.",
+    },
+    unflinching: {
+      type: "string",
+      description:
+        "The SAME observation, honest PLUS naming what the person will tell themselves to dismiss it, then holding the evidence up against that dismissal. Quote the person's words inside 「」 or \"\" without splicing raw [mm:ss] timestamps into sentences.",
     },
     evidence: {
       type: "array",
@@ -111,16 +157,12 @@ export const postReadJsonSchema = {
           },
         },
       },
-      description: "2-3 exact transcript moments grounding the pattern.",
-    },
-    tradeoff: {
-      type: "string",
-      description:
-        "The function this pattern serves AND the cost it carries. Frame as a trade-off of a working style, never a character flaw.",
+      description: "2-3 exact transcript moments grounding the claim. Identical across all three intensities.",
     },
     oneThing: {
       type: "string",
-      description: "One concrete, situational behavior to watch or try in the next meeting.",
+      description:
+        "ONE concrete, observable ACTION the person can try in the NEXT meeting, phrased as an instruction to themselves. NOT a restatement of the diagnosis — it must describe a doable behavior, not repeat what they did wrong.",
     },
     confidence: {
       type: "string",
@@ -223,12 +265,16 @@ export function createMockPostRead(
   if (lang === "ko") {
     return {
       meetingType: "decision",
-      pattern: `${name}님은 논의가 퍼질 때 빠르게 결론 쪽으로 당기는 방식으로 보입니다.`,
+      claim: `${name}님은 논의가 퍼질 때 방을 빠르게 결론 쪽으로 당겨, 아직 덜 정리된 우려가 말해지기 전에 문을 닫습니다.`,
+      gentle:
+        "논의가 넓어질 때 결론과 다음 행동으로 빠르게 정리하는 힘이 있어요. 그 덕에 회의가 멈추지 않고요. 다만 그렇게 정리가 빨라지는 순간에, 아직 말로 다 꺼내지 못한 우려가 조용히 접힐 수 있다는 점도 함께 봐두면 좋겠어요.",
+      honest:
+        "논의가 퍼지기 시작하면 결론 쪽으로 방을 빠르게 당깁니다. 회의는 멈추지 않고 다음 행동은 분명해집니다. 대신 아직 덜 정리된 우려는 말해지기 전에 닫힙니다 — 추진력을 얻는 그 순간이 곧 다른 사람의 생각이 잘리는 순간이기도 합니다.",
+      unflinching:
+        "아마 「효율적으로 회의를 이끈 것뿐」이라고 스스로 말할 겁니다. 하지만 증거를 보면, 결론을 당길 때마다 아직 반쯤 형태만 잡힌 우려가 테이블에 오르기도 전에 닫혔습니다. 그건 효율이 아니라, 반대가 자랄 시간을 당신이 매번 먼저 끝냈다는 뜻입니다.",
       evidence,
-      tradeoff:
-        "이 방식은 회의가 멈추지 않게 하고 다음 행동을 분명하게 만드는 장점이 있지만, 다른 사람이 아직 덜 정리된 우려나 대안을 꺼낼 시간을 줄일 수 있습니다.",
       oneThing:
-        "다음 결정 순간에는 본인 의견을 말한 뒤 바로 정리하지 말고, '여기서 빠진 반대 의견이 있나요?'를 한 번 묻고 3초 기다려보세요.",
+        "다음에 누가 리스크를 꺼내면, 정리로 넘어가기 전에 '지금 안 하면 뭐가 최악이죠?'를 한 번 묻고 3초 기다립니다.",
       confidence: "medium",
       usedMock: true,
       modelUsed: "mock",
@@ -237,12 +283,16 @@ export function createMockPostRead(
 
   return {
     meetingType: "decision",
-    pattern: `${name} tends to pull the room toward closure when the discussion starts to spread out.`,
+    claim: `${name} pulls the room toward closure when the discussion spreads out, closing the door before half-formed concerns get said.`,
+    gentle:
+      "You have a real knack for turning a widening discussion into a clear next step, which keeps meetings from stalling. It might be worth noticing, though, that in those same moments of tidy closure, a concern someone hadn't quite finished forming can quietly get folded away before it's fully out.",
+    honest:
+      "When the discussion starts to spread, you pull the room toward closure fast. The meeting keeps momentum and the next steps get clear. The cost is that half-formed concerns get shut before they're said — the moment you gain traction is the same moment someone else's thought gets cut off.",
+    unflinching:
+      "You'll probably tell yourself you were just \"keeping the meeting on track.\" But look at the evidence: each time you moved to close, a concern that was only half-formed got shut out before it hit the table. That isn't efficiency — it means you ended the time for dissent to grow, every time, before anyone else could.",
     evidence,
-    tradeoff:
-      "That helps the meeting keep momentum and turns ambiguity into next steps, but it can also narrow the window for half-formed concerns or alternatives from other people.",
     oneThing:
-      "In the next decision moment, state your view, then ask, 'What objection have we not made room for yet?' and wait three seconds before closing it down.",
+      "Next time someone raises a risk, before you move to wrap up, ask \"what's the worst case if we don't do this?\" once and wait three seconds.",
     confidence: "medium",
     usedMock: true,
     modelUsed: "mock",

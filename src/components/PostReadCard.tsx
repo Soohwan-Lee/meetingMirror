@@ -1,10 +1,17 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Hint } from "@/components/Hint";
 import { useMeetingStore } from "@/context/MeetingStore";
 import { useLanguage } from "@/i18n/LanguageProvider";
-import { INTENTIONS, type IntentionKey, type MeetingRecord, type TruthCheck } from "@/lib/runningmirror";
+import {
+  HONESTY_LEVELS,
+  INTENTIONS,
+  type HonestyLevel,
+  type IntentionKey,
+  type MeetingRecord,
+  type TruthCheck,
+} from "@/lib/runningmirror";
 
 type PostReadCardProps = {
   meeting: MeetingRecord;
@@ -12,8 +19,11 @@ type PostReadCardProps = {
 
 const truthOptions = ["true", "partly", "off"] as const satisfies readonly TruthCheck[];
 
+// Default entry is honest — NEVER gentle. Gentle is only reachable by dialing DOWN.
+const DEFAULT_LEVEL: HonestyLevel = "honest";
+
 export function PostReadCard({ meeting }: PostReadCardProps) {
-  const { setPrimedIntention, setTruthCheck } = useMeetingStore();
+  const { setPrimedIntention, setTruthCheck, logDialAdjustment, setFlinchResponse } = useMeetingStore();
   const { t } = useLanguage();
   const postRead = meeting.postRead;
   const inferredIntention = useMemo(
@@ -21,11 +31,36 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
     [postRead],
   );
 
+  const [level, setLevel] = useState<HonestyLevel>(DEFAULT_LEVEL);
+  const [flinchText, setFlinchText] = useState(meeting.flinchResponse ?? "");
+
+  // Log the first intensity the user actually landed on (research). Fires once per meeting.
+  useEffect(() => {
+    if (postRead && !meeting.dialLog) {
+      logDialAdjustment(meeting.id, DEFAULT_LEVEL);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meeting.id, postRead]);
+
   if (!postRead) {
     return null;
   }
 
   const selectedIntention = meeting.primedIntention || inferredIntention;
+  const selectedBody = postRead[level];
+  const showFlinch = meeting.truthCheck === "off";
+
+  const handleDial = (next: HonestyLevel) => {
+    if (next === level) {
+      return;
+    }
+    setLevel(next);
+    logDialAdjustment(meeting.id, next);
+  };
+
+  const handleTruthCheck = (option: TruthCheck) => {
+    setTruthCheck(meeting.id, option);
+  };
 
   return (
     <article className="animate-rise rounded-lg border border-line bg-raised px-5 py-6 shadow-md sm:px-8 sm:py-8">
@@ -40,8 +75,41 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
         <section>
           <SectionLabel label={t.postRead.thePattern} hint={t.postRead.hints.pattern} hintLabel={t.common.hintLabel} />
           <h2 className="break-words font-serif text-3xl leading-tight font-semibold text-ink sm:text-4xl">
-            {postRead.pattern}
+            {postRead.claim}
           </h2>
+
+          <div className="mt-6">
+            <div className="mb-3 flex items-center gap-2">
+              <p className="text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
+                {t.postRead.dial.label}
+              </p>
+              <Hint label={t.common.hintLabel}>{t.postRead.dial.hint}</Hint>
+            </div>
+            <div
+              className="inline-flex flex-wrap gap-1 rounded-lg border border-line bg-sunken p-1"
+              role="group"
+              aria-label={t.postRead.dial.label}
+            >
+              {HONESTY_LEVELS.map((option) => (
+                <button
+                  aria-label={dialAria(option, t)}
+                  aria-pressed={level === option}
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium transition duration-150 ease-rm ${
+                    level === option
+                      ? "bg-accent text-on-accent shadow-xs"
+                      : "text-secondary hover:text-ink"
+                  }`}
+                  key={option}
+                  onClick={() => handleDial(option)}
+                  type="button"
+                >
+                  {dialLabel(option, t)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <p className="mt-6 text-lg leading-8 break-words text-secondary">{selectedBody}</p>
         </section>
 
         <section className="mt-9 border-t border-line pt-7">
@@ -69,15 +137,6 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
           </div>
         </section>
 
-        <section className="mt-9 border-t border-line pt-7">
-          <SectionHeading
-            label={t.postRead.theTradeoff}
-            hint={t.postRead.hints.tradeoff}
-            hintLabel={t.common.hintLabel}
-          />
-          <TradeoffText tradeoff={postRead.tradeoff} />
-        </section>
-
         <section className="mt-8 rounded-lg bg-accent-soft p-5">
           <SectionLabel label={t.postRead.oneThing} hint={t.postRead.hints.oneThing} hintLabel={t.common.hintLabel} />
           <p className="text-lg leading-8 font-medium break-words text-ink">{postRead.oneThing}</p>
@@ -98,13 +157,40 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
                     : "border-line bg-base text-secondary hover:border-line-strong hover:text-ink"
                 }`}
                 key={option}
-                onClick={() => setTruthCheck(meeting.id, option)}
+                onClick={() => handleTruthCheck(option)}
                 type="button"
               >
                 {truthLabel(option, t)}
               </button>
             ))}
           </div>
+
+          {showFlinch ? (
+            <div className="mt-5 rounded-lg border border-line bg-sunken p-4">
+              <p className="text-sm font-semibold text-ink">{t.postRead.flinch.prompt}</p>
+              <p className="mt-1 text-sm leading-6 text-muted">{t.postRead.flinch.note}</p>
+              <textarea
+                className="mt-3 w-full resize-y rounded-lg border border-line bg-base px-3 py-2 text-sm leading-6 text-ink placeholder:text-muted focus:border-line-strong focus:outline-none"
+                onBlur={() => setFlinchResponse(meeting.id, flinchText.trim())}
+                onChange={(event) => setFlinchText(event.target.value)}
+                placeholder={t.postRead.flinch.placeholder}
+                rows={3}
+                value={flinchText}
+              />
+              <div className="mt-2 flex items-center gap-3">
+                <button
+                  className="rounded-lg border border-line bg-base px-3 py-1.5 text-sm font-medium text-secondary transition duration-150 ease-rm hover:border-line-strong hover:text-ink"
+                  onClick={() => setFlinchResponse(meeting.id, flinchText.trim())}
+                  type="button"
+                >
+                  {t.postRead.flinch.save}
+                </button>
+                {meeting.flinchResponse ? (
+                  <span className="text-xs text-muted">{t.postRead.flinch.saved}</span>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </section>
 
         <section className="mt-8 border-t border-line pt-7">
@@ -152,41 +238,20 @@ function SectionHeading({ label, hint, hintLabel }: { label: string; hint: strin
   );
 }
 
-function TradeoffText({ tradeoff }: { tradeoff: string }) {
-  const split = splitTradeoff(tradeoff);
-
-  if (!split) {
-    return <p className="mt-4 text-lg leading-8 break-words text-secondary">{tradeoff}</p>;
-  }
-
-  return (
-    <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-start">
-      <p className="rounded-lg bg-supported-soft p-4 text-base leading-7 break-words text-secondary">
-        {split.helps}
-      </p>
-      <div className="hidden h-full w-px bg-line sm:block" aria-hidden="true" />
-      <p className="rounded-lg bg-tension-soft p-4 text-base leading-7 break-words text-secondary">
-        {split.costs}
-      </p>
-    </div>
-  );
+function dialLabel(level: HonestyLevel, t: ReturnType<typeof useLanguage>["t"]): string {
+  return t.postRead.dial[level];
 }
 
-function splitTradeoff(tradeoff: string): { helps: string; costs: string } | undefined {
-  const separators = [" but ", "하지만", " 다만 ", " 그러나 "];
-
-  for (const separator of separators) {
-    const index = tradeoff.indexOf(separator);
-
-    if (index > 0) {
-      return {
-        helps: tradeoff.slice(0, index).trim(),
-        costs: tradeoff.slice(index + separator.length).trim(),
-      };
-    }
+function dialAria(level: HonestyLevel, t: ReturnType<typeof useLanguage>["t"]): string {
+  if (level === "gentle") {
+    return t.postRead.dial.gentleAria;
   }
 
-  return undefined;
+  if (level === "unflinching") {
+    return t.postRead.dial.unflinchingAria;
+  }
+
+  return t.postRead.dial.honestAria;
 }
 
 function truthLabel(value: TruthCheck, t: ReturnType<typeof useLanguage>["t"]): string {

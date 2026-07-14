@@ -12,6 +12,7 @@ import {
 } from "react";
 import { buildDemoMeetings, buildDemoRunningMirror } from "@/lib/demoData";
 import type {
+  HonestyLevel,
   IntentionKey,
   Lang,
   MeetingRecord,
@@ -55,6 +56,8 @@ type MeetingStoreValue = StoreState & {
   setPrimedIntention: (meetingId: string, intention: IntentionKey | string) => void;
   setActiveIntention: (intention: IntentionKey | string) => void;
   setTruthCheck: (meetingId: string, value: TruthCheck) => void;
+  logDialAdjustment: (meetingId: string, to: HonestyLevel) => void;
+  setFlinchResponse: (meetingId: string, text: string) => void;
   refreshRunningMirror: (lang?: Lang) => Promise<void>;
   analyzeMeeting: (meetingId: string, lang: Lang) => Promise<PostRead | undefined>;
   loadDemo: (lang: Lang) => void;
@@ -172,6 +175,38 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
     });
   }, [commitState]);
 
+  const logDialAdjustment = useCallback((meetingId: string, to: HonestyLevel) => {
+    const current = stateRef.current;
+    commitState({
+      ...current,
+      meetings: current.meetings.map((meeting) => {
+        if (meeting.id !== meetingId) {
+          return meeting;
+        }
+
+        const existing = meeting.dialLog;
+        const initialShown =
+          existing?.initialShown ?? (to === "unflinching" ? "unflinching" : "honest");
+        const adjustments = [
+          ...(existing?.adjustments ?? []),
+          { to, at: new Date().toISOString() },
+        ];
+
+        return { ...meeting, dialLog: { initialShown, adjustments } };
+      }),
+    });
+  }, [commitState]);
+
+  const setFlinchResponse = useCallback((meetingId: string, text: string) => {
+    const current = stateRef.current;
+    commitState({
+      ...current,
+      meetings: current.meetings.map((meeting) =>
+        meeting.id === meetingId ? { ...meeting, flinchResponse: text } : meeting,
+      ),
+    });
+  }, [commitState]);
+
   const refreshRunningMirror = useCallback(async (lang: Lang = "en") => {
     const postReadMeetings = stateRef.current.meetings.filter((meeting) => meeting.postRead);
 
@@ -265,6 +300,8 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
       setPrimedIntention,
       setActiveIntention,
       setTruthCheck,
+      logDialAdjustment,
+      setFlinchResponse,
       refreshRunningMirror,
       analyzeMeeting,
       loadDemo,
@@ -281,6 +318,8 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
       setPostRead,
       setPrimedIntention,
       setTruthCheck,
+      logDialAdjustment,
+      setFlinchResponse,
       hydrated,
       state,
     ],
