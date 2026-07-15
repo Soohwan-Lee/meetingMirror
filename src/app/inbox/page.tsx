@@ -183,7 +183,7 @@ function MeetingRow({ analyzing, analysisError, formatDate, meeting, onAnalyze, 
           </div>
           {meeting.postRead ? (
             <p className="mt-3 line-clamp-2 text-sm leading-6 break-words text-secondary">
-              {meeting.postRead.pattern}
+              {meeting.postRead.claim}
             </p>
           ) : null}
           <div className="mt-3 flex flex-wrap items-center gap-2">

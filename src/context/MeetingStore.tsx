@@ -12,6 +12,8 @@ import {
 } from "react";
 import { buildDemoMeetings, buildDemoRunningMirror } from "@/lib/demoData";
 import type {
+  EntryLevel,
+  HonestyLevel,
   IntentionKey,
   Lang,
   MeetingRecord,
@@ -55,6 +57,9 @@ type MeetingStoreValue = StoreState & {
   setPrimedIntention: (meetingId: string, intention: IntentionKey | string) => void;
   setActiveIntention: (intention: IntentionKey | string) => void;
   setTruthCheck: (meetingId: string, value: TruthCheck) => void;
+  logDialEntry: (meetingId: string, initialShown: EntryLevel) => void;
+  logDialAdjustment: (meetingId: string, to: HonestyLevel) => void;
+  setFlinchResponse: (meetingId: string, text: string) => void;
   refreshRunningMirror: (lang?: Lang) => Promise<void>;
   analyzeMeeting: (meetingId: string, lang: Lang) => Promise<PostRead | undefined>;
   loadDemo: (lang: Lang) => void;
@@ -172,6 +177,59 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
     });
   }, [commitState]);
 
+  // Records the intensity the read opened at. Idempotent: the first write for a meeting wins,
+  // so a repeated mount (React StrictMode double-invokes effects) cannot log a second entry.
+  const logDialEntry = useCallback((meetingId: string, initialShown: EntryLevel) => {
+    const current = stateRef.current;
+    const target = current.meetings.find((meeting) => meeting.id === meetingId);
+
+    if (!target || target.dialLog) {
+      return;
+    }
+
+    commitState({
+      ...current,
+      meetings: current.meetings.map((meeting) =>
+        meeting.id === meetingId
+          ? { ...meeting, dialLog: { initialShown, adjustments: [] } }
+          : meeting,
+      ),
+    });
+  }, [commitState]);
+
+  // Records a genuine user dial change. The opening level is never an adjustment.
+  const logDialAdjustment = useCallback((meetingId: string, to: HonestyLevel) => {
+    const current = stateRef.current;
+    commitState({
+      ...current,
+      meetings: current.meetings.map((meeting) => {
+        if (meeting.id !== meetingId) {
+          return meeting;
+        }
+
+        const existing = meeting.dialLog ?? { initialShown: "honest" as EntryLevel, adjustments: [] };
+
+        return {
+          ...meeting,
+          dialLog: {
+            initialShown: existing.initialShown,
+            adjustments: [...existing.adjustments, { to, at: new Date().toISOString() }],
+          },
+        };
+      }),
+    });
+  }, [commitState]);
+
+  const setFlinchResponse = useCallback((meetingId: string, text: string) => {
+    const current = stateRef.current;
+    commitState({
+      ...current,
+      meetings: current.meetings.map((meeting) =>
+        meeting.id === meetingId ? { ...meeting, flinchResponse: text } : meeting,
+      ),
+    });
+  }, [commitState]);
+
   const refreshRunningMirror = useCallback(async (lang: Lang = "en") => {
     const postReadMeetings = stateRef.current.meetings.filter((meeting) => meeting.postRead);
 
@@ -265,6 +323,9 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
       setPrimedIntention,
       setActiveIntention,
       setTruthCheck,
+      logDialEntry,
+      logDialAdjustment,
+      setFlinchResponse,
       refreshRunningMirror,
       analyzeMeeting,
       loadDemo,
@@ -281,6 +342,9 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
       setPostRead,
       setPrimedIntention,
       setTruthCheck,
+      logDialEntry,
+      logDialAdjustment,
+      setFlinchResponse,
       hydrated,
       state,
     ],

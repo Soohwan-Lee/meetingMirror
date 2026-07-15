@@ -85,7 +85,7 @@ export function PreMeetingPrime() {
           <StepLabel number={2} label={t.preMeeting.stepReviewPattern} />
           <p className="mt-3 text-sm leading-6 text-secondary">
             {latestPostRead
-              ? `${t.preMeeting.recentPatternPrefix.replace("{type}", t.inbox.meetingTypes[meetingType])} ${latestPostRead.pattern}`
+              ? `${t.preMeeting.recentPatternPrefix.replace("{type}", t.inbox.meetingTypes[meetingType])} ${latestPostRead.claim}`
               : t.preMeeting.noHistoryYet.replace("{type}", t.inbox.meetingTypes[meetingType])}
           </p>
         </div>
