@@ -7,6 +7,7 @@ import { useLanguage } from "@/i18n/LanguageProvider";
 import {
   HONESTY_LEVELS,
   INTENTIONS,
+  type EntryLevel,
   type HonestyLevel,
   type IntentionKey,
   type MeetingRecord,
@@ -19,11 +20,12 @@ type PostReadCardProps = {
 
 const truthOptions = ["true", "partly", "off"] as const satisfies readonly TruthCheck[];
 
-// Default entry is honest — NEVER gentle. Gentle is only reachable by dialing DOWN.
-const DEFAULT_LEVEL: HonestyLevel = "honest";
+// The read opens at honest — NEVER gentle. Gentle is only reachable by dialing DOWN.
+const DEFAULT_ENTRY_LEVEL: EntryLevel = "honest";
 
 export function PostReadCard({ meeting }: PostReadCardProps) {
-  const { setPrimedIntention, setTruthCheck, logDialAdjustment, setFlinchResponse } = useMeetingStore();
+  const { setPrimedIntention, setTruthCheck, logDialEntry, logDialAdjustment, setFlinchResponse } =
+    useMeetingStore();
   const { t } = useLanguage();
   const postRead = meeting.postRead;
   const inferredIntention = useMemo(
@@ -31,13 +33,17 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
     [postRead],
   );
 
-  const [level, setLevel] = useState<HonestyLevel>(DEFAULT_LEVEL);
+  // Open at the level this read was recorded as opening at, so a reload does not silently
+  // re-open at a different intensity than the one logged.
+  const entryLevel = meeting.dialLog?.initialShown ?? DEFAULT_ENTRY_LEVEL;
+  const [level, setLevel] = useState<HonestyLevel>(entryLevel);
   const [flinchText, setFlinchText] = useState(meeting.flinchResponse ?? "");
 
-  // Log the first intensity the user actually landed on (research). Fires once per meeting.
+  // Record the opening intensity once per meeting (research). The store ignores repeat calls,
+  // so a StrictMode double-invoke cannot log a duplicate entry.
   useEffect(() => {
-    if (postRead && !meeting.dialLog) {
-      logDialAdjustment(meeting.id, DEFAULT_LEVEL);
+    if (postRead) {
+      logDialEntry(meeting.id, DEFAULT_ENTRY_LEVEL);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meeting.id, postRead]);

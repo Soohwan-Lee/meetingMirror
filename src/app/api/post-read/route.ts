@@ -73,7 +73,12 @@ export async function POST(request: Request) {
       throw new Error("No structured output text returned");
     }
 
-    const parsed = JSON.parse(outputText) as PostRead;
+    const parsed = JSON.parse(outputText) as unknown;
+
+    if (!isUsablePostRead(parsed)) {
+      throw new Error("Structured output was missing required post-read fields");
+    }
+
     return NextResponse.json(stamp(parsed, OPENAI_MODEL, false));
   } catch (error) {
     return NextResponse.json(
@@ -85,6 +90,38 @@ export async function POST(request: Request) {
       { status: 502 },
     );
   }
+}
+
+/**
+ * Guards against a response that parses as JSON but is not a usable read (a refusal-shaped
+ * payload, a truncated object). Without this, a missing intensity renders as a blank card
+ * instead of degrading to the mock.
+ */
+function isUsablePostRead(candidate: unknown): candidate is PostRead {
+  if (!candidate || typeof candidate !== "object") {
+    return false;
+  }
+
+  const value = candidate as Record<string, unknown>;
+  const hasProse = ["claim", "gentle", "honest", "unflinching", "oneThing"].every(
+    (field) => typeof value[field] === "string" && (value[field] as string).trim().length > 0,
+  );
+
+  if (!hasProse) {
+    return false;
+  }
+
+  return (
+    Array.isArray(value.evidence) &&
+    value.evidence.length > 0 &&
+    value.evidence.every(
+      (moment) =>
+        moment &&
+        typeof moment === "object" &&
+        typeof (moment as Record<string, unknown>).quote === "string" &&
+        ((moment as Record<string, unknown>).quote as string).trim().length > 0,
+    )
+  );
 }
 
 function systemPrompt(lang: Lang): string {

@@ -133,13 +133,11 @@ export const messages = {
     postRead: {
       thePattern: "The read",
       theEvidence: "The evidence",
-      theTradeoff: "The trade-off",
       oneThing: "One thing",
       truthCheck: "Truth check",
       hints: {
         pattern: "The one thing worth facing about how you showed up.",
         evidence: "Exact moments from your transcript.",
-        tradeoff: "What it helps — and what it costs. Not a flaw.",
         oneThing: "Pick one small thing for next time.",
         truthCheck: "Tell us if this landed — it helps you reflect.",
       },
@@ -375,13 +373,11 @@ export const messages = {
     postRead: {
       thePattern: "읽기",
       theEvidence: "증거",
-      theTradeoff: "트레이드오프",
       oneThing: "한 가지",
       truthCheck: "진실성 확인",
       hints: {
         pattern: "당신이 나타난 방식 중, 마주할 가치가 있는 한 가지입니다.",
         evidence: "회의 기록에서 가져온 정확한 순간들입니다.",
-        tradeoff: "도움이 되는 점과 비용이 드는 점입니다. 결함이 아닙니다.",
         oneThing: "다음 회의를 위해 작은 한 가지를 고릅니다.",
         truthCheck: "이 읽기가 와닿았는지 알려주세요. 돌아보는 데 도움이 됩니다.",
       },

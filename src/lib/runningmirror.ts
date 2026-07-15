@@ -34,12 +34,20 @@ export type TruthCheck = "true" | "partly" | "off";
 export const HONESTY_LEVELS = ["gentle", "honest", "unflinching"] as const;
 export type HonestyLevel = (typeof HONESTY_LEVELS)[number];
 
+/** The intensities the read may open at. Never "gentle" — gentle is only reachable by dialing down. */
+export const ENTRY_LEVELS = ["honest", "unflinching"] as const;
+export type EntryLevel = (typeof ENTRY_LEVELS)[number];
+
 /**
- * Research log for the honesty dial. Records which intensity the user first landed on
- * (never "gentle" by design) and every time they dialed to a different level.
+ * Research log for the honesty dial.
+ *
+ * `initialShown` is the intensity the read opened at, decided once when the card is first
+ * seen and never rewritten. `adjustments` holds ONLY genuine user dial changes — the opening
+ * level is not an adjustment, so `adjustments.length` is directly the number of times the
+ * user moved the dial, and `adjustments[0]` is a real action rather than a synthetic seed.
  */
 export type DialLog = {
-  initialShown: "honest" | "unflinching";
+  initialShown: EntryLevel;
   adjustments: Array<{ to: HonestyLevel; at: string /* ISO timestamp */ }>;
 };
 
