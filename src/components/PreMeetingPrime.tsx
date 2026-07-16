@@ -93,13 +93,10 @@ export function PreMeetingPrime() {
         <div>
           <StepLabel number={3} label={t.preMeeting.stepPickIntention} />
           <div className="mt-3">
-            <button
-              aria-pressed
-              className="max-w-full rounded-full border border-accent bg-accent-soft px-3 py-2 text-sm font-semibold break-words text-accent-ink"
-              type="button"
-            >
+            {/* A display chip, not a control — the buttons below change it. */}
+            <span className="inline-block max-w-full rounded-full border border-accent bg-accent-soft px-3 py-2 text-sm font-semibold break-words text-accent-ink">
               {t.intentions[selectedIntention]}
-            </button>
+            </span>
           </div>
         </div>
 

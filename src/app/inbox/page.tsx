@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { AddMeeting } from "@/components/AddMeeting";
 import { DemoBanner } from "@/components/DemoBanner";
 import { Hint } from "@/components/Hint";
@@ -12,11 +12,21 @@ import { useLanguage } from "@/i18n/LanguageProvider";
 import type { MeetingRecord, MeetingType } from "@/lib/runningmirror";
 
 export default function InboxPage() {
+  return (
+    <Suspense fallback={null}>
+      <Inbox />
+    </Suspense>
+  );
+}
+
+function Inbox() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { lang, t } = useLanguage();
   const store = useMeetingStore();
   const [showAddMeeting, setShowAddMeeting] = useState(false);
-  const [openMeetingId, setOpenMeetingId] = useState<string | null>(null);
+  // Onboarding hands off the meeting it just read, so the payoff is open on arrival.
+  const [openMeetingId, setOpenMeetingId] = useState<string | null>(() => searchParams.get("open"));
   const [analyzingMeetingId, setAnalyzingMeetingId] = useState<string | null>(null);
   const [analysisErrorId, setAnalysisErrorId] = useState<string | null>(null);
 
@@ -199,7 +209,16 @@ function MeetingRow({ analyzing, analysisError, formatDate, meeting, onAnalyze, 
             ) : null}
           </div>
           {analysisError ? (
-            <p className="mt-3 text-sm font-medium text-danger">{t.common.analysisFailed}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <p className="text-sm font-medium text-danger">{t.common.analysisFailed}</p>
+              <button
+                className="rounded-lg border border-line bg-base px-3 py-1.5 text-sm font-semibold text-accent-ink shadow-xs transition duration-150 ease-rm hover:border-accent hover:bg-accent-soft"
+                onClick={onAnalyze}
+                type="button"
+              >
+                {t.common.retry}
+              </button>
+            </div>
           ) : null}
         </div>
 

@@ -84,15 +84,18 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
             {postRead.claim}
           </h2>
 
-          <div className="mt-6">
-            <div className="mb-3 flex items-center gap-2">
+          <p className="mt-6 text-lg leading-8 break-words text-secondary">{selectedBody}</p>
+
+          <div className="mt-7 rounded-lg border border-line bg-sunken/60 p-4">
+            <div className="mb-1 flex items-center gap-2">
               <p className="text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
                 {t.postRead.dial.label}
               </p>
               <Hint label={t.common.hintLabel}>{t.postRead.dial.hint}</Hint>
             </div>
+            <p className="mb-3 text-sm leading-6 text-muted">{t.postRead.dial.caption}</p>
             <div
-              className="inline-flex flex-wrap gap-1 rounded-lg border border-line bg-sunken p-1"
+              className="inline-flex flex-wrap gap-1 rounded-lg border border-line bg-base p-1"
               role="group"
               aria-label={t.postRead.dial.label}
             >
@@ -114,8 +117,6 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
               ))}
             </div>
           </div>
-
-          <p className="mt-6 text-lg leading-8 break-words text-secondary">{selectedBody}</p>
         </section>
 
         <section className="mt-9 border-t border-line pt-7">

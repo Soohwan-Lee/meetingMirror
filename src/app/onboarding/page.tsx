@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Hint, InfoNote } from "@/components/Hint";
 import { useMeetingStore } from "@/context/MeetingStore";
 import { useLanguage } from "@/i18n/LanguageProvider";
+import { MEETING_TYPES, type MeetingType } from "@/lib/runningmirror";
 import {
   detectSpeakers,
   SAMPLE_TRANSCRIPT_EN,
@@ -15,10 +16,12 @@ import {
 export default function OnboardingPage() {
   const router = useRouter();
   const { lang, t } = useLanguage();
-  const { addMeeting, loadDemo, me, setMe } = useMeetingStore();
+  const { addMeeting, analyzeMeeting, loadDemo, me, setMe } = useMeetingStore();
   const [transcript, setTranscript] = useState("");
   const [selectedSpeaker, setSelectedSpeaker] = useState("");
   const [role, setRole] = useState("");
+  const [meetingType, setMeetingType] = useState<MeetingType>("decision");
+  const [starting, setStarting] = useState(false);
 
   const speakers = useMemo(() => detectSpeakers(transcript), [transcript]);
 
@@ -46,21 +49,31 @@ export default function OnboardingPage() {
     }
   };
 
-  const continueToInbox = () => {
+  const continueToInbox = async () => {
     const speaker = selectedSpeaker.trim();
 
-    if (!speaker) {
+    if (!speaker || starting) {
       return;
     }
 
+    setStarting(true);
     setMe(speaker, role.trim());
-    addMeeting({
+    const meetingId = addMeeting({
       title: deriveMeetingTitle(transcript, t.onboarding.defaultMeetingTitle),
-      type: "other",
+      type: meetingType,
       source: "manual",
       transcript,
     });
-    router.push("/inbox");
+
+    // Read it right away. Landing on an unanalyzed row makes the user hunt for the payoff
+    // they were just promised; a failure here still lands them on the inbox with a retry.
+    try {
+      await analyzeMeeting(meetingId, lang);
+    } catch {
+      // The inbox surfaces the retry.
+    }
+
+    router.push(`/inbox?open=${meetingId}`);
   };
 
   const seeDemo = () => {
@@ -82,19 +95,36 @@ export default function OnboardingPage() {
       <div className="space-y-7">
         <InfoNote>{t.onboarding.whyName}</InfoNote>
 
+        {transcript.trim() ? null : (
+          <div className="flex flex-col gap-3 rounded-lg border border-line bg-raised p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm leading-6 font-medium text-secondary">
+              {t.onboarding.noTranscriptYet}
+            </p>
+            <button
+              className="shrink-0 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent shadow-md transition duration-150 ease-rm hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-lg"
+              onClick={useSample}
+              type="button"
+            >
+              {t.onboarding.useSample}
+            </button>
+          </div>
+        )}
+
         <div>
           <div className="mb-3 flex items-center justify-between gap-4">
             <div className="flex items-center gap-2 text-sm font-medium text-secondary">
               <span>{t.onboarding.transcriptLabel}</span>
               <Hint label={t.common.hintLabel}>{t.onboarding.transcriptHint}</Hint>
             </div>
-            <button
-              className="text-sm font-medium text-accent-ink underline-offset-4 transition-colors duration-150 ease-rm hover:text-accent-hover hover:underline"
-              onClick={useSample}
-              type="button"
-            >
-              {t.onboarding.useSample}
-            </button>
+            {transcript.trim() ? (
+              <button
+                className="text-sm font-medium text-accent-ink underline-offset-4 transition-colors duration-150 ease-rm hover:text-accent-hover hover:underline"
+                onClick={useSample}
+                type="button"
+              >
+                {t.onboarding.useSample}
+              </button>
+            ) : null}
           </div>
           <label className="sr-only" htmlFor="onboarding-transcript">
             {t.onboarding.transcriptLabel}
@@ -163,6 +193,26 @@ export default function OnboardingPage() {
           </div>
         ) : null}
 
+        {transcript.trim() ? (
+          <div className="grid gap-3">
+            <label className="text-sm font-medium text-secondary" htmlFor="onboarding-meeting-type">
+              {t.addMeeting.meetingType}
+            </label>
+            <select
+              className="w-full rounded-lg border border-line-input bg-raised px-4 py-3 text-base text-ink shadow-sm outline-none transition duration-150 ease-rm focus:border-accent focus:shadow-md"
+              id="onboarding-meeting-type"
+              onChange={(event) => setMeetingType(event.target.value as MeetingType)}
+              value={meetingType}
+            >
+              {MEETING_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {t.inbox.meetingTypes[type]}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+
         <div className="grid gap-3">
           <label className="text-sm font-medium text-secondary" htmlFor="role">
             {t.onboarding.roleOptional}
@@ -186,12 +236,13 @@ export default function OnboardingPage() {
             {t.onboarding.seeDemoFirst}
           </button>
           <button
+            aria-busy={starting}
             className="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-on-accent shadow-md transition duration-150 ease-rm hover:bg-accent-hover disabled:opacity-45"
-            disabled={!selectedSpeaker}
+            disabled={!selectedSpeaker || starting}
             onClick={continueToInbox}
             type="button"
           >
-            {t.onboarding.continue}
+            {starting ? t.common.analyzing : t.onboarding.continue}
           </button>
         </div>
       </div>
