@@ -15,7 +15,7 @@ export function DuringMeeting() {
     <section className="animate-rise mx-auto max-w-2xl py-6">
       <div className="mb-8">
         <p className="mb-3 text-sm font-medium tracking-[0.18em] text-accent-ink uppercase">
-          {t.stages.before.title}
+          {t.during.eyebrow}
         </p>
         <h1 className="font-serif text-4xl leading-tight font-semibold text-ink sm:text-5xl">
           {t.during.title}
