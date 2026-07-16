@@ -124,6 +124,8 @@ export const messages = {
       theEvidence: "The moments this came from",
       oneThing: "Try this next time",
       truthCheck: "Did this land?",
+      rateThisRead: "Rate this read",
+      rateThisReadHint: "Optional — tell us if it hit or missed. It shapes what you look for next time.",
       hints: {
         pattern: "The one thing worth facing about how you showed up.",
         evidence: "Exact moments from your transcript.",
@@ -345,6 +347,8 @@ export const messages = {
       theEvidence: "이 말이 나온 순간들",
       oneThing: "다음엔 이걸 해보세요",
       truthCheck: "이거 맞나요?",
+      rateThisRead: "이 읽기 평가하기",
+      rateThisReadHint: "선택 사항 — 맞았는지 빗나갔는지 알려주세요. 다음에 무엇을 볼지가 달라집니다.",
       hints: {
         pattern: "당신이 나타난 방식 중, 마주할 가치가 있는 한 가지입니다.",
         evidence: "회의 기록에서 가져온 정확한 순간들입니다.",

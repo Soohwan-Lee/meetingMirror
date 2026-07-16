@@ -149,7 +149,21 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
           <p className="text-lg leading-8 font-medium break-words text-ink">{postRead.oneThing}</p>
         </section>
 
-        <section className="mt-8 border-t border-line pt-7">
+        <details className="group mt-8 border-t border-line pt-6" open={showFlinch}>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-secondary transition-colors duration-150 ease-rm hover:text-ink [&::-webkit-details-marker]:hidden">
+            <span className="flex flex-col gap-0.5">
+              <span>{t.postRead.rateThisRead}</span>
+              <span className="text-xs font-normal text-muted">{t.postRead.rateThisReadHint}</span>
+            </span>
+            <span
+              className="shrink-0 text-muted transition-transform duration-150 ease-rm group-open:rotate-180"
+              aria-hidden="true"
+            >
+              ⌄
+            </span>
+          </summary>
+
+          <div className="mt-5">
           <div className="mb-3 flex items-center gap-2">
             <p className="text-sm font-semibold text-secondary">{t.postRead.truthCheck}</p>
             <Hint label={t.common.hintLabel}>{t.postRead.hints.truthCheck}</Hint>
@@ -198,7 +212,8 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
               </div>
             </div>
           ) : null}
-        </section>
+          </div>
+        </details>
 
         <section className="mt-8 border-t border-line pt-7">
           <p className="mb-3 text-sm font-semibold text-secondary">
