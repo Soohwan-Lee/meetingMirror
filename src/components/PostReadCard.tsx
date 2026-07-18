@@ -236,6 +236,12 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
               </button>
             ))}
           </div>
+          {meeting.primedIntention ? (
+            <p className="mt-3 flex items-center gap-1.5 text-sm font-medium text-accent-ink">
+              <span aria-hidden="true">✓</span>
+              {t.postRead.intentionPicked}
+            </p>
+          ) : null}
         </section>
       </div>
     </article>

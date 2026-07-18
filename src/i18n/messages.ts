@@ -154,6 +154,7 @@ export const messages = {
       partlyTrue: "Sort of",
       off: "No, this misses",
       nextIntentionTitle: "One thing to watch next time",
+      intentionPicked: "You'll watch for this in your next meeting.",
       confidence: {
         low: "Low confidence",
         medium: "Medium confidence",
@@ -377,6 +378,7 @@ export const messages = {
       partlyTrue: "반쯤은요",
       off: "아니요, 빗나갔어요",
       nextIntentionTitle: "다음 회의에서 볼 한 가지",
+      intentionPicked: "다음 회의에서 이걸 지켜볼게요.",
       confidence: {
         low: "낮은 확신",
         medium: "중간 확신",
