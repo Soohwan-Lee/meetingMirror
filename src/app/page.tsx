@@ -12,7 +12,8 @@ export default function Home() {
 
   const seeDemo = () => {
     loadDemo(lang);
-    router.push("/inbox");
+    // Land on an OPEN read, not an empty list — "See a real read first" must actually show one.
+    router.push(`/inbox?open=demo-${lang}-1`);
   };
 
   return (

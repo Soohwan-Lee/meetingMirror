@@ -78,7 +78,7 @@ export default function OnboardingPage() {
 
   const seeDemo = () => {
     loadDemo(lang);
-    router.push("/inbox");
+    router.push(`/inbox?open=demo-${lang}-1`);
   };
 
   return (
@@ -136,6 +136,10 @@ export default function OnboardingPage() {
             placeholder={t.onboarding.transcriptPlaceholder}
             value={transcript}
           />
+          <p className="mt-2 flex items-start gap-1.5 text-xs leading-5 text-muted">
+            <span aria-hidden="true">🔒</span>
+            <span>{t.onboarding.privacyNote}</span>
+          </p>
         </div>
 
         {transcript.trim() ? (

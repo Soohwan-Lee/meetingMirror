@@ -66,6 +66,20 @@ export type EvidenceMoment = {
  * weaves the function AND the cost together (no separate tradeoff field). No scores,
  * no dashboard, no personality labels.
  */
+/**
+ * The follow-through check that closes the loop.
+ *
+ * When the user primed an intention BEFORE this meeting (`carriedIntention` on the record),
+ * the read also judges whether they actually did that behavior in THIS transcript — with one
+ * supporting or contradicting quote. This is what turns a one-off diagnosis into practice with
+ * feedback. `null`/absent when the meeting carried no intention.
+ */
+export type IntentionCheck = {
+  intention: IntentionKey | string; // the intention the user was carrying into this meeting
+  didIt: "yes" | "partly" | "no"; // whether the transcript shows them doing it
+  note: string; // one plain sentence, grounded in a quote, on how it went
+};
+
 export type PostRead = {
   meetingType: MeetingType; // model's classification of this meeting
   claim: string; // the level-neutral one-sentence observation (identical across levels)
@@ -75,6 +89,7 @@ export type PostRead = {
   evidence: EvidenceMoment[]; // 2-3 grounded moments, identical across levels
   oneThing: string; // one concrete NEXT-MEETING action, phrased as a self-instruction
   confidence: "low" | "medium" | "high"; // honesty about thin transcripts
+  intentionCheck: IntentionCheck | null; // follow-through on a primed intention (null when none was carried)
   usedMock: boolean;
   modelUsed: string;
 };
@@ -89,7 +104,8 @@ export type MeetingRecord = {
   focusSpeaker: string; // which speaker label is "me"
   transcript: string;
   postRead?: PostRead;
-  primedIntention?: IntentionKey | string; // what the user chose to watch going in
+  carriedIntention?: IntentionKey | string; // intention primed BEFORE this meeting (stamped at add time)
+  primedIntention?: IntentionKey | string; // what the user chose to watch going in (picked from the read)
   truthCheck?: TruthCheck;
   dialLog?: DialLog; // research log of honesty-dial usage
   flinchResponse?: string; // the user's line when they hit the flinch guard (truthCheck "off")
@@ -122,6 +138,7 @@ export const postReadJsonSchema = {
     "evidence",
     "oneThing",
     "confidence",
+    "intentionCheck",
   ],
   properties: {
     meetingType: {
@@ -176,6 +193,29 @@ export const postReadJsonSchema = {
       type: "string",
       enum: ["low", "medium", "high"],
       description: "How confident you are given only this transcript. Use 'low' if it is too thin to tell.",
+    },
+    intentionCheck: {
+      type: ["object", "null"],
+      additionalProperties: false,
+      required: ["intention", "didIt", "note"],
+      properties: {
+        intention: {
+          type: "string",
+          description: "The exact intention label the user was carrying into this meeting, echoed back.",
+        },
+        didIt: {
+          type: "string",
+          enum: ["yes", "partly", "no"],
+          description: "Did the focus person actually do this behavior in THIS transcript? Judge only from evidence.",
+        },
+        note: {
+          type: "string",
+          description:
+            "One plain sentence, grounded in a specific quote, on how the attempt went — honest, not congratulatory.",
+        },
+      },
+      description:
+        "Follow-through on the intention the user primed BEFORE this meeting. Return null ONLY if no intention was provided in the prompt.",
     },
   },
 } as const;
@@ -266,9 +306,11 @@ export function createMockPostRead(
   transcript: string,
   focusSpeaker: string,
   lang: Lang = "en",
+  carriedIntention?: IntentionKey | string,
 ): PostRead {
   const name = focusSpeaker.trim() || (lang === "ko" ? "집중 화자" : "the focus speaker");
   const evidence = evidenceFromTranscript(transcript, name);
+  const intentionCheck = mockIntentionCheck(carriedIntention, evidence, lang);
 
   if (lang === "ko") {
     return {
@@ -284,6 +326,7 @@ export function createMockPostRead(
       oneThing:
         "다음에 누가 리스크를 꺼내면, 정리로 넘어가기 전에 '지금 안 하면 뭐가 최악이죠?'를 한 번 묻고 3초 기다립니다.",
       confidence: "medium",
+      intentionCheck,
       usedMock: true,
       modelUsed: "mock",
     };
@@ -302,8 +345,45 @@ export function createMockPostRead(
     oneThing:
       "Next time someone raises a risk, before you move to wrap up, ask \"what's the worst case if we don't do this?\" once and wait three seconds.",
     confidence: "medium",
+    intentionCheck,
     usedMock: true,
     modelUsed: "mock",
+  };
+}
+
+/**
+ * A deterministic follow-through check for the mock read. Only produced when the meeting
+ * carried an intention; otherwise null, matching the model's contract.
+ */
+function mockIntentionCheck(
+  carriedIntention: IntentionKey | string | undefined,
+  evidence: EvidenceMoment[],
+  lang: Lang,
+): IntentionCheck | null {
+  if (!carriedIntention) {
+    return null;
+  }
+
+  // Ground the note in an actual transcript quote so even the deterministic mock points at
+  // something real rather than a generic sentence.
+  const quote = evidence.find((moment) => moment.quote.trim())?.quote.trim() ?? "";
+
+  if (lang === "ko") {
+    return {
+      intention: carriedIntention,
+      didIt: "partly",
+      note: quote
+        ? `「${quote}」 같은 순간에는 정한 대로 했지만, 논의가 급해지자 예전 방식이 한 번 돌아옵니다.`
+        : "초반에는 정한 대로 했지만, 논의가 급해지자 예전 방식이 한 번 돌아옵니다.",
+    };
+  }
+
+  return {
+    intention: carriedIntention,
+    didIt: "partly",
+    note: quote
+      ? `Around "${quote}" you held to it, but when the pace picked up the old habit slipped back once.`
+      : "You held to it early, but when the pace picked up the old habit slipped back once.",
   };
 }
 

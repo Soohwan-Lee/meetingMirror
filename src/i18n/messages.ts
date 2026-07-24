@@ -61,6 +61,8 @@ export const messages = {
       transcriptHint:
         'Each line starts with who said it. Example: "Ethan: Let\'s ship it now."',
       noTranscriptYet: "Don't have one handy?",
+      privacyNote:
+        "Your transcript stays in this browser tab only — it's never saved to a database, and it's cleared when you close the tab. Analysis runs on your text and isn't stored.",
       selectYou: "Which one is you?",
       speakersFound: "We found these speakers. Pick yourself.",
       fewSpeakersHint:
@@ -135,7 +137,7 @@ export const messages = {
       dial: {
         label: "How straight do you want it?",
         hint: "Same read, same evidence — only how directly it's said changes.",
-        caption: "Starts at honest. Soften it or sharpen it — the paragraph below rewrites either way.",
+        caption: "Starts at honest. Soften it or sharpen it — the paragraph above rewrites either way.",
         gentle: "Gentle",
         honest: "Honest",
         unflinching: "Brutal",
@@ -153,7 +155,20 @@ export const messages = {
       feltTrue: "Yes, that's fair",
       partlyTrue: "Sort of",
       off: "No, this misses",
+      intentionCheck: {
+        title: "Did you do what you set out to?",
+        hint: "You went into this meeting trying one thing. Here's whether the transcript shows you doing it.",
+        youTried: "Going in, you were trying to:",
+        didIt: {
+          yes: "You did it",
+          partly: "Partly",
+          no: "Not this time",
+        },
+      },
       nextIntentionTitle: "One thing to watch next time",
+      nextIntentionLead: "Carry this into your next meeting:",
+      nextIntentionPrompt: "Pick one focus to carry into your next meeting.",
+      overrideIntention: "Rather watch something else? Pick a different focus",
       intentionPicked: "You'll watch for this in your next meeting.",
       confidence: {
         low: "Low confidence",
@@ -285,6 +300,8 @@ export const messages = {
       transcriptHint:
         '각 줄이 누가 말했는지로 시작합니다. 예: "Ethan: 지금 배포하죠."',
       noTranscriptYet: "회의록이 없나요?",
+      privacyNote:
+        "회의록은 이 브라우저 탭 안에만 머뭅니다 — 데이터베이스에 저장되지 않고, 탭을 닫으면 지워집니다. 분석은 입력한 텍스트로만 이뤄지며 저장되지 않습니다.",
       selectYou: "어느 이름이 당신인가요?",
       speakersFound: "이 화자들을 찾았습니다. 당신을 선택하세요.",
       fewSpeakersHint:
@@ -359,7 +376,7 @@ export const messages = {
       dial: {
         label: "얼마나 직설적으로 들을까요?",
         hint: "같은 읽기, 같은 증거입니다. 얼마나 직접적으로 말하는지만 달라집니다.",
-        caption: "'정직하게'에서 시작합니다. 부드럽게도, 더 세게도 바꿀 수 있고 아래 문단이 그때마다 다시 쓰입니다.",
+        caption: "'정직하게'에서 시작합니다. 부드럽게도, 더 세게도 바꿀 수 있고 위 문단이 그때마다 다시 쓰입니다.",
         gentle: "부드럽게",
         honest: "정직하게",
         unflinching: "가차없이",
@@ -377,7 +394,20 @@ export const messages = {
       feltTrue: "네, 맞아요",
       partlyTrue: "반쯤은요",
       off: "아니요, 빗나갔어요",
+      intentionCheck: {
+        title: "하기로 한 걸 실제로 했나요?",
+        hint: "이번 회의에 들어가며 한 가지를 해보기로 했습니다. 회의록에 그게 실제로 나타나는지 봅니다.",
+        youTried: "들어가며 해보기로 한 것:",
+        didIt: {
+          yes: "했어요",
+          partly: "일부는요",
+          no: "이번엔 못 했어요",
+        },
+      },
       nextIntentionTitle: "다음 회의에서 볼 한 가지",
+      nextIntentionLead: "다음 회의에 이걸 가져가세요:",
+      nextIntentionPrompt: "다음 회의에 가져갈 초점 하나를 고르세요.",
+      overrideIntention: "다른 걸 지켜보고 싶나요? 초점 바꾸기",
       intentionPicked: "다음 회의에서 이걸 지켜볼게요.",
       confidence: {
         low: "낮은 확신",

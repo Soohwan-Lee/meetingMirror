@@ -13,6 +13,7 @@ type PostReadRequestBody = {
   transcript?: string;
   focusSpeaker?: string;
   meetingType?: string;
+  carriedIntention?: string;
   lang?: Lang;
 };
 
@@ -21,10 +22,11 @@ export async function POST(request: Request) {
   const transcript = body?.transcript ?? "";
   const focusSpeaker = body?.focusSpeaker?.trim() || (body?.lang === "ko" ? "집중 화자" : "Focus speaker");
   const meetingType = body?.meetingType?.trim() ?? "";
+  const carriedIntention = body?.carriedIntention?.trim() ?? "";
   const lang: Lang = body?.lang === "ko" ? "ko" : "en";
 
   if (!process.env.OPENAI_API_KEY) {
-    return NextResponse.json(createMockPostRead(transcript, focusSpeaker, lang));
+    return NextResponse.json(createMockPostRead(transcript, focusSpeaker, lang, carriedIntention || undefined));
   }
 
   try {
@@ -40,7 +42,12 @@ export async function POST(request: Request) {
           { role: "system", content: [{ type: "input_text", text: systemPrompt(lang) }] },
           {
             role: "user",
-            content: [{ type: "input_text", text: userPrompt(transcript, focusSpeaker, meetingType) }],
+            content: [
+              {
+                type: "input_text",
+                text: userPrompt(transcript, focusSpeaker, meetingType, carriedIntention),
+              },
+            ],
           },
         ],
         text: {
@@ -60,7 +67,7 @@ export async function POST(request: Request) {
         {
           error: "OpenAI post-read failed",
           detail: error,
-          fallback: createMockPostRead(transcript, focusSpeaker, lang),
+          fallback: createMockPostRead(transcript, focusSpeaker, lang, carriedIntention || undefined),
         },
         { status: 502 },
       );
@@ -85,7 +92,7 @@ export async function POST(request: Request) {
       {
         error: "Post-read parsing failed",
         detail: error instanceof Error ? error.message : "Unknown error",
-        fallback: createMockPostRead(transcript, focusSpeaker, lang),
+        fallback: createMockPostRead(transcript, focusSpeaker, lang, carriedIntention || undefined),
       },
       { status: 502 },
     );
@@ -145,14 +152,25 @@ FORMATTING RULES (strict):
 - oneThing is NOT a summary of the observation. It is ONE concrete, observable ACTION the person can try in the NEXT meeting, phrased as an instruction to themselves. It must describe a DOABLE behavior, not restate what they did wrong.
 - If the transcript is too thin to tell, say so via low confidence.
 
+INTENTION FOLLOW-THROUGH (intentionCheck):
+- If — and only if — the user supplies an intention they primed BEFORE this meeting, judge whether the focus person actually did that behavior in THIS transcript. Set intentionCheck.intention to that exact intention, intentionCheck.didIt to "yes" / "partly" / "no" based ONLY on transcript evidence, and intentionCheck.note to one plain sentence grounded in a specific quote. Be honest, not congratulatory — "partly" and "no" are the useful answers. If no intention is supplied, intentionCheck MUST be null.
+
 If you cannot keep the claim constant across levels, that is a failure. ${languageDirective}`;
 }
 
-function userPrompt(transcript: string, focusSpeaker: string, meetingType: string): string {
+function userPrompt(
+  transcript: string,
+  focusSpeaker: string,
+  meetingType: string,
+  carriedIntention: string,
+): string {
   const meetingTypeLine = meetingType ? `User-supplied meeting type hint: ${meetingType}\n` : "";
+  const intentionLine = carriedIntention
+    ? `Intention the user primed BEFORE this meeting (judge follow-through in intentionCheck): ${carriedIntention}\n`
+    : "No intention was primed before this meeting — set intentionCheck to null.\n";
 
   return `Focus person: ${focusSpeaker}
-${meetingTypeLine}Analyze the focus person only. Return only the structured post-read JSON.
+${meetingTypeLine}${intentionLine}Analyze the focus person only. Return only the structured post-read JSON.
 
 Transcript:
 ${transcript}`;

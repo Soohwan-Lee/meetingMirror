@@ -119,9 +119,14 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
   const addMeeting = useCallback((input: AddMeetingInput) => {
     const id = crypto.randomUUID();
     const current = stateRef.current;
+    // Stamp the intention the user was carrying INTO this meeting, so the read can check
+    // whether they actually did it. Consume it once so it never leaks onto a later meeting
+    // the user didn't prime for.
+    const carriedIntention = current.activeIntention;
 
     commitState({
       ...current,
+      activeIntention: undefined,
       meetings: [
         {
           id,
@@ -131,6 +136,7 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
           source: input.source,
           focusSpeaker: current.me,
           transcript: input.transcript,
+          ...(carriedIntention ? { carriedIntention } : {}),
         },
         ...current.meetings,
       ],
@@ -273,6 +279,7 @@ export function MeetingStoreProvider({ children }: { children: ReactNode }) {
           transcript: meeting.transcript,
           focusSpeaker: meeting.focusSpeaker,
           meetingType: meeting.type,
+          carriedIntention: meeting.carriedIntention ?? "",
           lang,
         }),
       });

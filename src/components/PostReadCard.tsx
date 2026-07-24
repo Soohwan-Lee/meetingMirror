@@ -24,8 +24,14 @@ const truthOptions = ["true", "partly", "off"] as const satisfies readonly Truth
 const DEFAULT_ENTRY_LEVEL: EntryLevel = "honest";
 
 export function PostReadCard({ meeting }: PostReadCardProps) {
-  const { setPrimedIntention, setTruthCheck, logDialEntry, logDialAdjustment, setFlinchResponse } =
-    useMeetingStore();
+  const {
+    setPrimedIntention,
+    setActiveIntention,
+    setTruthCheck,
+    logDialEntry,
+    logDialAdjustment,
+    setFlinchResponse,
+  } = useMeetingStore();
   const { t } = useLanguage();
   const postRead = meeting.postRead;
   const inferredIntention = useMemo(
@@ -55,6 +61,7 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
   const selectedIntention = meeting.primedIntention || inferredIntention;
   const selectedBody = postRead[level];
   const showFlinch = meeting.truthCheck === "off";
+  const intentionCheck = postRead.intentionCheck ?? null;
 
   const handleDial = (next: HonestyLevel) => {
     if (next === level) {
@@ -68,6 +75,13 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
     setTruthCheck(meeting.id, option);
   };
 
+  // Picking a next-time intention tags THIS meeting (for display) AND arms it as the active
+  // intention, so the next meeting the user adds carries it and its read can check follow-through.
+  const handlePickIntention = (intention: IntentionKey) => {
+    setPrimedIntention(meeting.id, intention);
+    setActiveIntention(intention);
+  };
+
   return (
     <article className="animate-rise rounded-lg border border-line bg-raised px-5 py-6 shadow-md sm:px-8 sm:py-8">
       <div className="mx-auto max-w-prose">
@@ -77,6 +91,33 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
             <span className="rounded-full bg-sunken px-2.5 py-1 text-muted">{t.common.mockNotice}</span>
           ) : null}
         </div>
+
+        {intentionCheck ? (
+          <section className="mb-9 rounded-lg border border-line bg-sunken/70 p-5">
+            <div className="mb-2 flex items-center gap-2">
+              <p className="text-xs font-semibold tracking-[0.16em] text-accent-ink uppercase">
+                {t.postRead.intentionCheck.title}
+              </p>
+              <Hint label={t.common.hintLabel}>{t.postRead.intentionCheck.hint}</Hint>
+            </div>
+            <p className="text-sm leading-6 text-muted">
+              {t.postRead.intentionCheck.youTried}{" "}
+              <span className="font-semibold text-secondary">
+                {intentionCheckLabel(intentionCheck.intention, t)}
+              </span>
+            </p>
+            <div className="mt-3 flex flex-wrap items-start gap-3">
+              <span
+                className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${didItBadgeClass(intentionCheck.didIt)}`}
+              >
+                {didItMark(intentionCheck.didIt)} {t.postRead.intentionCheck.didIt[intentionCheck.didIt]}
+              </span>
+              <p className="min-w-0 flex-1 text-base leading-7 break-words text-secondary">
+                {intentionCheck.note}
+              </p>
+            </div>
+          </section>
+        ) : null}
 
         <section>
           <SectionLabel label={t.postRead.thePattern} hint={t.postRead.hints.pattern} hintLabel={t.common.hintLabel} />
@@ -219,29 +260,55 @@ export function PostReadCard({ meeting }: PostReadCardProps) {
           <p className="mb-3 text-sm font-semibold text-secondary">
             {t.postRead.nextIntentionTitle}
           </p>
-          <div className="flex flex-wrap gap-2">
-            {INTENTIONS.map((intention) => (
-              <button
-                aria-pressed={selectedIntention === intention}
-                className={`rounded-lg border px-3 py-2 text-sm font-medium transition duration-150 ease-rm ${
-                  selectedIntention === intention
-                    ? "border-accent bg-accent-soft text-accent-ink"
-                    : "border-line bg-base text-secondary hover:border-line-strong hover:text-ink"
-                }`}
-                key={intention}
-                onClick={() => setPrimedIntention(meeting.id, intention)}
-                type="button"
-              >
-                {t.intentions[intention]}
-              </button>
-            ))}
-          </div>
+          {/* The tailored "Try this next time" above is the default commitment. Show the focus
+              that will be carried forward, and tuck the full chip list under an optional override
+              so there aren't two competing next-steps. When nothing can be inferred, prompt the
+              user to pick rather than rendering a dangling label. */}
+          {selectedIntention ? (
+            <p className="text-sm leading-6 text-secondary">
+              {t.postRead.nextIntentionLead}{" "}
+              <span className="font-semibold text-accent-ink">
+                {intentionCheckLabel(selectedIntention, t)}
+              </span>
+            </p>
+          ) : (
+            <p className="text-sm leading-6 text-secondary">{t.postRead.nextIntentionPrompt}</p>
+          )}
           {meeting.primedIntention ? (
-            <p className="mt-3 flex items-center gap-1.5 text-sm font-medium text-accent-ink">
+            <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-accent-ink">
               <span aria-hidden="true">✓</span>
               {t.postRead.intentionPicked}
             </p>
           ) : null}
+
+          <details className="group mt-4">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-secondary transition-colors duration-150 ease-rm hover:text-ink [&::-webkit-details-marker]:hidden">
+              <span
+                className="text-muted transition-transform duration-150 ease-rm group-open:rotate-180"
+                aria-hidden="true"
+              >
+                ⌄
+              </span>
+              {t.postRead.overrideIntention}
+            </summary>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {INTENTIONS.map((intention) => (
+                <button
+                  aria-pressed={selectedIntention === intention}
+                  className={`rounded-lg border px-3 py-2 text-sm font-medium transition duration-150 ease-rm ${
+                    selectedIntention === intention
+                      ? "border-accent bg-accent-soft text-accent-ink"
+                      : "border-line bg-base text-secondary hover:border-line-strong hover:text-ink"
+                  }`}
+                  key={intention}
+                  onClick={() => handlePickIntention(intention)}
+                  type="button"
+                >
+                  {t.intentions[intention]}
+                </button>
+              ))}
+            </div>
+          </details>
         </section>
       </div>
     </article>
@@ -296,6 +363,38 @@ function truthLabel(value: TruthCheck, t: ReturnType<typeof useLanguage>["t"]): 
 
 function confidenceLabel(confidence: "low" | "medium" | "high", t: ReturnType<typeof useLanguage>["t"]) {
   return t.postRead.confidence[confidence];
+}
+
+function intentionCheckLabel(intention: string, t: ReturnType<typeof useLanguage>["t"]): string {
+  if (intention in t.intentions) {
+    return t.intentions[intention as keyof typeof t.intentions];
+  }
+
+  return intention;
+}
+
+function didItMark(didIt: "yes" | "partly" | "no"): string {
+  if (didIt === "yes") {
+    return "✓";
+  }
+
+  if (didIt === "partly") {
+    return "～";
+  }
+
+  return "·";
+}
+
+function didItBadgeClass(didIt: "yes" | "partly" | "no"): string {
+  if (didIt === "yes") {
+    return "bg-supported-soft text-supported";
+  }
+
+  if (didIt === "partly") {
+    return "bg-accent-soft text-accent-ink";
+  }
+
+  return "bg-sunken text-secondary";
 }
 
 function inferIntention(oneThing: string): IntentionKey | undefined {

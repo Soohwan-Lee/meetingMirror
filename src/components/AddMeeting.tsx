@@ -116,6 +116,10 @@ export function AddMeeting({ onCancel, onComplete, onAnalyzingChange }: AddMeeti
             placeholder={t.addMeeting.transcriptPlaceholder}
             value={transcript}
           />
+          <p className="flex items-start gap-1.5 text-xs leading-5 text-muted">
+            <span aria-hidden="true">🔒</span>
+            <span>{t.onboarding.privacyNote}</span>
+          </p>
           {error ? <p className="text-sm text-danger">{error}</p> : null}
         </div>
 
