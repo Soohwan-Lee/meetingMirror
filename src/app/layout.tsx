@@ -1,12 +1,31 @@
 import type { Metadata } from "next";
-import { AppHeader } from "@/components/AppHeader";
-import { MeetingStoreProvider } from "@/context/MeetingStore";
-import { LanguageProvider } from "@/i18n/LanguageProvider";
+import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import "./globals.css";
+import { MeetingMirrorProvider } from "@/context/MeetingMirrorProvider";
+import { HeaderNav } from "@/components/meetingmirror/HeaderNav";
+import { LanguageProvider } from "@/i18n/LanguageProvider";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+});
 
 export const metadata: Metadata = {
-  title: "Meeting Mirror",
-  description: "A quiet meeting reflection tool for seeing how you show up over time.",
+  title: "MeetingMirror — Calibration Mirror",
+  description:
+    "Compare what you remember from a meeting with the actual conversation score.",
 };
 
 export default function RootLayout({
@@ -15,15 +34,20 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html className="h-full" lang="en">
-      <body className="min-h-full bg-base text-ink antialiased">
+    <html
+      lang="ko"
+      className={`${geistSans.variable} ${geistMono.variable} ${newsreader.variable} h-full antialiased`}
+    >
+      <body className="min-h-full flex flex-col bg-[#F7F5F0] text-[#1C1917]">
         <LanguageProvider>
-          <MeetingStoreProvider>
-            <AppHeader />
-            <main className="mx-auto min-h-[calc(100vh-65px)] min-w-0 max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
-              {children}
+          <MeetingMirrorProvider>
+            <HeaderNav />
+            <main className="flex-1">
+              <div className="mx-auto max-w-6xl px-4 py-7 sm:px-8 lg:px-10">
+                {children}
+              </div>
             </main>
-          </MeetingStoreProvider>
+          </MeetingMirrorProvider>
         </LanguageProvider>
       </body>
     </html>

@@ -1,89 +1,88 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { messages, type Lang, type Messages } from "./messages";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { messages, type Lang, type MessageKey } from "./messages";
 
-const STORAGE_KEY = "rm-lang";
+const STORAGE_KEY = "meetingmirror:lang";
+
+type TParams = Record<string, string | number>;
 
 type LanguageContextValue = {
   lang: Lang;
   setLang: (lang: Lang) => void;
-  t: Messages;
+  toggle: () => void;
+  t: (key: MessageKey, params?: TParams) => string;
 };
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
-export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>("en");
+function interpolate(template: string, params?: TParams): string {
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (_, k: string) =>
+    params[k] !== undefined ? String(params[k]) : `{${k}}`,
+  );
+}
 
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>("ko");
+
+  const hydrated = useRef(false);
   useEffect(() => {
+    if (hydrated.current) return;
+    hydrated.current = true;
+    /* eslint-disable react-hooks/set-state-in-effect */
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved === "en" || saved === "ko") {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (saved === "ko" || saved === "en") {
         setLangState(saved);
+      } else if (
+        typeof navigator !== "undefined" &&
+        !navigator.language.toLowerCase().startsWith("ko")
+      ) {
+        setLangState("en");
       }
     } catch {
-      // Ignore storage failures; language still works in memory.
+      // ignore storage failure
     }
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
-  const setLang = (next: Lang) => {
+  const setLang = useCallback((next: Lang) => {
     setLangState(next);
     try {
       localStorage.setItem(STORAGE_KEY, next);
     } catch {
-      // Ignore storage failures; language still works in memory.
+      // ignore
     }
-  };
+  }, []);
 
-  useEffect(() => {
-    document.documentElement.lang = lang;
-  }, [lang]);
+  const toggle = useCallback(() => {
+    setLang(lang === "en" ? "ko" : "en");
+  }, [lang, setLang]);
 
-  const value = useMemo<LanguageContextValue>(() => ({ lang, setLang, t: messages[lang] }), [lang]);
-
-  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
-}
-
-export function useLanguage(): LanguageContextValue {
-  const context = useContext(LanguageContext);
-  if (!context) {
-    throw new Error("useLanguage must be used within LanguageProvider");
-  }
-
-  return context;
-}
-
-export function LanguageToggle() {
-  const { lang, setLang, t } = useLanguage();
+  const t = useCallback(
+    (key: MessageKey, params?: TParams) =>
+      interpolate(messages[lang][key] ?? messages.en[key] ?? key, params),
+    [lang],
+  );
 
   return (
-    <div
-      aria-label={t.controls.language}
-      className="inline-flex rounded-lg border border-line bg-raised/82 p-1 text-xs font-medium text-secondary shadow-xs"
-      role="group"
-    >
-      <button
-        aria-pressed={lang === "en"}
-        className={`rounded-md px-2.5 py-1.5 transition-colors duration-150 ease-rm ${
-          lang === "en" ? "bg-accent text-on-accent shadow-xs" : "hover:bg-sunken hover:text-ink"
-        }`}
-        onClick={() => setLang("en")}
-        type="button"
-      >
-        EN
-      </button>
-      <button
-        aria-pressed={lang === "ko"}
-        className={`rounded-md px-2.5 py-1.5 transition-colors duration-150 ease-rm ${
-          lang === "ko" ? "bg-accent text-on-accent shadow-xs" : "hover:bg-sunken hover:text-ink"
-        }`}
-        onClick={() => setLang("ko")}
-        type="button"
-      >
-        KO
-      </button>
-    </div>
+    <LanguageContext.Provider value={{ lang, setLang, toggle, t }}>
+      {children}
+    </LanguageContext.Provider>
   );
+}
+
+export function useLang(): LanguageContextValue {
+  const ctx = useContext(LanguageContext);
+  if (!ctx) throw new Error("useLang must be used within LanguageProvider");
+  return ctx;
 }
