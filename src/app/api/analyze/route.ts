@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   } | null;
 
   const transcript = body?.transcript ?? "";
-  const focusPerson = body?.focusPerson?.trim() || "Suhwan";
+  const focusPerson = body?.focusPerson?.trim() || "Taeyun";
   const meetingGoal = body?.meetingGoal?.trim() ?? "";
   const role = body?.role?.trim() ?? "";
   const hierarchy = body?.hierarchy?.trim() ?? "";

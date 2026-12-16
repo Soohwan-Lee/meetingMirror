@@ -492,12 +492,12 @@ function isSameSpeaker(a: string, b: string): boolean {
 
 export function createMockAnalysis(
   transcript: string,
-  focusPerson = "Suhwan",
+  focusPerson = "Taeyun",
   lang: "en" | "ko" = "en",
 ): AnalysisResult {
   const parsed = parseTranscript(transcript);
   const turns = parsed.turns;
-  const normalizedFocus = focusPerson.trim() || parsed.speakers[0]?.name || (lang === "ko" ? "수환" : "Suhwan");
+  const normalizedFocus = focusPerson.trim() || parsed.speakers[0]?.name || (lang === "ko" ? "태윤" : "Taeyun");
 
   // Detect Preset 1 (Pilot Direction) structure
   const isPilotPreset = turns.some((t) =>
@@ -554,7 +554,7 @@ function buildPilotPresetMock(
   const w4 = sliceTurns(turns, closeStart, closeEnd);
 
   const quietSpeaker = turns.find((t) => /hyunah|현아/i.test(t.speaker))?.speaker ?? (ko ? "현아" : "Hyunah");
-  const leadSpeaker = turns[0]?.speaker ?? (ko ? "수환" : "Suhwan");
+  const leadSpeaker = turns[0]?.speaker ?? (ko ? "태윤" : "Taeyun");
   const jisuSpeaker = turns.find((t) => /jisu|지수/i.test(t.speaker))?.speaker ?? (ko ? "지수" : "Jisu");
   const minjunSpeaker = turns.find((t) => /minjun|민준/i.test(t.speaker))?.speaker ?? (ko ? "민준" : "Minjun");
 
@@ -1064,7 +1064,7 @@ function buildPilotPresetMock(
     };
   }
 
-  // Default: Suhwan / 수환 (pace-setter)
+  // Default: Taeyun / 태윤 (pace-setter)
   return {
     meetingTitle: ko ? "파일럿 방향 결정 회의" : "Pilot Direction Meeting",
     focusPerson,

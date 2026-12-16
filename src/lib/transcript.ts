@@ -243,50 +243,50 @@ export const TRANSCRIPT_PRESETS: TranscriptPreset[] = [
     labelEn: "Pilot Direction Meeting (4 people)",
     descKo: "마감 압박 속에서 빠르게 수렴하려는 리드와 보류된 이견·끊긴 진입이 드러나는 회의",
     descEn: "A deadline-pressured decision meeting where rapid convergence meets deferred concerns and a cut-off entry.",
-    defaultFocusKo: "수환",
-    defaultFocusEn: "Suhwan",
+    defaultFocusKo: "태윤",
+    defaultFocusEn: "Taeyun",
     meetingGoalKo: "다음 주 파일럿에 올릴 프로토타입 방향 확정",
     meetingGoalEn: "Lock prototype direction before next week's pilot",
     roleKo: "프로젝트 리드 (연구실/제품 주도)",
     roleEn: "Project lead driving schedule and milestone",
-    transcriptKo: `[04:10] 수환: 오늘 안으로 파일럿 방향을 정해야 다음 주 초에 바로 테스트를 돌릴 수 있어요. 일단 A안이 구현 속도는 제일 빠릅니다.
+    transcriptKo: `[04:10] 태윤: 오늘 안으로 파일럿 방향을 정해야 다음 주 초에 바로 테스트를 돌릴 수 있어요. 일단 A안이 구현 속도는 제일 빠릅니다.
 [04:32] 지수: A안이 빠르긴 한데, 지난주 테스트에서도 프롬프트 검증이 덜 된 상태로 나갔다가 해석이 애매해졌었거든요. 이번에도 기준 없이 바로 돌리면...
-[04:50] 수환: 그 부분은 파일럿 돌리면서 같이 손보면 될 것 같아요. 지금은 일단 큰 방향을 잡는 게 우선이라서요.
+[04:50] 태윤: 그 부분은 파일럿 돌리면서 같이 손보면 될 것 같아요. 지금은 일단 큰 방향을 잡는 게 우선이라서요.
 [05:08] 민준: 검증 기준을 미리 맞추는 데는 시간이 얼마나 걸릴까요?
 [05:22] 지수: 더미 기록 두세 개만 돌려봐도 반나절이면 윤곽은 나와요.
-[05:35] 수환: 반나절이면 이번 주 일정이 빠듯해져요. 우선 A안을 기본 트랙으로 고정하고 가죠.
+[05:35] 태윤: 반나절이면 이번 주 일정이 빠듯해져요. 우선 A안을 기본 트랙으로 고정하고 가죠.
 [05:44] 현아: 네, 일정 생각하면 이해돼요.
 [14:15] 민준: 아까 말씀하신 것 외에, 저는 B안도 여전히 메리트가 있다고 봐요. 특히 나중에 분석 데이터 정리할 때는 B안이 훨씬 깔끔하거든요.
 [14:38] 지수: 맞아요, B안은 처음 설계부터 비교 조건이 분리되어 있으니까요.
-[14:51] 수환: B안은 백엔드 분기가 하나 더 들어가서 다음 주 파일럿 일정이랑 안 맞아요. 이미 지도교수님께도 다음 주 시작 기준으로 보고가 들어갔고요.
+[14:51] 태윤: B안은 백엔드 분기가 하나 더 들어가서 다음 주 파일럿 일정이랑 안 맞아요. 이미 지도교수님께도 다음 주 시작 기준으로 보고가 들어갔고요.
 [15:09] 민준: 아, 그렇게 일정이 잡혀 있군요. 그렇다면 A안으로 가는 게 맞겠네요.
 [15:18] 현아: 음... 네.
-[22:04] 수환: 그럼 화면 흐름만 마지막으로 짚어볼까요. 첫 화면에서 바로 분석 돌리고 결과 카드 띄우는 쪽으로...
+[22:04] 태윤: 그럼 화면 흐름만 마지막으로 짚어볼까요. 첫 화면에서 바로 분석 돌리고 결과 카드 띄우는 쪽으로...
 [22:19] 현아: 저도 하나만 여쭤봐도 될—
-[22:21] 수환: 아, 잠깐만요, 전체 흐름부터 닫고 질문 받을게요. 일단 A안으로 결정된 걸로 정리하겠습니다.
-[28:40] 수환: 다들 A안으로 가는 데 이견 없으시죠? 다음 주 셋업 때 남은 이슈는 따로 챙깁시다.
+[22:21] 태윤: 아, 잠깐만요, 전체 흐름부터 닫고 질문 받을게요. 일단 A안으로 결정된 걸로 정리하겠습니다.
+[28:40] 태윤: 다들 A안으로 가는 데 이견 없으시죠? 다음 주 셋업 때 남은 이슈는 따로 챙깁시다.
 [28:52] 지수: 저는 참가자 모집 편향만 좀 걸리긴 하는데...
-[29:01] 수환: 그것도 파일럿 셋업 체크리스트에 바로 적어둘게요. 고생하셨습니다.
+[29:01] 태윤: 그것도 파일럿 셋업 체크리스트에 바로 적어둘게요. 고생하셨습니다.
 [29:08] 민준: 네, 알겠습니다.
 [29:12] 현아: 수고하셨습니다.`,
-    transcriptEn: `[04:10] Suhwan: We need to lock the pilot direction today if we want to start testing early next week. Option A is clearly the fastest path to build.
+    transcriptEn: `[04:10] Taeyun: We need to lock the pilot direction today if we want to start testing early next week. Option A is clearly the fastest path to build.
 [04:32] Jisu: A is fast, though last week when we shipped without validating the prompts first, the study results got hard to interpret. If we skip checks again...
-[04:50] Suhwan: We can tune that alongside the pilot once it is running. Right now picking a clear track matters most.
+[04:50] Taeyun: We can tune that alongside the pilot once it is running. Right now picking a clear track matters most.
 [05:08] Minjun: How long would a quick validation pass take before we lock A?
 [05:22] Jisu: Running two or three dummy transcripts would take about half a day and catch obvious gaps.
-[05:35] Suhwan: Half a day puts this week's schedule at risk. Let's lock Option A as our primary direction.
+[05:35] Taeyun: Half a day puts this week's schedule at risk. Let's lock Option A as our primary direction.
 [05:44] Hyunah: Okay, that makes sense given the timeline.
 [14:15] Minjun: Setting speed aside, I still think Option B has real value, especially if we want cleaner comparison data later.
 [14:38] Jisu: Agreed, B separates the comparison conditions cleanly from the start.
-[14:51] Suhwan: B adds another backend branch, and we already committed to starting next week's pilot with our advisor.
+[14:51] Taeyun: B adds another backend branch, and we already committed to starting next week's pilot with our advisor.
 [15:09] Minjun: Oh, right, I forgot that date was already communicated. Then A is probably better.
 [15:18] Hyunah: Sure.
-[22:04] Suhwan: Let's quickly confirm the screen flow before wrapping up. Input first, then straight into the analysis cards...
+[22:04] Taeyun: Let's quickly confirm the screen flow before wrapping up. Input first, then straight into the analysis cards...
 [22:19] Hyunah: I was wondering if we could—
-[22:21] Suhwan: Hold that one second—let me finish closing the flow summary and then we can check questions. So we are aligned on Option A.
-[28:40] Suhwan: Everyone good with Option A? We can track remaining setup details as we go next week.
+[22:21] Taeyun: Hold that one second—let me finish closing the flow summary and then we can check questions. So we are aligned on Option A.
+[28:40] Taeyun: Everyone good with Option A? We can track remaining setup details as we go next week.
 [28:52] Jisu: I still feel slightly uneasy about recruitment bias...
-[29:01] Suhwan: Let's add that to the setup checklist for next week. Thanks everyone.
+[29:01] Taeyun: Let's add that to the setup checklist for next week. Thanks everyone.
 [29:08] Minjun: Okay.
 [29:12] Hyunah: Sounds good.`,
   },
