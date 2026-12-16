@@ -68,7 +68,7 @@ flowchart LR
 
 | Step | Route | What You Do | Core Mechanism |
 | --- | --- | --- | --- |
-| **1 · Setup** | `/` | Paste or `.txt`-upload a speaker-labeled transcript (or pick a preset) and select whose lens to inspect. | Deterministic parser extracts turns, gaps, cutoffs (`+2s`), and minimal replies; silently starts `/api/analyze` in the background. |
+| **1 · Setup** | `/` | Paste or `.txt`-upload a speaker-labeled transcript (or pick from 4 built-in bilingual presets: *Pilot Direction*, *Design Critique*, *Lab Paper Scope*, *Checkout Incident Postmortem*) and select whose lens to inspect. | Deterministic parser extracts turns, gaps, cutoffs (`+2s`), and minimal replies; silently starts `/api/analyze` in the background. |
 | **2 · Predict** | `/predict` | Answer three recall prompts and pin 1–3 tense or uneasy turns directly on a **blind conversation score**. | AI output stays sealed to prevent premature anchoring before self-recall. |
 | **3 · Mirror** | `/mirror` | Compare your predictions against transcript signals across the dual-layer **musical-score timeline** and verbatim thread. | Dual-ink overlay (`My pin` · `Transcript signal` · `Aligned`) + 3-way negotiation (`Recognized` / `Intent differed` / `Reading is off`). |
 | **4 · Carry forward** | `/takeaway` | Recompose an evidence-linked portrait, edit a `When → Then say` trigger, and log a 30-second post-meeting check-in. | Implementation Intentions (`When–Then`) + optional later-transcript verification drawer. |
@@ -76,7 +76,7 @@ flowchart LR
 ### Three Core Shifts
 
 1. **Predict-then-Reveal Calibration** — Instead of reacting to an AI lecture, the mirror is the **difference** between what you marked from memory and what unfolded in the turns (*aligned points*, *missed blind spots*, and *self-flagged turns*).
-2. **Musical-Score Timeline over Summary Cards** — Every speaker has a horizontal lane on a turn-by-turn score. Cut-off entries (`+2s`), minimal concessions (`"Okay"` / `"네"`), and rapid thread closures become visible without personality labels or trait scores.
+2. **Musical-Score Timeline over Summary Cards** — Every speaker has a horizontal lane on a turn-by-turn score anchored by a clickable **Full-Meeting Overview Minimap** with smooth horizontal auto-scroll. Cut-off entries (`+2s`), minimal concessions (`"Okay"` / `"네"`), and rapid thread closures become visible without personality labels or trait scores.
 3. **Accountable Evidence Negotiation** — When your intent differed from how a turn landed, MeetingMirror preserves **both** side-by-side (`intent-gap`) instead of erasing transcript evidence or forcing a defensive binary yes/no.
 
 ---
@@ -145,9 +145,10 @@ src/
 │       ├── refine/route.ts       # POST — refine-moment & recompose-portrait
 │       └── follow-up/route.ts    # POST — optional later-transcript trigger check
 ├── components/meetingmirror/
-│   ├── HeaderNav.tsx             # Compact top bar + 4-step nav + KOR/ENG toggle
-│   ├── MeetingScoreTimeline.tsx  # Multi-speaker musical-score CSS Grid timeline
-│   ├── SetupView.tsx             # Transcript input, presets, speaker lens
+│   ├── HeaderNav.tsx             # Frosted single-row top bar + 4-step nav + KOR/ENG toggle
+│   ├── MeetingScoreTimeline.tsx  # Overview minimap + multi-speaker musical-score CSS Grid timeline
+│   ├── icons.tsx                 # Crisp 1.5px geometric SVG icons (zero emoji dependency)
+│   ├── SetupView.tsx             # Transcript input, 4 presets, speaker share & lens picker
 │   ├── PredictView.tsx           # Pre-reveal prompts + blind score pinning
 │   ├── MirrorView.tsx            # Gap strip + score overlay + verbatim split inspector
 │   ├── TakeawayView.tsx          # Portrait, If-Then editor, 30s check-in, follow-up drawer
@@ -177,7 +178,7 @@ npm install
 npm run dev
 ```
 
-Open **[http://localhost:3000](http://localhost:3000)**. No API key is needed to explore the entire 4-step pipeline — deterministic, perspective-aware mock analysis adapts to whichever speaker and language (`KOR` / `ENG`) you choose.
+Open **[http://localhost:3000](http://localhost:3000)**. No API key is needed to explore the entire 4-step pipeline — 4 built-in bilingual scenarios (*Pilot Direction*, *Design Critique*, *Lab Paper Scope*, *Checkout Incident Postmortem*) plus any pasted transcript run on deterministic, perspective-aware local analysis across multiple speakers and both `KOR` and `ENG`.
 
 ---
 
