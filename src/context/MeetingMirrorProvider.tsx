@@ -156,7 +156,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     initialPreset.meetingGoalKo,
   );
   const [role, setRole] = useState<string>(initialPreset.roleKo);
-  const [hierarchy, setHierarchy] = useState<string>("");
+  const [hierarchy, setHierarchy] = useState<string>(initialPreset.hierarchyKo);
 
   const [hasStartedSession, setHasStartedSession] = useState(false);
   const [prediction, setPredictionState] = useState<UserPrediction>(
@@ -268,8 +268,11 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     if (role === matched.roleKo || role === matched.roleEn) {
       setRole(lang === "ko" ? matched.roleKo : matched.roleEn);
     }
+    if (hierarchy === matched.hierarchyKo || hierarchy === matched.hierarchyEn) {
+      setHierarchy(lang === "ko" ? matched.hierarchyKo : matched.hierarchyEn);
+    }
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [lang, transcript, focusPerson, meetingGoal, role, hasStartedSession, analysis]);
+  }, [lang, transcript, focusPerson, meetingGoal, role, hierarchy, hasStartedSession, analysis]);
 
   // Persist session only (transcripts are sensitive — never localStorage).
   useEffect(() => {
@@ -361,7 +364,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         lang === "ko" ? preset.meetingGoalKo : preset.meetingGoalEn,
       );
       setRole(lang === "ko" ? preset.roleKo : preset.roleEn);
-      setHierarchy("");
+      setHierarchy(lang === "ko" ? preset.hierarchyKo : preset.hierarchyEn);
       setHasStartedSession(false);
       setAnalysis(null);
       setError("");

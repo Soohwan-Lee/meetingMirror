@@ -27,6 +27,10 @@ export type TranscriptPreset = {
   id: string;
   labelKo: string;
   labelEn: string;
+  categoryKo: string;
+  categoryEn: string;
+  signalTagKo: string;
+  signalTagEn: string;
   descKo: string;
   descEn: string;
   defaultFocusKo: string;
@@ -35,6 +39,8 @@ export type TranscriptPreset = {
   meetingGoalEn: string;
   roleKo: string;
   roleEn: string;
+  hierarchyKo: string;
+  hierarchyEn: string;
   transcriptKo: string;
   transcriptEn: string;
 };
@@ -54,7 +60,7 @@ export function parseTimestampToSeconds(ts: string): number | null {
 }
 
 const MINIMAL_RESPONSE_RE =
-  /^(okay|ok|right|sure|yes|yeah|yep|got it|sounds good|makes sense|true|fair|fine|agreed|네|네네|알겠어요|알겠습니다|그렇군요|좋습니다|좋아요|맞아요|괜찮아요|그러죠|그럴게요|음|아|네 맞아요|네 알겠어요|네 그렇군요|네 괜찮아요)[\s.!?,~…]*$/i;
+  /^(okay|ok|right|sure|yes|yeah|yep|got it|sounds good|makes sense|true|fair|fine|agreed|sure,\s*got it|okay,\s*thanks|okay,\s*i'll try|no,\s*sounds good|네|네네|알겠어요|알겠습니다|그렇군요|좋습니다|좋아요|맞아요|괜찮아요|그러죠|그럴게요|음|아|네,?\s*맞아요|네,?\s*알겠어요|네,?\s*알겠습니다|네,?\s*그렇군요|네,?\s*괜찮아요|네,?\s*좋습니다|네,?\s*좋아요|네,?\s*감사합니다|아니요,?\s*괜찮아요|음\.\.\.\s*네|음…\s*네|음(?:\.\.\.|…)\s*네,?\s*맞춰보겠습니다)[\s.!?,~…]*$/i;
 
 const CUTOFF_ENDING_RE = /(\.\.\.|…|—|--|-)\s*$/;
 
@@ -63,7 +69,7 @@ function isMinimalText(text: string): boolean {
   if (!trimmed) return false;
   const charCount = trimmed.length;
   const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
-  if (charCount > 22 || wordCount > 5) return false;
+  if (charCount > 24 || wordCount > 5) return false;
   return MINIMAL_RESPONSE_RE.test(trimmed);
 }
 
@@ -240,7 +246,11 @@ export const TRANSCRIPT_PRESETS: TranscriptPreset[] = [
   {
     id: "pilot-direction",
     labelKo: "파일럿 방향 결정 회의 (4인)",
-    labelEn: "Pilot Direction Meeting (4 people)",
+    labelEn: "Pilot Direction Meeting (4p)",
+    categoryKo: "의사결정 · 4인",
+    categoryEn: "Decision · 4p",
+    signalTagKo: "일정 압박 · 끊긴 진입",
+    signalTagEn: "Deadline pace · Cut-off",
     descKo: "마감 압박 속에서 빠르게 수렴하려는 리드와 보류된 이견·끊긴 진입이 드러나는 회의",
     descEn: "A deadline-pressured decision meeting where rapid convergence meets deferred concerns and a cut-off entry.",
     defaultFocusKo: "태윤",
@@ -249,6 +259,8 @@ export const TRANSCRIPT_PRESETS: TranscriptPreset[] = [
     meetingGoalEn: "Lock prototype direction before next week's pilot",
     roleKo: "프로젝트 리드 (연구실/제품 주도)",
     roleEn: "Project lead driving schedule and milestone",
+    hierarchyKo: "리드–팀원, 지도교수 일정 보고 완료",
+    hierarchyEn: "Lead & peers, advisor pilot date set",
     transcriptKo: `[04:10] 태윤: 오늘 안으로 파일럿 방향을 정해야 다음 주 초에 바로 테스트를 돌릴 수 있어요. 일단 A안이 구현 속도는 제일 빠릅니다.
 [04:32] 지수: A안이 빠르긴 한데, 지난주 테스트에서도 프롬프트 검증이 덜 된 상태로 나갔다가 해석이 애매해졌었거든요. 이번에도 기준 없이 바로 돌리면...
 [04:50] 태윤: 그 부분은 파일럿 돌리면서 같이 손보면 될 것 같아요. 지금은 일단 큰 방향을 잡는 게 우선이라서요.
@@ -292,8 +304,12 @@ export const TRANSCRIPT_PRESETS: TranscriptPreset[] = [
   },
   {
     id: "design-critique",
-    labelKo: "디자인 리뷰 회의 (3인 · 소극적/조율형)",
-    labelEn: "Design Critique Meeting (3 people · accommodating lens)",
+    labelKo: "디자인 리뷰 회의 (3인 · 완충/양보형)",
+    labelEn: "Design Critique Meeting (3p · Accommodating)",
+    categoryKo: "디자인 리뷰 · 3인",
+    categoryEn: "Design critique · 3p",
+    signalTagKo: "완충 화법 · 오너십 양보",
+    signalTagEn: "Hedged critique · Yielding",
     descKo: "우려를 직접 제기하지 못하고 질문으로 돌리거나 한 턴 만에 물러나는 참여자 시점의 회의",
     descEn: "A critique session where a teammate softens reservations into tentative questions and yields design ownership.",
     defaultFocusKo: "민서",
@@ -302,6 +318,8 @@ export const TRANSCRIPT_PRESETS: TranscriptPreset[] = [
     meetingGoalEn: "Finalize onboarding redesign and assign sprint ownership",
     roleKo: "담당 디자이너 (협업 파트너)",
     roleEn: "Product designer collaborating with lead & PM",
+    hierarchyKo: "동료 협업, 그로스 지표 요청 존재",
+    hierarchyEn: "Peer critique with growth metric push",
     transcriptKo: `[03:12] 동현: 새 온보딩 시안 가져왔어요. 첫 화면에 3단계 가이드를 바로 띄우면 이탈률이 확 줄 것 같습니다.
 [03:35] 유나: 깔끔하네요. 사용자 입장에서도 뭘 먼저 눌러야 할지 고민이 덜 될 것 같아요. 민서 님은 어떻게 보셨어요?
 [03:52] 민서: 전반적으로 정리가 잘 된 것 같아요. 다만... 음, 처음 들어온 사람이 가이드가 너무 길다고 느끼지는 않을까 잠깐 생각해보긴 했어요.
@@ -330,6 +348,112 @@ export const TRANSCRIPT_PRESETS: TranscriptPreset[] = [
 [18:28] Donghyun: Yeah, I'll draft the whole pass and share it. Minseo can review during QA.
 [18:40] Minseo: Okay, sounds good.
 [18:45] Yuna: Perfect, let's lock this as our sprint scope.`,
+  },
+  {
+    id: "advisor-scope",
+    labelKo: "연구실 논문 범위 미팅 (3인 · 위계/범위 확장)",
+    labelEn: "Lab Paper Scope Meeting (3p · Hierarchy)",
+    categoryKo: "연구실 지도 · 3인",
+    categoryEn: "Lab advising · 3p",
+    signalTagKo: "위계 압박 · 범위 확장",
+    signalTagEn: "Hierarchy · Scope creep",
+    descKo: "지도교수의 가벼운 아이디어와 선배의 빠른 동조가 1저자의 일정·IRB 우려를 순응으로 닫는 회의",
+    descEn: "Where casual advisor ideas plus a senior's backing turn a first author's feasibility objections into quiet compliance.",
+    defaultFocusKo: "서연",
+    defaultFocusEn: "Seoyeon",
+    meetingGoalKo: "마감 3주 전 실험 조건 및 평가 범위 확정",
+    meetingGoalEn: "Lock study conditions and scope 3 weeks before deadline",
+    roleKo: "제1저자 대학원생",
+    roleEn: "First-author PhD student",
+    hierarchyKo: "지도교수–선배–1저자 위계, 학회 마감 3주 전",
+    hierarchyEn: "Advisor–senior–first-author hierarchy, 3 weeks to deadline",
+    transcriptKo: `[02:10] 박교수: 전반적으로 파일럿 결과는 잘 나왔네요. 리뷰어 설득력을 높이려면 여기에 세 번째 베이스라인 조건도 하나 추가하면 어떨까요?
+[02:42] 서연: 세 번째 조건까지 넣으면 좋긴 한데, 지금도 참가자 모집이랑 전처리 일정이 빠듯해서 3주 안에 다 돌릴 수 있을지...
+[02:58] 성민: 아, 저 지난 학기에 썼던 베이스라인 스크립트 그대로 있거든요! 그거 얹으면 금방 붙일 수 있을 거예요.
+[03:15] 박교수: 어, 성민이가 도와주면 금방 되겠네. 그럼 세 가지 조건 다 돌리는 걸로 목표 잡아봅시다.
+[03:24] 서연: 네, 알겠습니다.
+[11:05] 서연: 그럼 실험 조건이 세 개로 늘어나니까, 사후 정성 인터뷰 문항이라도 조금 줄—
+[11:08] 성민: 서연아, 이번 학회는 정성 인용구가 핵심이야. 인터뷰 질문 빼면 리뷰어들이 바로 깊이 부족하다고 짚을 텐데 다 가져가야지.
+[11:26] 박교수: 맞아, 성민이 말대로 정성 데이터는 살려두는 게 안전해요. 서연 씨가 질문지 순서는 유지하고 진행만 컴팩트하게 잡아봐요.
+[11:38] 서연: 음... 네, 맞춰보겠습니다.
+[15:10] 성민: 일정은 다음 주 수요일까지 파일럿 데이터 묶고, 주말에 정성 코딩 들어가면 딱 맞겠네요.
+[15:28] 박교수: 좋네. 서연 씨, 그럼 이번 주 금요일 랩미팅 때 새 프로토콜 초안 가져올 수 있죠?
+[15:39] 서연: 금요일까지 정리해서 가져오겠습니다.
+[19:20] 박교수: 자, 마감 3주 전 범위는 이걸로 정리된 것 같은데 다들 무리 없죠?
+[19:31] 성민: 네, 저는 방향 깔끔해서 좋습니다.
+[19:40] 서연: 다만 IRB 변경 승인에 보통 1주일 넘게 걸려서 일정이 조금 걸리긴 하는데...
+[19:52] 박교수: 행정실에 긴급 심사로 요청하면 생각보다 빨리 나와요. 서연 씨가 오늘 바로 메일 한 통 넣어봐요. 고생했어요.
+[20:03] 서연: 네, 감사합니다.`,
+    transcriptEn: `[02:10] Prof. Park: Overall the pilot results look promising. To convince reviewers, what if we also add a third baseline condition here?
+[02:42] Seoyeon: Having a third baseline would strengthen the paper, though recruitment and preprocessing are already tight with only three weeks left...
+[02:58] Sungmin: Oh, I still have my baseline script from last semester! If we plug that in, setup won't take long at all.
+[03:15] Prof. Park: With Sungmin helping, that sounds very doable. Let's aim to run all three conditions.
+[03:24] Seoyeon: Sure, got it.
+[11:05] Seoyeon: Since we are expanding to three conditions, then maybe we could trim the qualitative interview—
+[11:08] Sungmin: Seoyeon, qualitative quotes are what sell this venue. If we cut interview prompts, reviewers will immediately flag shallow analysis.
+[11:26] Prof. Park: Right, better to keep the qualitative depth intact. Just run the protocol compactly while keeping the prompt set.
+[11:38] Seoyeon: Okay, I'll try.
+[15:10] Sungmin: If we freeze pilot logs by next Wednesday and start coding over the weekend, the timeline lines up.
+[15:28] Prof. Park: Great. Seoyeon, can you bring the updated protocol draft to Friday's lab meeting?
+[15:39] Seoyeon: I will organize it by Friday.
+[19:20] Prof. Park: Alright, I think our three-week scope is locked. Everyone comfortable with this plan?
+[19:31] Sungmin: Yes, feels crisp and well-scoped.
+[19:40] Seoyeon: I'm just a bit worried IRB amendment approval usually takes over a week...
+[19:52] Prof. Park: If you ask the office for expedited review it moves faster than usual. Drop them an email today. Thanks everyone.
+[20:03] Seoyeon: Okay, thanks.`,
+  },
+  {
+    id: "incident-retro",
+    labelKo: "결제 장애 회고 회의 (4인 · 책임 공방)",
+    labelEn: "Checkout Incident Postmortem (4p · Blame Loop)",
+    categoryKo: "장애 회고 · 4인",
+    categoryEn: "Postmortem · 4p",
+    signalTagKo: "책임 공방 · 침묵 이탈",
+    signalTagEn: "Blame loop · Silent exit",
+    descKo: "장애 원인을 프론트·백엔드 PR 탓으로 돌리는 사이 인프라 진단 진입이 끊기고 침묵 이탈이 생기는 회고",
+    descEn: "A high-tension outage retro where cross-team blame cuts off SRE root-cause input and ends in clipped silence.",
+    defaultFocusKo: "진우",
+    defaultFocusEn: "Jinwoo",
+    meetingGoalKo: "결제 타임아웃 장애 원인 정리 및 재발 방지 액션 확정",
+    meetingGoalEn: "Align on checkout timeout causes and lock prevention actions",
+    roleKo: "백엔드 테크 리드",
+    roleEn: "Backend tech lead",
+    hierarchyKo: "장애 직후 크로스펑셔널 회고, 긴장 높음",
+    hierarchyEn: "High-tension cross-functional postmortem after outage",
+    transcriptKo: `[03:05] 현석: 어제 저녁 18분간 결제 타임아웃 장애 회고 시작하겠습니다. 트리거가 어디였는지 팩트부터 짚어보죠.
+[03:22] 진우: 백엔드 로그상 프론트엔드에서 실패 직후 재시도 루프를 무제한으로 태우면서 커넥션 풀이 순식간에 찼어요.
+[03:45] 다은: 저희가 재시도한 건 맞는데, 애초에 결제 API 계약이 2초인데 백엔드 응답 지연이 8초까지 치솟았잖아요.
+[04:02] 진우: 지연이 있었던 건 맞지만 지난 PR 리뷰 때 지수 백오프 걸어달라고 코멘트 남겼는데 반영이 안 된 채 나갔습니다.
+[04:20] 보람: 실은 DB 커넥션 상한이랑 알람 임계치도—
+[04:22] 진우: 보람 님, 인프라 설정 보기 전에 일단 프론트 재시도 루프 핫픽스부터 막아야 재발을 끊죠.
+[04:41] 보람: 네, 알겠어요.
+[04:55] 현석: 일단 두 쪽 다 로그 수치 다시 확인해서 문서에 붙이고요.
+[12:10] 현석: 이제 재발 방지 액션 정하죠. 다은 님이 백오프 적용 맡아주시고, 백엔드 쪽은 어떻게 가져갈까요?
+[12:32] 다은: 백오프는 오늘 바로 넣겠습니다. 대신 결제 승인 쿼리 슬로우 쿼리 모니터링이랑 알림도 같이 잡아야 의미가 있어요.
+[12:51] 진우: 슬로우 쿼리 튜닝까지 이번 주에 넣으면 다른 피처 일정이 다 밀려요. 그건 다음 스프린트 백로그로 빼고 가죠.
+[13:08] 다은: 아, 백로그로요. 알겠습니다.
+[13:18] 현석: 그럼 백오프 핫픽스 우선 배포하고 슬로우 쿼리는 다음 스프린트 티켓으로 올리겠습니다.
+[18:10] 현석: 마지막으로 인프라 쪽 보람 님은 추가로 보실 부분 없으시죠?
+[18:30] 보람: 아니요, 괜찮아요.
+[18:42] 진우: 다들 수고하셨고 핫픽스 머지되면 공유드릴게요.
+[18:50] 현석: 네, 회고는 여기서 마무리하겠습니다.`,
+    transcriptEn: `[03:05] Hyunseok: Let's review yesterday's 18-minute checkout timeout outage. Starting with the timeline, what triggered the cascading failures?
+[03:22] Jinwoo: Backend logs show Frontend's immediate retry loop hammered our endpoints and exhausted the connection pool in seconds.
+[03:45] Daeun: We did retry quickly, though the API contract guarantees 2 seconds and backend latency spiked past 8 seconds first.
+[04:02] Jinwoo: Latency jumped, yes, yet I left a PR comment asking for exponential backoff last week and it shipped without that guard.
+[04:20] Boram: Actually our DB pool cap and alert threshold—
+[04:22] Jinwoo: Wait, Boram—before digging into infra config, we have to hotfix the frontend retry loop first to stop the bleeding.
+[04:41] Boram: Okay.
+[04:55] Hyunseok: Let's both attach exact metric timestamps into the postmortem doc afterward.
+[12:10] Hyunseok: Moving to prevention actions. Daeun, you will ship the backoff guard—what should we lock on the backend side?
+[12:32] Daeun: I can ship backoff today. That only holds if we also add slow-query monitoring and alerts on checkout approval.
+[12:51] Jinwoo: Pulling slow-query tuning into this sprint slips feature work. Let's push that into next sprint's backlog.
+[13:08] Daeun: Backlog, right. Fine.
+[13:18] Hyunseok: Alright, backoff hotfix ships first and slow-query work goes onto next sprint's board.
+[18:10] Hyunseok: Before we wrap, Boram, anything else from the infra side to flag?
+[18:30] Boram: No, sounds good.
+[18:42] Jinwoo: Thanks everyone, I will ping the channel once the hotfix merges.
+[18:50] Hyunseok: Great, let's close the postmortem here.`,
   },
 ];
 
