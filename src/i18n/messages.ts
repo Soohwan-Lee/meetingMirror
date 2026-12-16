@@ -34,6 +34,10 @@ export const messages = {
     "setup.cta": "Predict from my memory first",
     "setup.mockHint":
       "Runs on deterministic local analysis when no OpenAI key is set.",
+    "setup.localReady": "Zero-key local simulation ready",
+    "setup.cutoffDetected": "{n} cut-offs",
+    "setup.minimalDetected": "{n} brief replies",
+    "setup.shareLabel": "{pct}% share",
 
     "predict.eyebrow": "Step 2 · Pre-reveal Calibration",
     "predict.title": "Before seeing the transcript signals, lock your own read",
@@ -60,6 +64,8 @@ export const messages = {
     "predict.cta": "Overlay transcript signals",
     "predict.waiting": "Finishing transcript analysis…",
     "predict.error": "Could not analyze transcript. Retry from Setup or check transcript.",
+    "predict.sealedBadge": "AI analysis sealed",
+    "predict.readySealedBadge": "Transcript signals ready · sealed",
 
     "mirror.eyebrow": "Step 3 · Calibration Mirror",
     "mirror.title": "Memory vs. Transcript Score",
@@ -87,6 +93,7 @@ export const messages = {
     "timeline.pinBadge": "My pin",
     "timeline.overlapBadge": "Aligned",
     "timeline.signalBadge": "Signal",
+    "timeline.minimapLabel": "Meeting overview",
 
     "inspector.threadTitle": "Verbatim exchange",
     "inspector.observation": "What the turns show",
@@ -138,6 +145,7 @@ export const messages = {
     "takeaway.pressures": "Intent–impact pressures",
     "takeaway.blindSpots": "Blind spots to watch",
     "takeaway.openQuestions": "Questions to hold",
+    "takeaway.selfNotesTitle": "Your self-flagged moments",
     "takeaway.triggerTitle": "One If–Then trigger for your next meeting",
     "takeaway.triggerDesc":
       "Pick one concrete cue and edit the sentence until it sounds like your own voice.",
@@ -205,6 +213,10 @@ export const messages = {
     "setup.cta": "내 기억부터 먼저 적어보기",
     "setup.mockHint":
       "OpenAI API 키가 없으면 결정론적 로컬 분석으로 전체 흐름이 동작합니다.",
+    "setup.localReady": "API 키 없이 즉시 시뮬레이션 가능",
+    "setup.cutoffDetected": "끊김 {n}건",
+    "setup.minimalDetected": "짧은 답 {n}건",
+    "setup.shareLabel": "비중 {pct}%",
 
     "predict.eyebrow": "2단계 · 결과 공개 전 예측",
     "predict.title": "기록을 열어보기 전에, 내 기억과 느낌을 먼저 찍어두세요",
@@ -231,6 +243,8 @@ export const messages = {
     "predict.cta": "실제 대화 신호와 겹쳐보기",
     "predict.waiting": "대화 신호를 정리하는 중…",
     "predict.error": "분석에 실패했습니다. 입력 화면으로 돌아가 다시 시도해 주세요.",
+    "predict.sealedBadge": "AI 분석 봉인 중",
+    "predict.readySealedBadge": "대화 신호 준비됨 · 공개 전 봉인",
 
     "mirror.eyebrow": "3단계 · 타임라인 거울",
     "mirror.title": "내 기억과 실제 대화 악보의 겹침",
@@ -258,6 +272,7 @@ export const messages = {
     "timeline.pinBadge": "내 표시",
     "timeline.overlapBadge": "겹침",
     "timeline.signalBadge": "신호",
+    "timeline.minimapLabel": "전체 흐름 미니맵",
 
     "inspector.threadTitle": "그 순간 실제 오간 말",
     "inspector.observation": "대화 기록이 보여주는 것",
@@ -309,6 +324,7 @@ export const messages = {
     "takeaway.pressures": "의도–전달 사이의 압박",
     "takeaway.blindSpots": "다음에 볼 사각지대",
     "takeaway.openQuestions": "남겨둘 질문",
+    "takeaway.selfNotesTitle": "내가 직접 짚은 지점 메모",
     "takeaway.triggerTitle": "다음 회의 If–Then 트리거",
     "takeaway.triggerDesc":
       "추상적인 다짐 대신 '언제 → 무슨 말을 꺼낼지' 하나를 고르고 내 말투로 다듬어 보세요.",

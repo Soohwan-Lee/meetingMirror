@@ -51,3 +51,57 @@ export const STANCE_KEY: Record<Exclude<MomentStance, "unset">, MessageKey> = {
   "intent-gap": "inspector.stanceIntentGap",
   contested: "inspector.stanceContested",
 };
+
+export type SpeakerTone = {
+  avatar: string;
+  dot: string;
+  bar: string;
+};
+
+const PEER_TONES: SpeakerTone[] = [
+  {
+    avatar: "bg-blue-50 text-blue-700 ring-1 ring-blue-200/80",
+    dot: "bg-blue-500",
+    bar: "bg-blue-500/80",
+  },
+  {
+    avatar: "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/80",
+    dot: "bg-indigo-500",
+    bar: "bg-indigo-500/80",
+  },
+  {
+    avatar: "bg-teal-50 text-teal-700 ring-1 ring-teal-200/80",
+    dot: "bg-teal-500",
+    bar: "bg-teal-500/80",
+  },
+  {
+    avatar: "bg-amber-50 text-amber-800 ring-1 ring-amber-200/80",
+    dot: "bg-amber-500",
+    bar: "bg-amber-500/80",
+  },
+];
+
+export function getSpeakerTone(speakerIndex: number, isFocus: boolean): SpeakerTone {
+  if (isFocus) {
+    return {
+      avatar: "bg-zinc-900 text-white",
+      dot: "bg-zinc-900",
+      bar: "bg-zinc-900",
+    };
+  }
+  const safeIdx = Math.abs(speakerIndex) % PEER_TONES.length;
+  return PEER_TONES[safeIdx];
+}
+
+export function getInitials(name: string): string {
+  const clean = name.replace(/\./g, " ").trim();
+  if (!clean) return "?";
+  if (/[\uAC00-\uD7A3]/.test(clean[0])) {
+    return clean[0];
+  }
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return clean.slice(0, 2).toUpperCase();
+}

@@ -43,12 +43,12 @@ export default function RootLayout({
       lang="ko"
       className={`${geistSans.variable} ${geistMono.variable} ${spaceGrotesk.variable} ${ibmPlexSansKr.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#F7F5F0] text-[#1C1917]">
+      <body className="min-h-full flex flex-col bg-[#F8F9FB] text-[#09090B]">
         <LanguageProvider>
           <MeetingMirrorProvider>
             <HeaderNav />
             <main className="flex-1">
-              <div className="mx-auto max-w-6xl px-4 py-7 sm:px-8 lg:px-10">
+              <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 lg:px-10">
                 {children}
               </div>
             </main>
