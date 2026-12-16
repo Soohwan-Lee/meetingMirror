@@ -123,7 +123,7 @@ export function TakeawayView() {
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#2B5C35]">
           {t("takeaway.eyebrow")}
         </p>
-        <h1 className="font-editorial text-3xl font-medium tracking-[-0.02em] text-[#1C1917] sm:text-4xl">
+        <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-[#1C1917] sm:text-4xl">
           {t("takeaway.title")}
         </h1>
       </div>
@@ -135,7 +135,7 @@ export function TakeawayView() {
             <p className="text-xs font-semibold uppercase tracking-wider text-[#6D6861]">
               {t("takeaway.portraitTitle")}
             </p>
-            <p className="font-editorial mt-1.5 text-xl font-medium leading-snug text-[#1C1917]">
+            <p className="font-display mt-1.5 text-xl font-semibold leading-snug text-[#1C1917]">
               {portrait.headline}
             </p>
           </div>
@@ -181,7 +181,7 @@ export function TakeawayView() {
               {portrait.openQuestions.map((q, idx) => (
                 <li
                   key={idx}
-                  className="font-editorial border-l-2 border-[#E6E2D8] pl-3 text-base italic text-[#6D6861]"
+                  className="font-display border-l-2 border-[#E6E2D8] pl-3 text-base text-[#6D6861]"
                 >
                   {q}
                 </li>
@@ -251,7 +251,7 @@ export function TakeawayView() {
                   <p className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-[#2B5C35]">
                     {t("takeaway.thenLabel")}
                   </p>
-                  <p className="font-editorial mt-0.5 text-base font-medium leading-6 text-[#1C1917]">
+                  <p className="font-display mt-0.5 text-base font-medium leading-6 text-[#1C1917]">
                     “{tr.thenMove}”
                   </p>
                   <p className="mt-2 text-[11px] leading-4 text-[#6D6861]">
@@ -422,7 +422,7 @@ export function TakeawayView() {
                     {followUpReport.evidenceQuotes.map((q, idx) => (
                       <li
                         key={idx}
-                        className="font-editorial rounded border border-[#E6E2D8] bg-white px-3 py-2 text-sm text-[#1C1917]"
+                        className="font-display rounded border border-[#E6E2D8] bg-white px-3 py-2 text-sm text-[#1C1917]"
                       >
                         “{q}”
                       </li>
@@ -430,7 +430,7 @@ export function TakeawayView() {
                   </ul>
                 ) : null}
 
-                <p className="font-editorial text-sm italic text-[#1C1917]">
+                <p className="font-display text-sm font-medium text-[#1C1917]">
                   {followUpReport.reflectionPrompt}
                 </p>
                 <p className="text-[#6D6861]">

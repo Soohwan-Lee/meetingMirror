@@ -36,7 +36,7 @@ export function HeaderNav() {
           <button
             type="button"
             onClick={() => router.push("/")}
-            className="font-editorial text-xl font-semibold tracking-tight text-[#1C1917] transition hover:opacity-75"
+            className="font-display text-xl font-semibold tracking-tight text-[#1C1917] transition hover:opacity-75"
           >
             MeetingMirror
           </button>

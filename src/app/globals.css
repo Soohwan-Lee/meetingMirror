@@ -26,7 +26,8 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-serif: var(--font-newsreader);
+  --font-display: var(--font-display);
+  --font-kr: var(--font-kr);
 }
 
 html {
@@ -36,7 +37,7 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-family: var(--font-geist-sans), var(--font-kr), "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 
 button,
@@ -50,8 +51,9 @@ textarea {
   color: #f7f5f0;
 }
 
-.font-editorial {
-  font-family: var(--font-newsreader), Georgia, "Noto Serif KR", serif;
+.font-display {
+  font-family: var(--font-display), var(--font-kr), var(--font-geist-sans), sans-serif;
+  letter-spacing: -0.025em;
 }
 
 .tabular-nums {

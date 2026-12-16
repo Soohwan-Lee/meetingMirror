@@ -86,7 +86,7 @@ export function PredictView() {
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#1D4E73]">
           {t("predict.eyebrow")}
         </p>
-        <h1 className="font-editorial text-3xl font-medium tracking-[-0.02em] text-[#1C1917] sm:text-4xl">
+        <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-[#1C1917] sm:text-4xl">
           {t("predict.title")}
         </h1>
         <p className="text-sm leading-6 text-[#6D6861]">{t("predict.desc")}</p>
@@ -235,7 +235,7 @@ export function PredictView() {
               <span className="text-xs font-semibold text-[#1C1917]">
                 {previewTurn.speaker}
               </span>
-              <p className="font-editorial text-base leading-6 text-[#1C1917]">
+              <p className="font-display text-base font-medium leading-6 text-[#1C1917]">
                 “{previewTurn.text}”
               </p>
             </div>

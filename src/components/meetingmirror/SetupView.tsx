@@ -47,7 +47,7 @@ export function SetupView() {
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#6D6861]">
           {t("setup.eyebrow")}
         </p>
-        <h1 className="font-editorial text-3xl font-medium tracking-[-0.02em] text-[#1C1917] sm:text-4xl">
+        <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-[#1C1917] sm:text-4xl">
           {t("setup.title")}
         </h1>
         <p className="text-sm leading-6 text-[#6D6861]">{t("setup.desc")}</p>

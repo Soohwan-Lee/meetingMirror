@@ -111,7 +111,7 @@ export function MirrorView() {
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#9A3F13]">
             {t("mirror.eyebrow")}
           </p>
-          <h1 className="font-editorial text-3xl font-medium tracking-[-0.02em] text-[#1C1917] sm:text-4xl">
+          <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-[#1C1917] sm:text-4xl">
             {t("mirror.title")}
           </h1>
         </div>
@@ -364,7 +364,7 @@ export function MirrorView() {
                         {turn.speaker}
                       </span>
                     </div>
-                    <p className="font-editorial mt-1 text-base leading-6 text-[#1C1917]">
+                    <p className="font-display mt-1 text-[15px] font-medium leading-6 text-[#1C1917]">
                       “{turn.text}”
                     </p>
                   </div>
@@ -474,7 +474,7 @@ export function MirrorView() {
                           </span>
                         ) : null}
                       </div>
-                      <p className="font-editorial mt-1.5 text-[15px] leading-6 text-[#1C1917]">
+                      <p className="font-display mt-1.5 text-[15px] font-medium leading-6 text-[#1C1917]">
                         “{turn.text}”
                       </p>
                     </div>
@@ -511,7 +511,7 @@ export function MirrorView() {
               <p className="text-xs font-semibold uppercase tracking-wider text-[#6D6861]">
                 {t("inspector.constructTitle")}
               </p>
-              <p className="font-editorial mt-2 text-lg font-medium leading-7 text-[#1C1917]">
+              <p className="font-display mt-2 text-lg font-semibold leading-7 text-[#1C1917]">
                 {activeMoment.reflectionPrompt}
               </p>
             </div>
