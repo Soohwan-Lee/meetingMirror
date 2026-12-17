@@ -8,7 +8,7 @@
 
 Everyone walks out with the exact same verbatim transcript—yet conflicting memories of what was settled, whose reservation was brushed aside, and where the room actually stood. MeetingMirror exposes **post-meeting false consensus and silent dissent** by overlaying blind recall onto a multi-party conversation score, with privacy-preserving divergence mediation and anti-collusion evidence negotiation.
 
-[Live Demo](https://meeting-training.vercel.app) · [Visual Walkthrough](#visual-walkthrough) · [Architecture](#architecture) · [PRD](docs/PRD.md) · [Quick Start](#getting-started)
+[Live Demo](https://meeting-training.vercel.app) · [Visual Walkthrough](#visual-walkthrough) · [Architecture](#architecture) · [PRD](docs/PRD.md) · [Handoff](docs/HANDOFF.md) · [Quick Start](#getting-started)
 
 <br />
 
@@ -225,11 +225,12 @@ cp .env.example .env.local
 
 ## Verification
 
-No test suite is configured; verification covers ESLint, TypeScript checking, and Next.js production compilation:
+Verification covers ESLint, TypeScript checking, Next.js production compilation, and the cross-platform 13-scenario zero-key integration script (`scripts/verify-zero-key.mjs`):
 
 ```bash
 npm run lint
 npm run build
+npm run verify
 ```
 
 ---
@@ -242,3 +243,4 @@ Prior design iterations are preserved under [`archive/`](archive/README.md) (exc
 - [`archive/legacy-v2-honesty-dial/`](archive/legacy-v2-honesty-dial) — Running Mirror & Honesty Dial prototype (also preserved on git branch `archive/honesty-dial-2607`)
 - [`archive/roughIdeaNote.md`](archive/roughIdeaNote.md) — Early research ideation note
 - [`docs/PRD.md`](docs/PRD.md) — Core product requirements specification
+- [`docs/HANDOFF.md`](docs/HANDOFF.md) — Engineering handoff, codebase map, invariants, and backlog

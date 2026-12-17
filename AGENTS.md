@@ -14,9 +14,10 @@ Instructions for AI coding agents working in the `meetingMirror` repository.
 npm run dev      # start dev server at http://localhost:3000
 npm run lint     # ESLint
 npm run build    # production build + TypeScript check
+npm run verify   # zero-key 13-scenario verification against production build
 ```
 
-No test suite is configured. Verification is `npm run lint && npm run build`.
+Verification is `npm run lint && npm run build && npm run verify` (in Windows PowerShell 5.1, chain commands with `; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }` instead of `&&`). Run `npm run build` before `npm run verify`.
 
 ## Architecture (Asymmetric Rashomon Mirror · Ver.12.0 — 4-Step Flow)
 
@@ -37,12 +38,20 @@ MeetingMirror is a Next.js App Router prototype addressing **Post-Meeting False 
   - `/takeaway` (`TakeawayView`) — Gap-informed `CollaboratorPortrait` + `"Disputed & Set Aside"` audit trail + editable If–Then trigger + 30s post-meeting check-in + study log (`mm-study-v1`) JSON export.
   - Legacy routes (`/moments`, `/portrait`, `/experiment`, `/follow-up`) redirect cleanly to `/mirror` or `/takeaway`.
 
-## Key Design Constraints
+## Key Design & Technical Invariants
 
 - **Behavior-level only (FIT):** No personality scores, fixed-trait labels, or verdicts. Anchor observations in parsed `turnIds` and verbatim quotes.
 - **Keep theory labels hidden:** IPA and TKI belong exclusively inside `internalAnalysis` and the collapsed debug drawer (`InteractionDynamicsPanel`), never in user-facing prose.
-- **Schema parity:** Any change to `AnalysisResult`, `Moment`, `CollaboratorPortrait`, `NextMoveTrigger`, or `FollowUpReport` must stay strictly synchronized with the `strict: true` JSON schemas in `src/lib/meetingmirror.ts` and `src/app/api/refine/route.ts`.
-- **Full bilingual parity:** Maintain `en` and `ko` support in `src/i18n/messages.ts`, mock generators, and API language directives.
+- **Obsidian Studio visual discipline:** Dark matte palette (`#0A0B0D` / `#11141B`), hairline borders, Split-Prism `BrandMark`, `Space Grotesk` + `Geist` + `IBM Plex Sans KR` + `Geist Mono`; never re-introduce serif fonts or UI emojis, and keep `HeaderNav` single-row at `1440px`.
+- **Pure Blind & Anti-Collusion integrity:** Keep Step 2 verbatim words and `+2s` cutoff cues masked by default (`pureBlindMode`) with peek telemetry; require `>= 8` char counter-rationale for `contested` stances and preserve the Step 4 audit trail.
+- **Speaker-anonymized mediation:** `POST /api/mediate` and `buildMergedRashomonPack()` must omit all individual speaker names from `mediatedSummary` and `bridgeQuestion`.
+- **Next.js 16 & UTF-8 safety:** Never call `useSearchParams()` without `<Suspense>` (read `window.location.search` in client `useEffect`), encode `MM1:` share codes via `TextEncoder` + byte loop + `btoa` (never raw `btoa` on Hangul), and cluster merged hotspots by turn distance (`<= 2`) AND time gap (`<= 120s`).
+- **Schema & bilingual parity:** Any change to domain schemas must stay synchronized with `strict: true`, `additionalProperties: false` OpenAI JSON schemas in `src/lib/meetingmirror.ts`, `src/app/api/refine/route.ts`, and `src/app/api/mediate/route.ts`; maintain full `en` / `ko` parity and use strictly fictional neutral speaker names in demos and mocks.
+
+## Agent Handoff Entrypoints
+
+- **Public Engineering Handoff:** Read [docs/HANDOFF.md](docs/HANDOFF.md) (architecture snapshot, file map, data contracts, invariants, prioritized engineering backlog) and [docs/PRD.md](docs/PRD.md).
+- **Private Research Handoff (local vault only):** Read `<Desktop>/soohwan/10 Project/13 RESEARCH-PRIVATE/13.0 Future Preparing Research/2028 IUI - Meeting Mirror/MM00 - AI Handoff & Status (261217).md` (never commit vault content).
 
 ## Git & Deployment Workflow
 
