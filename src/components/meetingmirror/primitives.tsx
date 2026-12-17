@@ -228,3 +228,13 @@ export function InteractionDynamicsPanel({ moment }: { moment: Moment }) {
     </details>
   );
 }
+
+/**
+ * Public role tag (e.g. "PM", "ML engineer"). Only for public speaker
+ * contexts: briefs, map tracks, chat bubbles. Never inside anonymized peer
+ * summaries, notes patches, or follow-up messages.
+ */
+export function RoleTag({ tag, className = "" }: { tag?: string | null; className?: string }) {
+  if (!tag || !tag.trim()) return null;
+  return <span className={`mm-role-tag ${className}`}>{tag}</span>;
+}

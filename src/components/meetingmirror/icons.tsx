@@ -887,3 +887,180 @@ export function WaitingPairArt({ className = "h-16 w-24" }: IconProps) {
     </svg>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* r3 · Decision Ledger vocabulary                                     */
+/* Line icons follow currentColor (16px grid, 1.5 stroke). Art reuses  */
+/* the ART palette: grey = ordinary summary, orange = open condition,  */
+/* emerald = added/resolved line, sky = me.                            */
+/* ------------------------------------------------------------------ */
+
+/** Decision ledger — a table with a marked open row. */
+export function LedgerIcon({ className = "h-3.5 w-3.5" }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M2 6.25h12M2 9.75h12M6 6.25v7.25" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/** Notes patch — a page with an added line. */
+export function PatchIcon({ className = "h-3.5 w-3.5" }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M9.5 2H4.5A1.5 1.5 0 0 0 3 3.5v9A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5V5.5Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path d="M8 7v4M6 9h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Follow-up message — a bubble with an outgoing arrow. */
+export function FollowUpIcon({ className = "h-3.5 w-3.5" }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M13.5 8.5v1A2.5 2.5 0 0 1 11 12H7l-3 2.25V12a2.5 2.5 0 0 1-1.5-2.3V5.5A2.5 2.5 0 0 1 5 3h3"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M10.5 2h3.5v3.5M14 2l-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Role tag — a small label tag. Public speaker contexts only. */
+export function RoleTagIcon({ className = "h-3 w-3" }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M2.5 3.5v4.1a1 1 0 0 0 .3.7l5.9 5.9a1 1 0 0 0 1.4 0l3.9-3.9a1 1 0 0 0 0-1.4L8.1 3a1 1 0 0 0-.7-.3H3.3a.8.8 0 0 0-.8.8Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="5.5" cy="5.75" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Brief / meeting background — a clipboard. */
+export function BriefIcon({ className = "h-3.5 w-3.5" }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <rect x="3" y="3" width="10" height="11" rx="1.75" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M6 2h4v2.25H6zM5.75 7.5h4.5M5.75 10.5h3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Cut-off — scissors, for turns interrupted within 5s. */
+export function ScissorsIcon({ className = "h-3 w-3" }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <circle cx="4" cy="4.5" r="2" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="4" cy="11.5" r="2" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M5.7 5.6 13.5 12.5M5.7 10.4 13.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export type ResolutionStatus = "needs-check" | "sent" | "resolved";
+
+/**
+ * Resolution status glyph: open ring → ring with outgoing arrow → filled
+ * check. Shape differs per state so it never relies on colour alone.
+ */
+export function ResolutionStatusIcon({
+  status,
+  className = "h-3.5 w-3.5",
+}: IconProps & { status: ResolutionStatus }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      {status === "needs-check" && (
+        <>
+          <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.6 2.2" />
+          <circle cx="8" cy="8" r="1.4" fill="currentColor" />
+        </>
+      )}
+      {status === "sent" && (
+        <>
+          <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M6 8h4M8.5 6.25 10.25 8 8.5 9.75" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      )}
+      {status === "resolved" && (
+        <>
+          <circle cx="8" cy="8" r="6" fill="currentColor" />
+          <path d="M5.4 8.2 7.2 10l3.4-3.8" stroke={ART.ink} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/**
+ * Home hero — "same meeting, two summaries". Left: a smooth grey summary
+ * card where everything reads as settled. Right: the ledger, where the same
+ * decision row carries two open condition rows (orange) and one added
+ * memory row (sky).
+ */
+export function BeforeAfterSummaryArt({ className = "h-32 w-[18rem]" }: IconProps) {
+  return (
+    <svg viewBox="0 0 288 128" fill="none" className={className} aria-hidden="true">
+      {/* Before: ordinary summary */}
+      <rect x="6" y="10" width="118" height="108" rx="14" fill="#141820" stroke="rgba(255,255,255,0.06)" />
+      <rect x="20" y="24" width="52" height="7" rx="3.5" fill={ART.bar} />
+      <circle cx="25" cy="48" r="5" stroke={ART.bar} strokeWidth="1.5" />
+      <path d="M22.8 48.2 24.4 49.7 27.2 46.6" stroke={ART.barStrong} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="36" y="44.5" width="72" height="7" rx="3.5" fill={ART.bar} />
+      <rect x="20" y="66" width="88" height="6" rx="3" fill={ART.bar} opacity="0.6" />
+      <rect x="20" y="80" width="70" height="6" rx="3" fill={ART.bar} opacity="0.6" />
+      <rect x="20" y="94" width="80" height="6" rx="3" fill={ART.bar} opacity="0.6" />
+
+      {/* arrow between */}
+      <path d="M134 64h16m-5-5 5 5-5 5" stroke={ART.barStrong} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+
+      {/* After: ledger */}
+      <rect x="160" y="10" width="122" height="108" rx="14" fill="#15120F" stroke="rgba(249,115,22,0.22)" />
+      <rect x="160" y="10" width="3" height="108" rx="1.5" fill={ART.orange} />
+      <rect x="174" y="24" width="52" height="7" rx="3.5" fill={ART.barStrong} />
+      {/* recorded decision */}
+      <rect x="174" y="42" width="94" height="10" rx="5" fill={ART.bar} />
+      {/* open conditions */}
+      <circle cx="178" cy="66" r="3" fill={ART.orange} />
+      <rect x="186" y="62.5" width="70" height="7" rx="3.5" fill={ART.orange} fillOpacity="0.35" />
+      <circle cx="178" cy="80" r="3" fill={ART.orange} />
+      <rect x="186" y="76.5" width="56" height="7" rx="3.5" fill={ART.orange} fillOpacity="0.35" />
+      {/* my memory */}
+      <circle cx="178" cy="98" r="3" fill={ART.sky} />
+      <rect x="186" y="94.5" width="64" height="7" rx="3.5" fill={ART.sky} fillOpacity="0.3" />
+    </svg>
+  );
+}
+
+/** Notes patch art — base lines in grey, two added lines with a green "+". */
+export function NotesPatchArt({ className = "h-20 w-32" }: IconProps) {
+  return (
+    <svg viewBox="0 0 128 80" fill="none" className={className} aria-hidden="true">
+      <rect x="4" y="4" width="120" height="72" rx="10" fill={ART.card} stroke={ART.cardLine} />
+      <rect x="22" y="14" width="80" height="6" rx="3" fill={ART.bar} />
+      <rect x="22" y="26" width="64" height="6" rx="3" fill={ART.bar} />
+      <rect x="4.5" y="38" width="119" height="14" fill={ART.emerald} fillOpacity="0.1" />
+      <rect x="4.5" y="38" width="2" height="14" fill={ART.emerald} />
+      <path d="M12 45h5M14.5 42.5v5" stroke={ART.emerald} strokeWidth="1.5" strokeLinecap="round" />
+      <rect x="22" y="42" width="76" height="6" rx="3" fill={ART.barStrong} />
+      <rect x="4.5" y="52" width="119" height="14" fill={ART.emerald} fillOpacity="0.1" />
+      <rect x="4.5" y="52" width="2" height="14" fill={ART.emerald} />
+      <path d="M12 59h5M14.5 56.5v5" stroke={ART.emerald} strokeWidth="1.5" strokeLinecap="round" />
+      <rect x="22" y="56" width="58" height="6" rx="3" fill={ART.barStrong} />
+    </svg>
+  );
+}
