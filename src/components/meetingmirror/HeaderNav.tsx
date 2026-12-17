@@ -5,16 +5,12 @@ import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import { BrandMark, CheckIcon } from "./icons";
 import { STEPS } from "./lib";
-import type { MessageKey } from "@/i18n/messages";
+import { Segmented } from "./primitives";
 
-/** Short nav labels so the header stays one row at 1440px in ko and en. */
-const NAV_LABEL: Record<string, MessageKey> = {
-  "/": "nav.setup",
-  "/predict": "nav.predict",
-  "/mirror": "nav.mirror",
-  "/takeaway": "nav.takeaway",
-};
-
+/**
+ * One 56px row at ≥768px: brand · four step tabs · mode + language.
+ * Below 768px the step tabs drop to a second scrollable row.
+ */
 export function HeaderNav() {
   const pathname = usePathname();
   const router = useRouter();
@@ -29,102 +25,74 @@ export function HeaderNav() {
     isResearchMode,
   } = useMeetingMirror();
 
-  const visibleSteps =
+  const steps =
     studyCondition === "C0"
-      ? STEPS.filter((s) => s.route !== "/predict").map((s, idx) => ({
-          ...s,
-          n: idx + 1,
-          labelKey:
-            s.route === "/mirror" ? ("study.c0StepLabel" as const) : s.labelKey,
-        }))
+      ? STEPS.filter((s) => s.route !== "/predict").map((s, i) => ({ ...s, n: i + 1 }))
       : STEPS;
 
-  const activeIndex = visibleSteps.findIndex((s) =>
+  const activeIndex = steps.findIndex((s) =>
     s.route === "/" ? pathname === "/" : pathname.startsWith(s.route),
   );
 
   function isLocked(route: string): boolean {
     if (route === "/") return false;
     if (route === "/predict") {
-      return (
-        parsedTranscript.turns.length === 0 || (!hasStartedSession && !analysis)
-      );
+      return parsedTranscript.turns.length === 0 || (!hasStartedSession && !analysis);
     }
-    if (route === "/mirror" && studyCondition === "C0") {
-      return !hasStartedSession && !analysis;
-    }
+    if (route === "/mirror" && studyCondition === "C0") return !hasStartedSession && !analysis;
     return !analysis;
   }
 
-  const showResearchBadge = isResearchMode || studyCondition !== null;
-
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#0A0B0D]/85 backdrop-blur-xl supports-[backdrop-filter]:bg-[#0A0B0D]/75">
-      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-x-4 gap-y-0 px-4 sm:px-8 md:h-14 md:flex-nowrap lg:px-10">
-        {/* Brand */}
+    <header className="sticky top-0 z-40 border-b border-line bg-paper">
+      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-x-4 px-4 sm:px-8 md:h-[55px] md:flex-nowrap lg:px-10">
         <button
           type="button"
           onClick={() => router.push("/")}
-          className="mm-focus group flex shrink-0 items-center gap-2.5 rounded-[8px] py-3 text-left md:py-0"
+          className="flex h-[55px] shrink-0 items-center gap-2 rounded-[6px] text-left"
         >
-          <BrandMark className="h-6 w-6 shrink-0 transition-transform duration-200 group-hover:scale-[1.05]" />
-          <span className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#F4F5F7]">
-            MeetingMirror
-          </span>
-          {lang === "ko" ? (
-            <span className="hidden text-[13px] text-zinc-500 xl:inline">
-              회의 거울
-            </span>
-          ) : null}
+          <BrandMark className="h-6 w-6 shrink-0" />
+          <span className="text-[16px] font-semibold tracking-[-0.02em] text-ink">MeetingMirror</span>
         </button>
 
-        {/* Steps */}
         <nav
-          aria-label={lang === "ko" ? "진행 단계" : "Steps"}
-          className="order-3 -mx-1 w-full overflow-x-auto border-t border-white/[0.06] md:order-2 md:mx-0 md:h-full md:w-auto md:overflow-visible md:border-t-0"
+          aria-label={t("nav.aria")}
+          className="order-3 -mx-4 w-[calc(100%+2rem)] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-t border-line px-2 sm:-mx-8 sm:w-[calc(100%+4rem)] sm:px-6 md:order-2 md:mx-0 md:h-full md:w-auto md:overflow-visible md:border-t-0 md:px-0"
         >
-          <ol className="flex items-stretch gap-1 md:h-full">
-            {visibleSteps.map((step, index) => {
+          <ol className="flex h-11 items-stretch md:h-full">
+            {steps.map((step, index) => {
               const locked = isLocked(step.route);
-              const isActive = index === activeIndex;
-              const isDone = activeIndex > index && !locked;
+              const active = index === activeIndex;
+              const done = activeIndex > index && !locked;
               return (
                 <li key={step.route} className="flex">
                   <button
                     type="button"
                     disabled={locked}
-                    aria-current={isActive ? "step" : undefined}
-                    onClick={() => router.push(step.route)}
+                    aria-current={active ? "step" : undefined}
                     title={locked ? t("nav.locked") : undefined}
-                    className={`mm-focus relative inline-flex h-11 items-center gap-2 whitespace-nowrap border-b-2 px-2.5 text-[13px] transition-colors md:h-full ${
-                      isActive
-                        ? "border-[#F97316] font-semibold text-[#F4F5F7]"
+                    onClick={() => router.push(step.route)}
+                    className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 text-[13px] transition-colors ${
+                      active
+                        ? "border-ink font-semibold text-ink"
                         : locked
-                          ? "cursor-not-allowed border-transparent text-zinc-600"
-                          : "border-transparent text-zinc-400 hover:text-zinc-100"
+                          ? "cursor-not-allowed border-transparent text-stone"
+                          : "border-transparent text-graphite hover:text-ink"
                     }`}
                   >
                     <span
                       aria-hidden="true"
-                      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums ${
-                        isActive
-                          ? "bg-[#F4F5F7] text-[#0A0B0D]"
-                          : isDone
-                            ? "bg-emerald-500/15 text-emerald-300"
-                            : locked
-                              ? "bg-white/[0.03] text-zinc-600"
-                              : "bg-white/[0.06] text-zinc-400"
+                      className={`inline-flex h-[18px] w-[18px] items-center justify-center rounded-full text-[11px] font-semibold tabular-nums ${
+                        active
+                          ? "bg-ink text-white"
+                          : done
+                            ? "text-forest shadow-[inset_0_0_0_1px_var(--forest-line)]"
+                            : "shadow-[inset_0_0_0_1px_var(--line-strong)]"
                       }`}
                     >
-                      {isDone ? <CheckIcon className="h-3 w-3" /> : step.n}
+                      {done ? <CheckIcon className="h-3 w-3" /> : step.n}
                     </span>
-                    <span title={t(step.labelKey)}>
-                      {t(
-                        step.labelKey === "study.c0StepLabel"
-                          ? step.labelKey
-                          : (NAV_LABEL[step.route] ?? step.labelKey),
-                      )}
-                    </span>
+                    {t(step.labelKey)}
                   </button>
                 </li>
               );
@@ -132,56 +100,34 @@ export function HeaderNav() {
           </ol>
         </nav>
 
-        {/* Right controls */}
-        <div className="order-2 flex shrink-0 items-center gap-2 py-3 md:order-3 md:py-0">
-          {showResearchBadge ? (
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-sky-400/30 bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-sky-400" aria-hidden="true" />
+        <div className="order-2 flex h-[55px] shrink-0 items-center gap-2 md:order-3">
+          {isResearchMode || studyCondition !== null ? (
+            <span className="mm-mark" data-tone="pencil">
               {t("research.badge")}
             </span>
           ) : null}
-
           {studyCondition === null ? (
-            <div
-              className="mm-seg"
-              role="group"
-              aria-label={t("setup.perspectiveMode")}
-            >
-              {(
-                [
-                  ["solo", t("mode.solo")],
-                  ["rashomon", t("mode.rashomon")],
-                ] as const
-              ).map(([modeKey, label]) => (
-                <button
-                  key={modeKey}
-                  type="button"
-                  aria-pressed={mirrorMode === modeKey}
-                  onClick={() => setMirrorMode(modeKey)}
-                  title={
-                    modeKey === "solo" ? t("mode.soloHint") : t("mode.rashomonHint")
-                  }
-                  className="mm-focus whitespace-nowrap !text-xs"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label={t("mode.label")}
+              value={mirrorMode}
+              onChange={setMirrorMode}
+              size="sm"
+              options={[
+                { value: "solo", label: t("mode.solo"), title: t("mode.soloHint") },
+                { value: "rashomon", label: t("mode.team"), title: t("mode.teamHint") },
+              ]}
+            />
           ) : null}
-
-          <div className="mm-seg" role="group" aria-label="Language">
-            {(["ko", "en"] as const).map((code) => (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={lang === code}
-                onClick={() => setLang(code)}
-                className="mm-focus !text-xs"
-              >
-                {code === "ko" ? "한국어" : "EN"}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Language"
+            value={lang}
+            onChange={setLang}
+            size="sm"
+            options={[
+              { value: "ko", label: "한국어" },
+              { value: "en", label: "EN" },
+            ]}
+          />
         </div>
       </div>
     </header>

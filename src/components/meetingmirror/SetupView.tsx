@@ -1,39 +1,37 @@
 "use client";
 
-import type { ChangeEvent, KeyboardEvent } from "react";
+import type { ChangeEvent, KeyboardEvent, ReactNode } from "react";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import {
-  useMeetingMirror,
-  type StudyCondition,
-} from "@/context/MeetingMirrorProvider";
+import { useMeetingMirror, type StudyCondition } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
+import type { MessageKey } from "@/i18n/messages";
 import { detectTranscriptFormat, normalizeTranscript } from "@/lib/cadence";
-import { TRANSCRIPT_PRESETS, type ParsedSpeaker } from "@/lib/transcript";
+import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
+import { getPresetBriefBundle, type PresetBriefBundle } from "@/lib/ledger";
 import { TeamPacketPanel } from "./TeamPacketPanel";
-import { getPresetBriefBundle } from "@/lib/ledger";
-import { MeetingBriefHomeCard } from "./MeetingBriefCard";
+import { XrayDemo } from "./XrayDemo";
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
-  BeforeAfterSummaryArt,
   ChevronDownIcon,
-  HeroBrandMark,
   LockIcon,
-  OnboardingCompareArt,
-  OnboardingPrepareArt,
-  OnboardingRecallArt,
   RotateCcwIcon,
   SlidersIcon,
   UploadIcon,
 } from "./icons";
-import { PersonAvatar, RoleTag } from "./primitives";
+import { Dialog, PersonAvatar, RoleTag, Segmented } from "./primitives";
+import { isSameName, nameWithRo, shortMeetingMeta } from "./lib";
 
-type StartTab = "examples" | "mine";
+const MINE = "mine";
 
-function isSameName(a: string, b: string): boolean {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
-}
+/** Short tab labels per sample meeting (the preset titles are sentences). */
+const TAB_KEY: Record<string, MessageKey> = {
+  "pilot-direction": "tab.pilot",
+  "design-critique": "tab.design",
+  "advisor-scope": "tab.advisor",
+  "incident-retro": "tab.incident",
+};
 
 const noopSubscribe = () => () => {};
 
@@ -54,53 +52,49 @@ function readUrlHasPid(): boolean {
 }
 
 /* ------------------------------------------------------------------ */
-/* "Which one is you?" — avatar picker shared by every entry path       */
+/* Seat chips — "which one is you?" Horizontal, radio semantics.        */
 /* ------------------------------------------------------------------ */
 
-function PersonPicker({
-  speakers,
+type Seat = { name: string; roleTag?: string; seatHint?: string };
+
+function SeatChips({
+  seats,
   value,
   onChange,
   labelId,
+  allowOther = false,
 }: {
-  speakers: ParsedSpeaker[];
+  seats: Seat[];
   value: string;
   onChange: (name: string) => void;
   labelId: string;
+  allowOther?: boolean;
 }) {
   const { t } = useLang();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
-  const [showCustom, setShowCustom] = useState(false);
-  const known = speakers.some((sp) => isSameName(sp.name, value));
+  const [showOther, setShowOther] = useState(false);
+  const known = seats.some((s) => isSameName(s.name, value));
 
   function handleKey(event: KeyboardEvent<HTMLButtonElement>, idx: number) {
-    if (speakers.length <= 1) return;
+    if (seats.length <= 1) return;
     let next: number | null = null;
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-      next = (idx + 1) % speakers.length;
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      next = (idx - 1 + speakers.length) % speakers.length;
-    }
-    if (next !== null) {
-      event.preventDefault();
-      onChange(speakers[next].name);
-      refs.current[next]?.focus();
-    }
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (idx + 1) % seats.length;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (idx - 1 + seats.length) % seats.length;
+    if (next === null) return;
+    event.preventDefault();
+    onChange(seats[next].name);
+    refs.current[next]?.focus();
   }
 
   return (
-    <div className="space-y-3">
-      {speakers.length > 0 ? (
-        <div
-          role="radiogroup"
-          aria-labelledby={labelId}
-          className="flex flex-wrap gap-2"
-        >
-          {speakers.map((sp, idx) => {
-            const selected = isSameName(sp.name, value);
+    <div className="space-y-2">
+      {seats.length > 0 ? (
+        <div role="radiogroup" aria-labelledby={labelId} className="flex flex-wrap gap-2">
+          {seats.map((seat, idx) => {
+            const selected = isSameName(seat.name, value);
             return (
               <button
-                key={sp.name}
+                key={seat.name}
                 ref={(el) => {
                   refs.current[idx] = el;
                 }}
@@ -108,42 +102,36 @@ function PersonPicker({
                 role="radio"
                 aria-checked={selected}
                 tabIndex={selected || (!known && idx === 0) ? 0 : -1}
-                onClick={() => onChange(sp.name)}
+                title={seat.seatHint || undefined}
+                onClick={() => onChange(seat.name)}
                 onKeyDown={(e) => handleKey(e, idx)}
-                className={`mm-focus flex min-h-[64px] min-w-[88px] flex-col items-center justify-center gap-1.5 rounded-[14px] border px-3 py-2.5 transition-colors ${
+                className={`inline-flex h-10 items-center gap-2 rounded-[6px] border pl-1.5 pr-2.5 text-[14px] transition-colors ${
                   selected
-                    ? "border-[#F4F5F7]/70 bg-white/[0.06] text-[#F4F5F7]"
-                    : "border-white/[0.08] text-zinc-300 hover:border-white/20 hover:bg-white/[0.03]"
+                    ? "border-ink bg-sheet text-ink shadow-[inset_0_0_0_1px_var(--ink)]"
+                    : "border-line-strong bg-sheet text-ink-2 hover:border-stone"
                 }`}
               >
-                <PersonAvatar name={sp.name} index={idx} isMe={selected} />
-                <span className="max-w-[120px] truncate text-[13px] font-medium">
-                  {sp.name}
-                </span>
+                <PersonAvatar name={seat.name} isMe={selected} size="sm" />
+                <span className="max-w-[120px] truncate font-medium">{seat.name}</span>
+                {seat.roleTag ? <RoleTag tag={seat.roleTag} /> : null}
               </button>
             );
           })}
+          {allowOther ? (
+            <button type="button" onClick={() => setShowOther((v) => !v)} className="mm-link px-1 text-[13px]">
+              {t("home.otherName")}
+            </button>
+          ) : null}
         </div>
       ) : null}
-
-      {speakers.length > 0 ? (
-        <button
-          type="button"
-          onClick={() => setShowCustom((v) => !v)}
-          className="mm-focus rounded-[6px] text-[13px] text-zinc-500 underline-offset-4 transition hover:text-zinc-300 hover:underline"
-        >
-          {t("setup.otherName")}
-        </button>
-      ) : null}
-
-      {speakers.length === 0 || showCustom ? (
+      {seats.length === 0 || (allowOther && showOther) ? (
         <input
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={t("setup.focusPlaceholder")}
+          placeholder={t("home.namePlaceholder")}
           aria-labelledby={labelId}
-          className="mm-focus h-11 w-full max-w-sm rounded-[12px] border border-white/[0.08] bg-[#0D1016] px-3.5 text-sm text-[#F4F5F7] placeholder:text-zinc-500 focus:border-white/30"
+          className="mm-field max-w-xs"
         />
       ) : null}
     </div>
@@ -151,7 +139,55 @@ function PersonPicker({
 }
 
 /* ------------------------------------------------------------------ */
-/* Researcher settings (only in research mode)                          */
+/* 30-second scene skim (examples only, never in C1/C2 participant run) */
+/* ------------------------------------------------------------------ */
+
+function SceneSkim({
+  bundle,
+  focus,
+  onClose,
+  onStart,
+}: {
+  bundle: PresetBriefBundle;
+  focus: string;
+  onClose: () => void;
+  onStart: () => void;
+}) {
+  const { t, lang } = useLang();
+  const turns = bundle.sampleTurns.filter((turn) => !turn.isMinimalResponse).slice(0, 8);
+  const roleOf = (name: string) => bundle.attendees.find((a) => isSameName(a.name, name))?.roleTag;
+  return (
+    <Dialog
+      title={bundle.brief.title}
+      labelledBy="scene-skim-title"
+      onClose={onClose}
+      footer={
+        <button type="button" onClick={onStart} className="mm-cta">
+          {t("home.startAs", { name: nameWithRo(focus, lang) })}
+          <ArrowRightIcon className="h-4 w-4" />
+        </button>
+      }
+    >
+      <ol className="space-y-3">
+        {turns.map((turn) => (
+          <li key={turn.id} className="grid grid-cols-[44px_minmax(0,1fr)] gap-3">
+            <span className="mm-t-ts pt-0.5">{turn.timestamp}</span>
+            <div className="space-y-1">
+              <p className="flex flex-wrap items-center gap-1.5 text-[13px] font-medium text-ink">
+                {turn.speaker}
+                <RoleTag tag={roleOf(turn.speaker)} />
+              </p>
+              <p className="text-[15px] leading-6 text-ink-2">{turn.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Dialog>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Researcher settings (research mode only)                            */
 /* ------------------------------------------------------------------ */
 
 function ResearcherSettings({ defaultOpen }: { defaultOpen: boolean }) {
@@ -164,58 +200,35 @@ function ResearcherSettings({ defaultOpen }: { defaultOpen: boolean }) {
     facilitatorUnlocked,
     setFacilitatorUnlocked,
   } = useMeetingMirror();
-
-  const options: { value: StudyCondition; label: string; desc?: string }[] = [
-    { value: null, label: t("study.free") },
-    { value: "C0", label: t("study.c0"), desc: t("study.c0Desc") },
-    { value: "C1", label: t("study.c1"), desc: t("study.c1Desc") },
-    { value: "C2", label: t("study.c2"), desc: t("study.c2Desc") },
-  ];
   const isBlindCondition = studyCondition === "C1" || studyCondition === "C2";
+  const descKey =
+    studyCondition === "C0" ? "study.c0Desc" : studyCondition === "C1" ? "study.c1Desc" : studyCondition === "C2" ? "study.c2Desc" : null;
 
   return (
-    <details
-      open={defaultOpen}
-      className="group mm-card [&_summary::-webkit-details-marker]:hidden"
-    >
-      <summary className="mm-focus flex cursor-pointer items-center justify-between gap-3 rounded-[16px] px-5 py-4 text-sm font-medium text-zinc-300 transition hover:text-[#F4F5F7]">
+    <details open={defaultOpen} className="group mm-card [&_summary::-webkit-details-marker]:hidden">
+      <summary className="flex h-12 cursor-pointer items-center justify-between gap-3 rounded-[10px] px-4 text-[14px] font-medium text-ink">
         <span className="inline-flex items-center gap-2">
-          <SlidersIcon className="h-4 w-4 text-sky-300" />
+          <SlidersIcon className="h-4 w-4 text-pencil" />
           {t("study.drawerTitle")}
         </span>
-        <ChevronDownIcon className="h-4 w-4 text-zinc-500 transition-transform group-open:rotate-180" />
+        <ChevronDownIcon className="h-4 w-4 text-stone transition-transform group-open:rotate-180" />
       </summary>
-
-      <div className="space-y-5 border-t border-white/[0.06] px-5 py-5">
+      <div className="space-y-5 border-t border-line px-4 py-5">
         <div className="space-y-2">
           <p className="mm-label">{t("study.conditionLabel")}</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {options.map((opt) => {
-              const active = studyCondition === opt.value;
-              return (
-                <button
-                  key={opt.value ?? "free"}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setStudyCondition(opt.value)}
-                  className={`mm-focus rounded-[12px] border px-3 py-2.5 text-left text-[13px] font-medium transition ${
-                    active
-                      ? "border-sky-400/70 bg-sky-500/10 text-[#F4F5F7]"
-                      : "border-white/[0.08] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-          {studyCondition ? (
-            <p className="mm-help text-sky-200/80">
-              {options.find((o) => o.value === studyCondition)?.desc}
-            </p>
-          ) : null}
+          <Segmented<"free" | "C0" | "C1" | "C2">
+            label={t("study.conditionLabel")}
+            value={studyCondition ?? "free"}
+            onChange={(v) => setStudyCondition(v === "free" ? null : (v as StudyCondition))}
+            options={[
+              { value: "free", label: t("study.free") },
+              { value: "C0", label: "C0" },
+              { value: "C1", label: "C1" },
+              { value: "C2", label: "C2" },
+            ]}
+          />
+          {descKey ? <p className="mm-help">{t(descKey)}</p> : null}
         </div>
-
         <label className="block max-w-xs space-y-1.5">
           <span className="mm-label">{t("study.pidLabel")}</span>
           <input
@@ -223,30 +236,20 @@ function ResearcherSettings({ defaultOpen }: { defaultOpen: boolean }) {
             value={participantId}
             onChange={(e) => setParticipantId(e.target.value)}
             placeholder={t("study.pidPlaceholder")}
-            className="mm-focus h-10 w-full rounded-[10px] border border-white/[0.08] bg-[#0D1016] px-3 font-mono text-sm text-[#F4F5F7] placeholder:text-zinc-500 focus:border-sky-400/60"
+            className="mm-field font-mono text-sm"
           />
         </label>
-
         <TeamPacketPanel compact />
-
-        <div className="flex flex-wrap gap-2 border-t border-white/[0.06] pt-4">
+        <div className="flex flex-wrap gap-2 border-t border-line pt-4">
           {isBlindCondition && facilitatorUnlocked ? (
-            <button
-              type="button"
-              onClick={() => setFacilitatorUnlocked(false)}
-              className="mm-cta-ghost mm-focus !min-h-10 !text-[13px]"
-            >
+            <button type="button" onClick={() => setFacilitatorUnlocked(false)} className="mm-cta-ghost !min-h-9 !text-[13px]">
               <LockIcon className="h-3.5 w-3.5" />
-              {t("setup.blindShield.facilitatorLock")}
+              {t("study.lock")}
             </button>
           ) : null}
           {studyCondition !== null ? (
-            <button
-              type="button"
-              onClick={() => setStudyCondition(null)}
-              className="mm-cta-ghost mm-focus !min-h-10 !text-[13px]"
-            >
-              {t("study.exitMode")}
+            <button type="button" onClick={() => setStudyCondition(null)} className="mm-cta-ghost !min-h-9 !text-[13px]">
+              {t("study.exit")}
             </button>
           ) : null}
         </div>
@@ -256,7 +259,7 @@ function ResearcherSettings({ defaultOpen }: { defaultOpen: boolean }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Step 1 — Add meeting                                                 */
+/* Step 1 — Home                                                        */
 /* ------------------------------------------------------------------ */
 
 export function SetupView() {
@@ -278,8 +281,6 @@ export function SetupView() {
     setCustomAttendeeRole,
     attendeeProfiles,
     recordExampleSkimOpened,
-    mirrorMode,
-    setMirrorMode,
     studyCondition,
     isResearchMode,
     participantId,
@@ -296,64 +297,47 @@ export function SetupView() {
 
   const startMine = useSyncExternalStore(noopSubscribe, readStartMine, () => false);
   const urlHasPid = useSyncExternalStore(noopSubscribe, readUrlHasPid, () => false);
-  const [tabChoice, setTabChoice] = useState<StartTab | null>(null);
-  const tab: StartTab = tabChoice ?? (startMine ? "mine" : "examples");
+  const [tabChoice, setTabChoice] = useState<string | null>(null);
+  const tab = tabChoice ?? (startMine ? MINE : TRANSCRIPT_PRESETS[0].id);
   const [confirmReset, setConfirmReset] = useState(false);
   const [pickedByPreset, setPickedByPreset] = useState<Record<string, string>>({});
+  const [skimId, setSkimId] = useState<string | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const researchOn = isResearchMode || studyCondition !== null;
   const isBlindCondition = studyCondition === "C1" || studyCondition === "C2";
   const showParticipantEntry = isBlindCondition && !facilitatorUnlocked;
+  const allowSkim = !showParticipantEntry;
   const nextRoute = studyCondition === "C0" ? "/mirror" : "/predict";
 
-  /* Per-preset briefs (goal, decision needed, attendees + roles) */
   const bundles = useMemo(
     () => TRANSCRIPT_PRESETS.map((preset) => getPresetBriefBundle(preset.id, lang)),
     [lang],
   );
-  /* The 30s scene skim is example-only; never inside C1/C2 participant runs. */
-  const allowSkim =
-    !((studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked);
+  const tabIds = [...bundles.map((b) => b.presetId), MINE];
 
-  /** True when the editor still holds one of the sample transcripts. */
-  const holdsSampleText = useMemo(() => {
-    for (const preset of TRANSCRIPT_PRESETS) {
-      if (transcript === preset.transcriptKo || transcript === preset.transcriptEn) {
-        return true;
-      }
-    }
-    return false;
-  }, [transcript]);
-
+  const holdsSampleText = useMemo(
+    () => TRANSCRIPT_PRESETS.some((p) => transcript === p.transcriptKo || transcript === p.transcriptEn),
+    [transcript],
+  );
   const mineTranscript = holdsSampleText ? "" : transcript;
   const mineSpeakers = holdsSampleText ? [] : parsedTranscript.speakers;
   const mineTurns = holdsSampleText ? 0 : parsedTranscript.turns.length;
 
-  const detectedFormat = useMemo(
-    () => detectTranscriptFormat(mineTranscript),
-    [mineTranscript],
-  );
+  const detectedFormat = useMemo(() => detectTranscriptFormat(mineTranscript), [mineTranscript]);
   const normalizedMeta = useMemo(() => {
     if (detectedFormat === "standard" || detectedFormat === "unknown") return null;
     return normalizeTranscript(mineTranscript, detectedFormat);
   }, [mineTranscript, detectedFormat]);
 
-  const mineFocusValid = focusPerson.trim().length > 0;
   const mineBlocked =
-    mineTurns === 0
-      ? t("home.mine.blockedTranscript")
-      : !mineFocusValid
-        ? t("home.mine.blockedMe")
-        : null;
+    mineTurns === 0 ? t("home.blockedTranscript") : !focusPerson.trim() ? t("home.blockedMe") : null;
 
   const resumeTitle = useMemo(() => {
     const preset = TRANSCRIPT_PRESETS.find((p) => p.id === presetId);
-    if (preset && holdsSampleText) {
-      return lang === "ko" ? preset.labelKo : preset.labelEn;
-    }
-    return null;
-  }, [presetId, holdsSampleText, lang]);
+    if (!preset || !holdsSampleText) return null;
+    return TAB_KEY[preset.id] ? t(TAB_KEY[preset.id]) : lang === "ko" ? preset.labelKo : preset.labelEn;
+  }, [presetId, holdsSampleText, lang, t]);
 
   /* ---------- actions ---------- */
 
@@ -386,41 +370,36 @@ export function SetupView() {
     router.push(nextRoute);
   }
 
-  function handleTabKey(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+  function handleTabKey(event: KeyboardEvent<HTMLButtonElement>, idx: number) {
+    let next: number | null = null;
+    if (event.key === "ArrowRight") next = (idx + 1) % tabIds.length;
+    else if (event.key === "ArrowLeft") next = (idx - 1 + tabIds.length) % tabIds.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tabIds.length - 1;
+    if (next === null) return;
     event.preventDefault();
-    const next: StartTab = tab === "examples" ? "mine" : "examples";
-    setTabChoice(next);
-    tabRefs.current[next === "examples" ? 0 : 1]?.focus();
+    setTabChoice(tabIds[next]);
+    tabRefs.current[next]?.focus();
   }
 
   /* ---------- research participant entry (C1 / C2) ---------- */
 
   if (showParticipantEntry) {
     const ready = parsedTranscript.turns.length > 0 && focusPerson.trim().length > 0;
+    const seats: Seat[] = parsedTranscript.speakers.map((sp) => ({
+      name: sp.name,
+      roleTag: attendeeProfiles.find((p) => isSameName(p.name, sp.name))?.roleTag,
+    }));
     return (
-      <div className="mx-auto max-w-[640px] space-y-6 py-6 sm:py-12">
-        <section className="mm-card space-y-7 p-6 sm:p-9">
-          <div className="space-y-3">
-            <p className="mm-label text-sky-300">{t("setup.blindShield.eyebrow")}</p>
-            <h1 className="font-display text-[28px] font-semibold leading-[1.2] tracking-[-0.02em] text-[#F4F5F7] sm:text-[32px]">
+      <div className="mx-auto max-w-[560px] space-y-4 py-8 sm:py-14">
+        <section className="mm-card space-y-6 p-6 sm:p-8">
+          <div className="space-y-2">
+            <h1 id="participant-who" className="mm-t-display !text-[26px]">
               {t("home.research.title")}
             </h1>
-            <p className="text-[15px] leading-7 text-zinc-400">
-              {t("setup.blindShield.desc")}
-            </p>
+            <p className="mm-t-body">{t("home.research.desc")}</p>
           </div>
-
-          <PersonPicker
-            speakers={parsedTranscript.speakers}
-            value={focusPerson}
-            onChange={setFocusPerson}
-            labelId="participant-who"
-          />
-          <span id="participant-who" className="sr-only">
-            {t("home.research.title")}
-          </span>
-
+          <SeatChips seats={seats} value={focusPerson} onChange={setFocusPerson} labelId="participant-who" />
           {!urlHasPid ? (
             <label className="block max-w-xs space-y-1.5">
               <span className="mm-label">{t("study.pidLabel")}</span>
@@ -429,30 +408,18 @@ export function SetupView() {
                 value={participantId}
                 onChange={(e) => setParticipantId(e.target.value)}
                 placeholder={t("study.pidPlaceholder")}
-                className="mm-focus h-10 w-full rounded-[10px] border border-white/[0.08] bg-[#0D1016] px-3 font-mono text-sm text-[#F4F5F7] placeholder:text-zinc-500 focus:border-sky-400/60"
+                className="mm-field font-mono text-sm"
               />
             </label>
           ) : null}
-
-          <div className="space-y-2">
-            <button
-              type="button"
-              disabled={!ready}
-              onClick={handleParticipantStart}
-              className="mm-cta mm-focus w-full"
-            >
-              {t("setup.cta")}
-              <ArrowRightIcon className="h-4 w-4" />
-            </button>
-            {!ready ? (
-              <p className="mm-help text-center">{t("home.mine.blockedMe")}</p>
-            ) : null}
-          </div>
+          <button type="button" disabled={!ready} onClick={handleParticipantStart} className="mm-cta w-full">
+            {t("common.start")}
+            <ArrowRightIcon className="h-4 w-4" />
+          </button>
         </section>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs text-zinc-500">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs text-stone">
           <span className="font-mono tabular-nums">
-            {t("setup.blindShield.sessionMeta", {
+            {t("home.research.meta", {
               hash: transcriptHash,
               turns: parsedTranscript.turns.length,
               speakers: parsedTranscript.speakers.length,
@@ -461,10 +428,10 @@ export function SetupView() {
           <button
             type="button"
             onClick={() => setFacilitatorUnlocked(true)}
-            className="mm-focus inline-flex items-center gap-1.5 rounded-[6px] underline-offset-4 transition hover:text-zinc-300 hover:underline"
+            className="inline-flex items-center gap-1.5 rounded-[4px] hover:text-ink"
           >
             <SlidersIcon className="h-3.5 w-3.5" />
-            {t("research.settingsLink")}
+            {t("study.settings")}
           </button>
         </div>
       </div>
@@ -473,21 +440,20 @@ export function SetupView() {
 
   /* ---------- regular home ---------- */
 
+  const activeBundle = bundles.find((b) => b.presetId === tab) ?? null;
+  const picked = activeBundle ? (pickedByPreset[activeBundle.presetId] ?? activeBundle.defaultFocus) : "";
+  const skimBundle = skimId ? bundles.find((b) => b.presetId === skimId) ?? null : null;
+
   return (
-    <div className="mx-auto max-w-[1120px] space-y-14 pb-20 pt-2 sm:pt-6">
-      {/* Resume banner */}
+    <div className="mx-auto max-w-[1040px] space-y-10 pb-20 sm:space-y-12">
       {hasResumableSession && resumeRoute ? (
-        <div className="mm-card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[8px] border border-line bg-sheet py-1 pl-4 pr-1.5 text-[14px]">
           {confirmReset ? (
             <>
-              <p className="text-sm text-zinc-200">{t("home.resumeConfirm")}</p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="mm-cta-ghost mm-focus !min-h-10 !text-sm"
-                >
-                  {t("home.resumeConfirmNo")}
+              <span className="text-ink">{t("home.resetConfirm")}</span>
+              <span className="flex gap-1">
+                <button type="button" onClick={() => setConfirmReset(false)} className="mm-cta-ghost !min-h-8 !px-3 !text-[13px]">
+                  {t("common.cancel")}
                 </button>
                 <button
                   type="button"
@@ -495,468 +461,339 @@ export function SetupView() {
                     resetSession();
                     setConfirmReset(false);
                   }}
-                  className="mm-focus inline-flex min-h-10 items-center rounded-[12px] border border-orange-400/40 bg-orange-500/10 px-4 text-sm font-medium text-orange-100 transition hover:bg-orange-500/20"
+                  className="mm-cta !min-h-8 !border-brick !bg-brick !px-3 !text-[13px]"
                 >
-                  {t("home.resumeConfirmYes")}
+                  {t("home.resetYes")}
                 </button>
-              </div>
+              </span>
             </>
           ) : (
             <>
-              <p className="flex items-center gap-2.5 text-sm text-zinc-200">
-                <RotateCcwIcon className="h-4 w-4 shrink-0 text-zinc-400" />
-                {resumeTitle
-                  ? t("home.resumeTitle", { title: resumeTitle })
-                  : t("home.resumeTitleGeneric")}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(true)}
-                  className="mm-cta-ghost mm-focus !min-h-10 !text-sm"
-                >
-                  {t("home.resumeNew")}
+              <span className="flex min-w-0 items-center gap-2 text-ink-2">
+                <RotateCcwIcon className="h-4 w-4 shrink-0 text-stone" />
+                <span className="truncate">
+                  {resumeTitle ? t("home.resume", { title: resumeTitle }) : t("home.resumeGeneric")}
+                </span>
+              </span>
+              <span className="flex gap-1">
+                <button type="button" onClick={() => setConfirmReset(true)} className="mm-cta-ghost !min-h-8 !px-3 !text-[13px]">
+                  {t("home.new")}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => router.push(resumeRoute)}
-                  className="mm-cta mm-focus !min-h-10 !text-sm"
-                >
-                  {t("home.resumeContinue")}
-                  <ArrowRightIcon className="h-4 w-4" />
+                <button type="button" onClick={() => router.push(resumeRoute)} className="mm-cta !min-h-8 !px-3 !text-[13px]">
+                  {t("home.continue")}
+                  <ArrowRightIcon className="h-3.5 w-3.5" />
                 </button>
-              </div>
+              </span>
             </>
           )}
         </div>
       ) : null}
 
-      {researchOn ? (
-        <ResearcherSettings defaultOpen={studyCondition !== null} />
-      ) : null}
+      {researchOn ? <ResearcherSettings defaultOpen={studyCondition !== null} /> : null}
 
-      {/* Hero */}
       {!researchOn ? (
-        <section className="mm-hero-glow space-y-12 pt-6 sm:pt-10">
-          <div className="text-center">
-            <HeroBrandMark className="mx-auto h-[72px] w-[72px]" />
-            <h1 className="mx-auto mt-7 max-w-[760px] font-display text-[30px] font-semibold leading-[1.25] tracking-[-0.025em] text-[#F4F5F7] sm:text-[40px]">
-              {t("home.heroTitle")}
-            </h1>
-            <p className="mx-auto mt-4 max-w-[600px] text-base leading-7 text-zinc-300">
-              {t("home.heroDesc")}
-            </p>
-          </div>
-
-          {/* Before / After */}
-          <div className="mm-card space-y-5 p-5 sm:p-7">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1">
-                <h2 className="text-[17px] font-semibold text-[#F4F5F7]">{t("home.baTitle")}</h2>
-                <p className="mm-help">{t("ba.caption")}</p>
-              </div>
-              <BeforeAfterSummaryArt className="hidden h-20 w-[180px] shrink-0 md:block" />
-            </div>
-            <div className="mm-ba-grid">
-              <div className="mm-ba-before">
-                <p className="mm-ba-title">{t("ba.beforeTitle")}</p>
-                <p className="text-[15px] leading-7">{t("home.baBeforeBody")}</p>
-              </div>
-              <div className="mm-ba-after">
-                <p className="mm-ba-title">{t("ba.afterTitle")}</p>
-                <p className="text-[15px] leading-7 text-[#F4F5F7]">{t("home.baAfterBody")}</p>
-                <dl className="mt-3">
-                  <div className="mm-ba-row">
-                    <dt>{t("ledger.colRecorded")}</dt>
-                    <dd className="text-zinc-300">{t("ba.afterRecorded")}</dd>
-                  </div>
-                  <div className="mm-ba-row">
-                    <dt>{t("ledger.colOpen")}</dt>
-                    <dd className="space-y-0.5 text-orange-100">
-                      <span className="block">{t("ba.afterOpen1")}</span>
-                      <span className="block">{t("ba.afterOpen2")}</span>
-                    </dd>
-                  </div>
-                  <div className="mm-ba-row">
-                    <dt>{t("ledger.colAction")}</dt>
-                    <dd className="text-emerald-200">{t("ba.afterAction")}</dd>
-                  </div>
-                </dl>
-              </div>
-            </div>
-            <p className="text-center text-[13px] text-zinc-500">{t("ba.ledgerPreview")}</p>
-          </div>
-
-          {/* How the ledger fills in */}
-          <div className="space-y-4">
-            <h2 className="text-[17px] font-semibold text-[#F4F5F7]">{t("home.howTitle")}</h2>
-            <ol className="grid gap-4 text-left sm:grid-cols-3">
-              {(
-                [
-                  [OnboardingRecallArt, "home.step1Title", "home.step1Desc", "home.howFills1"],
-                  [OnboardingCompareArt, "home.step2Title", "home.step2Desc", "home.howFills2"],
-                  [OnboardingPrepareArt, "home.step3Title", "home.step3Desc", "home.howFills3"],
-                ] as const
-              ).map(([Art, titleKey, descKey, fillsKey], idx) => (
-                <li
-                  key={titleKey}
-                  className="mm-card flex items-center gap-4 p-5 sm:flex-col sm:items-start sm:p-6"
-                >
-                  <Art className="h-16 w-24 shrink-0 sm:h-[104px] sm:w-[148px]" />
-                  <div className="space-y-1.5">
-                    <p className="flex items-center gap-2 text-[15px] font-semibold text-[#F4F5F7]">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/[0.08] text-xs tabular-nums text-zinc-300">
-                        {idx + 2}
-                      </span>
-                      {t(titleKey)}
-                    </p>
-                    <p className="text-sm leading-6 text-zinc-400">{t(descKey)}</p>
-                    <p className="text-xs font-medium text-orange-200/90">{t(fillsKey)}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
+        <section className="grid items-center gap-8 pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] lg:gap-14 lg:pt-10">
+          <h1 className="font-display text-[34px] font-semibold leading-[1.18] tracking-[-0.03em] text-ink sm:text-[44px]">
+            {t("home.h1a")}
+            <br />
+            <span className="text-graphite">{t("home.h1b")}</span>
+          </h1>
+          <XrayDemo />
         </section>
       ) : null}
 
-      {/* Start area */}
-      <section className="space-y-6">
+      <section className="space-y-5">
         <div
           role="tablist"
-          aria-label={t("setup.presets")}
-          className="grid grid-cols-2 gap-1 rounded-[14px] border border-white/[0.06] bg-[#0D1016] p-1"
+          aria-label={t("home.tabsAria")}
+          className="score-scroll -mx-4 flex items-end gap-1 overflow-x-auto overflow-y-hidden border-b border-line px-4 sm:mx-0 sm:px-0"
         >
-          {(
-            [
-              ["examples", t("home.tabExamples"), t("home.tabExamplesHint")],
-              ["mine", t("home.tabMine"), null],
-            ] as const
-          ).map(([key, label, hint], idx) => {
-            const active = tab === key;
+          {tabIds.map((id, idx) => {
+            const active = tab === id;
+            const preset = TRANSCRIPT_PRESETS.find((p) => p.id === id);
+            const label = preset
+              ? TAB_KEY[id]
+                ? t(TAB_KEY[id])
+                : lang === "ko"
+                  ? preset.labelKo
+                  : preset.labelEn
+              : t("home.tabMine");
             return (
-              <button
-                key={key}
-                ref={(el) => {
-                  tabRefs.current[idx] = el;
-                }}
-                id={`start-tab-${key}`}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-controls={`start-panel-${key}`}
-                tabIndex={active ? 0 : -1}
-                onClick={() => setTabChoice(key)}
-                onKeyDown={handleTabKey}
-                className={`mm-focus flex min-h-11 flex-wrap items-center justify-center gap-x-2 rounded-[10px] px-3 py-2 text-[15px] font-medium transition ${
-                  active
-                    ? "bg-[#1D2230] text-[#F4F5F7]"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                {label}
-                {hint ? (
-                  <span className="text-xs font-normal text-orange-300/90">{hint}</span>
-                ) : null}
-              </button>
+              <span key={id} className="flex shrink-0 items-end">
+                {id === MINE ? <span aria-hidden="true" className="mx-2 mb-3 h-4 w-px bg-line-strong" /> : null}
+                <button
+                  ref={(el) => {
+                    tabRefs.current[idx] = el;
+                  }}
+                  id={`start-tab-${id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls="start-panel"
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => setTabChoice(id)}
+                  onKeyDown={(e) => handleTabKey(e, idx)}
+                  className={`-mb-px h-11 whitespace-nowrap border-b-2 px-3 text-[14px] transition-colors ${
+                    active ? "border-ink font-semibold text-ink" : "border-transparent text-graphite hover:text-ink"
+                  }`}
+                >
+                  {label}
+                </button>
+              </span>
             );
           })}
         </div>
 
-        {tab === "examples" ? (
-          <div
-            id="start-panel-examples"
-            role="tabpanel"
-            aria-labelledby="start-tab-examples"
-            className="space-y-4"
-          >
-            <div className="space-y-1">
-              <h2 className="text-[17px] font-semibold text-[#F4F5F7]">{t("home.examplesTitle")}</h2>
-              <p className="mm-help">{t("home.examplesHint")}</p>
-            </div>
-            <div className="grid gap-4 lg:grid-cols-2">
-              {bundles.map((bundle) => {
-                const picked = pickedByPreset[bundle.presetId] ?? bundle.defaultFocus;
-                return (
-                  <MeetingBriefHomeCard
-                    key={bundle.presetId}
-                    bundle={bundle}
-                    selected={picked}
-                    onSelect={(name) =>
-                      setPickedByPreset((cur) => ({ ...cur, [bundle.presetId]: name }))
-                    }
-                    onStart={(name) => handleStartExample(bundle.presetId, name)}
-                    allowSkim={allowSkim}
-                    onSkimOpened={recordExampleSkimOpened}
-                    footnote={
-                      studyCondition !== "C1" && studyCondition !== "C0"
-                        ? t("home.exampleTeamNote")
-                        : null
-                    }
-                  />
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          <div
-            id="start-panel-mine"
-            role="tabpanel"
-            aria-labelledby="start-tab-mine"
-            className="mm-card divide-y divide-white/[0.06]"
-          >
-            {/* 1. Paste */}
-            <div className="space-y-3 p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="flex items-center gap-2.5 text-[17px] font-semibold text-[#F4F5F7]">
-                  <StepNumber n={1} />
-                  <label htmlFor="mine-transcript">{t("home.mine.pasteTitle")}</label>
-                </h3>
-                <label className="mm-cta-ghost mm-focus !min-h-10 cursor-pointer !text-[13px]">
-                  <UploadIcon className="h-3.5 w-3.5" />
-                  {t("setup.upload")}
-                  <input
-                    type="file"
-                    accept=".txt,.vtt,.srt,text/plain,text/vtt"
-                    className="sr-only"
-                    onChange={handleFileUpload}
-                  />
-                </label>
-              </div>
-              <textarea
-                id="mine-transcript"
-                value={mineTranscript}
-                onChange={(e) => handleMineChange(e.target.value)}
-                placeholder={t("home.mine.placeholder")}
-                className="mm-focus score-scroll h-56 w-full resize-y rounded-[12px] border border-white/[0.06] bg-[#0D1016] p-4 text-sm leading-7 text-zinc-200 placeholder:text-zinc-600 focus:border-white/25"
+        <div id="start-panel" role="tabpanel" aria-labelledby={`start-tab-${tab}`}>
+          {activeBundle ? (
+            <div className="space-y-5">
+              <p className="mm-t-meta">
+                {shortMeetingMeta(activeBundle.brief)}
+              </p>
+              <span id="seat-label" className="sr-only">
+                {t("home.whoAreYou")}
+              </span>
+              <SeatChips
+                seats={activeBundle.attendees.map((a) => ({ name: a.name, roleTag: a.roleTag, seatHint: a.seatHint }))}
+                value={picked}
+                onChange={(name) => setPickedByPreset((cur) => ({ ...cur, [activeBundle.presetId]: name }))}
+                labelId="seat-label"
               />
-              <div className="min-h-5 text-[13px]">
-                {mineTranscript.trim().length === 0 ? (
-                  <p className="text-zinc-500">{t("home.mine.pasteHint")}</p>
-                ) : mineTurns > 0 ? (
-                  <p className="text-emerald-300/90">
-                    {t("home.mine.found", {
-                      speakers: mineSpeakers.length,
-                      turns: mineTurns,
-                    })}
-                    {normalizedMeta && normalizedMeta.cueCount > 0 ? (
-                      <span className="text-zinc-500">
-                        {" · "}
-                        {t(`setup.format.${detectedFormat}`)}
-                      </span>
-                    ) : null}
-                  </p>
-                ) : (
-                  <p className="flex items-center gap-1.5 text-amber-200">
-                    <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" />
-                    {t("home.mine.unreadable")}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* 2. Who */}
-            <div className="space-y-4 p-6">
-              <h3
-                id="mine-who"
-                className="flex items-center gap-2.5 text-[17px] font-semibold text-[#F4F5F7]"
-              >
-                <StepNumber n={2} />
-                {t("home.mine.whoTitle")}
-              </h3>
-              {mineTurns > 0 ? (
-                <PersonPicker
-                  speakers={mineSpeakers}
-                  value={focusPerson}
-                  onChange={setFocusPerson}
-                  labelId="mine-who"
-                />
-              ) : (
-                <p className="mm-help">{t("home.mine.blockedTranscript")}</p>
-              )}
-            </div>
-
-            {/* 3. Compare with */}
-            <div className="space-y-4 p-6">
-              <h3 className="flex items-center gap-2.5 text-[17px] font-semibold text-[#F4F5F7]">
-                <StepNumber n={3} />
-                {t("home.mine.compareTitle")}
-              </h3>
-              <div role="radiogroup" className="grid gap-3 sm:grid-cols-2">
-                {(
-                  [
-                    ["solo", "home.mine.soloTitle", "home.mine.soloDesc"],
-                    ["rashomon", "home.mine.teamTitle", "home.mine.teamDesc"],
-                  ] as const
-                ).map(([modeKey, titleKey, descKey]) => {
-                  const active = mirrorMode === modeKey;
-                  const locked = studyCondition !== null;
-                  return (
-                    <button
-                      key={modeKey}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      disabled={locked}
-                      onClick={() => setMirrorMode(modeKey)}
-                      data-selected={active}
-                      className="mm-card mm-card-interactive mm-focus p-4 text-left disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      <span className="flex items-center gap-2 text-[15px] font-semibold text-[#F4F5F7]">
-                        <span
-                          aria-hidden="true"
-                          className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${
-                            active ? "border-orange-400" : "border-white/25"
-                          }`}
-                        >
-                          {active ? (
-                            <span className="h-2 w-2 rounded-full bg-orange-400" />
-                          ) : null}
-                        </span>
-                        {t(titleKey)}
-                      </span>
-                      <span className="mt-1 block pl-6 text-[13px] text-zinc-400">
-                        {t(descKey)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              {studyCondition !== null ? (
-                <p className="mm-help text-sky-200/80">
-                  {t("study.lockedHint", { cond: studyCondition })}
-                </p>
-              ) : null}
-            </div>
-
-            {/* 4. Optional context: background + attendee roles */}
-            <details className="group [&_summary::-webkit-details-marker]:hidden">
-              <summary className="mm-focus flex cursor-pointer items-center justify-between gap-3 px-6 py-4 text-sm text-zinc-300 transition hover:text-[#F4F5F7]">
-                <span className="space-y-0.5">
-                  <span className="block font-medium">{t("home.mine.contextTitle")}</span>
-                  <span className="block text-xs text-zinc-500">{t("home.mine.contextHint")}</span>
-                </span>
-                <ChevronDownIcon className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="space-y-5 px-6 pb-6">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {(
-                    [
-                      ["brief.mine.goal", "brief.mine.goalPlaceholder", meetingGoal, setMeetingGoal],
-                      [
-                        "brief.mine.decision",
-                        "brief.mine.decisionPlaceholder",
-                        decisionNeeded,
-                        setDecisionNeeded,
-                      ],
-                    ] as const
-                  ).map(([labelKey, phKey, value, setter]) => (
-                    <label key={labelKey} className="block space-y-1.5">
-                      <span className="mm-label">{t(labelKey)}</span>
-                      <input
-                        type="text"
-                        value={value}
-                        onChange={(e) => setter(e.target.value)}
-                        placeholder={t(phKey)}
-                        className="mm-focus h-10 w-full rounded-[10px] border border-white/[0.08] bg-[#0D1016] px-3 text-sm text-[#F4F5F7] placeholder:text-zinc-600 focus:border-white/30"
-                      />
-                    </label>
-                  ))}
-                </div>
-
-                {mineSpeakers.length > 0 ? (
-                  <div className="space-y-2">
-                    <p className="mm-label">{t("brief.mine.roles")}</p>
-                    <ul className="space-y-2">
-                      {mineSpeakers.map((sp, idx) => {
-                        const custom = customAttendeeRoles[sp.name];
-                        const suggestion = attendeeProfiles.find((p) => isSameName(p.name, sp.name));
-                        const isMe = isSameName(sp.name, focusPerson);
-                        return (
-                          <li
-                            key={sp.name}
-                            className="grid items-center gap-2 rounded-[12px] border border-white/[0.06] p-2.5 sm:grid-cols-[minmax(0,140px)_minmax(0,1fr)_minmax(0,1.4fr)]"
-                          >
-                            <span className="flex min-w-0 items-center gap-2 text-[13px] text-zinc-200">
-                              <PersonAvatar name={sp.name} index={idx} isMe={isMe} size="sm" />
-                              <span className="truncate">{sp.name}</span>
-                            </span>
-                            <input
-                              type="text"
-                              aria-label={`${sp.name} · ${t("home.mine.roleTag")}`}
-                              value={custom?.roleTag ?? ""}
-                              onChange={(e) => {
-                                setCustomAttendeeRole(sp.name, {
-                                  roleTag: e.target.value,
-                                  stake: custom?.stake ?? "",
-                                  roleType: custom?.roleType,
-                                });
-                                if (isMe) setRole(e.target.value);
-                              }}
-                              placeholder={suggestion?.roleTag || t("home.mine.roleTagPlaceholder")}
-                              className="mm-focus h-9 w-full rounded-[10px] border border-white/[0.08] bg-[#0D1016] px-3 text-[13px] text-[#F4F5F7] placeholder:text-zinc-600 focus:border-white/30"
-                            />
-                            <input
-                              type="text"
-                              aria-label={`${sp.name} · ${t("home.mine.stake")}`}
-                              value={custom?.stake ?? ""}
-                              onChange={(e) =>
-                                setCustomAttendeeRole(sp.name, {
-                                  roleTag: custom?.roleTag ?? "",
-                                  stake: e.target.value,
-                                  roleType: custom?.roleType,
-                                })
-                              }
-                              placeholder={suggestion?.stake || t("home.mine.stakePlaceholder")}
-                              className="mm-focus h-9 w-full rounded-[10px] border border-white/[0.08] bg-[#0D1016] px-3 text-[13px] text-[#F4F5F7] placeholder:text-zinc-600 focus:border-white/30"
-                            />
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    <p className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
-                      <RoleTag tag={t("home.mine.roleTag")} />
-                      {t("brief.mine.suggested")}
-                    </p>
-                  </div>
+              <div className="flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  disabled={!picked}
+                  onClick={() => handleStartExample(activeBundle.presetId, picked)}
+                  className="mm-cta"
+                >
+                  {t("home.startAs", { name: nameWithRo(picked, lang) })}
+                  <ArrowRightIcon className="h-4 w-4" />
+                </button>
+                {allowSkim ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      recordExampleSkimOpened();
+                      setSkimId(activeBundle.presetId);
+                    }}
+                    className="mm-link text-[14px]"
+                  >
+                    {t("home.skim")}
+                  </button>
                 ) : null}
               </div>
-            </details>
-
-            {/* CTA */}
-            <div className="space-y-2 p-6">
-              <button
-                type="button"
-                disabled={mineBlocked !== null}
-                onClick={handleStartMine}
-                className="mm-cta mm-focus w-full"
-              >
-                {studyCondition === "C0" ? t("study.c0Cta") : t("home.mine.cta")}
-                <ArrowRightIcon className="h-4 w-4" />
-              </button>
-              {mineBlocked ? (
-                <p className="mm-help text-center">{mineBlocked}</p>
-              ) : null}
             </div>
-          </div>
-        )}
-
-        <p className="flex items-center justify-center gap-1.5 text-xs text-zinc-500">
-          <LockIcon className="h-3.5 w-3.5" />
-          {t("home.privacy")}
-        </p>
+          ) : (
+            <MinePanel
+              mineTranscript={mineTranscript}
+              onChange={handleMineChange}
+              onUpload={handleFileUpload}
+              mineTurns={mineTurns}
+              speakerCount={mineSpeakers.length}
+              formatNote={normalizedMeta && normalizedMeta.cueCount > 0 ? t(`home.format.${detectedFormat as "zoom-vtt"}`) : null}
+              seats={mineSpeakers.map((sp) => ({
+                name: sp.name,
+                roleTag: customAttendeeRoles[sp.name]?.roleTag || undefined,
+              }))}
+              focusPerson={focusPerson}
+              setFocusPerson={setFocusPerson}
+              meetingGoal={meetingGoal}
+              setMeetingGoal={setMeetingGoal}
+              decisionNeeded={decisionNeeded}
+              setDecisionNeeded={setDecisionNeeded}
+              renderRoles={() =>
+                mineSpeakers.map((sp) => {
+                  const custom = customAttendeeRoles[sp.name];
+                  const suggestion = attendeeProfiles.find((p) => isSameName(p.name, sp.name));
+                  const isMe = isSameName(sp.name, focusPerson);
+                  return (
+                    <li
+                      key={sp.name}
+                      className="grid items-center gap-2 sm:grid-cols-[minmax(0,140px)_minmax(0,1fr)_minmax(0,1.4fr)]"
+                    >
+                      <span className="flex min-w-0 items-center gap-2 text-[14px] text-ink">
+                        <PersonAvatar name={sp.name} isMe={isMe} size="sm" />
+                        <span className="truncate">{sp.name}</span>
+                      </span>
+                      <input
+                        type="text"
+                        aria-label={`${sp.name} · ${t("home.roleTag")}`}
+                        value={custom?.roleTag ?? ""}
+                        onChange={(e) => {
+                          setCustomAttendeeRole(sp.name, {
+                            roleTag: e.target.value,
+                            stake: custom?.stake ?? "",
+                            roleType: custom?.roleType,
+                          });
+                          if (isMe) setRole(e.target.value);
+                        }}
+                        placeholder={suggestion?.roleTag || t("home.roleTag")}
+                        className="mm-field !min-h-9 !text-[14px]"
+                      />
+                      <input
+                        type="text"
+                        aria-label={`${sp.name} · ${t("home.stake")}`}
+                        value={custom?.stake ?? ""}
+                        onChange={(e) =>
+                          setCustomAttendeeRole(sp.name, {
+                            roleTag: custom?.roleTag ?? "",
+                            stake: e.target.value,
+                            roleType: custom?.roleType,
+                          })
+                        }
+                        placeholder={suggestion?.stake || t("home.stake")}
+                        className="mm-field !min-h-9 !text-[14px]"
+                      />
+                    </li>
+                  );
+                })
+              }
+              blocked={mineBlocked}
+              ctaLabel={studyCondition === "C0" ? t("home.startC0") : t("common.start")}
+              onStart={handleStartMine}
+            />
+          )}
+        </div>
       </section>
+
+      {skimBundle ? (
+        <SceneSkim
+          bundle={skimBundle}
+          focus={pickedByPreset[skimBundle.presetId] ?? skimBundle.defaultFocus}
+          onClose={() => setSkimId(null)}
+          onStart={() => {
+            const name = pickedByPreset[skimBundle.presetId] ?? skimBundle.defaultFocus;
+            setSkimId(null);
+            handleStartExample(skimBundle.presetId, name);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
 
-function StepNumber({ n }: { n: number }) {
+/* ------------------------------------------------------------------ */
+/* "My notes" tab                                                       */
+/* ------------------------------------------------------------------ */
+
+function MinePanel(props: {
+  mineTranscript: string;
+  onChange: (v: string) => void;
+  onUpload: (e: ChangeEvent<HTMLInputElement>) => void;
+  mineTurns: number;
+  speakerCount: number;
+  formatNote: string | null;
+  seats: Seat[];
+  focusPerson: string;
+  setFocusPerson: (v: string) => void;
+  meetingGoal: string;
+  setMeetingGoal: (v: string) => void;
+  decisionNeeded: string;
+  setDecisionNeeded: (v: string) => void;
+  renderRoles: () => ReactNode;
+  blocked: string | null;
+  ctaLabel: string;
+  onStart: () => void;
+}) {
+  const { t } = useLang();
+  const {
+    mineTranscript,
+    onChange,
+    onUpload,
+    mineTurns,
+    speakerCount,
+    formatNote,
+    seats,
+    focusPerson,
+    setFocusPerson,
+  } = props;
+
   return (
-    <span
-      aria-hidden="true"
-      className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/[0.08] text-xs font-semibold tabular-nums text-zinc-300"
-    >
-      {n}
-    </span>
+    <div className="max-w-[760px] space-y-6">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor="mine-transcript" className="mm-label">
+            {t("home.pasteLabel")}
+          </label>
+          <label className="mm-cta-ghost !min-h-8 cursor-pointer !px-3 !text-[13px]">
+            <UploadIcon className="h-3.5 w-3.5" />
+            {t("home.upload")}
+            <input type="file" accept=".txt,.vtt,.srt,text/plain,text/vtt" className="sr-only" onChange={onUpload} />
+          </label>
+        </div>
+        <textarea
+          id="mine-transcript"
+          value={mineTranscript}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={t("home.pastePlaceholder")}
+          className="mm-field score-scroll h-52 resize-y font-mono !text-[13px] leading-6"
+        />
+        <p className="min-h-5 text-[13px]">
+          {mineTranscript.trim().length === 0 ? null : mineTurns > 0 ? (
+            <span className="text-forest">
+              {t("home.found", { speakers: speakerCount, turns: mineTurns })}
+              {formatNote ? <span className="text-graphite"> · {formatNote}</span> : null}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-ochre">
+              <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" />
+              {t("home.unreadable")}
+            </span>
+          )}
+        </p>
+      </div>
+
+      {mineTurns > 0 ? (
+        <div className="space-y-2">
+          <p id="mine-who" className="mm-label">
+            {t("home.whoAreYou")}
+          </p>
+          <SeatChips seats={seats} value={focusPerson} onChange={setFocusPerson} labelId="mine-who" allowOther />
+        </div>
+      ) : null}
+
+      <details className="group border-y border-line [&_summary::-webkit-details-marker]:hidden">
+        <summary className="flex h-12 cursor-pointer items-center justify-between gap-3 text-[14px] text-ink">
+          {t("home.addContext")}
+          <ChevronDownIcon className="h-4 w-4 text-stone transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-4 pb-5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-1.5">
+              <span className="mm-label">{t("home.goal")}</span>
+              <input
+                type="text"
+                value={props.meetingGoal}
+                onChange={(e) => props.setMeetingGoal(e.target.value)}
+                className="mm-field"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="mm-label">{t("home.decision")}</span>
+              <input
+                type="text"
+                value={props.decisionNeeded}
+                onChange={(e) => props.setDecisionNeeded(e.target.value)}
+                className="mm-field"
+              />
+            </label>
+          </div>
+          {mineTurns > 0 ? (
+            <div className="space-y-2">
+              <p className="mm-label">{t("home.roles")}</p>
+              <ul className="space-y-2">{props.renderRoles()}</ul>
+            </div>
+          ) : null}
+        </div>
+      </details>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" disabled={props.blocked !== null} onClick={props.onStart} className="mm-cta">
+          {props.ctaLabel}
+          <ArrowRightIcon className="h-4 w-4" />
+        </button>
+        {props.blocked ? <span className="mm-help">{props.blocked}</span> : null}
+      </div>
+    </div>
   );
 }
