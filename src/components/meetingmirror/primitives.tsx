@@ -8,9 +8,9 @@ import { TKI_AXES } from "./lib";
 export function StanceDot({ stance }: { stance: MomentStance }) {
   if (stance === "unset") return null;
   const styles: Record<Exclude<MomentStance, "unset">, string> = {
-    confirmed: "bg-emerald-600",
-    "intent-gap": "bg-blue-600",
-    contested: "bg-zinc-500",
+    confirmed: "bg-emerald-400",
+    "intent-gap": "bg-sky-400",
+    contested: "bg-amber-400",
   };
   return (
     <span
@@ -25,14 +25,14 @@ function AxisBar({ label, value }: { label: string; value: number }) {
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
-        <span className="text-xs text-zinc-600">{label}</span>
-        <span className="tabular-nums font-mono text-[11px] text-zinc-500">
+        <span className="text-xs text-zinc-400">{label}</span>
+        <span className="tabular-nums font-mono text-[11px] text-zinc-400">
           {pct}%
         </span>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
+      <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
         <div
-          className="h-full rounded-full bg-zinc-900 transition-all duration-300"
+          className="h-full rounded-full bg-[#F4F5F7] transition-all duration-300"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -42,13 +42,13 @@ function AxisBar({ label, value }: { label: string; value: number }) {
 
 function ConfidenceChip({ level }: { level: "low" | "medium" | "high" }) {
   const classes = {
-    low: "bg-zinc-100 text-zinc-600 ring-1 ring-zinc-200",
-    medium: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
-    high: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+    low: "bg-white/[0.05] text-zinc-400 ring-1 ring-white/10",
+    medium: "bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/25",
+    high: "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/25",
   };
   return (
     <span
-      className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${classes[level]}`}
+      className={`inline-block rounded-[4px] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide ${classes[level]}`}
     >
       {level}
     </span>
@@ -62,21 +62,21 @@ export function InteractionDynamicsPanel({ moment }: { moment: Moment }) {
   const axes = TKI_AXES[tkiMode] ?? TKI_AXES.mixed;
 
   return (
-    <details className="group rounded-[10px] border border-zinc-200 bg-zinc-50/80 [&_summary::-webkit-details-marker]:hidden">
-      <summary className="flex cursor-pointer items-center justify-between px-4 py-2.5 text-xs font-medium text-zinc-600 transition hover:text-zinc-950">
+    <details className="group rounded-[8px] border border-white/[0.08] bg-[#0D1016] [&_summary::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer items-center justify-between px-4 py-2.5 text-xs font-medium text-zinc-400 transition hover:text-zinc-200">
         <span>{t("dynamics.summary")}</span>
-        <ChevronDownIcon className="h-3.5 w-3.5 text-zinc-400 transition-transform duration-200 group-open:rotate-180" />
+        <ChevronDownIcon className="h-3.5 w-3.5 text-zinc-500 transition-transform duration-200 group-open:rotate-180" />
       </summary>
-      <div className="space-y-4 border-t border-zinc-200 bg-white p-4 text-xs rounded-b-[10px]">
-        <p className="leading-5 text-zinc-600">{t("dynamics.explain")}</p>
+      <div className="space-y-4 border-t border-white/[0.08] bg-[#0A0C10] p-4 text-xs rounded-b-[8px]">
+        <p className="leading-5 text-zinc-400">{t("dynamics.explain")}</p>
 
         <div>
-          <p className="font-semibold text-zinc-900">{t("dynamics.moves")}</p>
+          <p className="font-semibold text-zinc-200">{t("dynamics.moves")}</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {ipaFunctions.map((fn) => (
               <span
                 key={fn}
-                className="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-mono text-[11px] text-zinc-800"
+                className="rounded-[4px] border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-zinc-300"
               >
                 {fn}
               </span>
@@ -85,9 +85,9 @@ export function InteractionDynamicsPanel({ moment }: { moment: Moment }) {
         </div>
 
         <div>
-          <p className="font-semibold text-zinc-900">
+          <p className="font-semibold text-zinc-200">
             {t("dynamics.conflict")}
-            <span className="ml-2 font-mono text-[11px] font-normal text-zinc-500">
+            <span className="ml-2 font-mono text-[11px] font-normal text-zinc-400">
               ({tkiMode})
             </span>
           </p>
@@ -101,12 +101,12 @@ export function InteractionDynamicsPanel({ moment }: { moment: Moment }) {
         </div>
 
         <div>
-          <p className="font-semibold text-zinc-900">{t("dynamics.pattern")}</p>
-          <p className="mt-1 leading-5 text-zinc-600">{tkiDyadPattern}</p>
+          <p className="font-semibold text-zinc-200">{t("dynamics.pattern")}</p>
+          <p className="mt-1 leading-5 text-zinc-400">{tkiDyadPattern}</p>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-zinc-600">{t("dynamics.confidence")}</span>
+          <span className="text-zinc-400">{t("dynamics.confidence")}</span>
           <ConfidenceChip level={confidence} />
         </div>
       </div>

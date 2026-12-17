@@ -5,35 +5,18 @@ type IconProps = {
 export function BrandMark({ className = "h-6 w-6" }: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 32 32"
       fill="none"
       className={className}
       aria-hidden="true"
     >
-      <rect
-        x="2.5"
-        y="4.5"
-        width="13"
-        height="15"
-        rx="3"
-        stroke="#09090B"
-        strokeWidth="1.65"
+      <polygon
+        points="4.5,5.5 14.4,11.2 14.4,20.8 4.5,26.5"
+        fill="#F4F5F7"
       />
-      <rect
-        x="8.5"
-        y="4.5"
-        width="13"
-        height="15"
-        rx="3"
-        stroke="#2563EB"
-        strokeWidth="1.65"
-      />
-      <path
-        d="M12 8.25v7.5"
-        stroke="#09090B"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeDasharray="1.5 2.5"
+      <polygon
+        points="27.5,5.5 17.6,11.2 17.6,20.8 27.5,26.5"
+        fill="#F97316"
       />
     </svg>
   );
@@ -345,6 +328,100 @@ export function MessageIcon({ className = "h-3.5 w-3.5" }: IconProps) {
         d="M3 4.25A1.75 1.75 0 0 1 4.75 2.5h6.5A1.75 1.75 0 0 1 13 4.25v5A1.75 1.75 0 0 1 11.25 11H6.5l-2.75 2.25V11A1.75 1.75 0 0 1 3 9.25v-5Z"
         stroke="currentColor"
         strokeWidth="1.45"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function EyeOffIcon({ className = "h-3.5 w-3.5" }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M2.25 2.25 13.75 13.75M6.65 6.65a2 2 0 0 0 2.7 2.7M4.5 4.9C3.2 5.75 2.25 7.1 2 8c.75 2.35 3.15 4 6 4 1.15 0 2.25-.3 3.2-.8M7.1 4.05c.3-.03.6-.05.9-.05 2.85 0 5.25 1.65 6 4-.25.75-.75 1.5-1.4 2.15"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function EyeIcon({ className = "h-3.5 w-3.5" }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M2 8c.8-2.4 3.2-4 6-4s5.2 1.6 6 4c-.8 2.4-3.2 4-6 4s-5.2-1.6-6-4Z"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinejoin="round"
+      />
+      <circle cx="8" cy="8" r="1.75" stroke="currentColor" strokeWidth="1.45" />
+    </svg>
+  );
+}
+
+export function ShieldIcon({ className = "h-3.5 w-3.5" }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M8 2.25 13 4.3v3.55c0 3.05-2.1 5.35-5 6.15-2.9-.8-5-3.1-5-6.15V4.3L8 2.25Z"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function SplitIcon({ className = "h-3.5 w-3.5" }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M8 2.5v11M3.25 4.5 6.25 8l-3 3.5M12.75 4.5 9.75 8l3 3.5"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function AlertTriangleIcon({ className = "h-3.5 w-3.5" }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M7.15 2.95a.98.98 0 0 1 1.7 0l4.9 8.6a.98.98 0 0 1-.85 1.45H3.1a.98.98 0 0 1-.85-1.45l4.9-8.6ZM8 6.5v2.75M8 11.25h.01"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
         strokeLinejoin="round"
       />
     </svg>

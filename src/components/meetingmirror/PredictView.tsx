@@ -4,10 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
+import type { PinFeel } from "@/lib/rashomon";
 import { MeetingScoreTimeline } from "./MeetingScoreTimeline";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  EyeIcon,
+  EyeOffIcon,
   LockIcon,
   MessageIcon,
   PinIcon,
@@ -23,13 +26,18 @@ export function PredictView() {
     analysis,
     isAnalyzing,
     error,
+    mirrorMode,
+    pureBlindMode,
+    setPureBlindMode,
     prediction,
     setPrediction,
     toggleMarkedTurn,
+    setPinFeel,
     retryAnalyze,
   } = useMeetingMirror();
 
   const [previewTurnId, setPreviewTurnId] = useState<string | null>(null);
+  const [activePinFeel, setActivePinFeel] = useState<PinFeel>("unresolved");
   const [waitingToAdvance, setWaitingToAdvance] = useState(false);
 
   // Guard: require valid parsed transcript & active session
@@ -42,7 +50,7 @@ export function PredictView() {
     }
   }, [parsedTranscript.turns.length, hasStartedSession, analysis, router]);
 
-  // If user clicked Proceed while background analysis was finishing, advance automatically
+  // Auto-advance once background analysis finishes if user already clicked proceed
   useEffect(() => {
     if (waitingToAdvance && analysis) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -76,6 +84,27 @@ export function PredictView() {
     t("predict.stance.unsure"),
   ];
 
+  const feelOptions: { value: PinFeel; label: string; activeClass: string; dotClass: string }[] = [
+    {
+      value: "unresolved",
+      label: t("predict.feelUnresolved"),
+      activeClass: "border-sky-400/60 bg-sky-500/15 text-sky-200",
+      dotClass: "bg-sky-400",
+    },
+    {
+      value: "cutoff",
+      label: t("predict.feelCutoff"),
+      activeClass: "border-orange-400/60 bg-orange-500/15 text-orange-200",
+      dotClass: "bg-orange-400",
+    },
+    {
+      value: "aligned",
+      label: t("predict.feelAligned"),
+      activeClass: "border-emerald-400/60 bg-emerald-500/15 text-emerald-200",
+      dotClass: "bg-emerald-400",
+    },
+  ];
+
   function handleProceed() {
     if (analysis) {
       router.push("/mirror");
@@ -88,44 +117,51 @@ export function PredictView() {
   }
 
   return (
-    <div className="space-y-7">
-      {/* Header + Sealed AI Pill */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-2xl space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-600">
+    <div className="space-y-6">
+      {/* Header + Sealed AI & Room Status */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
+        <div className="max-w-2xl space-y-1.5">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-400">
             {t("predict.eyebrow")}
           </p>
-          <h1 className="font-display text-3xl font-bold tracking-[-0.03em] text-zinc-950 sm:text-[34px] sm:leading-[1.14]">
+          <h1 className="font-display text-3xl font-bold tracking-[-0.03em] text-[#F4F5F7] sm:text-[34px] sm:leading-[1.12]">
             {t("predict.title")}
           </h1>
-          <p className="text-sm leading-6 text-zinc-600">{t("predict.desc")}</p>
+          <p className="text-sm leading-6 text-[#8B92A2]">{t("predict.desc")}</p>
         </div>
 
-        <span
-          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium shadow-2xs ${
-            analysis
-              ? "border-emerald-200 bg-emerald-50/85 text-emerald-800"
-              : "border-blue-200 bg-blue-50/85 text-blue-700"
-          }`}
-        >
-          <LockIcon className="h-3.5 w-3.5" />
-          <span>
-            {analysis
-              ? t("predict.readySealedBadge")
-              : t("predict.sealedBadge")}
+        <div className="flex flex-wrap items-center gap-2">
+          {prediction.peekedTranscript ? (
+            <span className="rounded-[6px] border border-amber-400/30 bg-amber-500/10 px-2.5 py-1 font-mono text-[11px] text-amber-300">
+              {t("predict.peekedBadge")}
+            </span>
+          ) : null}
+          <span
+            className={`inline-flex items-center gap-2 rounded-[6px] border px-3 py-1.5 font-mono text-[11px] font-medium ${
+              analysis
+                ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-300"
+                : "border-sky-400/30 bg-sky-500/10 text-sky-300"
+            }`}
+          >
+            <LockIcon className="h-3.5 w-3.5" />
+            <span>
+              {analysis
+                ? t("predict.readySealedBadge")
+                : t("predict.sealedBadge")}
+            </span>
           </span>
-        </span>
+        </div>
       </div>
 
-      {/* 3-Card Bento Self-Prediction Panel */}
-      <section className="grid gap-4 lg:grid-cols-3">
-        {/* Q1: Dissent closed count */}
-        <div className="rounded-[12px] border border-zinc-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(9,9,11,0.03)]">
+      {/* Unified 3-Column Hairline Recall Strip */}
+      <section className="obsidian-panel grid divide-y divide-white/[0.08] overflow-hidden rounded-[10px] lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+        {/* Q1 */}
+        <div className="p-5">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[10px] font-semibold text-blue-600">
+            <span className="font-mono text-[11px] font-semibold text-sky-400">
               01
             </span>
-            <p className="text-sm font-semibold leading-5 text-zinc-950">
+            <p className="text-sm font-semibold leading-5 text-[#F4F5F7]">
               {t("predict.q1", { name: focusPerson })}
             </p>
           </div>
@@ -139,10 +175,10 @@ export function PredictView() {
                   onClick={() =>
                     setPrediction({ predictedDissentClosed: opt.value })
                   }
-                  className={`studio-ease rounded-[8px] border px-3 py-2 text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
+                  className={`studio-ease rounded-[7px] border px-3 py-2 text-xs font-semibold transition-all duration-150 ${
                     active
-                      ? "border-blue-600 bg-blue-50/90 text-blue-700 ring-1 ring-blue-500/20"
-                      : "border-zinc-200 bg-zinc-50/70 text-zinc-800 hover:border-blue-400 hover:bg-white"
+                      ? "border-sky-400 bg-sky-500/15 text-[#F4F5F7]"
+                      : "border-white/[0.08] bg-[#0D1016] text-zinc-300 hover:border-white/25"
                   }`}
                 >
                   {opt.label}
@@ -152,13 +188,13 @@ export function PredictView() {
           </div>
         </div>
 
-        {/* Q2: Quietest / constrained voice */}
-        <div className="rounded-[12px] border border-zinc-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(9,9,11,0.03)]">
+        {/* Q2 */}
+        <div className="p-5">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[10px] font-semibold text-blue-600">
+            <span className="font-mono text-[11px] font-semibold text-sky-400">
               02
             </span>
-            <p className="text-sm font-semibold leading-5 text-zinc-950">
+            <p className="text-sm font-semibold leading-5 text-[#F4F5F7]">
               {t("predict.q2")}
             </p>
           </div>
@@ -172,10 +208,10 @@ export function PredictView() {
                   onClick={() =>
                     setPrediction({ predictedQuietSpeaker: sp.name })
                   }
-                  className={`studio-ease rounded-[8px] border px-3 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
+                  className={`studio-ease rounded-[7px] border px-3 py-1.5 text-xs font-semibold transition-all duration-150 ${
                     active
-                      ? "border-blue-600 bg-blue-50/90 text-blue-700 ring-1 ring-blue-500/20"
-                      : "border-zinc-200 bg-zinc-50/70 text-zinc-800 hover:border-blue-400 hover:bg-white"
+                      ? "border-sky-400 bg-sky-500/15 text-[#F4F5F7]"
+                      : "border-white/[0.08] bg-[#0D1016] text-zinc-300 hover:border-white/25"
                   }`}
                 >
                   {sp.name}
@@ -187,10 +223,10 @@ export function PredictView() {
               onClick={() =>
                 setPrediction({ predictedQuietSpeaker: t("predict.q2.none") })
               }
-              className={`studio-ease rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.98] ${
+              className={`studio-ease rounded-[7px] border px-3 py-1.5 text-xs font-medium transition-all duration-150 ${
                 prediction.predictedQuietSpeaker === t("predict.q2.none")
-                  ? "border-blue-600 bg-blue-50/90 font-semibold text-blue-700 ring-1 ring-blue-500/20"
-                  : "border-zinc-200 bg-zinc-50/70 text-zinc-600 hover:border-blue-400 hover:bg-white"
+                  ? "border-sky-400 bg-sky-500/15 font-semibold text-[#F4F5F7]"
+                  : "border-white/[0.08] bg-[#0D1016] text-zinc-400 hover:border-white/25"
               }`}
             >
               {t("predict.q2.none")}
@@ -198,13 +234,13 @@ export function PredictView() {
           </div>
         </div>
 
-        {/* Q3: Intended stance + 1-line note */}
-        <div className="rounded-[12px] border border-zinc-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(9,9,11,0.03)]">
+        {/* Q3 */}
+        <div className="p-5">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[10px] font-semibold text-blue-600">
+            <span className="font-mono text-[11px] font-semibold text-sky-400">
               03
             </span>
-            <p className="text-sm font-semibold leading-5 text-zinc-950">
+            <p className="text-sm font-semibold leading-5 text-[#F4F5F7]">
               {t("predict.q3")}
             </p>
           </div>
@@ -216,10 +252,10 @@ export function PredictView() {
                   key={label}
                   type="button"
                   onClick={() => setPrediction({ intendedStance: label })}
-                  className={`studio-ease rounded-[8px] border px-2.5 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
+                  className={`studio-ease rounded-[7px] border px-2.5 py-1.5 text-xs font-semibold transition-all duration-150 ${
                     active
-                      ? "border-blue-600 bg-blue-50/90 text-blue-700 ring-1 ring-blue-500/20"
-                      : "border-zinc-200 bg-zinc-50/70 text-zinc-800 hover:border-blue-400 hover:bg-white"
+                      ? "border-sky-400 bg-sky-500/15 text-[#F4F5F7]"
+                      : "border-white/[0.08] bg-[#0D1016] text-zinc-300 hover:border-white/25"
                   }`}
                 >
                   {label}
@@ -232,74 +268,164 @@ export function PredictView() {
             value={prediction.intendedNote}
             onChange={(e) => setPrediction({ intendedNote: e.target.value })}
             placeholder={t("predict.notePlaceholder")}
-            className="mt-2.5 h-9 w-full rounded-[8px] border border-zinc-200 bg-zinc-50/80 px-3 text-xs text-zinc-950 outline-none transition focus:border-blue-600 focus:bg-white"
+            className="mt-2.5 h-9 w-full rounded-[7px] border border-white/[0.08] bg-[#0D1016] px-3 text-xs text-[#F4F5F7] outline-none placeholder:text-zinc-600 focus:border-sky-400/60"
           />
         </div>
       </section>
 
-      {/* Hero Blind Score Pinning */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      {/* Pure Blind Rhythm Score */}
+      <section className="obsidian-panel overflow-hidden rounded-[12px] p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-zinc-950">
+            <h2 className="text-sm font-semibold text-[#F4F5F7]">
               {t("predict.scoreTitle")}
             </h2>
-            <p className="mt-0.5 text-xs text-zinc-500">
+            <p className="mt-0.5 text-xs text-[#8B92A2]">
               {t("predict.scoreHint")}
             </p>
           </div>
-          <span className="tabular-nums inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-            <PinIcon className="h-3.5 w-3.5" />
-            {t("predict.pinnedCount", { n: prediction.markedTurnIds.length })}
-          </span>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Pure Blind Toggle */}
+            <button
+              type="button"
+              onClick={() => setPureBlindMode(!pureBlindMode)}
+              className={`inline-flex items-center gap-1.5 rounded-[7px] border px-2.5 py-1.5 text-[11px] font-medium transition ${
+                pureBlindMode
+                  ? "border-white/20 bg-[#171B26] text-zinc-200 hover:border-white/40"
+                  : "border-amber-400/40 bg-amber-500/15 text-amber-200"
+              }`}
+            >
+              {pureBlindMode ? (
+                <>
+                  <EyeOffIcon className="h-3.5 w-3.5 text-sky-400" />
+                  <span>{t("predict.peekWords")}</span>
+                </>
+              ) : (
+                <>
+                  <EyeIcon className="h-3.5 w-3.5 text-amber-300" />
+                  <span>{t("predict.hideWords")}</span>
+                </>
+              )}
+            </button>
+
+            <span className="tabular-nums inline-flex items-center gap-1.5 rounded-[7px] border border-sky-400/30 bg-sky-500/15 px-3 py-1.5 font-mono text-xs font-semibold text-sky-300">
+              <PinIcon className="h-3.5 w-3.5" />
+              {t("predict.pinnedCount", { n: prediction.markedTurnIds.length })}
+            </span>
+          </div>
         </div>
 
-        <div className="bezel-outer">
-          <div className="bezel-inner overflow-hidden p-1.5">
-            <MeetingScoreTimeline
-              turns={parsedTranscript.turns}
-              focusPerson={focusPerson}
-              mode="predict"
-              markedTurnIds={prediction.markedTurnIds}
-              activeTurnId={previewTurn?.id ?? null}
-              onTurnClick={(turn) => {
-                setPreviewTurnId(turn.id);
-                toggleMarkedTurn(turn.id);
-              }}
-            />
+        {/* Pin Feel Selector Bar */}
+        <div className="flex flex-wrap items-center gap-2 border-y border-white/[0.06] py-2.5">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+            {t("predict.pinFeelLabel")}:
+          </span>
+          {feelOptions.map((opt) => {
+            const active = activePinFeel === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setActivePinFeel(opt.value)}
+                className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-[11px] font-medium transition ${
+                  active
+                    ? opt.activeClass
+                    : "border-white/[0.08] bg-[#0D1016] text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${opt.dotClass}`} />
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
+          {pureBlindMode ? (
+            <span className="ml-auto font-mono text-[10px] text-emerald-400/90">
+              ● {t("predict.blindModeOn")}
+            </span>
+          ) : null}
+        </div>
 
-            {/* Floating Verbatim Preview Strip */}
-            <div className="mt-2 rounded-[10px] border border-zinc-200/80 bg-zinc-50/90 px-4 py-3">
-              {previewTurn ? (
-                <div className="flex flex-wrap items-baseline gap-2.5">
-                  <span className="tabular-nums rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200">
-                    {previewTurn.timestamp}
-                  </span>
-                  <span className="text-xs font-bold text-zinc-950">
-                    {previewTurn.speaker}
-                  </span>
-                  <p className="font-display text-[15px] font-medium leading-6 text-zinc-900">
+        <MeetingScoreTimeline
+          turns={parsedTranscript.turns}
+          focusPerson={focusPerson}
+          mode="predict"
+          mirrorMode={mirrorMode}
+          pureBlind={pureBlindMode}
+          markedTurnIds={prediction.markedTurnIds}
+          pinFeels={prediction.pinFeels}
+          activeTurnId={previewTurn?.id ?? null}
+          onTurnClick={(turn) => {
+            setPreviewTurnId(turn.id);
+            toggleMarkedTurn(turn.id, activePinFeel);
+          }}
+        />
+
+        {/* Selected Beat Status Strip (Strict Masking in Pure Blind Mode) */}
+        <div className="rounded-[8px] border border-white/[0.07] bg-[#0B0D12] px-4 py-3">
+          {previewTurn ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <span className="tabular-nums rounded-[4px] border border-white/[0.1] bg-[#141821] px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-300">
+                  {previewTurn.timestamp}
+                </span>
+                <span className="text-xs font-bold text-[#F4F5F7]">
+                  {previewTurn.speaker}
+                </span>
+                {pureBlindMode ? (
+                  <p className="font-mono text-xs text-zinc-400">
+                    {t("predict.maskedBeatLabel", {
+                      n: previewTurn.charCount,
+                      speaker: previewTurn.speaker,
+                    })}
+                  </p>
+                ) : (
+                  <p className="font-display text-[15px] font-medium leading-6 text-zinc-200">
                     “{previewTurn.text}”
                   </p>
+                )}
+              </div>
+
+              {prediction.markedTurnIds.includes(previewTurn.id) ? (
+                <div className="flex items-center gap-1.5">
+                  {feelOptions.map((opt) => {
+                    const isFeel =
+                      (prediction.pinFeels[previewTurn.id] ?? "unresolved") ===
+                      opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setPinFeel(previewTurn.id, opt.value)}
+                        className={`rounded-[5px] border px-2 py-0.5 text-[10px] font-medium transition ${
+                          isFeel
+                            ? opt.activeClass
+                            : "border-white/[0.08] text-zinc-500 hover:text-zinc-300"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
                 </div>
-              ) : (
-                <p className="inline-flex items-center gap-2 text-xs text-zinc-500">
-                  <MessageIcon className="h-3.5 w-3.5 text-zinc-400" />
-                  <span>{t("predict.previewEmpty")}</span>
-                </p>
-              )}
+              ) : null}
             </div>
-          </div>
+          ) : (
+            <p className="inline-flex items-center gap-2 text-xs text-zinc-500">
+              <MessageIcon className="h-3.5 w-3.5 text-zinc-500" />
+              <span>{t("predict.previewEmpty")}</span>
+            </p>
+          )}
         </div>
       </section>
 
       {error && waitingToAdvance ? (
-        <div className="flex items-center justify-between rounded-[10px] border border-orange-300 bg-orange-50 px-4 py-3 text-xs text-orange-800">
+        <div className="flex items-center justify-between rounded-[8px] border border-orange-500/40 bg-orange-500/10 px-4 py-3 text-xs text-orange-200">
           <span>{t("predict.error")}</span>
           <button
             type="button"
             onClick={() => void retryAnalyze()}
-            className="rounded-full border border-orange-400 bg-white px-3 py-1 font-semibold text-orange-800"
+            className="rounded-[6px] border border-orange-400/50 bg-[#141821] px-3 py-1 font-semibold text-orange-200"
           >
             Retry
           </button>
@@ -307,11 +433,11 @@ export function PredictView() {
       ) : null}
 
       {/* Bottom Step Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200/80 pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-5">
         <button
           type="button"
           onClick={() => router.push("/")}
-          className="inline-flex h-10 items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 transition hover:border-zinc-400"
+          className="inline-flex h-10 items-center gap-2 rounded-full border border-white/[0.12] bg-[#11141B] px-4 text-xs font-semibold text-zinc-200 transition hover:border-white/30"
         >
           <ArrowLeftIcon className="h-3.5 w-3.5" />
           <span>{t("predict.back")}</span>
@@ -321,14 +447,14 @@ export function PredictView() {
           type="button"
           disabled={waitingToAdvance && isAnalyzing}
           onClick={handleProceed}
-          className="studio-ease group inline-flex h-11 items-center gap-3 rounded-full bg-zinc-950 pl-5 pr-2 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(9,9,11,0.1),0_10px_24px_-12px_rgba(9,9,11,0.45)] transition-all duration-200 hover:bg-zinc-800 active:scale-[0.98] disabled:bg-zinc-400"
+          className="studio-ease group inline-flex h-11 items-center gap-3 rounded-full bg-[#F4F5F7] pl-5 pr-2 text-sm font-semibold text-[#0A0B0D] transition-all duration-150 hover:bg-white active:scale-[0.98] disabled:bg-zinc-700 disabled:text-zinc-400"
         >
           <span>
             {waitingToAdvance && isAnalyzing
               ? t("predict.waiting")
               : t("predict.cta")}
           </span>
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/15 text-white transition-transform duration-200 group-hover:translate-x-0.5">
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0A0B0D] text-[#F4F5F7] transition-transform duration-150 group-hover:translate-x-0.5">
             <ArrowRightIcon className="h-3.5 w-3.5" />
           </span>
         </button>

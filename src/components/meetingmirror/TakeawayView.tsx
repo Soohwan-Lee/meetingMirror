@@ -7,6 +7,7 @@ import { useLang } from "@/i18n/LanguageProvider";
 import type { EvidenceBullet, Moment } from "@/lib/meetingmirror";
 import { PORTRAIT_CATEGORY_KEY } from "./lib";
 import {
+  AlertTriangleIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
@@ -33,16 +34,16 @@ function BulletSection({
   if (bullets.length === 0) return null;
   return (
     <div
-      className={`space-y-2.5 rounded-[10px] border border-zinc-200/80 border-t-2 bg-zinc-50/75 p-4 ${accentClass}`}
+      className={`space-y-2.5 rounded-[9px] border border-white/[0.08] border-t-2 bg-[#0D1016] p-4 ${accentClass}`}
     >
-      <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-600">
+      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
         {title}
       </p>
       <ul className="space-y-2.5">
         {bullets.map((bullet, idx) => (
           <li
             key={idx}
-            className="rounded-[8px] border border-zinc-200/70 bg-white p-3 text-sm leading-6 text-zinc-900 shadow-2xs"
+            className="rounded-[7px] border border-white/[0.07] bg-[#121620] p-3 text-sm leading-6 text-zinc-200"
           >
             <p>{bullet.text}</p>
             {bullet.evidenceMomentIds.length > 0 ? (
@@ -57,11 +58,11 @@ function BulletSection({
                       type="button"
                       onClick={() => onJumpToMoment(id)}
                       title={m.title}
-                      className="tabular-nums inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50/90 px-2.5 py-0.5 text-[11px] font-semibold text-orange-700 transition hover:border-orange-400 hover:bg-orange-100/70"
+                      className="tabular-nums inline-flex items-center gap-1 rounded-[5px] border border-orange-400/35 bg-orange-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-orange-300 transition hover:border-orange-400/60"
                     >
                       <span>#{mIdx + 1}</span>
                       <span>·</span>
-                      <span className="font-mono">{m.timestampStart}</span>
+                      <span>{m.timestampStart}</span>
                     </button>
                   );
                 })}
@@ -81,6 +82,7 @@ export function TakeawayView() {
     analysis,
     parsedTranscript,
     calibration,
+    reflections,
     selfFlaggedNotes,
     touchedSinceCompose,
     isRecomposing,
@@ -124,6 +126,15 @@ export function TakeawayView() {
       note: note.trim(),
     }));
 
+  const contestedItems = Object.entries(reflections)
+    .filter(([, r]) => r.stance === "contested")
+    .map(([momentId, r]) => ({
+      moment: analysis.moments.find((m) => m.id === momentId) ?? null,
+      momentId,
+      reason: r.context.trim() || r.intent.trim() || t("takeaway.contestedNoReason"),
+    }))
+    .filter((item) => item.moment !== null);
+
   function jumpToMoment(momentId: string) {
     setActiveMomentId(momentId);
     router.push("/mirror");
@@ -144,17 +155,18 @@ export function TakeawayView() {
   }
 
   return (
-    <div className="space-y-7">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-2xl space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
+        <div className="max-w-2xl space-y-1.5">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-400">
             {t("takeaway.eyebrow")}
           </p>
-          <h1 className="font-display text-3xl font-bold tracking-[-0.03em] text-zinc-950 sm:text-[34px] sm:leading-[1.14]">
+          <h1 className="font-display text-3xl font-bold tracking-[-0.03em] text-[#F4F5F7] sm:text-[34px] sm:leading-[1.12]">
             {t("takeaway.title")}
           </h1>
         </div>
-        <span className="tabular-nums rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-600 shadow-2xs">
+        <span className="tabular-nums rounded-[6px] border border-white/[0.08] bg-[#11141B] px-3 py-1.5 font-mono text-xs text-zinc-300">
           {t("takeaway.calibrationRecap")}:{" "}
           {t("mirror.gapOverlapCounts", {
             aligned: calibration.alignedMomentIds.length,
@@ -165,222 +177,250 @@ export function TakeawayView() {
       </div>
 
       {/* Block 1: Constructed Collaborator Dossier */}
-      <section className="bezel-outer">
-        <div className="bezel-inner space-y-5 p-5 sm:p-6">
-          <div className="border-b border-zinc-100 pb-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-500">
-              {t("takeaway.portraitTitle")}
-            </p>
-            <p className="font-display mt-1.5 text-xl font-bold leading-snug text-zinc-950">
-              {portrait.headline}
-            </p>
-            <p className="mt-2 text-sm leading-6 text-zinc-600">
-              {portrait.signature}
-            </p>
-          </div>
+      <section className="obsidian-panel space-y-5 rounded-[12px] p-5 sm:p-6">
+        <div className="border-b border-white/[0.08] pb-4">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+            {t("takeaway.portraitTitle")}
+          </p>
+          <p className="font-display mt-2 text-xl font-bold leading-snug text-[#F4F5F7]">
+            {portrait.headline}
+          </p>
+          <p className="mt-2 text-sm leading-6 text-[#8B92A2]">
+            {portrait.signature}
+          </p>
+        </div>
 
-          <div className="grid gap-4 md:grid-cols-3">
-            <BulletSection
-              title={t("takeaway.strengths")}
-              accentClass="border-t-emerald-500"
-              bullets={portrait.strengths}
-              moments={analysis.moments}
-              onJumpToMoment={jumpToMoment}
-            />
-            <BulletSection
-              title={t("takeaway.pressures")}
-              accentClass="border-t-blue-500"
-              bullets={portrait.pressures}
-              moments={analysis.moments}
-              onJumpToMoment={jumpToMoment}
-            />
-            <BulletSection
-              title={t("takeaway.blindSpots")}
-              accentClass="border-t-orange-500"
-              bullets={portrait.blindSpots}
-              moments={analysis.moments}
-              onJumpToMoment={jumpToMoment}
-            />
-          </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          <BulletSection
+            title={t("takeaway.strengths")}
+            accentClass="border-t-emerald-400"
+            bullets={portrait.strengths}
+            moments={analysis.moments}
+            onJumpToMoment={jumpToMoment}
+          />
+          <BulletSection
+            title={t("takeaway.pressures")}
+            accentClass="border-t-sky-400"
+            bullets={portrait.pressures}
+            moments={analysis.moments}
+            onJumpToMoment={jumpToMoment}
+          />
+          <BulletSection
+            title={t("takeaway.blindSpots")}
+            accentClass="border-t-orange-500"
+            bullets={portrait.blindSpots}
+            moments={analysis.moments}
+            onJumpToMoment={jumpToMoment}
+          />
+        </div>
 
-          {nonEmptySelfNotes.length > 0 ? (
-            <div className="space-y-2 rounded-[10px] border border-blue-200/80 bg-blue-50/40 p-4">
-              <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-blue-700">
-                <PinIcon className="h-3 w-3" />
-                {t("takeaway.selfNotesTitle")}
-              </p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {nonEmptySelfNotes.map(({ turn, turnId, note }) => (
-                  <div
-                    key={turnId}
-                    className="rounded-[8px] border border-blue-200/70 bg-white px-3 py-2 text-xs"
-                  >
-                    {turn ? (
-                      <p className="font-mono text-[10px] text-zinc-500">
-                        [{turn.timestamp}] {turn.speaker}
-                      </p>
-                    ) : null}
-                    <p className="mt-1 text-zinc-800">{note}</p>
-                  </div>
-                ))}
-              </div>
+        {nonEmptySelfNotes.length > 0 ? (
+          <div className="space-y-2 rounded-[9px] border border-sky-400/25 bg-sky-500/[0.06] p-4">
+            <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-sky-300">
+              <PinIcon className="h-3 w-3" />
+              {t("takeaway.selfNotesTitle")}
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {nonEmptySelfNotes.map(({ turn, turnId, note }) => (
+                <div
+                  key={turnId}
+                  className="rounded-[7px] border border-white/[0.08] bg-[#121620] px-3 py-2 text-xs"
+                >
+                  {turn ? (
+                    <p className="font-mono text-[10px] text-zinc-500">
+                      [{turn.timestamp}] {turn.speaker}
+                    </p>
+                  ) : null}
+                  <p className="mt-1 text-zinc-200">{note}</p>
+                </div>
+              ))}
             </div>
-          ) : null}
-
-          {portrait.openQuestions.length > 0 ? (
-            <div className="space-y-2 border-t border-zinc-100 pt-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-500">
-                {t("takeaway.openQuestions")}
-              </p>
-              <ul className="space-y-2">
-                {portrait.openQuestions.map((q, idx) => (
-                  <li
-                    key={idx}
-                    className="font-display border-l-2 border-blue-500 pl-3.5 text-base font-medium text-zinc-700"
-                  >
-                    {q}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          <div className="border-t border-zinc-100 pt-4">
-            {touchedCount >= 1 ? (
-              <button
-                type="button"
-                disabled={isRecomposing}
-                onClick={() => void recomposePortrait()}
-                className="inline-flex h-10 items-center gap-2 rounded-full border border-zinc-950 bg-white px-4 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-950 hover:text-white disabled:opacity-50"
-              >
-                <RotateCcwIcon className="h-3.5 w-3.5" />
-                <span>
-                  {isRecomposing
-                    ? t("takeaway.recomposing")
-                    : t("takeaway.recompose", { n: touchedCount })}
-                </span>
-              </button>
-            ) : (
-              <p className="text-xs text-zinc-500">
-                {t("takeaway.recomposeHint")}
-              </p>
-            )}
           </div>
+        ) : null}
+
+        {/* Transparent Anti-Collusion Audit Trail */}
+        {contestedItems.length > 0 ? (
+          <div className="space-y-2 rounded-[9px] border border-amber-400/30 bg-amber-500/[0.06] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-300">
+                <AlertTriangleIcon className="h-3.5 w-3.5" />
+                {t("takeaway.contestedTitle")}
+              </p>
+              <span className="text-[11px] text-amber-200/80">
+                {t("takeaway.contestedDesc")}
+              </span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {contestedItems.map(({ moment, momentId, reason }) =>
+                moment ? (
+                  <button
+                    key={momentId}
+                    type="button"
+                    onClick={() => jumpToMoment(momentId)}
+                    className="rounded-[7px] border border-white/[0.08] bg-[#12151C] p-3 text-left transition hover:border-amber-400/50"
+                  >
+                    <p className="font-mono text-[10px] text-amber-300">
+                      {moment.timestampStart}–{moment.timestampEnd} · {moment.title}
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-zinc-300">
+                      {reason}
+                    </p>
+                  </button>
+                ) : null,
+              )}
+            </div>
+          </div>
+        ) : null}
+
+        {portrait.openQuestions.length > 0 ? (
+          <div className="space-y-2 border-t border-white/[0.08] pt-4">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+              {t("takeaway.openQuestions")}
+            </p>
+            <ul className="space-y-2">
+              {portrait.openQuestions.map((q, idx) => (
+                <li
+                  key={idx}
+                  className="font-display border-l-2 border-sky-400 pl-3.5 text-base font-medium text-zinc-200"
+                >
+                  {q}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        <div className="border-t border-white/[0.08] pt-4">
+          {touchedCount >= 1 ? (
+            <button
+              type="button"
+              disabled={isRecomposing}
+              onClick={() => void recomposePortrait()}
+              className="inline-flex h-10 items-center gap-2 rounded-full bg-[#F4F5F7] px-4 text-xs font-semibold text-[#0A0B0D] transition hover:bg-white disabled:opacity-50"
+            >
+              <RotateCcwIcon className="h-3.5 w-3.5" />
+              <span>
+                {isRecomposing
+                  ? t("takeaway.recomposing")
+                  : t("takeaway.recompose", { n: touchedCount })}
+              </span>
+            </button>
+          ) : (
+            <p className="text-xs text-zinc-500">
+              {t("takeaway.recomposeHint")}
+            </p>
+          )}
         </div>
       </section>
 
-      {/* Block 2 & 3 Asymmetric Grid: Studio If-Then Trigger + 30s Check-in */}
+      {/* Block 2 & 3: If-Then Studio + 30s Post-Meeting Check-in */}
       <div className="grid gap-6 lg:grid-cols-[1.25fr_0.85fr]">
-        {/* Block 2: Implementation Intention (If-Then Trigger) */}
-        <section className="bezel-outer">
-          <div className="bezel-inner space-y-4 p-5">
-            <div>
-              <h2 className="text-base font-semibold text-zinc-950">
-                {t("takeaway.triggerTitle")}
-              </h2>
-              <p className="mt-1 text-xs leading-5 text-zinc-500">
-                {t("takeaway.triggerDesc")}
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              {analysis.triggers.map((tr) => {
-                const selected = chosenTriggerId === tr.id;
-                return (
-                  <button
-                    key={tr.id}
-                    type="button"
-                    onClick={() => selectTrigger(tr.id)}
-                    className={`studio-ease w-full rounded-[12px] border p-4 text-left transition-all duration-150 active:scale-[0.99] ${
-                      selected
-                        ? "border-zinc-950 bg-zinc-50/75 ring-1 ring-zinc-950/[0.06]"
-                        : "border-zinc-200 bg-white hover:border-zinc-400"
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 ring-1 ring-blue-200/80">
-                        {t("takeaway.whenLabel")}
-                      </span>
-                      <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">
-                        {t(PORTRAIT_CATEGORY_KEY[tr.motivatedByPortraitBullet])}
-                      </span>
-                    </div>
-                    <p className="mt-2 text-xs font-medium text-zinc-900">
-                      {tr.whenCue}
-                    </p>
-
-                    <div className="my-2.5 flex items-center gap-2 text-emerald-700">
-                      <ArrowRightIcon className="h-3.5 w-3.5" />
-                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-200/80">
-                        {t("takeaway.thenLabel")}
-                      </span>
-                    </div>
-
-                    <p className="font-display text-base font-semibold leading-6 text-zinc-950">
-                      “{tr.thenMove}”
-                    </p>
-                    <p className="mt-2 text-[11px] leading-4 text-zinc-500">
-                      {t("takeaway.shiftLabel")}: {tr.expectedShift}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-
-            {chosenTrigger ? (
-              <div className="space-y-3 border-t border-zinc-100 pt-4">
-                <label className="block">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-700">
-                    {t("takeaway.whenLabel")}
-                  </span>
-                  <input
-                    type="text"
-                    value={customWhenCue}
-                    onChange={(e) => setCustomWhenCue(e.target.value)}
-                    className="mt-1 h-9 w-full rounded-[8px] border border-zinc-200 bg-zinc-50/80 px-3 text-xs text-zinc-950 outline-none focus:border-zinc-950 focus:bg-white"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
-                    {t("takeaway.thenLabel")}
-                  </span>
-                  <textarea
-                    value={customThenMove}
-                    onChange={(e) => setCustomThenMove(e.target.value)}
-                    className="mt-1 h-20 w-full resize-none rounded-[8px] border border-zinc-200 bg-zinc-50/80 p-3 text-xs leading-5 text-zinc-950 outline-none focus:border-zinc-950 focus:bg-white"
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => void copyTriggerCue()}
-                  className="inline-flex h-9 items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 px-3.5 text-xs font-semibold text-zinc-800 transition hover:border-zinc-400 hover:bg-white"
-                >
-                  {copied ? (
-                    <CheckIcon className="h-3.5 w-3.5 text-emerald-600" />
-                  ) : (
-                    <CopyIcon className="h-3.5 w-3.5 text-zinc-500" />
-                  )}
-                  <span>
-                    {copied ? t("takeaway.copied") : t("takeaway.copyReminder")}
-                  </span>
-                </button>
-              </div>
-            ) : null}
+        <section className="obsidian-panel space-y-4 rounded-[12px] p-5">
+          <div>
+            <h2 className="text-base font-semibold text-[#F4F5F7]">
+              {t("takeaway.triggerTitle")}
+            </h2>
+            <p className="mt-1 text-xs leading-5 text-[#8B92A2]">
+              {t("takeaway.triggerDesc")}
+            </p>
           </div>
+
+          <div className="space-y-3">
+            {analysis.triggers.map((tr) => {
+              const selected = chosenTriggerId === tr.id;
+              return (
+                <button
+                  key={tr.id}
+                  type="button"
+                  onClick={() => selectTrigger(tr.id)}
+                  className={`studio-ease w-full rounded-[9px] border p-4 text-left transition-all duration-150 ${
+                    selected
+                      ? "border-white/50 bg-[#171B26]"
+                      : "border-white/[0.08] bg-[#0D1016] hover:border-white/25"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded-[4px] border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                      {t("takeaway.whenLabel")}
+                    </span>
+                    <span className="rounded-[4px] bg-white/[0.05] px-2 py-0.5 font-mono text-[10px] text-zinc-400">
+                      {t(PORTRAIT_CATEGORY_KEY[tr.motivatedByPortraitBullet])}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs font-medium text-zinc-200">
+                    {tr.whenCue}
+                  </p>
+
+                  <div className="my-2.5 flex items-center gap-2 text-emerald-400">
+                    <ArrowRightIcon className="h-3.5 w-3.5" />
+                    <span className="rounded-[4px] border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                      {t("takeaway.thenLabel")}
+                    </span>
+                  </div>
+
+                  <p className="font-display text-base font-semibold leading-6 text-[#F4F5F7]">
+                    “{tr.thenMove}”
+                  </p>
+                  <p className="mt-2 text-[11px] leading-4 text-[#8B92A2]">
+                    {t("takeaway.shiftLabel")}: {tr.expectedShift}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          {chosenTrigger ? (
+            <div className="space-y-3 border-t border-white/[0.08] pt-4">
+              <label className="block">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+                  {t("takeaway.whenLabel")}
+                </span>
+                <input
+                  type="text"
+                  value={customWhenCue}
+                  onChange={(e) => setCustomWhenCue(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-[7px] border border-white/[0.1] bg-[#0D1016] px-3 text-xs text-[#F4F5F7] outline-none focus:border-white/40"
+                />
+              </label>
+              <label className="block">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+                  {t("takeaway.thenLabel")}
+                </span>
+                <textarea
+                  value={customThenMove}
+                  onChange={(e) => setCustomThenMove(e.target.value)}
+                  className="mt-1 h-20 w-full resize-none rounded-[7px] border border-white/[0.1] bg-[#0D1016] p-3 text-xs leading-5 text-[#F4F5F7] outline-none focus:border-white/40"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => void copyTriggerCue()}
+                className="inline-flex h-9 items-center gap-2 rounded-full border border-white/[0.12] bg-[#161A23] px-3.5 text-xs font-semibold text-zinc-200 transition hover:border-white/30 hover:text-white"
+              >
+                {copied ? (
+                  <CheckIcon className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <CopyIcon className="h-3.5 w-3.5 text-zinc-400" />
+                )}
+                <span>
+                  {copied ? t("takeaway.copied") : t("takeaway.copyReminder")}
+                </span>
+              </button>
+            </div>
+          ) : null}
         </section>
 
-        {/* Block 3: 30-second Post-Meeting Check-in */}
-        <section className="flex flex-col justify-between gap-4 rounded-[14px] border border-zinc-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(9,9,11,0.03)]">
+        <section className="obsidian-panel flex flex-col justify-between gap-4 rounded-[12px] p-5">
           <div className="space-y-4">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-600">
+              <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] font-semibold text-zinc-300">
                 <ClockIcon className="h-3 w-3" />
                 30s Check-in
               </span>
-              <h2 className="mt-2 text-base font-semibold text-zinc-950">
+              <h2 className="mt-2 text-base font-semibold text-[#F4F5F7]">
                 {t("takeaway.checkinTitle")}
               </h2>
-              <p className="mt-1 text-xs leading-5 text-zinc-500">
+              <p className="mt-1 text-xs leading-5 text-[#8B92A2]">
                 {t("takeaway.checkinDesc")}
               </p>
             </div>
@@ -398,15 +438,16 @@ export function TakeawayView() {
                   <button
                     key={value}
                     type="button"
-                    onClick={() => setCheckIn({ outcome: value, saved: false })}
-                    className={`flex w-full items-center justify-between rounded-[9px] border px-3.5 py-2.5 text-left text-xs font-semibold transition active:scale-[0.98] ${
+                    onClick={() =>
+                      setCheckIn({ outcome: value, saved: false })
+                    }
+                    className={`w-full rounded-[7px] border px-3.5 py-2.5 text-left text-xs font-semibold transition ${
                       selected
-                        ? "border-zinc-950 bg-zinc-950 text-white"
-                        : "border-zinc-200 bg-zinc-50/70 text-zinc-800 hover:border-zinc-400 hover:bg-white"
+                        ? "border-emerald-400/70 bg-emerald-500/20 text-emerald-100"
+                        : "border-white/[0.08] bg-[#0D1016] text-zinc-300 hover:border-white/25"
                     }`}
                   >
-                    <span>{label}</span>
-                    {selected ? <CheckIcon className="h-3.5 w-3.5" /> : null}
+                    {label}
                   </button>
                 );
               })}
@@ -418,21 +459,21 @@ export function TakeawayView() {
                 setCheckIn({ note: e.target.value, saved: false })
               }
               placeholder={t("takeaway.checkinPlaceholder")}
-              className="h-24 w-full resize-none rounded-[9px] border border-zinc-200 bg-zinc-50/80 p-3 text-xs leading-5 text-zinc-950 outline-none focus:border-zinc-950 focus:bg-white"
+              className="h-24 w-full resize-none rounded-[7px] border border-white/[0.1] bg-[#0D1016] p-3 text-xs leading-5 text-[#F4F5F7] outline-none placeholder:text-zinc-600 focus:border-white/40"
             />
           </div>
 
-          <div className="space-y-2 border-t border-zinc-100 pt-4">
+          <div className="space-y-2">
             <button
               type="button"
               disabled={checkIn.outcome === "unset"}
               onClick={() => setCheckIn({ saved: true })}
-              className="inline-flex h-10 w-full items-center justify-center rounded-full bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
+              className="h-10 w-full rounded-full bg-[#F4F5F7] text-xs font-semibold text-[#0A0B0D] transition hover:bg-white active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-400"
             >
               {t("takeaway.checkinSave")}
             </button>
             {checkIn.saved ? (
-              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
                 <CheckIcon className="h-3.5 w-3.5" />
                 {t("takeaway.checkinSaved")}
               </p>
@@ -441,128 +482,90 @@ export function TakeawayView() {
         </section>
       </div>
 
-      {/* Block 4: Optional Transcript Follow-up Drawer */}
-      <details className="group rounded-[12px] border border-zinc-200/90 bg-white [&_summary::-webkit-details-marker]:hidden">
-        <summary className="flex cursor-pointer items-center justify-between px-5 py-3.5 text-sm font-semibold text-zinc-900">
+      {/* Collapsible Follow-up Transcript Drawer */}
+      <details className="group obsidian-panel rounded-[10px] [&_summary::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer items-center justify-between px-4 py-3 text-xs font-semibold text-zinc-300 transition hover:text-[#F4F5F7]">
           <span>{t("takeaway.followUpDrawer")}</span>
-          <ChevronDownIcon className="h-4 w-4 text-zinc-400 transition-transform duration-200 group-open:rotate-180" />
+          <ChevronDownIcon className="h-4 w-4 text-zinc-500 transition-transform duration-200 group-open:rotate-180" />
         </summary>
+        <div className="space-y-4 border-t border-white/[0.08] bg-[#0C0E14] p-5 rounded-b-[10px]">
+          <textarea
+            value={followUpTranscript}
+            onChange={(e) => setFollowUpTranscript(e.target.value)}
+            placeholder={t("takeaway.followUpPlaceholder")}
+            className="score-scroll h-32 w-full rounded-[8px] border border-white/[0.1] bg-[#090B0E] p-3 font-mono text-xs leading-6 text-zinc-200 outline-none placeholder:text-zinc-600 focus:border-white/40"
+          />
+          <button
+            type="button"
+            disabled={
+              isCheckingFollowUp ||
+              !chosenTrigger ||
+              !followUpTranscript.trim()
+            }
+            onClick={() => void checkFollowUp()}
+            className="h-9 rounded-full bg-[#F4F5F7] px-4 text-xs font-semibold text-[#0A0B0D] transition hover:bg-white disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-400"
+          >
+            {isCheckingFollowUp
+              ? t("takeaway.followUpChecking")
+              : t("takeaway.followUpRun")}
+          </button>
 
-        <div className="grid gap-5 border-t border-zinc-100 bg-zinc-50/50 p-5 lg:grid-cols-2 rounded-b-[12px]">
-          <div className="space-y-3">
-            <textarea
-              value={followUpTranscript}
-              onChange={(e) => setFollowUpTranscript(e.target.value)}
-              placeholder={t("takeaway.followUpPlaceholder")}
-              className="score-scroll h-40 w-full resize-none rounded-[10px] border border-zinc-200 bg-white p-3.5 font-mono text-xs leading-6 text-zinc-950 outline-none focus:border-zinc-950"
-            />
-            <button
-              type="button"
-              disabled={
-                !chosenTrigger ||
-                followUpTranscript.trim().length === 0 ||
-                isCheckingFollowUp
-              }
-              onClick={() => void checkFollowUp()}
-              className="inline-flex h-10 items-center justify-center rounded-full bg-zinc-950 px-5 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
-            >
-              {isCheckingFollowUp
-                ? t("takeaway.followUpChecking")
-                : t("takeaway.followUpRun")}
-            </button>
-          </div>
-
-          <div className="rounded-[10px] border border-zinc-200 bg-white p-4">
-            {!followUpReport ? (
-              <p className="text-xs leading-5 text-zinc-500">
-                {t("takeaway.followUpPlaceholder")}
-              </p>
-            ) : (
-              <div className="space-y-3 text-xs leading-5 text-zinc-900">
+          {followUpReport ? (
+            <div className="space-y-3 rounded-[8px] border border-white/[0.08] bg-[#11141B] p-4">
+              <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  className={`rounded-[4px] border px-2 py-0.5 font-mono text-[11px] font-semibold ${
                     followUpReport.appeared
-                      ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
-                      : "bg-zinc-100 text-zinc-600"
+                      ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
+                      : "border-orange-400/35 bg-orange-500/15 text-orange-300"
                   }`}
                 >
                   {followUpReport.appeared
                     ? t("takeaway.appeared")
                     : t("takeaway.notDetected")}
                 </span>
-
-                {followUpReport.evidenceQuotes.length > 0 ? (
-                  <ul className="space-y-1.5">
-                    {followUpReport.evidenceQuotes.map((q, idx) => (
-                      <li
-                        key={idx}
-                        className="font-display rounded-[8px] border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900"
-                      >
-                        “{q}”
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-
-                <p className="font-display text-sm font-semibold text-zinc-950">
-                  {followUpReport.reflectionPrompt}
-                </p>
-                <p className="text-zinc-600">
-                  {followUpReport.portraitDelta.note}
-                </p>
-
-                {followUpReport.portraitDelta.addToStrengths.length > 0 ? (
-                  <div className="border-t border-zinc-100 pt-2">
-                    <p className="font-semibold text-emerald-700">
-                      {t("takeaway.deltaStrengths")}
-                    </p>
-                    {followUpReport.portraitDelta.addToStrengths.map(
-                      (item, i) => (
-                        <p key={i} className="mt-1">
-                          · {item.text}
-                        </p>
-                      ),
-                    )}
-                  </div>
-                ) : null}
-
-                {followUpReport.portraitDelta.addToBlindSpots.length > 0 ? (
-                  <div className="border-t border-zinc-100 pt-2">
-                    <p className="font-semibold text-orange-700">
-                      {t("takeaway.deltaBlindSpots")}
-                    </p>
-                    {followUpReport.portraitDelta.addToBlindSpots.map(
-                      (item, i) => (
-                        <p key={i} className="mt-1">
-                          · {item.text}
-                        </p>
-                      ),
-                    )}
-                  </div>
-                ) : null}
               </div>
-            )}
-          </div>
+              {followUpReport.evidenceQuotes.length > 0 ? (
+                <ul className="space-y-1.5 font-mono text-xs text-zinc-300">
+                  {followUpReport.evidenceQuotes.map((q, idx) => (
+                    <li
+                      key={idx}
+                      className="rounded-[6px] border border-white/[0.07] bg-[#0C0E14] px-3 py-2"
+                    >
+                      “{q}”
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <p className="text-xs leading-5 text-zinc-300">
+                {followUpReport.reflectionPrompt}
+              </p>
+              <p className="text-xs leading-5 text-zinc-400">
+                {followUpReport.portraitDelta.note}
+              </p>
+            </div>
+          ) : null}
         </div>
       </details>
 
-      {/* Bottom Step Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200/80 pt-5">
+      {/* Bottom Footer Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-5">
         <button
           type="button"
           onClick={() => router.push("/mirror")}
-          className="inline-flex h-10 items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 transition hover:border-zinc-400"
+          className="inline-flex h-10 items-center gap-2 rounded-full border border-white/[0.12] bg-[#11141B] px-4 text-xs font-semibold text-zinc-200 transition hover:border-white/30"
         >
           <ArrowLeftIcon className="h-3.5 w-3.5" />
           <span>{t("takeaway.back")}</span>
         </button>
+
         <button
           type="button"
           onClick={() => {
             resetSession();
             router.push("/");
           }}
-          className="inline-flex h-10 items-center gap-2 rounded-full border border-zinc-950 bg-white px-4 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-950 hover:text-white"
+          className="inline-flex h-10 items-center gap-2 rounded-full border border-white/[0.12] bg-[#11141B] px-4 text-xs font-semibold text-zinc-200 transition hover:border-white/30"
         >
           <RotateCcwIcon className="h-3.5 w-3.5" />
           <span>{t("takeaway.newSession")}</span>

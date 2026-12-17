@@ -28,9 +28,9 @@ const ibmPlexSansKr = IBM_Plex_Sans_KR({
 });
 
 export const metadata: Metadata = {
-  title: "MeetingMirror — Calibration Mirror",
+  title: "MeetingMirror — Same Transcript, Different Meetings",
   description:
-    "Compare what you remember from a meeting with the actual conversation score.",
+    "Expose post-meeting false consensus and silent dissent by overlaying blind participant recall onto a shared verbatim conversation score.",
 };
 
 export default function RootLayout({
@@ -43,12 +43,12 @@ export default function RootLayout({
       lang="ko"
       className={`${geistSans.variable} ${geistMono.variable} ${spaceGrotesk.variable} ${ibmPlexSansKr.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#F8F9FB] text-[#09090B]">
+      <body className="min-h-[100dvh] flex flex-col bg-[#0A0B0D] text-[#F4F5F7]">
         <LanguageProvider>
           <MeetingMirrorProvider>
             <HeaderNav />
             <main className="flex-1">
-              <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 lg:px-10">
+              <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-8 lg:px-10">
                 {children}
               </div>
             </main>

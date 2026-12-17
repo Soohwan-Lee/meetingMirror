@@ -60,33 +60,33 @@ export type SpeakerTone = {
 
 const PEER_TONES: SpeakerTone[] = [
   {
-    avatar: "bg-blue-50 text-blue-700 ring-1 ring-blue-200/80",
-    dot: "bg-blue-500",
-    bar: "bg-blue-500/80",
+    avatar: "bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/30",
+    dot: "bg-sky-400",
+    bar: "bg-sky-400/80",
   },
   {
-    avatar: "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/80",
-    dot: "bg-indigo-500",
-    bar: "bg-indigo-500/80",
+    avatar: "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30",
+    dot: "bg-emerald-400",
+    bar: "bg-emerald-400/80",
   },
   {
-    avatar: "bg-teal-50 text-teal-700 ring-1 ring-teal-200/80",
-    dot: "bg-teal-500",
-    bar: "bg-teal-500/80",
+    avatar: "bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/30",
+    dot: "bg-amber-400",
+    bar: "bg-amber-400/80",
   },
   {
-    avatar: "bg-amber-50 text-amber-800 ring-1 ring-amber-200/80",
-    dot: "bg-amber-500",
-    bar: "bg-amber-500/80",
+    avatar: "bg-zinc-500/20 text-zinc-200 ring-1 ring-white/20",
+    dot: "bg-zinc-400",
+    bar: "bg-zinc-400/80",
   },
 ];
 
 export function getSpeakerTone(speakerIndex: number, isFocus: boolean): SpeakerTone {
   if (isFocus) {
     return {
-      avatar: "bg-zinc-900 text-white",
-      dot: "bg-zinc-900",
-      bar: "bg-zinc-900",
+      avatar: "bg-[#F4F5F7] text-[#0A0B0D] ring-1 ring-white/30",
+      dot: "bg-[#F4F5F7]",
+      bar: "bg-[#F4F5F7]",
     };
   }
   const safeIdx = Math.abs(speakerIndex) % PEER_TONES.length;
