@@ -1,15 +1,13 @@
-# PRD: MeetingMirror (Decision Ledger & Agreement Repair · Ver.13.0)
+# PRD: MeetingMirror (Collision X-Ray & Counterfactual Agreement Repair · Ver.14.0)
 
 ## 1. Product Summary
 
-MeetingMirror is a post-meeting alignment repair workspace that addresses **incompatible execution assumptions behind apparently shared decisions** (*"Same Decision Label, Different Next-Day Plans"*).
+MeetingMirror is a low-text, high-impact post-meeting alignment workspace that addresses **incompatible execution assumptions behind apparently shared decisions** (*"One Summary, Incompatible Next-Day Plans"*) around **one living Meeting Note (`SummaryDocument`)** in a clean **Paper & Ink** editorial interface:
 
-When rushed meetings close on polite phrases such as `"Okay, sounds good"` or `"네, 알겠습니다"`, standard meeting summaries record *"Agreed on Plan A"*—yet attendees often walk away with conflicting assumptions about validation criteria, schedule buffers, or ownership. Rather than producing another single-truth recap or upfront personality verdict, MeetingMirror centers a four-step workflow around a cumulative **Decision Ledger (`회의 합의 대조표`)**:
-
-1. **Load & Meeting Brief (`/`)** — Side-by-side Before/After contrast (*Standard Summary* vs. *MeetingMirror Decision Ledger*), four rich bilingual **Meeting Brief & Stakeholder Role Cards** (`goal`, `decisionNeeded`, attendee roles/stakes, optional 30-second scene skim for first-time example runs), or custom `.txt`/`.vtt`/`.srt` import with optional role/goal context.
-2. **Independent Memory Check (`/predict`)** — Before transcript conclusions and AI summaries are revealed, captures the user's intended next-day action (`nextActionPlan`), 4-way agreement recall across 3–4 outcome-neutral **Topic Chapters** (`settled` | `conditional` | `unspoken` | `unsure`), and optional turn-level rhythm pins while populating the `"What I remembered"` column of the live **Decision Ledger** (`revealComparison: false`). Supports transcript-free `BlindPinPacket` (`MM1:` / `.json`) export.
-3. **3-Pane Comparison Workspace (`/mirror`)** — Combines an always-visible **Top Conversation Map** (neutral Topic Bands, role-tagged speaker tracks, cut-off cues, numbered split markers), a **Role-Tagged Dialogue Thread** with 1-tap `[MM:SS]` citation, a stacked **"Standard summary view" vs. "Open execution conditions"** comparison card (with scale-neutral small-team protective mediation and zero role-tag leakage), and the live **Decision Ledger** updating as stances (`confirmed` | `intent-gap` | `contested` with `>= 8` char Anti-Collusion gate) are saved.
-4. **Post-Meeting Repair Kit (`/takeaway`)** — Delivers three one-click outputs tied directly to open decisions: (1) the completed **Decision Ledger** with per-row resolution tracking (`needs-check` → `sent` → `resolved`), (2) a non-blaming **`+` Minutes/Record Patch**, and (3) a **Role-Aware Follow-up Message Builder** tailored to Lead vs. Practitioner role, audience, tone, and channel in 1st-person voice—alongside next-meeting cues, 30s check-in, and (`isResearchMode`-only) `mm-study-v1` telemetry export.
+1. **Home & Interactive X-Ray (`/`)** — Under 60 words before the first click: an interactive **X-Ray Note** cracks open a plain 3-line summary to reveal missing preconditions and split next-day plans, paired with 1-line scenario tabs, seat/role chips, an optional 30-second scene skim, or custom `.txt`/`.vtt`/`.srt` import.
+2. **1-Tap Execution Plan (`/predict`)** — Before transcript conclusions and AI summaries are revealed, the user taps once per agenda row (`<= 6` taps total) to record what they plan to do next (`getTopicExecutionSpec`), with optional masked turn-bar pinning and `MM1:` code export (`topicActions` categorical polarity, zero free-text notes).
+3. **Collision X-Ray & Inline Counterfactual Live Patch (`/mirror`)** — Ranks Note rows by collision strength (`computeRowCollisions`), renders a **2-track execution comparison diagram** (`My plan` vs `Other assumption`), and lets the user click **Counterfactual Repair chips** (`getRowCounterfactuals`) to snap the tracks into alignment and insert green `+` proposal lines directly into the Note—while `InspectorSheet` opens on demand for verbatim `[MM:SS]` citations and `>= 8` char counter-reads.
+4. **Patched Note & Live Message Composer (`/takeaway`)** — Two-column finish pairing the **Patched Meeting Note** (with per-row status tracking `needs-check` → `sent` → `resolved`) and a **Role-Aware Follow-up Message Composer** whose text rewrites dynamically (`8/8` causal sensitivity) from the user's chosen counterfactual patches, with secondary reflection items tucked into 4 clean `More` accordions.
 
 ## 2. Core Problem & Differentiation
 
@@ -70,7 +68,7 @@ Legacy routes (`/moments`, `/portrait`, `/experiment`, `/follow-up`) redirect cl
 
 ## 5. Privacy & Design Constraints
 
-- **Session-only persistence:** Transcripts, blind packets, ledger states, telemetry, and analyses are stored only in `sessionStorage` (`meetingmirror:v4`), never `localStorage` and never a persistent database.
+- **Session-only persistence:** Transcripts, blind packets, counterfactual patches, telemetry, and analyses are stored only in `sessionStorage` (`meetingmirror:v5`), never `localStorage` and never a persistent database.
 - **Zero-transcript packet exchange:** `BlindPinPacket` (`mm-packet-v1`) and `StudyTelemetryExport` (`mm-study-v1`) omit raw transcript text.
 - **Identity- & role-protected mediation:** `POST /api/mediate`, merged mediation synthesis, record patches, and follow-up message drafts omit individual speaker names, headcounts, and identifying role tags.
 - **Behavior-level only (FIT):** No personality scores, fixed traits, or manager surveillance dashboards.

@@ -80,6 +80,9 @@ const {
   computeTranscriptSwitchPatch,
   shouldResetOnIdentitySwitch,
   computeSessionStartTelemetryCount,
+  getTopicExecutionSpec,
+  getRowCounterfactuals,
+  computeRowCollisions,
 } = await import(
   pathToFileURL(path.join(REPO_ROOT, "src", "lib", "ledger.ts")).href
 );
@@ -3970,7 +3973,782 @@ Alex: We can monitor staging right after deploy.`;
     );
   }
 
-  console.log(`MeetingMirror Zero-Key Verification (${rows.length}/16 PASS):`);
+  // S17: R4 Per-Topic Execution Collision X-Ray & Counterfactual Live Patching
+  {
+    const s17EmptyPred = {
+      predictedDissentClosed: null,
+      predictedQuietSpeaker: "",
+      intendedStance: "",
+      intendedNote: "",
+      markedTurnIds: [],
+      pinFeels: {},
+      peekedTranscript: false,
+    };
+
+    let causalStep2Count = 0;
+    let causalPatchCount = 0;
+    let causalFollowUpCount = 0;
+    let safetyCheckedStrings = 0;
+
+    for (const preset of TRANSCRIPT_PRESETS) {
+      for (const lang of ["ko", "en"]) {
+        const rawTranscript =
+          lang === "ko" ? preset.transcriptKo : preset.transcriptEn;
+        const focus =
+          lang === "ko" ? preset.defaultFocusKo : preset.defaultFocusEn;
+        const parsed = parseTranscript(rawTranscript);
+        const topics = extractNeutralTopics({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          lang,
+        });
+        const pack = getRashomonPack(preset.id, parsed.turns, null, lang);
+        const brief = buildMeetingBrief({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          meetingGoal:
+            lang === "ko" ? preset.meetingGoalKo : preset.meetingGoalEn,
+          decisionNeeded: getPresetBriefBundle(preset.id, lang).brief
+            .decisionNeeded,
+          lang,
+        });
+        const profiles = getAttendeeProfiles({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          customAttendeeRoles: {},
+          lang,
+        });
+        const focusProfile =
+          profiles.find(
+            (p) => p.name.trim().toLowerCase() === focus.trim().toLowerCase(),
+          ) ?? profiles[0];
+        const otherSpeakers = parsed.speakers
+          .map((s) => s.name)
+          .filter(
+            (n) => n.trim().toLowerCase() !== focus.trim().toLowerCase(),
+          );
+        const allSpeakers = parsed.speakers.map((s) => s.name);
+
+        const baseRows = buildDecisionLedger({
+          presetId: preset.id,
+          topics,
+          parsedTranscript: parsed,
+          analysis: null,
+          rashomonPack: pack,
+          mirrorMode: "rashomon",
+          focusPerson: focus,
+          prediction: s17EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+
+        const topic0 = topics[0];
+        const row0 = baseRows[0];
+        if (!topic0 || !row0 || row0.openConditions.length === 0) {
+          throw new Error(
+            `[S17] ${preset.id}/${lang} missing topic0 or openConditions`,
+          );
+        }
+
+        // 1. Causal Sensitivity: Step 2 topicActionChoices ("proceed" vs "gate") -> Step 3 collision
+        const execSpec = getTopicExecutionSpec({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          topic: topic0,
+          lang,
+        });
+        const proceedOpt = execSpec.actionOptions.find(
+          (o) => o.polarity === "proceed",
+        );
+        const gateOpt = execSpec.actionOptions.find(
+          (o) => o.polarity === "gate",
+        );
+        if (!proceedOpt || !gateOpt) {
+          throw new Error(
+            `[S17] ${preset.id}/${lang} missing proceed/gate action options`,
+          );
+        }
+
+        const peerPackets = createSamplePeerPackets(
+          parsed.turns,
+          preset.id,
+          focus,
+          null,
+          lang,
+        );
+
+        const colProceed = computeRowCollisions({
+          presetId: preset.id,
+          rows: baseRows,
+          topics,
+          topicActionChoices: { [topic0.id]: proceedOpt.id },
+          peerPackets,
+          parsedTranscript: parsed,
+          prediction: s17EmptyPred,
+          mirrorMode: "rashomon",
+          studyCondition: null,
+          focusPerson: focus,
+          analysis: null,
+          rashomonPack: pack,
+          lang,
+        });
+        const colGate = computeRowCollisions({
+          presetId: preset.id,
+          rows: baseRows,
+          topics,
+          topicActionChoices: { [topic0.id]: gateOpt.id },
+          peerPackets,
+          parsedTranscript: parsed,
+          prediction: s17EmptyPred,
+          mirrorMode: "rashomon",
+          studyCondition: null,
+          focusPerson: focus,
+          analysis: null,
+          rashomonPack: pack,
+          lang,
+        });
+
+        const rProceed = colProceed.find((c) => c.topicId === topic0.id);
+        const rGate = colGate.find((c) => c.topicId === topic0.id);
+        if (
+          !rProceed ||
+          !rGate ||
+          rProceed.kind !== "hidden-gap" ||
+          (rGate.kind !== "confirmed-gap" && rGate.kind !== "plan-split") ||
+          rProceed.kind === rGate.kind ||
+          rProceed.headline === rGate.headline ||
+          JSON.stringify(rProceed.myTrack) === JSON.stringify(rGate.myTrack)
+        ) {
+          throw new Error(
+            `[S17] ${preset.id}/${lang} Step2->Step3 causal sensitivity failed: proceed=${JSON.stringify({ kind: rProceed?.kind, headline: rProceed?.headline, myTrack: rProceed?.myTrack })}, gate=${JSON.stringify({ kind: rGate?.kind, headline: rGate?.headline, myTrack: rGate?.myTrack })}`,
+          );
+        }
+        causalStep2Count += 1;
+
+        // 2. Causal Sensitivity: Counterfactual Option 1 vs Option 2 vs {} -> Patch & Follow-Up
+        const cond0 = row0.openConditions[0];
+        const row0Cfs = getRowCounterfactuals({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          row: row0,
+          lang,
+        });
+        const cond0Cfs = row0Cfs.filter((cf) => cf.conditionId === cond0.id);
+        if (cond0Cfs.length < 2) {
+          throw new Error(
+            `[S17] ${preset.id}/${lang} expected >=2 counterfactuals for ${cond0.id}, got ${cond0Cfs.length}`,
+          );
+        }
+        const cfA = cond0Cfs[0];
+        const cfB = cond0Cfs[1];
+
+        const patchA = buildMinutesPatch({
+          rows: baseRows,
+          brief,
+          lang,
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          selectedCounterfactuals: { [cond0.id]: cfA.id },
+        });
+        const patchB = buildMinutesPatch({
+          rows: baseRows,
+          brief,
+          lang,
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          selectedCounterfactuals: { [cond0.id]: cfB.id },
+        });
+        const patchEmpty = buildMinutesPatch({
+          rows: baseRows,
+          brief,
+          lang,
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          selectedCounterfactuals: {},
+        });
+
+        if (
+          patchA.blocks.length !== 1 ||
+          patchB.blocks.length !== 1 ||
+          patchA.markdownText === patchB.markdownText ||
+          !patchA.markdownText.includes(cfA.patchLine) ||
+          !patchB.markdownText.includes(cfB.patchLine) ||
+          patchEmpty.blocks.length !== 0
+        ) {
+          throw new Error(
+            `[S17] ${preset.id}/${lang} Counterfactual -> MinutesPatch causal sensitivity failed`,
+          );
+        }
+        causalPatchCount += 1;
+
+        const audience = getDefaultFollowUpAudience(focusProfile.roleType);
+        const draftA = buildRoleFollowUpDraft({
+          rows: baseRows,
+          brief,
+          focusProfile,
+          audience,
+          tone: "gentle",
+          channel: "slack",
+          lang,
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          selectedCounterfactuals: { [cond0.id]: cfA.id },
+        });
+        const draftB = buildRoleFollowUpDraft({
+          rows: baseRows,
+          brief,
+          focusProfile,
+          audience,
+          tone: "gentle",
+          channel: "slack",
+          lang,
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          selectedCounterfactuals: { [cond0.id]: cfB.id },
+        });
+        const draftEmpty = buildRoleFollowUpDraft({
+          rows: baseRows,
+          brief,
+          focusProfile,
+          audience,
+          tone: "gentle",
+          channel: "slack",
+          lang,
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          selectedCounterfactuals: {},
+        });
+
+        if (
+          draftA === draftB ||
+          !draftA.includes(cfA.followUpClause) ||
+          !draftB.includes(cfB.followUpClause) ||
+          draftEmpty.includes(cfA.followUpClause) ||
+          draftEmpty.includes(cfB.followUpClause)
+        ) {
+          throw new Error(
+            `[S17] ${preset.id}/${lang} Counterfactual -> FollowUpDraft causal sensitivity failed`,
+          );
+        }
+        // R4 Remediation #1: Empty selectedCounterfactuals with unresolved open conditions MUST NOT claim confirmed wrap-up
+        const FALSE_CONFIRMED_RE =
+          /확인\s*완료|모두\s*(?:확인|정리|맞춰)|all\s+confirmed|all\s+execution\s+(?:checks|conditions)\s+(?:are|look)\s+confirmed|everything\s+.*\s+looks\s+confirmed/i;
+        if (
+          FALSE_CONFIRMED_RE.test(patchEmpty.markdownText) ||
+          FALSE_CONFIRMED_RE.test(draftEmpty)
+        ) {
+          throw new Error(
+            `[S17] ${preset.id}/${lang} empty selectedCounterfactuals falsely claimed confirmed wrap-up: patch="${patchEmpty.markdownText}" draft="${draftEmpty}"`,
+          );
+        }
+        causalFollowUpCount += 1;
+
+        // 3a. Privacy safety across all headlines, patchLines, followUpClauses, patches & drafts
+        for (const c of [...colProceed, ...colGate]) {
+          const hCheck = validateRepairTextSafety(c.headline, allSpeakers);
+          safetyCheckedStrings += 1;
+          if (!hCheck.safe) {
+            throw new Error(
+              `[S17] ${preset.id}/${lang} unsafe headline "${c.headline}": ${hCheck.violations.join(",")}`,
+            );
+          }
+          for (const cf of c.counterfactuals) {
+            const pCheck = validateRepairTextSafety(cf.patchLine, allSpeakers);
+            const fCheck = validateRepairTextSafety(
+              cf.followUpClause,
+              allSpeakers,
+            );
+            safetyCheckedStrings += 2;
+            if (!pCheck.safe || !fCheck.safe) {
+              throw new Error(
+                `[S17] ${preset.id}/${lang} unsafe counterfactual ${cf.id}: patch=${pCheck.violations.join(",")} followUp=${fCheck.violations.join(",")}`,
+              );
+            }
+          }
+        }
+        for (const [label, txt] of [
+          ["patchA", patchA.markdownText],
+          ["patchB", patchB.markdownText],
+          ["draftA", draftA],
+          ["draftB", draftB],
+          ["draftEmpty", draftEmpty],
+        ]) {
+          const chk = validateRepairTextSafety(txt, otherSpeakers);
+          safetyCheckedStrings += 1;
+          if (!chk.safe) {
+            throw new Error(
+              `[S17] ${preset.id}/${lang} unsafe ${label}: ${chk.violations.join(",")}`,
+            );
+          }
+        }
+
+        // 3b. Solo & C1 Honesty: teamSignalLabel === "" and altTrack?.source !== "team"
+        const colSolo = computeRowCollisions({
+          presetId: preset.id,
+          rows: baseRows,
+          topics,
+          topicActionChoices: { [topic0.id]: gateOpt.id },
+          peerPackets,
+          parsedTranscript: parsed,
+          prediction: s17EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: focus,
+          analysis: null,
+          rashomonPack: pack,
+          lang,
+        });
+        const colC1 = computeRowCollisions({
+          presetId: preset.id,
+          rows: baseRows,
+          topics,
+          topicActionChoices: { [topic0.id]: gateOpt.id },
+          peerPackets,
+          parsedTranscript: parsed,
+          prediction: s17EmptyPred,
+          mirrorMode: "rashomon",
+          studyCondition: "C1",
+          focusPerson: focus,
+          analysis: null,
+          rashomonPack: pack,
+          lang,
+        });
+        for (const [modeLabel, cols] of [
+          ["solo", colSolo],
+          ["C1", colC1],
+        ]) {
+          for (const c of cols) {
+            if (c.teamSignalLabel !== "" || c.altTrack?.source === "team") {
+              throw new Error(
+                `[S17] ${preset.id}/${lang} ${modeLabel} leaked team lane: signal="${c.teamSignalLabel}", altSource="${c.altTrack?.source}"`,
+              );
+            }
+          }
+        }
+
+        // 3c. Resolved row excludes its selectedCounterfactuals from patch & follow-up
+        const resolvedRows = baseRows.map((r) =>
+          r.id === row0.id
+            ? {
+                ...r,
+                resolution: {
+                  status: "resolved",
+                  note: "Done",
+                  updatedAt: "2026-12-18T00:00:00.000Z",
+                },
+              }
+            : r,
+        );
+        const resolvedPatch = buildMinutesPatch({
+          rows: resolvedRows,
+          brief,
+          lang,
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          selectedCounterfactuals: { [cond0.id]: cfA.id },
+        });
+        const resolvedDraft = buildRoleFollowUpDraft({
+          rows: resolvedRows,
+          brief,
+          focusProfile,
+          audience,
+          tone: "gentle",
+          channel: "slack",
+          lang,
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          selectedCounterfactuals: { [cond0.id]: cfA.id },
+        });
+        if (
+          resolvedPatch.blocks.length !== 0 ||
+          resolvedDraft.includes(cfA.followUpClause)
+        ) {
+          throw new Error(
+            `[S17] ${preset.id}/${lang} resolved row counterfactual was not excluded`,
+          );
+        }
+
+        // 3c-2. Marking ALL rows "resolved" DOES emit the confirmed wrap-up for both patch & follow-up
+        const allResolvedRows = baseRows.map((r) => ({
+          ...r,
+          resolution: {
+            status: "resolved",
+            note: "Confirmed",
+            updatedAt: "2026-12-18T00:00:00.000Z",
+          },
+        }));
+        const allResolvedPatch = buildMinutesPatch({
+          rows: allResolvedRows,
+          brief,
+          lang,
+          selectedCounterfactuals: {},
+        });
+        const allResolvedDraft = buildRoleFollowUpDraft({
+          rows: allResolvedRows,
+          brief,
+          focusProfile,
+          audience,
+          tone: "gentle",
+          channel: "slack",
+          lang,
+          selectedCounterfactuals: {},
+        });
+        const CONFIRMED_WRAPUP_RE =
+          lang === "ko" ? /확인\s*완료|모두\s*(?:확인|정리)/ : /confirmed/i;
+        if (
+          allResolvedPatch.blocks.length !== 0 ||
+          !CONFIRMED_WRAPUP_RE.test(allResolvedPatch.markdownText) ||
+          !CONFIRMED_WRAPUP_RE.test(allResolvedDraft)
+        ) {
+          throw new Error(
+            `[S17] ${preset.id}/${lang} all-resolved rows failed to emit confirmed wrap-up`,
+          );
+        }
+      }
+    }
+
+    // 3d-0. Cross-topic isolation: changing my topic-1 choice from "gate" to "proceed" MUST NOT mutate topic-2 or topic-3
+    for (const lang of ["ko", "en"]) {
+      const pilot = TRANSCRIPT_PRESETS.find((p) => p.id === "pilot-direction");
+      const raw = lang === "ko" ? pilot.transcriptKo : pilot.transcriptEn;
+      const focus = lang === "ko" ? pilot.defaultFocusKo : pilot.defaultFocusEn;
+      const parsed = parseTranscript(raw);
+      const topics = extractNeutralTopics({
+        presetId: pilot.id,
+        parsedTranscript: parsed,
+        lang,
+      });
+      const pack = getRashomonPack(pilot.id, parsed.turns, null, lang);
+      const peerSpeaker =
+        parsed.speakers.find(
+          (s) => s.name.trim().toLowerCase() !== focus.trim().toLowerCase(),
+        )?.name ?? "현아";
+      const peerGateAll = createBlindPinPacket({
+        turns: parsed.turns,
+        speaker: peerSpeaker,
+        prediction: s17EmptyPred,
+        topicFeels: {
+          "topic-1": "conditional",
+          "topic-2": "conditional",
+          "topic-3": "conditional",
+        },
+        topicActions: {
+          "topic-1": "gate",
+          "topic-2": "gate",
+          "topic-3": "gate",
+        },
+        nextActionPlan: "check-first",
+      });
+      const spec0 = getTopicExecutionSpec({
+        presetId: pilot.id,
+        parsedTranscript: parsed,
+        topic: topics[0],
+        lang,
+      });
+      const spec1 = getTopicExecutionSpec({
+        presetId: pilot.id,
+        parsedTranscript: parsed,
+        topic: topics[1],
+        lang,
+      });
+      const spec2 = getTopicExecutionSpec({
+        presetId: pilot.id,
+        parsedTranscript: parsed,
+        topic: topics[2],
+        lang,
+      });
+      const t0Gate = spec0.actionOptions.find((o) => o.polarity === "gate");
+      const t0Proceed = spec0.actionOptions.find(
+        (o) => o.polarity === "proceed",
+      );
+      const t1Gate = spec1.actionOptions.find((o) => o.polarity === "gate");
+      const t2Gate = spec2.actionOptions.find((o) => o.polarity === "gate");
+
+      const rowsBefore = buildDecisionLedger({
+        presetId: pilot.id,
+        topics,
+        parsedTranscript: parsed,
+        analysis: null,
+        rashomonPack: pack,
+        mirrorMode: "rashomon",
+        focusPerson: focus,
+        prediction: s17EmptyPred,
+        topicFeels: {
+          "topic-1": "conditional",
+          "topic-2": "conditional",
+          "topic-3": "conditional",
+        },
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        peerPackets: [peerGateAll],
+        revealComparison: true,
+        lang,
+      });
+      const rowsAfter = buildDecisionLedger({
+        presetId: pilot.id,
+        topics,
+        parsedTranscript: parsed,
+        analysis: null,
+        rashomonPack: pack,
+        mirrorMode: "rashomon",
+        focusPerson: focus,
+        prediction: s17EmptyPred,
+        topicFeels: {
+          "topic-1": "settled",
+          "topic-2": "conditional",
+          "topic-3": "conditional",
+        },
+        // Even if global nextActionPlan differs, computeRowCollisions MUST NOT bleed it into topic-2 / topic-3
+        nextActionPlan: "start-now",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        peerPackets: [peerGateAll],
+        revealComparison: true,
+        lang,
+      });
+
+      const colsBefore = computeRowCollisions({
+        presetId: pilot.id,
+        rows: rowsBefore,
+        topics,
+        topicActionChoices: {
+          "topic-1": t0Gate.id,
+          "topic-2": t1Gate.id,
+          "topic-3": t2Gate.id,
+        },
+        peerPackets: [peerGateAll],
+        parsedTranscript: parsed,
+        prediction: s17EmptyPred,
+        mirrorMode: "rashomon",
+        studyCondition: null,
+        focusPerson: focus,
+        analysis: null,
+        rashomonPack: pack,
+        lang,
+      });
+      const colsAfter = computeRowCollisions({
+        presetId: pilot.id,
+        rows: rowsAfter,
+        topics,
+        topicActionChoices: {
+          "topic-1": t0Proceed.id,
+          "topic-2": t1Gate.id,
+          "topic-3": t2Gate.id,
+        },
+        peerPackets: [peerGateAll],
+        parsedTranscript: parsed,
+        prediction: s17EmptyPred,
+        mirrorMode: "rashomon",
+        studyCondition: null,
+        focusPerson: focus,
+        analysis: null,
+        rashomonPack: pack,
+        lang,
+      });
+
+      if (colsBefore[0].kind === colsAfter[0].kind) {
+        throw new Error(
+          `[S17/cross-topic/${lang}] topic-1 failed to change when switched from gate to proceed`,
+        );
+      }
+      for (const idx of [1, 2]) {
+        const b = colsBefore[idx];
+        const a = colsAfter[idx];
+        const bSnap = JSON.stringify({
+          kind: b.kind,
+          headline: b.headline,
+          teamSignalLabel: b.teamSignalLabel,
+          altTrack: b.altTrack,
+        });
+        const aSnap = JSON.stringify({
+          kind: a.kind,
+          headline: a.headline,
+          teamSignalLabel: a.teamSignalLabel,
+          altTrack: a.altTrack,
+        });
+        if (bSnap !== aSnap) {
+          throw new Error(
+            `[S17/cross-topic/${lang}] topic-${idx + 1} mutated when only topic-1 changed: before=${bSnap} after=${aSnap}`,
+          );
+        }
+      }
+
+      // Also verify plan-split phrasing uses honest non-overclaiming copy
+      const rowsNoCond = rowsAfter.map((r, i) =>
+        i === 0 ? { ...r, openConditions: [] } : r,
+      );
+      const splitCols = computeRowCollisions({
+        presetId: pilot.id,
+        rows: rowsNoCond,
+        topics,
+        topicActionChoices: {
+          "topic-1": t0Proceed.id,
+          "topic-2": t1Gate.id,
+          "topic-3": t2Gate.id,
+        },
+        peerPackets: [peerGateAll],
+        parsedTranscript: parsed,
+        prediction: s17EmptyPred,
+        mirrorMode: "rashomon",
+        studyCondition: null,
+        focusPerson: focus,
+        analysis: null,
+        rashomonPack: pack,
+        lang,
+      });
+      const expectedSplitHeadline =
+        lang === "ko"
+          ? "착수 전제·순서가 다를 수 있어 확인이 필요해요"
+          : "Start assumptions differ—worth confirming order";
+      if (
+        splitCols[0].kind !== "plan-split" ||
+        splitCols[0].headline !== expectedSplitHeadline
+      ) {
+        throw new Error(
+          `[S17/plan-split/${lang}] unexpected headline: kind=${splitCols[0].kind}, headline="${splitCols[0].headline}"`,
+        );
+      }
+    }
+
+    // 3d. Custom transcript without peerPackets: zero fabricated plan-split/team altTrack, empty teamSignalLabel & full repair safety
+    {
+      const adHocParsed = parseTranscript(AD_HOC_KO);
+      const adHocTopics = extractNeutralTopics({
+        presetId: "custom",
+        parsedTranscript: adHocParsed,
+        lang: "ko",
+      });
+      const adHocPack = getRashomonPack("custom", adHocParsed.turns, null, "ko");
+      const adHocRows = buildDecisionLedger({
+        presetId: "custom",
+        topics: adHocTopics,
+        parsedTranscript: adHocParsed,
+        analysis: null,
+        rashomonPack: adHocPack,
+        mirrorMode: "rashomon",
+        focusPerson: "수빈",
+        prediction: s17EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang: "ko",
+      });
+      const adHocSpec0 = getTopicExecutionSpec({
+        presetId: "custom",
+        parsedTranscript: adHocParsed,
+        topic: adHocTopics[0],
+        lang: "ko",
+      });
+      const adHocProceed = adHocSpec0.actionOptions.find(
+        (o) => o.polarity === "proceed",
+      );
+      const adHocCols = computeRowCollisions({
+        presetId: "custom",
+        rows: adHocRows,
+        topics: adHocTopics,
+        topicActionChoices: adHocProceed
+          ? { [adHocTopics[0].id]: adHocProceed.id }
+          : {},
+        peerPackets: [],
+        parsedTranscript: adHocParsed,
+        prediction: s17EmptyPred,
+        mirrorMode: "rashomon",
+        studyCondition: null,
+        focusPerson: "수빈",
+        analysis: null,
+        rashomonPack: adHocPack,
+        lang: "ko",
+      });
+      const adHocSpeakers = adHocParsed.speakers.map((s) => s.name);
+      for (const c of adHocCols) {
+        if (
+          c.kind === "plan-split" ||
+          c.altTrack?.source === "team" ||
+          c.teamSignalLabel !== ""
+        ) {
+          throw new Error(
+            `[S17] custom without peers leaked team lane: kind=${c.kind}, teamSignalLabel="${c.teamSignalLabel}", altSource=${c.altTrack?.source}`,
+          );
+        }
+        const hCheck = validateRepairTextSafety(c.headline, adHocSpeakers);
+        safetyCheckedStrings += 1;
+        if (!hCheck.safe) {
+          throw new Error(
+            `[S17] custom unsafe headline "${c.headline}": ${hCheck.violations.join(",")}`,
+          );
+        }
+        for (const cf of c.counterfactuals) {
+          const pCheck = validateRepairTextSafety(cf.patchLine, adHocSpeakers);
+          const fCheck = validateRepairTextSafety(
+            cf.followUpClause,
+            adHocSpeakers,
+          );
+          safetyCheckedStrings += 2;
+          if (!pCheck.safe || !fCheck.safe) {
+            throw new Error(
+              `[S17] custom unsafe counterfactual ${cf.id}: patch=${pCheck.violations.join(",")} followUp=${fCheck.violations.join(",")}`,
+            );
+          }
+        }
+      }
+
+      // 3e. MM1: packet topicActions roundtrip & backward-compatibility
+      const pktWithActions = createBlindPinPacket({
+        turns: adHocParsed.turns,
+        speaker: "수빈",
+        prediction: {
+          ...s17EmptyPred,
+          intendedNote: "PRIVATE_R4_NOTE_DO_NOT_SHARE",
+        },
+        topicActions: {
+          "topic-1": "proceed",
+          "topic-2": "gate",
+          "topic-3": "invalid-value",
+        },
+      });
+      const encoded = encodePacketCode(pktWithActions);
+      const decoded = decodeBlindPinPacket(encoded);
+      if (
+        !decoded.ok ||
+        decoded.packet.topicActions?.["topic-1"] !== "proceed" ||
+        decoded.packet.topicActions?.["topic-2"] !== "gate" ||
+        decoded.packet.topicActions?.["topic-3"] !== undefined ||
+        decoded.packet.intendedNote !== "" ||
+        encoded.includes("PRIVATE_R4_NOTE")
+      ) {
+        throw new Error(
+          `[S17] MM1 topicActions roundtrip failed: ${JSON.stringify(decoded)}`,
+        );
+      }
+    }
+
+    if (
+      causalStep2Count !== 8 ||
+      causalPatchCount !== 8 ||
+      causalFollowUpCount !== 8
+    ) {
+      throw new Error(
+        `[S17] Expected 8/8 causal checks, got step2=${causalStep2Count}, patch=${causalPatchCount}, followUp=${causalFollowUpCount}`,
+      );
+    }
+
+    rows.push(
+      `[PASS] S17 (r4-collision-xray-and-counterfactual-repair) step2_causal=${causalStep2Count}/8 patch_causal=${causalPatchCount}/8 followup_causal=${causalFollowUpCount}/8 safety_checked=${safetyCheckedStrings} empty_cf_honest=OK cross_topic_isolated=OK solo_c1_custom=OK resolved_excluded=OK mm1_topicActions=OK`,
+    );
+  }
+
+  console.log(`MeetingMirror Zero-Key Verification (${rows.length}/17 PASS):`);
   for (const line of rows) {
     console.log(line);
   }
