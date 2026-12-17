@@ -6,6 +6,7 @@ export type MediationMode = "mediated" | "raw";
 export type PinFeel = "aligned" | "unresolved" | "cutoff";
 export type ReactionFeel = PinFeel | "unmarked";
 export type PacketTopicFeel = "settled" | "conditional" | "unspoken" | "unsure";
+export type PacketActionPolarity = "proceed" | "gate" | "defer" | "unsure";
 export type PacketNextActionPlan =
   | "unset"
   | "start-now"
@@ -28,6 +29,7 @@ export type BlindPinPacket = {
   pinFeels: Record<string, PinFeel>;
   peekedTranscript: boolean;
   topicFeels?: Record<string, PacketTopicFeel>;
+  topicActions?: Record<string, PacketActionPolarity>;
   nextActionPlan?: PacketNextActionPlan;
 };
 
@@ -1188,6 +1190,26 @@ function sanitizePacketTopicFeels(
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+function sanitizePacketTopicActions(
+  raw: unknown,
+): Record<string, PacketActionPolarity> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, PacketActionPolarity> = {};
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    const cleanKey = key.trim();
+    if (!cleanKey || cleanKey.length > 48) continue;
+    if (
+      val === "proceed" ||
+      val === "gate" ||
+      val === "defer" ||
+      val === "unsure"
+    ) {
+      out[cleanKey] = val;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 function sanitizePacketNextActionPlan(
   raw: unknown,
 ): PacketNextActionPlan | undefined {
@@ -1208,6 +1230,7 @@ export function createBlindPinPacket(params: {
   speaker: string;
   prediction: UserPrediction;
   topicFeels?: Record<string, string>;
+  topicActions?: Record<string, string>;
   nextActionPlan?: PacketNextActionPlan;
   includeIntendedNote?: boolean;
 }): BlindPinPacket {
@@ -1235,6 +1258,7 @@ export function createBlindPinPacket(params: {
   const rand = Math.random().toString(36).slice(2, 6);
 
   const cleanTopicFeels = sanitizePacketTopicFeels(params.topicFeels);
+  const cleanTopicActions = sanitizePacketTopicActions(params.topicActions);
   const cleanPlan = sanitizePacketNextActionPlan(params.nextActionPlan);
 
   const packet: BlindPinPacket = {
@@ -1255,6 +1279,9 @@ export function createBlindPinPacket(params: {
   };
   if (cleanTopicFeels) {
     packet.topicFeels = cleanTopicFeels;
+  }
+  if (cleanTopicActions) {
+    packet.topicActions = cleanTopicActions;
   }
   if (cleanPlan && cleanPlan !== "unset") {
     packet.nextActionPlan = cleanPlan;
@@ -1357,6 +1384,7 @@ export function decodeBlindPinPacket(
       : null;
 
   const cleanTopicFeels = sanitizePacketTopicFeels(obj.topicFeels);
+  const cleanTopicActions = sanitizePacketTopicActions(obj.topicActions);
   const cleanPlan = sanitizePacketNextActionPlan(obj.nextActionPlan);
 
   const packet: BlindPinPacket = {
@@ -1387,6 +1415,9 @@ export function decodeBlindPinPacket(
   };
   if (cleanTopicFeels) {
     packet.topicFeels = cleanTopicFeels;
+  }
+  if (cleanTopicActions) {
+    packet.topicActions = cleanTopicActions;
   }
   if (cleanPlan) {
     packet.nextActionPlan = cleanPlan;
@@ -1419,6 +1450,7 @@ export function createSamplePeerPackets(
     const markedTurnIds: string[] = [];
     const pinFeels: Record<string, PinFeel> = {};
     const topicFeels: Record<string, PacketTopicFeel> = {};
+    const topicActions: Record<string, PacketActionPolarity> = {};
     const notes: string[] = [];
     let closedCount = 0;
 
@@ -1438,12 +1470,19 @@ export function createSamplePeerPackets(
         }
         const peerFeel: PinFeel = rx.feel === "unmarked" ? "unresolved" : rx.feel;
         pinFeels[preferredTurn] = peerFeel;
-        topicFeels[`topic-${hsIdx + 1}`] =
+        const topicKey = `topic-${hsIdx + 1}`;
+        topicFeels[topicKey] =
           peerFeel === "aligned"
             ? "settled"
             : peerFeel === "cutoff"
               ? "unspoken"
               : "conditional";
+        topicActions[topicKey] =
+          peerFeel === "aligned"
+            ? "proceed"
+            : peerFeel === "cutoff"
+              ? "defer"
+              : "gate";
         notes.push(rx.privateRead);
         if (peerFeel !== "aligned") closedCount += 1;
       }
@@ -1508,6 +1547,7 @@ export function createSamplePeerPackets(
       pinFeels,
       peekedTranscript: false,
       ...(Object.keys(topicFeels).length > 0 ? { topicFeels } : {}),
+      ...(Object.keys(topicActions).length > 0 ? { topicActions } : {}),
       nextActionPlan: peerNextActionPlan,
     };
   });
