@@ -1,10 +1,17 @@
-import type { AnalysisResult, UserPrediction } from "@/lib/meetingmirror";
-import type { TranscriptTurn } from "@/lib/transcript";
+import type { AnalysisResult, UserPrediction } from "./meetingmirror";
+import { matchExactPresetId, type TranscriptTurn } from "./transcript";
 
 export type MirrorMode = "rashomon" | "solo";
 export type MediationMode = "mediated" | "raw";
 export type PinFeel = "aligned" | "unresolved" | "cutoff";
 export type ReactionFeel = PinFeel | "unmarked";
+export type PacketTopicFeel = "settled" | "conditional" | "unspoken" | "unsure";
+export type PacketNextActionPlan =
+  | "unset"
+  | "start-now"
+  | "check-first"
+  | "reopen"
+  | "custom";
 
 export type BlindPinPacket = {
   version: "mm-packet-v1";
@@ -20,6 +27,8 @@ export type BlindPinPacket = {
   markedTurnIds: string[];
   pinFeels: Record<string, PinFeel>;
   peekedTranscript: boolean;
+  topicFeels?: Record<string, PacketTopicFeel>;
+  nextActionPlan?: PacketNextActionPlan;
 };
 
 export type MediatedOverride = {
@@ -1027,16 +1036,20 @@ function buildGenericRashomonPack(
   const moments = analysis?.moments ?? [];
   const speakers = Array.from(new Set(turns.map((t) => t.speaker)));
   const focus = analysis?.focusPerson ?? speakers[0] ?? (ko ? "중심 인물" : "Focus");
-  const secondary =
-    speakers.find((s) => !isSameName(s, focus)) ?? (ko ? "다른 참석자" : "Another speaker");
+  const reactionSpeakers =
+    speakers.length >= 2
+      ? speakers
+      : speakers.length === 1
+        ? [speakers[0], ko ? "다른 참석자" : "Another speaker"]
+        : [focus, ko ? "다른 참석자" : "Another speaker"];
+  const pendingRead = ko
+    ? "아직 제출된 팀원 기억 코드가 없어요."
+    : "No teammate memory code submitted yet.";
 
   const hotspots: DivergenceHotspot[] = moments.map((m, idx) => {
     const anchorTurnId =
       m.turnIds[Math.max(0, m.turnIds.length - 1)] ?? turns[0]?.id ?? "turn-1";
     const lastTurn = turns.find((t) => t.id === anchorTurnId);
-    const responder =
-      m.participants.find((p) => !isSameName(p, focus)) ?? secondary;
-    const isCut = m.signalType === "cut-off-entry";
 
     return {
       id: `hotspot-${idx + 1}`,
@@ -1047,29 +1060,14 @@ function buildGenericRashomonPack(
       timestampEnd: m.timestampEnd,
       title: m.title,
       falseConsensusSpeaker: lastTurn?.speaker ?? focus,
-      falseConsensusQuote:
-        lastTurn?.text ?? m.observation.slice(0, 80),
-      divergenceType: isCut
-        ? "salience-split"
-        : idx === 0
-          ? "false-consensus"
-          : "silent-dissent",
-      reactions: [
-        {
-          speaker: focus,
-          feel: "aligned",
-          privateRead: ko
-            ? "이야기 속도와 일정을 맞추며 자연스럽게 다음 단계로 넘어갔다고 기억했어요."
-            : "Remembered keeping pace smoothly toward wrapping up.",
-        },
-        {
-          speaker: responder,
-          feel: isCut ? "cutoff" : "unresolved",
-          privateRead: ko
-            ? `${m.otherSpeakerShift}`
-            : `${m.otherSpeakerShift}`,
-        },
-      ],
+      falseConsensusQuote: lastTurn?.text ?? m.observation.slice(0, 80),
+      divergenceType: "aligned-anchor",
+      reactions: reactionSpeakers.map((sp) => ({
+        speaker: sp,
+        feel: "unmarked" as const,
+        explicit: false,
+        privateRead: pendingRead,
+      })),
       mediatedSummary: m.observation,
       bridgeQuestion: m.reflectionPrompt,
     };
@@ -1078,50 +1076,34 @@ function buildGenericRashomonPack(
   return {
     presetId: sourceOverride === "merged" ? "merged-team" : "custom",
     source: sourceOverride,
-    origin:
-      originOverride ?? (sourceOverride === "merged" ? "fallback" : "preset"),
+    origin: originOverride ?? "fallback",
     participantCount: participantCountOverride ?? Math.max(speakers.length, 2),
     roomConsensusIllusion: ko
-      ? `겉으로는 무난히 정리된 회의록에서 생각이 갈릴 만한 순간이 ${hotspots.length}곳 보였어요.`
-      : `${hotspots.length} ${hotspots.length === 1 ? "moment looks" : "moments look"} worth revisiting beneath a calm transcript.`,
+      ? `아직 팀원 기억 코드가 모이지 않아, 대화 흐름에서 다시 볼 만한 순간 ${hotspots.length}곳을 먼저 보여 드려요.`
+      : `No teammate memory codes merged yet—showing ${hotspots.length} ${hotspots.length === 1 ? "moment" : "moments"} worth checking from the transcript.`,
     hotspots,
   };
 }
 
 export function getRashomonPack(
-  presetId: string,
+  _presetId: string,
   turns: TranscriptTurn[],
   analysis: AnalysisResult | null,
   lang: "en" | "ko",
 ): ScenarioRashomonPack {
-  const joined = turns.map((t) => `${t.speaker}: ${t.text}`).join("\n");
+  void _presetId;
+  const exactPresetId = matchExactPresetId(turns);
 
-  if (
-    presetId === "advisor-scope" ||
-    (/irb|박교수|prof\.\s*park|세 번째 베이스라인|third baseline/i.test(joined) &&
-      turns.length >= 10)
-  ) {
+  if (exactPresetId === "advisor-scope") {
     return buildAdvisorRashomonPack(turns, analysis, lang);
   }
-  if (
-    presetId === "incident-retro" ||
-    (/커넥션 풀|재시도|백오프|connection pool|retry loop|slow-query|슬로우 쿼리/i.test(
-      joined,
-    ) &&
-      turns.length >= 10)
-  ) {
+  if (exactPresetId === "incident-retro") {
     return buildIncidentRashomonPack(turns, analysis, lang);
   }
-  if (
-    presetId === "pilot-direction" ||
-    (/option\s*a|a안|pilot|파일럿/i.test(joined) && turns.length >= 12)
-  ) {
+  if (exactPresetId === "pilot-direction") {
     return buildPilotRashomonPack(turns, analysis, lang);
   }
-  if (
-    presetId === "design-critique" ||
-    (/onboarding|온보딩|funnel|가입 직후/i.test(joined) && turns.length >= 10)
-  ) {
+  if (exactPresetId === "design-critique") {
     return buildCritiqueRashomonPack(turns, analysis, lang);
   }
 
@@ -1173,7 +1155,10 @@ export function computeRashomonSummary(
 
 export function computeTranscriptHash(turns: TranscriptTurn[]): string {
   const basis = turns
-    .map((t) => `${t.id}|${t.speaker.trim().toLowerCase()}|${t.timestamp}|${t.charCount}`)
+    .map(
+      (t) =>
+        `${t.id}|${t.speaker.trim().toLowerCase()}|${t.timestamp}|${t.charCount}|${t.text.trim().replace(/\s+/g, " ")}`,
+    )
     .join("\n");
   let hash = 0x811c9dc5;
   for (let i = 0; i < basis.length; i += 1) {
@@ -1183,10 +1168,48 @@ export function computeTranscriptHash(turns: TranscriptTurn[]): string {
   return hash.toString(16).padStart(8, "0");
 }
 
+function sanitizePacketTopicFeels(
+  raw: unknown,
+): Record<string, PacketTopicFeel> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, PacketTopicFeel> = {};
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    const cleanKey = key.trim();
+    if (!cleanKey || cleanKey.length > 48) continue;
+    if (
+      val === "settled" ||
+      val === "conditional" ||
+      val === "unspoken" ||
+      val === "unsure"
+    ) {
+      out[cleanKey] = val;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function sanitizePacketNextActionPlan(
+  raw: unknown,
+): PacketNextActionPlan | undefined {
+  if (
+    raw === "unset" ||
+    raw === "start-now" ||
+    raw === "check-first" ||
+    raw === "reopen" ||
+    raw === "custom"
+  ) {
+    return raw;
+  }
+  return undefined;
+}
+
 export function createBlindPinPacket(params: {
   turns: TranscriptTurn[];
   speaker: string;
   prediction: UserPrediction;
+  topicFeels?: Record<string, string>;
+  nextActionPlan?: PacketNextActionPlan;
+  includeIntendedNote?: boolean;
 }): BlindPinPacket {
   const transcriptHash = computeTranscriptHash(params.turns);
   const validTurnIds = new Set(params.turns.map((t) => t.id));
@@ -1211,7 +1234,10 @@ export function createBlindPinPacket(params: {
       .slice(0, 12) || "speaker";
   const rand = Math.random().toString(36).slice(2, 6);
 
-  return {
+  const cleanTopicFeels = sanitizePacketTopicFeels(params.topicFeels);
+  const cleanPlan = sanitizePacketNextActionPlan(params.nextActionPlan);
+
+  const packet: BlindPinPacket = {
     version: "mm-packet-v1",
     packetId: `pkt-${transcriptHash}-${slug}-${Date.now().toString(36).slice(-4)}${rand}`,
     transcriptHash,
@@ -1221,11 +1247,19 @@ export function createBlindPinPacket(params: {
     predictedDissentClosed: params.prediction.predictedDissentClosed,
     predictedQuietSpeaker: params.prediction.predictedQuietSpeaker,
     intendedStance: params.prediction.intendedStance,
-    intendedNote: params.prediction.intendedNote,
+    intendedNote:
+      params.includeIntendedNote === true ? params.prediction.intendedNote : "",
     markedTurnIds: uniqueMarked,
     pinFeels,
     peekedTranscript: Boolean(params.prediction.peekedTranscript),
   };
+  if (cleanTopicFeels) {
+    packet.topicFeels = cleanTopicFeels;
+  }
+  if (cleanPlan && cleanPlan !== "unset") {
+    packet.nextActionPlan = cleanPlan;
+  }
+  return packet;
 }
 
 export function encodePacketCode(packet: BlindPinPacket): string {
@@ -1322,6 +1356,9 @@ export function decodeBlindPinPacket(
       ? predClosed
       : null;
 
+  const cleanTopicFeels = sanitizePacketTopicFeels(obj.topicFeels);
+  const cleanPlan = sanitizePacketNextActionPlan(obj.nextActionPlan);
+
   const packet: BlindPinPacket = {
     version: "mm-packet-v1",
     packetId:
@@ -1348,6 +1385,12 @@ export function decodeBlindPinPacket(
     pinFeels: cleanFeels,
     peekedTranscript: Boolean(obj.peekedTranscript),
   };
+  if (cleanTopicFeels) {
+    packet.topicFeels = cleanTopicFeels;
+  }
+  if (cleanPlan) {
+    packet.nextActionPlan = cleanPlan;
+  }
 
   return { ok: true, packet };
 }
@@ -1375,10 +1418,11 @@ export function createSamplePeerPackets(
   return targetPeers.map((peerSpeaker, peerIdx) => {
     const markedTurnIds: string[] = [];
     const pinFeels: Record<string, PinFeel> = {};
+    const topicFeels: Record<string, PacketTopicFeel> = {};
     const notes: string[] = [];
     let closedCount = 0;
 
-    for (const hotspot of basePack.hotspots) {
+    basePack.hotspots.forEach((hotspot, hsIdx) => {
       const rx = hotspot.reactions.find((r) =>
         isSameName(r.speaker, peerSpeaker),
       );
@@ -1394,10 +1438,16 @@ export function createSamplePeerPackets(
         }
         const peerFeel: PinFeel = rx.feel === "unmarked" ? "unresolved" : rx.feel;
         pinFeels[preferredTurn] = peerFeel;
+        topicFeels[`topic-${hsIdx + 1}`] =
+          peerFeel === "aligned"
+            ? "settled"
+            : peerFeel === "cutoff"
+              ? "unspoken"
+              : "conditional";
         notes.push(rx.privateRead);
         if (peerFeel !== "aligned") closedCount += 1;
       }
-    }
+    });
 
     if (markedTurnIds.length === 0 && turns.length > 0) {
       const fallbackTurn =
@@ -1430,6 +1480,13 @@ export function createSamplePeerPackets(
       )?.speaker ??
       peerSpeaker;
 
+    const peerNextActionPlan: PacketNextActionPlan =
+      closedCount === 0
+        ? "start-now"
+        : closedCount === 1
+          ? "check-first"
+          : "reopen";
+
     return {
       version: "mm-packet-v1",
       packetId: `pkt-${hash}-peer-${peerIdx + 1}`,
@@ -1450,6 +1507,8 @@ export function createSamplePeerPackets(
       markedTurnIds,
       pinFeels,
       peekedTranscript: false,
+      ...(Object.keys(topicFeels).length > 0 ? { topicFeels } : {}),
+      nextActionPlan: peerNextActionPlan,
     };
   });
 }

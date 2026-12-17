@@ -1,4 +1,5 @@
 import {
+  matchExactPresetId,
   parseTranscript,
   type TranscriptTurn,
 } from "@/lib/transcript";
@@ -503,42 +504,18 @@ export function createMockAnalysis(
   const turns = parsed.turns;
   const normalizedFocus = focusPerson.trim() || parsed.speakers[0]?.name || (lang === "ko" ? "태윤" : "Taeyun");
 
-  // Detect Preset 3 (Lab Paper Scope / Advisor) structure
-  const isAdvisorPreset =
-    turns.some((t) =>
-      /irb|박교수|prof\.\s*park|baseline|정성 인터뷰|expedited|세 번째 베이스라인|third baseline/i.test(
-        t.text + " " + t.speaker,
-      ),
-    ) && turns.length >= 10;
+  const exactPresetId = matchExactPresetId(turns);
 
-  // Detect Preset 4 (Checkout Incident Postmortem) structure
-  const isIncidentPreset =
-    turns.some((t) =>
-      /커넥션 풀|재시도|백오프|connection pool|retry loop|slow-query|슬로우 쿼리|핫픽스/i.test(
-        t.text,
-      ),
-    ) && turns.length >= 10;
-
-  // Detect Preset 1 (Pilot Direction) structure
-  const isPilotPreset =
-    turns.some((t) => /option\s*a|a안|pilot|파일럿/i.test(t.text)) &&
-    turns.length >= 12;
-
-  // Detect Preset 2 (Design Critique) structure
-  const isCritiquePreset =
-    turns.some((t) => /onboarding|온보딩|funnel|가입 직후|qa/i.test(t.text)) &&
-    turns.length >= 10;
-
-  if (isAdvisorPreset) {
+  if (exactPresetId === "advisor-scope") {
     return buildAdvisorPresetMock(turns, normalizedFocus, lang);
   }
-  if (isIncidentPreset) {
+  if (exactPresetId === "incident-retro") {
     return buildIncidentPresetMock(turns, normalizedFocus, lang);
   }
-  if (isPilotPreset) {
+  if (exactPresetId === "pilot-direction") {
     return buildPilotPresetMock(turns, normalizedFocus, lang);
   }
-  if (isCritiquePreset) {
+  if (exactPresetId === "design-critique") {
     return buildCritiquePresetMock(turns, parsed.speakers, normalizedFocus, lang);
   }
   return buildGenericTranscriptMock(turns, parsed.speakers, normalizedFocus, lang);

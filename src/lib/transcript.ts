@@ -478,3 +478,37 @@ export function getDefaultTranscript(lang: "en" | "ko"): string {
     ? TRANSCRIPT_PRESETS[0].transcriptKo
     : TRANSCRIPT_PRESETS[0].transcriptEn;
 }
+
+function buildNormalizedTurnsSignature(turns: TranscriptTurn[]): string {
+  return turns
+    .map(
+      (t) =>
+        `${t.id}|${t.speaker.trim().toLowerCase()}|${t.timestamp}|${t.text.trim().replace(/\s+/g, " ")}`,
+    )
+    .join("\n");
+}
+
+let cachedPresetSignatures: Map<string, string> | null = null;
+
+function getPresetSignatureMap(): Map<string, string> {
+  if (cachedPresetSignatures) return cachedPresetSignatures;
+  const map = new Map<string, string>();
+  for (const preset of TRANSCRIPT_PRESETS) {
+    const koSig = buildNormalizedTurnsSignature(
+      parseTranscript(preset.transcriptKo).turns,
+    );
+    const enSig = buildNormalizedTurnsSignature(
+      parseTranscript(preset.transcriptEn).turns,
+    );
+    map.set(koSig, preset.id);
+    map.set(enSig, preset.id);
+  }
+  cachedPresetSignatures = map;
+  return map;
+}
+
+export function matchExactPresetId(turns: TranscriptTurn[]): string | null {
+  if (turns.length === 0) return null;
+  const sig = buildNormalizedTurnsSignature(turns);
+  return getPresetSignatureMap().get(sig) ?? null;
+}
