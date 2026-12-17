@@ -1,17 +1,58 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0a0b0d;
-  --surface-recessed: #0e1015;
-  --surface-panel: #12151c;
-  --surface-elevated: #171b24;
-  --border-hairline: rgba(255, 255, 255, 0.08);
-  --foreground: #f4f5f7;
-  --muted: #8b92a2;
+  /* Surfaces — 6 steps, brighter downward */
+  --mm-canvas: #0a0b0d;
+  --mm-recessed: #0c0e13;
+  --mm-score: #0d1016;
+  --mm-panel: #11141b;
+  --mm-raised: #151822;
+  --mm-overlay: #1a1f2b;
 
-  --signal-recall: #60a5fa;
-  --signal-divergence: #f97316;
+  /* Hairlines */
+  --mm-line-soft: rgba(255, 255, 255, 0.06);
+  --mm-line: rgba(255, 255, 255, 0.08);
+  --mm-line-strong: rgba(255, 255, 255, 0.14);
+  --mm-line-focus: rgba(255, 255, 255, 0.4);
+
+  /* Text */
+  --mm-fg: #f4f5f7;
+  --mm-fg-2: #d4d4d8;
+  --mm-fg-3: #a1a1aa;
+  --mm-muted: #8b92a2;
+  --mm-disabled: #52525b;
+
+  /* Signals — 1:1 with Tailwind palette */
+  --signal-recall: #38bdf8;
   --signal-aligned: #34d399;
+  --signal-divergence: #f97316;
+  --signal-contested: #fbbf24;
+  --signal-prism: #f4f5f7;
+
+  /* Motion */
+  --ease-studio: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 280ms;
+
+  /* Layout */
+  --mm-rail: 96px;
+  --mm-header-h: 56px;
+
+  /* Backwards-compatible aliases */
+  --background: var(--mm-canvas);
+  --surface-recessed: var(--mm-recessed);
+  --surface-panel: var(--mm-panel);
+  --surface-elevated: var(--mm-raised);
+  --border-hairline: var(--mm-line);
+  --foreground: var(--mm-fg);
+  --muted: var(--mm-muted);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --mm-rail: 136px;
+  }
 }
 
 @theme inline {
@@ -82,18 +123,18 @@ textarea {
 }
 
 .obsidian-panel {
-  background-color: #11141b;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: var(--mm-panel);
+  border: 1px solid var(--mm-line);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .obsidian-recessed {
-  background-color: #0c0e13;
+  background-color: var(--mm-recessed);
   border: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .score-canvas-grid {
-  background-color: #0d1016;
+  background-color: var(--mm-score);
   background-image:
     linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
     radial-gradient(rgba(255, 255, 255, 0.05) 0.75px, transparent 0.75px);
@@ -124,5 +165,161 @@ textarea {
 }
 
 .studio-ease {
-  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-timing-function: var(--ease-studio);
+}
+
+@layer components {
+  .mm-eyebrow {
+    font-family: var(--font-geist-mono), monospace;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--mm-fg-3);
+  }
+
+  .mm-eyebrow:lang(ko) {
+    letter-spacing: 0.04em;
+  }
+
+  .mm-seg {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 7px;
+    border: 1px solid var(--mm-line);
+    background: #0b0d12;
+  }
+
+  .mm-seg > button {
+    border-radius: 5px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--mm-fg-3);
+    transition:
+      background-color var(--dur-2) var(--ease-studio),
+      color var(--dur-2) var(--ease-studio);
+  }
+
+  .mm-seg > button:hover {
+    color: #e4e4e7;
+  }
+
+  .mm-seg > button[aria-pressed="true"],
+  .mm-seg > button[aria-checked="true"],
+  .mm-seg > button[aria-selected="true"] {
+    background: #1d2230;
+    color: var(--mm-fg);
+  }
+
+  @media (max-width: 767px) {
+    .mm-seg > button {
+      min-height: 36px;
+      padding: 6px 12px;
+    }
+  }
+
+  .mm-kbd {
+    display: inline-flex;
+    min-width: 18px;
+    height: 18px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    border-radius: 4px;
+    border: 1px solid var(--mm-line-strong);
+    border-bottom-width: 2px;
+    background: var(--mm-raised);
+    font: 600 10px / 1 var(--font-geist-mono), monospace;
+    color: var(--mm-fg-2);
+  }
+
+  .cadence-tick {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--mm-fg-3);
+  }
+}
+
+.mm-focus,
+.mm-focus-recall {
+  outline: none;
+}
+
+.mm-focus:focus-visible {
+  box-shadow:
+    0 0 0 2px #0d1016,
+    0 0 0 4px rgba(244, 245, 247, 0.85);
+}
+
+.mm-focus-recall:focus-visible {
+  box-shadow:
+    0 0 0 2px #0d1016,
+    0 0 0 4px #38bdf8;
+}
+
+/* Prism beam (mirror · rashomon) */
+.prism-beam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  transition:
+    width var(--dur-3) var(--ease-studio),
+    opacity var(--dur-3) var(--ease-studio);
+}
+
+.prism-beam[data-state="split"] {
+  width: 3px;
+  background: linear-gradient(
+    to right,
+    rgba(52, 211, 153, 0.55) 0 33%,
+    transparent 33% 67%,
+    rgba(249, 115, 22, 0.85) 67% 100%
+  );
+  box-shadow: 0 0 14px rgba(249, 115, 22, 0.3);
+}
+
+.prism-beam[data-state="aligned"] {
+  width: 2px;
+  background: rgba(52, 211, 153, 0.5);
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.25);
+}
+
+.prism-beam[data-mode="raw"] {
+  width: 1px !important;
+  opacity: 0.35;
+  box-shadow: none;
+}
+
+/* Raw lane node reveal */
+@keyframes mm-node-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.mm-reveal {
+  animation: mm-node-in var(--dur-3) var(--ease-studio) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mm-reveal {
+    animation: none;
+  }
+  .prism-beam,
+  .studio-ease,
+  .mm-seg > button {
+    transition: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
 }

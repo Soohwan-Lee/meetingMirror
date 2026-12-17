@@ -56,7 +56,7 @@ export function HeaderNav() {
           <button
             type="button"
             onClick={() => router.push("/")}
-            className="group inline-flex items-center gap-2.5 text-left transition hover:opacity-90"
+            className="mm-focus group inline-flex items-center gap-2.5 rounded-[6px] text-left transition hover:opacity-90"
           >
             <BrandMark className="h-[22px] w-[22px] shrink-0 transition-transform duration-200 group-hover:scale-[1.05]" />
             <span className="font-display text-[17px] tracking-[-0.03em] text-[#F4F5F7]">
@@ -91,9 +91,10 @@ export function HeaderNav() {
                   <button
                     type="button"
                     disabled={locked}
+                    aria-current={isActive ? "step" : undefined}
                     onClick={() => router.push(step.route)}
                     title={locked ? t("nav.locked") : t(step.labelKey)}
-                    className={`studio-ease relative inline-flex h-10 items-center gap-1.5 border-b-2 px-2 text-xs font-medium transition-colors duration-200 md:h-full md:px-2.5 ${
+                    className={`mm-focus studio-ease relative inline-flex h-10 items-center gap-1.5 border-b-2 px-2 text-xs font-medium transition-colors duration-200 md:h-full md:px-2.5 ${
                       isActive
                         ? "border-[#F4F5F7] text-[#F4F5F7]"
                         : locked
@@ -139,7 +140,7 @@ export function HeaderNav() {
                 onClick={() => setStudyCondition(null)}
                 title={t("study.exitMode")}
                 aria-label={t("study.exitMode")}
-                className="ml-0.5 rounded-[4px] p-0.5 text-sky-300/75 transition hover:bg-sky-400/20 hover:text-white"
+                className="mm-focus ml-0.5 rounded-[4px] p-0.5 text-sky-300/75 transition hover:bg-sky-400/20 hover:text-white"
               >
                 <XIcon className="h-2.5 w-2.5" />
               </button>
@@ -159,8 +160,9 @@ export function HeaderNav() {
                 <button
                   key={modeKey}
                   type="button"
+                  aria-pressed={mirrorMode === modeKey}
                   onClick={() => setMirrorMode(modeKey)}
-                  className={`whitespace-nowrap rounded-[5px] px-2.5 py-1 text-[11px] font-medium transition ${
+                  className={`mm-focus whitespace-nowrap rounded-[5px] px-2.5 py-1 text-[11px] font-medium transition ${
                     mirrorMode === modeKey
                       ? "bg-[#222735] text-[#F4F5F7] shadow-2xs ring-1 ring-white/10"
                       : "text-zinc-400 hover:text-zinc-200"
@@ -182,8 +184,9 @@ export function HeaderNav() {
               <button
                 key={code}
                 type="button"
+                aria-pressed={lang === code}
                 onClick={() => setLang(code)}
-                className={`rounded-[5px] px-2 py-1 font-mono text-[10px] font-semibold tracking-wider transition ${
+                className={`mm-focus rounded-[5px] px-2 py-1 font-mono text-[10px] font-semibold tracking-wider transition ${
                   lang === code
                     ? "bg-[#F4F5F7] text-[#0A0B0D]"
                     : "text-zinc-400 hover:text-zinc-200"

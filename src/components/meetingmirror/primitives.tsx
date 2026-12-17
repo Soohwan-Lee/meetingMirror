@@ -8,13 +8,14 @@ import { TKI_AXES } from "./lib";
 export function StanceDot({ stance }: { stance: MomentStance }) {
   if (stance === "unset") return null;
   const styles: Record<Exclude<MomentStance, "unset">, string> = {
-    confirmed: "bg-emerald-400",
-    "intent-gap": "bg-sky-400",
-    contested: "bg-amber-400",
+    confirmed: "h-2 w-2 rounded-full bg-emerald-400",
+    "intent-gap":
+      "h-2 w-2 rounded-full border border-sky-400 bg-[linear-gradient(90deg,#38BDF8_50%,transparent_50%)]",
+    contested: "h-2 w-2 rotate-45 rounded-[1.5px] bg-amber-400",
   };
   return (
     <span
-      className={`inline-block h-2 w-2 shrink-0 rounded-full ${styles[stance]}`}
+      className={`inline-block shrink-0 ${styles[stance]}`}
       aria-hidden="true"
     />
   );
@@ -63,7 +64,7 @@ export function InteractionDynamicsPanel({ moment }: { moment: Moment }) {
 
   return (
     <details className="group rounded-[8px] border border-white/[0.08] bg-[#0D1016] [&_summary::-webkit-details-marker]:hidden">
-      <summary className="flex cursor-pointer items-center justify-between px-4 py-2.5 text-xs font-medium text-zinc-400 transition hover:text-zinc-200">
+      <summary className="mm-focus flex cursor-pointer items-center justify-between rounded-[8px] px-4 py-2.5 text-xs font-medium text-zinc-400 transition hover:text-zinc-200">
         <span>{t("dynamics.summary")}</span>
         <ChevronDownIcon className="h-3.5 w-3.5 text-zinc-500 transition-transform duration-200 group-open:rotate-180" />
       </summary>
