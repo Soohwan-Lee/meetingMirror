@@ -96,6 +96,9 @@ export type UiFlags = {
   keyHintDismissed: boolean;
   rawWarningSeen: boolean;
   peekConfirmSeen: boolean;
+  coachTimelineSeen: boolean;
+  coachCompareSeen: boolean;
+  keyHelpSeen: boolean;
 };
 
 export type PackOrigin = "preset" | "real-merged" | "simulated-merged" | "fallback";
@@ -190,7 +193,48 @@ function createInitialUiFlags(): UiFlags {
     keyHintDismissed: false,
     rawWarningSeen: false,
     peekConfirmSeen: false,
+    coachTimelineSeen: false,
+    coachCompareSeen: false,
+    keyHelpSeen: false,
   };
+}
+
+function readUrlStudyParams(): {
+  hasResearchParam: boolean;
+  urlCond: StudyCondition;
+  urlPid: string;
+  urlTeam: string;
+} {
+  if (typeof window === "undefined") {
+    return {
+      hasResearchParam: false,
+      urlCond: null,
+      urlPid: "",
+      urlTeam: "",
+    };
+  }
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawMode = params.get("mode")?.trim().toLowerCase();
+    const rawCond = params.get("condition")?.trim().toUpperCase();
+    const urlCond: StudyCondition =
+      rawCond === "C0" || rawCond === "C1" || rawCond === "C2"
+        ? rawCond
+        : null;
+    return {
+      hasResearchParam: rawMode === "research",
+      urlCond,
+      urlPid: params.get("pid")?.trim() ?? "",
+      urlTeam: params.get("team")?.trim() ?? "",
+    };
+  } catch {
+    return {
+      hasResearchParam: false,
+      urlCond: null,
+      urlPid: "",
+      urlTeam: "",
+    };
+  }
 }
 
 function createInitialTelemetry(teamId = ""): StudyTelemetry {
@@ -218,6 +262,14 @@ function isLikertValue(v: unknown): v is LikertValue {
   return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 7;
 }
 
+type AnalysisRequestOverrides = {
+  transcript: string;
+  focusPerson: string;
+  meetingGoal?: string;
+  role?: string;
+  hierarchy?: string;
+};
+
 type PersistShape = {
   presetId: string;
   focusPerson: string;
@@ -232,6 +284,7 @@ type PersistShape = {
   teamPacketsSimulated: boolean;
   mediatedOverrides: Record<string, MediatedOverride>;
   mediatedRoomIllusion: string | null;
+  isResearchMode: boolean;
   studyCondition: StudyCondition;
   participantId: string;
   teamId: string;
@@ -281,6 +334,7 @@ type MeetingMirrorContextValue = {
   pureBlindMode: boolean;
   setPureBlindMode: (enabled: boolean) => void;
 
+  isResearchMode: boolean;
   studyCondition: StudyCondition;
   setStudyCondition: (cond: StudyCondition, pid?: string) => void;
   participantId: string;
@@ -332,6 +386,9 @@ type MeetingMirrorContextValue = {
   refreshMediation: (packetsOverride?: BlindPinPacket[]) => Promise<boolean>;
 
   hasStartedSession: boolean;
+  isHydrated: boolean;
+  hasResumableSession: boolean;
+  resumeRoute: "/predict" | "/mirror" | "/takeaway" | null;
   prediction: UserPrediction;
   setPrediction: (patch: Partial<UserPrediction>) => void;
   toggleMarkedTurn: (turnId: string, feel?: PinFeel) => void;
@@ -377,6 +434,7 @@ type MeetingMirrorContextValue = {
 
   loadPreset: (presetId: string) => void;
   startSession: () => void;
+  startExample: (targetPresetId: string, customFocus?: string) => void;
   retryAnalyze: () => Promise<boolean>;
   refineMoment: (momentId: string) => Promise<void>;
   recomposePortrait: () => Promise<void>;
@@ -426,6 +484,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   >(null);
   const [isMediating, setIsMediating] = useState(false);
 
+  const [isResearchMode, setIsResearchMode] = useState<boolean>(false);
   const [studyCondition, setStudyConditionState] =
     useState<StudyCondition>(null);
   const [participantId, setParticipantIdState] = useState<string>("");
@@ -437,6 +496,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const [facilitatorUnlocked, setFacilitatorUnlocked] = useState<boolean>(false);
 
   const [hasStartedSession, setHasStartedSession] = useState(false);
+  const [isHydrated, setIsHydrated] = useState(false);
   const [prediction, setPredictionState] = useState<UserPrediction>(
     emptyPrediction,
   );
@@ -476,6 +536,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const [isRecomposing, setIsRecomposing] = useState(false);
   const [isCheckingFollowUp, setIsCheckingFollowUp] = useState(false);
   const [error, setError] = useState("");
+  const analyzeSeqRef = useRef(0);
 
   const resetSensitiveStudyGates = useCallback(() => {
     setRawRevealConsented(false);
@@ -533,6 +594,11 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         ) {
           savedCondition = saved.studyCondition;
           setStudyConditionState(saved.studyCondition);
+        }
+        if (typeof saved.isResearchMode === "boolean") {
+          setIsResearchMode(saved.isResearchMode);
+        } else if (savedCondition !== null) {
+          setIsResearchMode(true);
         }
         if (typeof saved.participantId === "string") {
           savedPid = saved.participantId;
@@ -631,6 +697,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
             keyHintDismissed: Boolean(saved.uiFlags.keyHintDismissed),
             rawWarningSeen: Boolean(saved.uiFlags.rawWarningSeen),
             peekConfirmSeen: Boolean(saved.uiFlags.peekConfirmSeen),
+            coachTimelineSeen: Boolean(saved.uiFlags.coachTimelineSeen),
+            coachCompareSeen: Boolean(saved.uiFlags.coachCompareSeen),
+            keyHelpSeen: Boolean(saved.uiFlags.keyHelpSeen),
           });
         }
         if (saved.analysis !== undefined) setAnalysis(saved.analysis);
@@ -658,51 +727,70 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       // ignore corrupt session cache
     }
 
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const rawCond = params.get("condition")?.trim().toUpperCase();
-      const urlCond: StudyCondition =
-        rawCond === "C0" || rawCond === "C1" || rawCond === "C2"
-          ? rawCond
-          : null;
-      const urlPid = params.get("pid")?.trim() ?? "";
-      const urlTeam = params.get("team")?.trim() ?? "";
+    const { hasResearchParam, urlCond, urlPid, urlTeam } = readUrlStudyParams();
 
-      const condChanged = urlCond !== null && urlCond !== savedCondition;
-      const pidChanged = Boolean(urlPid) && urlPid !== savedPid;
-      const teamChanged = Boolean(urlTeam) && urlTeam !== savedTeamId;
+    const condChanged = urlCond !== null && urlCond !== savedCondition;
+    const pidClearedOnStudyLink =
+      (hasResearchParam || urlCond !== null) &&
+      !urlPid &&
+      savedPid.trim().length > 0;
+    const pidChanged =
+      (Boolean(urlPid) && urlPid !== savedPid) || pidClearedOnStudyLink;
+    const teamChanged = Boolean(urlTeam) && urlTeam !== savedTeamId;
 
-      if (urlCond) {
-        setStudyConditionState(urlCond);
-        if (urlCond === "C0") {
-          setMirrorModeState("solo");
-          setPureBlindModeState(false);
-        } else if (urlCond === "C1") {
-          setMirrorModeState("solo");
-          setPureBlindModeState(true);
-        } else {
-          setMirrorModeState("rashomon");
-          setPureBlindModeState(true);
-          setMediationModeState("mediated");
-        }
-      }
-      if (urlPid) {
-        setParticipantIdState(urlPid);
-      }
-      if (urlTeam) {
-        setTeamIdState(urlTeam);
-      }
-      // F4: Reset consent, facilitator lock, mediation mode, and probes when URL identity/condition differs
-      if (condChanged || pidChanged || teamChanged) {
-        resetSensitiveStudyGates();
-        setTelemetry((cur) => ({
-          ...createInitialTelemetry(urlTeam || savedTeamId),
-          stepEnteredAt: cur.stepEnteredAt,
-        }));
-      }
-    } catch {
-      // ignore URL parsing errors
+    if (hasResearchParam || urlCond !== null) {
+      setIsResearchMode(true);
     }
+    if (urlCond) {
+      setStudyConditionState(urlCond);
+      if (urlCond === "C0") {
+        setMirrorModeState("solo");
+        setPureBlindModeState(false);
+      } else if (urlCond === "C1") {
+        setMirrorModeState("solo");
+        setPureBlindModeState(true);
+      } else {
+        setMirrorModeState("rashomon");
+        setPureBlindModeState(true);
+        setMediationModeState("mediated");
+      }
+    }
+    if (urlPid) {
+      setParticipantIdState(urlPid);
+    } else if (pidClearedOnStudyLink) {
+      setParticipantIdState("");
+    }
+    if (urlTeam) {
+      setTeamIdState(urlTeam);
+    }
+    // F4: Clear prior participant/session answers & reset sensitive gates when URL identity/condition/team differs
+    if (condChanged || pidChanged || teamChanged) {
+      resetSensitiveStudyGates();
+      setHasStartedSession(false);
+      setPredictionState(emptyPrediction());
+      setPinJots({});
+      setCarriedBridges([]);
+      setAnalysis(null);
+      setActiveMomentId(null);
+      setActiveTurnId(null);
+      setReflections({});
+      setSelfFlaggedNotes({});
+      setTouchedSinceCompose(new Set());
+      setChosenTriggerId(null);
+      setCustomWhenCue("");
+      setCustomThenMove("");
+      setCheckInState(INITIAL_CHECK_IN);
+      setFollowUpTranscript("");
+      setFollowUpReport(null);
+      if (condChanged || teamChanged) {
+        setTeamPackets([]);
+        setTeamPacketsSimulated(false);
+        setMediatedOverrides({});
+        setMediatedRoomIllusion(null);
+      }
+      setTelemetry(createInitialTelemetry(urlTeam || (teamChanged ? "" : savedTeamId)));
+    }
+    setIsHydrated(true);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [resetSensitiveStudyGates]);
 
@@ -787,6 +875,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         teamPacketsSimulated,
         mediatedOverrides,
         mediatedRoomIllusion,
+        isResearchMode,
         studyCondition,
         participantId,
         teamId,
@@ -831,6 +920,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     teamPacketsSimulated,
     mediatedOverrides,
     mediatedRoomIllusion,
+    isResearchMode,
     studyCondition,
     participantId,
     teamId,
@@ -995,6 +1085,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       setTeamPacketsSimulated(false);
       setMediatedOverrides({});
       setMediatedRoomIllusion(null);
+      analyzeSeqRef.current += 1;
+      setIsAnalyzing(false);
       setHasStartedSession(false);
       setAnalysis(null);
       setError("");
@@ -1051,6 +1143,12 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const setStudyCondition = useCallback(
     (cond: StudyCondition, pid?: string) => {
       setStudyConditionState(cond);
+      if (cond !== null) {
+        setIsResearchMode(true);
+      } else {
+        const { hasResearchParam } = readUrlStudyParams();
+        setIsResearchMode(hasResearchParam);
+      }
       resetSensitiveStudyGates();
       if (pid !== undefined) {
         setParticipantIdState(pid.trim());
@@ -1454,58 +1552,79 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const runAnalysisRequest = useCallback(async (): Promise<boolean> => {
-    setIsAnalyzing(true);
-    setError("");
-    try {
-      const response = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          transcript,
-          focusPerson,
-          meetingGoal: meetingGoal.trim() || undefined,
-          role: role.trim() || undefined,
-          hierarchy: hierarchy.trim() || undefined,
-          lang,
-        }),
-      });
-      if (!response.ok) {
-        const errPayload = (await response.json().catch(() => null)) as {
-          fallback?: AnalysisResult;
-        } | null;
-        if (errPayload?.fallback) {
-          setAnalysis(errPayload.fallback);
-          setActiveMomentId(errPayload.fallback.moments[0]?.id ?? null);
-          const firstTrig = errPayload.fallback.triggers[0];
-          if (firstTrig) {
-            setChosenTriggerId(firstTrig.id);
-            setCustomWhenCue(firstTrig.whenCue);
-            setCustomThenMove(firstTrig.thenMove);
-          }
-          return true;
-        }
-        throw new Error("Analysis request failed");
-      }
-      const result = (await response.json()) as AnalysisResult;
-      setAnalysis(result);
-      setActiveMomentId(result.moments[0]?.id ?? null);
-      const firstTrig = result.triggers[0];
-      if (firstTrig) {
-        setChosenTriggerId(firstTrig.id);
-        setCustomWhenCue(firstTrig.whenCue);
-        setCustomThenMove(firstTrig.thenMove);
-      }
-      return true;
-    } catch {
-      setError("analyze-failed");
-      return false;
-    } finally {
-      setIsAnalyzing(false);
-    }
-  }, [transcript, focusPerson, meetingGoal, role, hierarchy, lang]);
+  const runAnalysisRequest = useCallback(
+    async (overrides?: AnalysisRequestOverrides): Promise<boolean> => {
+      const seq = ++analyzeSeqRef.current;
+      const targetTranscript = overrides?.transcript ?? transcript;
+      const targetFocusPerson = overrides?.focusPerson ?? focusPerson;
+      const targetMeetingGoal = overrides?.meetingGoal ?? meetingGoal;
+      const targetRole = overrides?.role ?? role;
+      const targetHierarchy = overrides?.hierarchy ?? hierarchy;
 
-  const startSession = useCallback(() => {
+      setIsAnalyzing(true);
+      setError("");
+      try {
+        const response = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            transcript: targetTranscript,
+            focusPerson: targetFocusPerson,
+            meetingGoal: targetMeetingGoal.trim() || undefined,
+            role: targetRole.trim() || undefined,
+            hierarchy: targetHierarchy.trim() || undefined,
+            lang,
+          }),
+        });
+        if (seq !== analyzeSeqRef.current) return false;
+        if (!response.ok) {
+          const errPayload = (await response.json().catch(() => null)) as {
+            fallback?: AnalysisResult;
+          } | null;
+          if (seq !== analyzeSeqRef.current) return false;
+          if (errPayload?.fallback) {
+            setAnalysis(errPayload.fallback);
+            setActiveMomentId(errPayload.fallback.moments[0]?.id ?? null);
+            const firstTrig = errPayload.fallback.triggers[0];
+            if (firstTrig) {
+              setChosenTriggerId(firstTrig.id);
+              setCustomWhenCue(firstTrig.whenCue);
+              setCustomThenMove(firstTrig.thenMove);
+            }
+            return true;
+          }
+          throw new Error("Analysis request failed");
+        }
+        const result = (await response.json()) as AnalysisResult;
+        if (seq !== analyzeSeqRef.current) return false;
+        setAnalysis(result);
+        setActiveMomentId(result.moments[0]?.id ?? null);
+        const firstTrig = result.triggers[0];
+        if (firstTrig) {
+          setChosenTriggerId(firstTrig.id);
+          setCustomWhenCue(firstTrig.whenCue);
+          setCustomThenMove(firstTrig.thenMove);
+        }
+        return true;
+      } catch {
+        if (seq !== analyzeSeqRef.current) return false;
+        setError("analyze-failed");
+        return false;
+      } finally {
+        if (seq === analyzeSeqRef.current) {
+          setIsAnalyzing(false);
+        }
+      }
+    },
+    [transcript, focusPerson, meetingGoal, role, hierarchy, lang],
+  );
+
+  const retryAnalyze = useCallback(
+    () => runAnalysisRequest(),
+    [runAnalysisRequest],
+  );
+
+  const beginSessionRun = useCallback(() => {
     setHasStartedSession(true);
     setPureBlindModeState(studyCondition === "C0" ? false : true);
     setPredictionState(emptyPrediction());
@@ -1525,8 +1644,53 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setFollowUpTranscript("");
     setFollowUpReport(null);
     setTelemetry(createInitialTelemetry(teamId.trim()));
+    setError("");
+  }, [studyCondition, resetSensitiveStudyGates, teamId]);
+
+  const startSession = useCallback(() => {
+    beginSessionRun();
     void runAnalysisRequest();
-  }, [runAnalysisRequest, studyCondition, resetSensitiveStudyGates, teamId]);
+  }, [beginSessionRun, runAnalysisRequest]);
+
+  const startExample = useCallback(
+    (targetPresetId: string, customFocus?: string) => {
+      const preset = TRANSCRIPT_PRESETS.find((p) => p.id === targetPresetId);
+      if (!preset) return;
+      const nextTranscript =
+        lang === "ko" ? preset.transcriptKo : preset.transcriptEn;
+      const nextFocus =
+        customFocus?.trim() ||
+        (lang === "ko" ? preset.defaultFocusKo : preset.defaultFocusEn);
+      const nextGoal =
+        lang === "ko" ? preset.meetingGoalKo : preset.meetingGoalEn;
+      const nextRole = lang === "ko" ? preset.roleKo : preset.roleEn;
+      const nextHierarchy =
+        lang === "ko" ? preset.hierarchyKo : preset.hierarchyEn;
+
+      setPresetId(preset.id);
+      setTranscriptState(nextTranscript);
+      setFocusPerson(nextFocus);
+      setMeetingGoal(nextGoal);
+      setRole(nextRole);
+      setHierarchy(nextHierarchy);
+      if (studyCondition === null || studyCondition === "C2") {
+        setMirrorModeState("rashomon");
+      }
+      setTeamPackets([]);
+      setTeamPacketsSimulated(false);
+      setMediatedOverrides({});
+      setMediatedRoomIllusion(null);
+      beginSessionRun();
+      void runAnalysisRequest({
+        transcript: nextTranscript,
+        focusPerson: nextFocus,
+        meetingGoal: nextGoal,
+        role: nextRole,
+        hierarchy: nextHierarchy,
+      });
+    },
+    [lang, studyCondition, beginSessionRun, runAnalysisRequest],
+  );
 
   const updateReflection = useCallback(
     (momentId: string, patch: Partial<MomentReflection>) => {
@@ -1923,7 +2087,46 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     withinModeProbe,
   ]);
 
+  const hasResumableSession =
+    hasStartedSession ||
+    Boolean(analysis) ||
+    prediction.markedTurnIds.length > 0;
+
+  const resumeRoute: "/predict" | "/mirror" | "/takeaway" | null = useMemo(() => {
+    if (!hasResumableSession) return null;
+    if (
+      chosenTriggerId !== null &&
+      (Object.values(reflections).some((r) => r.refined) || checkIn.saved)
+    ) {
+      return "/takeaway";
+    }
+    if (
+      analysis !== null &&
+      (studyCondition === "C0" ||
+        prediction.markedTurnIds.length > 0 ||
+        prediction.predictedDissentClosed !== null)
+    ) {
+      return "/mirror";
+    }
+    return "/predict";
+  }, [
+    hasResumableSession,
+    chosenTriggerId,
+    reflections,
+    checkIn.saved,
+    analysis,
+    studyCondition,
+    prediction.markedTurnIds.length,
+    prediction.predictedDissentClosed,
+  ]);
+
   const resetSession = useCallback(() => {
+    analyzeSeqRef.current += 1;
+    setIsAnalyzing(false);
+    const { hasResearchParam, urlCond } = readUrlStudyParams();
+    setIsResearchMode(
+      hasResearchParam || urlCond !== null || studyCondition !== null,
+    );
     setHasStartedSession(false);
     setPureBlindModeState(studyCondition === "C0" ? false : true);
     setPredictionState(emptyPrediction());
@@ -1971,6 +2174,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setMediationMode,
     pureBlindMode,
     setPureBlindMode,
+    isResearchMode,
     studyCondition,
     setStudyCondition,
     participantId,
@@ -2009,6 +2213,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     loadDemoTeamPackets,
     refreshMediation,
     hasStartedSession,
+    isHydrated,
+    hasResumableSession,
+    resumeRoute,
     prediction,
     setPrediction,
     toggleMarkedTurn,
@@ -2046,7 +2253,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     error,
     loadPreset,
     startSession,
-    retryAnalyze: runAnalysisRequest,
+    startExample,
+    retryAnalyze,
     refineMoment,
     recomposePortrait,
     checkFollowUp,

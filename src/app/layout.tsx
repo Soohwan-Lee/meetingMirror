@@ -28,9 +28,9 @@ const ibmPlexSansKr = IBM_Plex_Sans_KR({
 });
 
 export const metadata: Metadata = {
-  title: "MeetingMirror — Same Transcript, Different Meetings",
+  title: "MeetingMirror — 회의 끝, 정말 다 같은 생각이었을까요?",
   description:
-    "Expose post-meeting false consensus and silent dissent by overlaying blind participant recall onto a shared verbatim conversation score.",
+    "회의록을 보기 전에 각자의 기억을 먼저 적고 실제 대화와 비교해, 미처 말하지 못한 생각을 찾고 다음 회의를 준비하세요.",
 };
 
 export default function RootLayout({
