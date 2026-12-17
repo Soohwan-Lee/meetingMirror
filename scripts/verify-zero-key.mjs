@@ -519,7 +519,11 @@ try {
         focusPerson: analysis.focusPerson,
         lang: run.lang,
       });
-      if (!refinedContested.observation.includes("감사")) {
+      const hasDisagreedAudit =
+        run.lang === "ko"
+          ? refinedContested.observation.includes("다르게 본 부분")
+          : refinedContested.observation.includes("Where I disagreed");
+      if (!hasDisagreedAudit) {
         throw new Error(
           `[${run.id}] Anti-Collusion audit phrasing missing in contested response`,
         );

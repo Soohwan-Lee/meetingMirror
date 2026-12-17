@@ -13,7 +13,7 @@ Use this document to orient any coding agent or contributor before changing code
 | **Framework Stack** | Next.js `16.2.6` (App Router, Turbopack), React `19.2.4`, TypeScript `5`, Tailwind CSS `v4` |
 | **LLM Integration** | OpenAI Responses API (`gpt-5.4-mini`, `text.format.type = "json_schema"`, `strict: true`) |
 | **Zero-Key Mode** | Runs 100% end-to-end when `OPENAI_API_KEY` is omitted via deterministic local engines |
-| **Client Persistence** | `sessionStorage` only (`meetingmirror:v3`), plus optional URL study params `?condition=C0\|C1\|C2&pid=...` |
+| **Client Persistence** | `sessionStorage` only (`meetingmirror:v3`, refresh-safe via `isHydrated`), plus optional URL study params `?mode=research` / `?condition=C0\|C1\|C2&pid=...` (`isResearchMode`) |
 | **Language Parity** | Full bilingual support (`en` / `ko`, persisted in `localStorage` under `meetingmirror:lang` only) |
 
 ---
@@ -26,20 +26,22 @@ Use this document to orient any coding agent or contributor before changing code
    - Computes non-lexical structural cadence (`computeCadencePhases()` with neutral `P01..P05` spans, `computeCadenceBeats()`, `computeSpeakerShares()`).
    - Ships four bilingual presets (`TRANSCRIPT_PRESETS`): `pilot-direction` (4P), `design-critique` (3P), `advisor-scope` (3P hierarchy), and `incident-retro` (4P blame loop).
 
-2. **Pure Blind Recall & Study Entry Shield (`/`, `/predict`, `SetupView.tsx`, `PredictView.tsx`, `MeetingScoreTimeline.tsx`):**
-   - Under `C1`/`C2` study conditions, `SetupView` opens into a Participant Blind Entry Shield (`!facilitatorUnlocked`) hiding raw transcript lines, cadence preview, cutoff/brief diagnostics, and peer packets while providing a discreet `Facilitator Setup` unlock.
-   - On `/predict`, masks verbatim transcript lines, structural `+2s` cutoff tags, and minimal-response column widths by default (`pureBlindMode === true`, sizing columns strictly by `charCount`), rendering proportional acoustic rhythm blocks with a sticky Recall Checklist Rail, roving-tabindex keyboard scrubbing, session-once inline Peek confirmation, and device-local private Memory Jots (`pinJots`, never exported in `MM1:` packets or study logs).
+2. **One-Click Example Entry, Plain-Language Pure Blind Recall & Research Mode Separation (`/`, `/predict`, `SetupView.tsx`, `PredictView.tsx`, `MeetingScoreTimeline.tsx`):**
+   - General entry (`/`) opens into a plain-language hero, 3-step overview, and default **Example Meetings** tab where every preset card launches in one click (`startExample(presetId, focus?)`, pre-selecting the recommended speaker and `"rashomon"` mode) alongside a **"Use my transcript"** tab (`/?start=mine`) and a session-resume banner (`hasResumableSession`, `resumeRoute`).
+   - Research UI (Condition selector, Participant Blind Entry Shield under `C1`/`C2` until `!facilitatorUnlocked`, `W1–W3` / `G1–G3` Likert probes, `mm-study-v1` telemetry export) is isolated behind `?mode=research` or `?condition=C0|C1|C2` (`isResearchMode`) so everyday users never encounter study chrome.
+   - On `/predict`, masks verbatim transcript lines, structural `+2s` cutoff tags, and minimal-response column widths by default (`pureBlindMode === true`, sizing columns strictly by `charCount`), rendering proportional acoustic rhythm blocks with quick-select popovers, keyboard scrubbing, session-once inline Peek confirmation, and device-local private notes (`pinJots`, never exported in `MM1:` codes or study logs).
    - Tracks optional peeking via `prediction.peekedTranscript` and `telemetry.peekedTranscriptCount`, plus `firstPinAt` and `blindRecallCompletedAt` timing markers.
-   - Exports transcript-free `BlindPinPacket`s (`mm-packet-v1`) as `MM1:` share codes or `.json` files, with batch multi-line `MM1:` import in `TeamPacketPanel`.
+   - Exports transcript-free `BlindPinPacket`s (`mm-packet-v1`) as `MM1:` share codes or `.json` files (hidden for solo/example runs), with batch multi-line `MM1:` import in `TeamPacketPanel`.
 
 3. **Multi-Party Divergence Merge & Strict Small-Team Protective Mediation (`src/lib/rashomon.ts`, `TeamPacketPanel.tsx`, `/api/mediate`):**
    - Computes deterministic 8-char FNV-1a `transcriptHash` (`computeTranscriptHash`) over turn metadata (`id|speaker|timestamp|charCount`) with zero transcript leakage.
    - Preserves unmarked-pin fidelity (`ReactionFeel = PinFeel | "unmarked"`, `explicit: false`) so non-responses in Pure Blind Recall are never misclassified as `aligned`, and tracks `ScenarioRashomonPack.origin` (`preset` | `real-merged` | `simulated-merged` | `fallback`).
    - Enforces strict small-team sealing when `mediationMode === "mediated"`: zero individual speaker names, zero exact headcounts or participant ratios in `buildMergedRashomonPack` and `POST /api/mediate`, zero `[data-mm="lane-reaction"]` DOM nodes/tooltips/per-speaker colors on `MeetingScoreTimeline`, neutral Prism Capsules (`Revisit point` / `Shared anchor`), hidden `constrainedVoice.speaker` under `HIDDEN DISSENT`, hidden per-peer pin counts in `TeamPacketPanel`, and a session-once inline Raw Reveal Consent Gate (`rawRevealConsented`) before switching to `Raw Perspectives`.
 
-4. **Calibration Mirror, Citable Anti-Collusion Workbench & Mode Probe (`/mirror`, `MirrorView.tsx`):**
-   - Uses a 3-tier layout: Split-Prism Confrontation Card (`SURFACE · WHAT WAS SAID` vs `RECALL · DIVERGENT READS` + `Bridge Question` carry to Step 4 + inline `W1–W3` Mode Probe under `C2`), `MeetingScoreTimeline` (neutral `P01..P05` Phase Band, collapsible Cadence Row, roving keyboard scrubbing, custom `ScoreTooltip`), and 60/40 Citable Evidence Thread & sticky Calibration Form.
-   - **Anti-Collusion Guard:** Supports `[MM:SS]` turn citation chips; hard-blocks `contested` submissions with `< 8` substantive characters (excluding citation tokens, incrementing `telemetry.contestedAttemptsBlocked`) while surfacing a non-blocking amber filler warning (`isLowEffortRationale()`) and tracking `telemetry.lowEffortSubmitCount` and `applied` flags in `contestedAuditTrail`.
+4. **Plain-Language Comparison Workbench, Chat-Style Transcript & Expandable Flow Score (`/mirror`, `MirrorView.tsx`):**
+   - Uses a focused single-column flow (`max-w-[880px]`): moment selector chips, a compact position strip with an expandable **`View full conversation flow` / `[전체 대화 흐름 크게 보기]`** toggle revealing the streamlined `MeetingScoreTimeline` (respecting `mediationMode` sealing), the Split-Bubble Comparison Card (`What was said` vs `How it felt` with name-hiding consent toggle and `Carry question` to Step 4), a **chat-style actual conversation view** (with `"Cite as evidence"` buttons during disagreement), and the 3-option reflection card.
+   - **Anti-Collusion Guard:** Supports `[MM:SS]` turn citation chips; hard-blocks `contested` submissions with `< 8` substantive characters (excluding citation tokens, incrementing `telemetry.contestedAttemptsBlocked`) while surfacing a non-blocking amber filler warning (`isLowEffortRationale()`) and preserving disputed items under `"Where I disagreed"` / `"내가 다르게 본 부분"`.
+   - Under `isResearchMode` + `C2`, surfaces the inline `W1–W3` Mode Probe and peer-packet readiness gate.
 
 5. **Carry Forward, Pocket Agenda & Study Telemetry Pipeline (`/takeaway`, `TakeawayView.tsx`, `MeetingMirrorProvider.tsx`, `scripts/aggregate-study-logs.mjs`):**
    - Opens with a collapsible `Calibration Journey Strip` above the Action Blueprint and sticky `Next-Meeting Pocket Agenda Card` (Markdown / Slack mrkdwn copy with anonymous carried `Bridge Question`s + `When → Then` cue by default; opt-in contested titles/reasons default OFF and reset after copy).
@@ -58,7 +60,7 @@ Use this document to orient any coding agent or contributor before changing code
 | `src/lib/cadence.ts` | `detectTranscriptFormat()`, `normalizeTranscript()`, `computeCadencePhases()`, `computeCadenceBeats()`, `computeSpeakerShares()`, `CadencePhase`, `CadenceBeat`, `SpeakerShare` |
 | `src/lib/rashomon.ts` | `BlindPinPacket`, `ReactionFeel`, `MediatedOverride`, `DivergenceHotspot`, `ScenarioRashomonPack`, `getHotspotCounts()`, `isHotspotSplit()`, `isHotspotRevisit()`, `computeTranscriptHash()`, `createBlindPinPacket()`, `encodePacketCode()`, `decodeBlindPinPacket()`, `createSamplePeerPackets()`, `buildMergedRashomonPack()`, `getRashomonPack()`, `computeRashomonSummary()` |
 | `src/lib/meetingmirror.ts` | `AnalysisResult`, `Moment`, `OneLineMirror`, `CollaboratorPortrait`, `NextMoveTrigger`, `UserPrediction`, `FollowUpReport`, `computeCalibrationGap()`, `createMockAnalysis()`, `extractCitationTimestamps()`, `stripCitationTokens()`, `isLowEffortRationale()`, strict JSON schemas |
-| `src/context/MeetingMirrorProvider.tsx` | Client provider (`STORAGE_KEY = "meetingmirror:v3"`), `StudyCondition`, `StudyTelemetry`, `StudyTelemetryExport`, `PostProbeState`, `WithinModeProbeState`, `CarriedBridge`, `pinJots`, `rawRevealConsented`, `facilitatorUnlocked`, `teamPacketsSimulated`, `importTeamPacket`, `loadDemoTeamPackets`, `refreshMediation`, `recordContestedBlocked`, `recordBlindRecallCompleted`, `recordKeyboardScrubUsed`, `buildStudyTelemetryExport` |
+| `src/context/MeetingMirrorProvider.tsx` | Client provider (`STORAGE_KEY = "meetingmirror:v3"`), `isHydrated`, `isResearchMode`, `hasResumableSession`, `resumeRoute`, `startExample`, `UiFlags` (`coachTimelineSeen`, `coachCompareSeen`, `keyHelpSeen`), `StudyCondition`, `StudyTelemetry`, `StudyTelemetryExport`, `PostProbeState`, `WithinModeProbeState`, `CarriedBridge`, `pinJots`, `rawRevealConsented`, `facilitatorUnlocked`, `teamPacketsSimulated`, `importTeamPacket`, `loadDemoTeamPackets`, `refreshMediation`, `recordContestedBlocked`, `recordBlindRecallCompleted`, `recordKeyboardScrubUsed`, `buildStudyTelemetryExport` |
 | `src/app/api/analyze/route.ts` | `POST /api/analyze` — numbered `[turn-N]` analysis via `gpt-5.4-mini` or deterministic mock |
 | `src/app/api/mediate/route.ts` | `POST /api/mediate` — speaker- and headcount-anonymized mediation + `bridgeQuestion` (`createMockMediation()`) |
 | `src/app/api/refine/route.ts` | `POST /api/refine` — `refine-moment` (`confirmed` / `intent-gap` / `contested`) & `recompose-portrait` |
@@ -83,8 +85,8 @@ Use this document to orient any coding agent or contributor before changing code
 
 Preserving these rules prevents regressions across research assumptions, SSR builds, and UI polish:
 
-1. **Obsidian Studio Visual System:**
-   - Canvas `#0A0B0D`, recessed `#0E1015`, elevated panels `#11141B`, `1px` `rgba(255,255,255,0.08)` hairlines, Two-Tone Split-Prism `BrandMark` (`#F4F5F7` + `#F97316`), `Space Grotesk` + `Geist` + `IBM Plex Sans KR` + `Geist Mono`.
+1. **Obsidian Studio Visual System & Split-Bubble Mark:**
+   - Canvas `#0A0B0D`, recessed `#0E1015`, elevated panels `#12151C`, `1px` hairline borders, **Split-Bubble** vector mark (`src/app/icon.svg` and `BrandMark` in `icons.tsx` — two offset speech-bubble halves in `#F4F5F7` + `#F97316`), `Space Grotesk` + `Geist` + `IBM Plex Sans KR` + `Geist Mono`, and plain everyday Korean (해요체) / English copy.
    - **Zero serif fonts** (`Newsreader` was deliberately retired), **zero emojis** in UI/code, single-row `HeaderNav` at `1440px` across all EN/KO views.
 2. **Behavior-Level Feedback & Hidden Theory Labels (FIT):**
    - Never output personality scores, traits, or fixed labels in user-facing text. Anchor claims in `turnIds` and verbatim quotes.
