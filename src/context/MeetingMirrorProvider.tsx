@@ -14,6 +14,9 @@ import { usePathname } from "next/navigation";
 import {
   computeCalibrationGap,
   emptyPrediction,
+  extractCitationTimestamps,
+  isLowEffortRationale,
+  stripCitationTokens,
   type AnalysisResult,
   type CalibrationSummary,
   type CollaboratorPortrait,
@@ -61,18 +64,66 @@ export type CheckInState = {
 
 export type StudyCondition = "C0" | "C1" | "C2" | null;
 
+export type LikertValue = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+export type PostProbeState = {
+  G1: LikertValue | null;
+  G2: LikertValue | null;
+  G3: LikertValue | null;
+};
+
+export type ModeProbeRating = {
+  W1: LikertValue | null;
+  W2: LikertValue | null;
+  W3: LikertValue | null;
+  answeredAt: string | null;
+};
+
+export type WithinModeProbeState = {
+  targetHotspotId: string | null;
+  mediated: ModeProbeRating;
+  raw: ModeProbeRating;
+  exposureOrder: MediationMode[];
+};
+
+export type CarriedBridge = {
+  hotspotId: string;
+  text: string;
+  carriedAt: string;
+};
+
+export type UiFlags = {
+  keyHintDismissed: boolean;
+  rawWarningSeen: boolean;
+  peekConfirmSeen: boolean;
+};
+
+export type PackOrigin = "preset" | "real-merged" | "simulated-merged" | "fallback";
+
 export type StudyTelemetry = {
+  sessionId: string;
+  teamId: string;
   sessionStartedAt: string;
   stepEnteredAt: Record<string, string>;
+  firstPinAt: string | null;
+  blindRecallCompletedAt: string | null;
   peekedTranscriptCount: number;
   mediationToggleCount: number;
   visitedRawPerspectives: boolean;
   contestedAttemptsBlocked: number;
+  lowEffortSubmitCount: number;
+  citationCount: number;
+  keyboardScrubUsed: boolean;
+  pinJotCount: number;
+  bridgeCarriedCount: number;
+  packOrigin: PackOrigin;
 };
 
 export type StudyTelemetryExport = {
   exportedAt: string;
   version: "mm-study-v1";
+  sessionId: string;
+  teamId: string;
   studyCondition: StudyCondition;
   participantId: string;
   lang: "en" | "ko";
@@ -82,6 +133,7 @@ export type StudyTelemetryExport = {
   focusPerson: string;
   mirrorMode: MirrorMode;
   mediationMode: MediationMode;
+  packOrigin: PackOrigin;
   mergedTeamPacketCount: number;
   prediction: UserPrediction;
   calibration: CalibrationSummary | null;
@@ -92,6 +144,7 @@ export type StudyTelemetryExport = {
     timestamp: string;
     title: string;
     counterRationale: string;
+    applied: boolean;
   }>;
   chosenTrigger: {
     id: string;
@@ -99,20 +152,70 @@ export type StudyTelemetryExport = {
     thenMove: string;
   } | null;
   checkIn: CheckInState;
+  postProbe: PostProbeState;
+  withinModeProbe: WithinModeProbeState;
   telemetry: StudyTelemetry;
 };
 
 const STORAGE_KEY = "meetingmirror:v3";
 
-function createInitialTelemetry(): StudyTelemetry {
+function createInitialPostProbe(): PostProbeState {
+  return { G1: null, G2: null, G3: null };
+}
+
+function createInitialModeProbeRating(): ModeProbeRating {
+  return { W1: null, W2: null, W3: null, answeredAt: null };
+}
+
+function createSessionId(): string {
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `mm-${Date.now().toString(36)}-${rand}`;
+}
+
+function isSameSpeakerName(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+function createInitialWithinModeProbe(): WithinModeProbeState {
   return {
+    targetHotspotId: null,
+    mediated: createInitialModeProbeRating(),
+    raw: createInitialModeProbeRating(),
+    exposureOrder: [],
+  };
+}
+
+function createInitialUiFlags(): UiFlags {
+  return {
+    keyHintDismissed: false,
+    rawWarningSeen: false,
+    peekConfirmSeen: false,
+  };
+}
+
+function createInitialTelemetry(teamId = ""): StudyTelemetry {
+  return {
+    sessionId: createSessionId(),
+    teamId,
     sessionStartedAt: new Date().toISOString(),
     stepEnteredAt: {},
+    firstPinAt: null,
+    blindRecallCompletedAt: null,
     peekedTranscriptCount: 0,
     mediationToggleCount: 0,
     visitedRawPerspectives: false,
     contestedAttemptsBlocked: 0,
+    lowEffortSubmitCount: 0,
+    citationCount: 0,
+    keyboardScrubUsed: false,
+    pinJotCount: 0,
+    bridgeCarriedCount: 0,
+    packOrigin: "preset",
   };
+}
+
+function isLikertValue(v: unknown): v is LikertValue {
+  return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 7;
 }
 
 type PersistShape = {
@@ -126,13 +229,22 @@ type PersistShape = {
   mediationMode: MediationMode;
   pureBlindMode: boolean;
   teamPackets: BlindPinPacket[];
+  teamPacketsSimulated: boolean;
   mediatedOverrides: Record<string, MediatedOverride>;
   mediatedRoomIllusion: string | null;
   studyCondition: StudyCondition;
   participantId: string;
+  teamId: string;
   telemetry: StudyTelemetry;
   hasStartedSession: boolean;
   prediction: UserPrediction;
+  pinJots: Record<string, string>;
+  carriedBridges: CarriedBridge[];
+  rawRevealConsented: boolean;
+  facilitatorUnlocked: boolean;
+  postProbe: PostProbeState;
+  withinModeProbe: WithinModeProbeState;
+  uiFlags: UiFlags;
   analysis: AnalysisResult | null;
   activeMomentId: string | null;
   activeTurnId: string | null;
@@ -173,9 +285,38 @@ type MeetingMirrorContextValue = {
   setStudyCondition: (cond: StudyCondition, pid?: string) => void;
   participantId: string;
   setParticipantId: (pid: string) => void;
+  teamId: string;
+  setTeamId: (teamId: string) => void;
   telemetry: StudyTelemetry;
   recordContestedBlocked: () => void;
+  recordBlindRecallCompleted: () => void;
+  recordKeyboardScrubUsed: () => void;
   buildStudyTelemetryExport: () => StudyTelemetryExport;
+
+  rawRevealConsented: boolean;
+  setRawRevealConsented: (consented: boolean) => void;
+  facilitatorUnlocked: boolean;
+  setFacilitatorUnlocked: (unlocked: boolean) => void;
+  teamPacketsSimulated: boolean;
+  validTeamPackets: BlindPinPacket[];
+  expectedPeerCount: number;
+
+  pinJots: Record<string, string>;
+  setPinJot: (turnId: string, note: string) => void;
+  carriedBridges: CarriedBridge[];
+  toggleCarriedBridge: (hotspotId: string, text: string) => void;
+  removeCarriedBridge: (hotspotId: string) => void;
+  postProbe: PostProbeState;
+  setPostProbeItem: (key: keyof PostProbeState, value: LikertValue) => void;
+  withinModeProbe: WithinModeProbeState;
+  setWithinModeProbeItem: (
+    mode: MediationMode,
+    key: "W1" | "W2" | "W3",
+    value: LikertValue,
+    hotspotId?: string | null,
+  ) => void;
+  uiFlags: UiFlags;
+  setUiFlag: <K extends keyof UiFlags>(key: K, value: UiFlags[K]) => void;
 
   teamPackets: BlindPinPacket[];
   isMediating: boolean;
@@ -184,7 +325,7 @@ type MeetingMirrorContextValue = {
     rawInput: string,
   ) =>
     | { ok: true; speaker: string; hashMismatch: boolean }
-    | { ok: false; error: string };
+    | { ok: false; error: string; selfDuplicate?: boolean; speaker?: string };
   removeTeamPacket: (packetId: string) => void;
   clearTeamPackets: () => void;
   loadDemoTeamPackets: () => void;
@@ -276,6 +417,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const [pureBlindMode, setPureBlindModeState] = useState<boolean>(true);
 
   const [teamPackets, setTeamPackets] = useState<BlindPinPacket[]>([]);
+  const [teamPacketsSimulated, setTeamPacketsSimulated] = useState<boolean>(false);
   const [mediatedOverrides, setMediatedOverrides] = useState<
     Record<string, MediatedOverride>
   >({});
@@ -286,15 +428,27 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
 
   const [studyCondition, setStudyConditionState] =
     useState<StudyCondition>(null);
-  const [participantId, setParticipantId] = useState<string>("");
+  const [participantId, setParticipantIdState] = useState<string>("");
+  const [teamId, setTeamIdState] = useState<string>("");
   const [telemetry, setTelemetry] = useState<StudyTelemetry>(
-    createInitialTelemetry,
+    () => createInitialTelemetry(""),
   );
+  const [rawRevealConsented, setRawRevealConsented] = useState<boolean>(false);
+  const [facilitatorUnlocked, setFacilitatorUnlocked] = useState<boolean>(false);
 
   const [hasStartedSession, setHasStartedSession] = useState(false);
   const [prediction, setPredictionState] = useState<UserPrediction>(
     emptyPrediction,
   );
+  const [pinJots, setPinJots] = useState<Record<string, string>>({});
+  const [carriedBridges, setCarriedBridges] = useState<CarriedBridge[]>([]);
+  const [postProbe, setPostProbe] = useState<PostProbeState>(
+    createInitialPostProbe,
+  );
+  const [withinModeProbe, setWithinModeProbe] = useState<WithinModeProbeState>(
+    createInitialWithinModeProbe,
+  );
+  const [uiFlags, setUiFlags] = useState<UiFlags>(createInitialUiFlags);
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [activeMomentId, setActiveMomentId] = useState<string | null>(null);
   const [activeTurnId, setActiveTurnId] = useState<string | null>(null);
@@ -323,12 +477,23 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const [isCheckingFollowUp, setIsCheckingFollowUp] = useState(false);
   const [error, setError] = useState("");
 
-  // Hydrate once from sessionStorage (client only), then honor ?condition=C0|C1|C2&pid=... query params.
+  const resetSensitiveStudyGates = useCallback(() => {
+    setRawRevealConsented(false);
+    setMediationModeState("mediated");
+    setFacilitatorUnlocked(false);
+    setWithinModeProbe(createInitialWithinModeProbe());
+    setPostProbe(createInitialPostProbe());
+  }, []);
+
+  // Hydrate once from sessionStorage (client only), then honor ?condition=C0|C1|C2&pid=...&team=... query params.
   const hydrated = useRef(false);
   useEffect(() => {
     if (hydrated.current) return;
     hydrated.current = true;
     /* eslint-disable react-hooks/set-state-in-effect */
+    let savedCondition: StudyCondition = null;
+    let savedPid = "";
+    let savedTeamId = "";
     try {
       const raw = sessionStorage.getItem(STORAGE_KEY);
       if (raw) {
@@ -350,6 +515,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         if (typeof saved.pureBlindMode === "boolean")
           setPureBlindModeState(saved.pureBlindMode);
         if (Array.isArray(saved.teamPackets)) setTeamPackets(saved.teamPackets);
+        if (typeof saved.teamPacketsSimulated === "boolean")
+          setTeamPacketsSimulated(saved.teamPacketsSimulated);
         if (saved.mediatedOverrides && typeof saved.mediatedOverrides === "object")
           setMediatedOverrides(saved.mediatedOverrides);
         if (
@@ -364,17 +531,108 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           saved.studyCondition === "C2" ||
           saved.studyCondition === null
         ) {
+          savedCondition = saved.studyCondition;
           setStudyConditionState(saved.studyCondition);
         }
-        if (typeof saved.participantId === "string")
-          setParticipantId(saved.participantId);
-        if (saved.telemetry && typeof saved.telemetry === "object") {
-          setTelemetry({ ...createInitialTelemetry(), ...saved.telemetry });
+        if (typeof saved.participantId === "string") {
+          savedPid = saved.participantId;
+          setParticipantIdState(saved.participantId);
         }
+        if (typeof saved.teamId === "string") {
+          savedTeamId = saved.teamId;
+          setTeamIdState(saved.teamId);
+        }
+        if (saved.telemetry && typeof saved.telemetry === "object") {
+          const base = createInitialTelemetry(savedTeamId);
+          setTelemetry({
+            ...base,
+            ...saved.telemetry,
+            sessionId:
+              typeof saved.telemetry.sessionId === "string" &&
+              saved.telemetry.sessionId.trim()
+                ? saved.telemetry.sessionId
+                : base.sessionId,
+            teamId:
+              typeof saved.telemetry.teamId === "string"
+                ? saved.telemetry.teamId
+                : savedTeamId,
+          });
+        }
+        if (typeof saved.rawRevealConsented === "boolean")
+          setRawRevealConsented(saved.rawRevealConsented);
+        if (typeof saved.facilitatorUnlocked === "boolean")
+          setFacilitatorUnlocked(saved.facilitatorUnlocked);
         if (typeof saved.hasStartedSession === "boolean")
           setHasStartedSession(saved.hasStartedSession);
         if (saved.prediction)
           setPredictionState({ ...emptyPrediction(), ...saved.prediction });
+        if (saved.pinJots && typeof saved.pinJots === "object") {
+          const cleanJots: Record<string, string> = {};
+          for (const [k, v] of Object.entries(saved.pinJots)) {
+            if (typeof v === "string" && v.trim()) {
+              cleanJots[k] = v.slice(0, 80);
+            }
+          }
+          setPinJots(cleanJots);
+        }
+        if (Array.isArray(saved.carriedBridges)) {
+          const cleanBridges = saved.carriedBridges
+            .filter(
+              (b): b is CarriedBridge =>
+                Boolean(b) &&
+                typeof b.hotspotId === "string" &&
+                typeof b.text === "string" &&
+                typeof b.carriedAt === "string",
+            )
+            .slice(0, 3);
+          setCarriedBridges(cleanBridges);
+        }
+        if (saved.postProbe && typeof saved.postProbe === "object") {
+          setPostProbe({
+            G1: isLikertValue(saved.postProbe.G1) ? saved.postProbe.G1 : null,
+            G2: isLikertValue(saved.postProbe.G2) ? saved.postProbe.G2 : null,
+            G3: isLikertValue(saved.postProbe.G3) ? saved.postProbe.G3 : null,
+          });
+        }
+        if (saved.withinModeProbe && typeof saved.withinModeProbe === "object") {
+          const med = saved.withinModeProbe.mediated;
+          const rawMode = saved.withinModeProbe.raw;
+          const order = Array.isArray(saved.withinModeProbe.exposureOrder)
+            ? saved.withinModeProbe.exposureOrder.filter(
+                (m): m is MediationMode => m === "mediated" || m === "raw",
+              )
+            : [];
+          setWithinModeProbe({
+            targetHotspotId:
+              typeof saved.withinModeProbe.targetHotspotId === "string"
+                ? saved.withinModeProbe.targetHotspotId
+                : null,
+            mediated: {
+              W1: isLikertValue(med?.W1) ? med.W1 : null,
+              W2: isLikertValue(med?.W2) ? med.W2 : null,
+              W3: isLikertValue(med?.W3) ? med.W3 : null,
+              answeredAt:
+                typeof med?.answeredAt === "string" ? med.answeredAt : null,
+            },
+            raw: {
+              W1: isLikertValue(rawMode?.W1) ? rawMode.W1 : null,
+              W2: isLikertValue(rawMode?.W2) ? rawMode.W2 : null,
+              W3: isLikertValue(rawMode?.W3) ? rawMode.W3 : null,
+              answeredAt:
+                typeof rawMode?.answeredAt === "string"
+                  ? rawMode.answeredAt
+                  : null,
+            },
+            exposureOrder: order,
+          });
+        }
+        if (saved.uiFlags && typeof saved.uiFlags === "object") {
+          setUiFlags({
+            keyHintDismissed: Boolean(saved.uiFlags.keyHintDismissed),
+            rawWarningSeen: Boolean(saved.uiFlags.rawWarningSeen),
+            peekConfirmSeen: Boolean(saved.uiFlags.peekConfirmSeen),
+          });
+        }
         if (saved.analysis !== undefined) setAnalysis(saved.analysis);
         if (saved.activeMomentId !== undefined)
           setActiveMomentId(saved.activeMomentId);
@@ -403,12 +661,23 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     try {
       const params = new URLSearchParams(window.location.search);
       const rawCond = params.get("condition")?.trim().toUpperCase();
-      if (rawCond === "C0" || rawCond === "C1" || rawCond === "C2") {
-        setStudyConditionState(rawCond);
-        if (rawCond === "C0") {
+      const urlCond: StudyCondition =
+        rawCond === "C0" || rawCond === "C1" || rawCond === "C2"
+          ? rawCond
+          : null;
+      const urlPid = params.get("pid")?.trim() ?? "";
+      const urlTeam = params.get("team")?.trim() ?? "";
+
+      const condChanged = urlCond !== null && urlCond !== savedCondition;
+      const pidChanged = Boolean(urlPid) && urlPid !== savedPid;
+      const teamChanged = Boolean(urlTeam) && urlTeam !== savedTeamId;
+
+      if (urlCond) {
+        setStudyConditionState(urlCond);
+        if (urlCond === "C0") {
           setMirrorModeState("solo");
           setPureBlindModeState(false);
-        } else if (rawCond === "C1") {
+        } else if (urlCond === "C1") {
           setMirrorModeState("solo");
           setPureBlindModeState(true);
         } else {
@@ -417,17 +686,27 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           setMediationModeState("mediated");
         }
       }
-      const rawPid = params.get("pid")?.trim();
-      if (rawPid) {
-        setParticipantId(rawPid);
+      if (urlPid) {
+        setParticipantIdState(urlPid);
+      }
+      if (urlTeam) {
+        setTeamIdState(urlTeam);
+      }
+      // F4: Reset consent, facilitator lock, mediation mode, and probes when URL identity/condition differs
+      if (condChanged || pidChanged || teamChanged) {
+        resetSensitiveStudyGates();
+        setTelemetry((cur) => ({
+          ...createInitialTelemetry(urlTeam || savedTeamId),
+          stepEnteredAt: cur.stepEnteredAt,
+        }));
       }
     } catch {
       // ignore URL parsing errors
     }
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, []);
+  }, [resetSensitiveStudyGates]);
 
-  // Track route entry timestamps for researcher study telemetry.
+  // Track route entry timestamps & initial /mirror mediation exposure order for study telemetry.
   useEffect(() => {
     if (!pathname) return;
     /* eslint-disable react-hooks/set-state-in-effect */
@@ -441,8 +720,17 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         },
       };
     });
+    if (pathname.startsWith("/mirror")) {
+      setWithinModeProbe((cur) => {
+        if (cur.exposureOrder.includes(mediationMode)) return cur;
+        return {
+          ...cur,
+          exposureOrder: [...cur.exposureOrder, mediationMode],
+        };
+      });
+    }
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [pathname]);
+  }, [pathname, mediationMode]);
 
   // Automatically switch unmodified preset transcripts when toggling ENG/KOR before starting.
   useEffect(() => {
@@ -496,13 +784,22 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         mediationMode,
         pureBlindMode,
         teamPackets,
+        teamPacketsSimulated,
         mediatedOverrides,
         mediatedRoomIllusion,
         studyCondition,
         participantId,
+        teamId,
         telemetry,
         hasStartedSession,
         prediction,
+        pinJots,
+        carriedBridges,
+        rawRevealConsented,
+        facilitatorUnlocked,
+        postProbe,
+        withinModeProbe,
+        uiFlags,
         analysis,
         activeMomentId,
         activeTurnId,
@@ -531,13 +828,22 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     mediationMode,
     pureBlindMode,
     teamPackets,
+    teamPacketsSimulated,
     mediatedOverrides,
     mediatedRoomIllusion,
     studyCondition,
     participantId,
+    teamId,
     telemetry,
     hasStartedSession,
     prediction,
+    pinJots,
+    carriedBridges,
+    rawRevealConsented,
+    facilitatorUnlocked,
+    postProbe,
+    withinModeProbe,
+    uiFlags,
     analysis,
     activeMomentId,
     activeTurnId,
@@ -568,6 +874,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       const nextHash = computeTranscriptHash(parseTranscript(nextTranscript).turns);
       if (nextHash !== transcriptHash) {
         setTeamPackets([]);
+        setTeamPacketsSimulated(false);
         setMediatedOverrides({});
         setMediatedRoomIllusion(null);
       }
@@ -589,21 +896,45 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     });
   }, [hasStartedSession, parsedTranscript.turns, focusPerson, prediction]);
 
+  // F5: Only peer packets matching current transcriptHash and NOT duplicating focusPerson enter live merge
+  const validTeamPackets = useMemo(
+    () =>
+      teamPackets.filter(
+        (pkt) =>
+          pkt.transcriptHash === transcriptHash &&
+          (!focusPerson.trim() || !isSameSpeakerName(pkt.speaker, focusPerson)),
+      ),
+    [teamPackets, transcriptHash, focusPerson],
+  );
+
+  const expectedPeerCount = useMemo(
+    () =>
+      Math.max(
+        1,
+        parsedTranscript.speakers.filter(
+          (sp) => !focusPerson.trim() || !isSameSpeakerName(sp.name, focusPerson),
+        ).length,
+      ),
+    [parsedTranscript.speakers, focusPerson],
+  );
+
   const rashomonPack = useMemo(() => {
-    if (teamPackets.length > 0) {
+    if (validTeamPackets.length > 0) {
       return buildMergedRashomonPack({
-        packets: teamPackets,
+        packets: validTeamPackets,
         selfPacket,
         turns: parsedTranscript.turns,
         analysis,
         lang,
         mediatedOverrides,
         mediatedRoomIllusion,
+        origin: teamPacketsSimulated ? "simulated-merged" : "real-merged",
       });
     }
     return getRashomonPack(presetId, parsedTranscript.turns, analysis, lang);
   }, [
-    teamPackets,
+    validTeamPackets,
+    teamPacketsSimulated,
     selfPacket,
     parsedTranscript.turns,
     analysis,
@@ -661,6 +992,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       setRole(lang === "ko" ? preset.roleKo : preset.roleEn);
       setHierarchy(lang === "ko" ? preset.hierarchyKo : preset.hierarchyEn);
       setTeamPackets([]);
+      setTeamPacketsSimulated(false);
       setMediatedOverrides({});
       setMediatedRoomIllusion(null);
       setHasStartedSession(false);
@@ -689,15 +1021,39 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
             cur.visitedRawPerspectives || mode === "raw",
         }));
       }
+      setWithinModeProbe((cur) =>
+        cur.exposureOrder.includes(mode)
+          ? cur
+          : { ...cur, exposureOrder: [...cur.exposureOrder, mode] },
+      );
     },
     [mediationMode],
   );
 
+  const setParticipantId = useCallback(
+    (pid: string) => {
+      const nextPid = pid;
+      setParticipantIdState((prev) => {
+        if (prev.trim() !== nextPid.trim()) {
+          resetSensitiveStudyGates();
+        }
+        return nextPid;
+      });
+    },
+    [resetSensitiveStudyGates],
+  );
+
+  const setTeamId = useCallback((nextTeamId: string) => {
+    setTeamIdState(nextTeamId);
+    setTelemetry((t) => ({ ...t, teamId: nextTeamId.trim() }));
+  }, []);
+
   const setStudyCondition = useCallback(
     (cond: StudyCondition, pid?: string) => {
       setStudyConditionState(cond);
+      resetSensitiveStudyGates();
       if (pid !== undefined) {
-        setParticipantId(pid.trim());
+        setParticipantIdState(pid.trim());
       }
       if (cond === "C0") {
         setMirrorModeState("solo");
@@ -711,7 +1067,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         setMediationModeState("mediated");
       }
     },
-    [],
+    [resetSensitiveStudyGates],
   );
 
   const recordContestedBlocked = useCallback(() => {
@@ -720,6 +1076,109 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       contestedAttemptsBlocked: cur.contestedAttemptsBlocked + 1,
     }));
   }, []);
+
+  const recordBlindRecallCompleted = useCallback(() => {
+    setTelemetry((cur) =>
+      cur.blindRecallCompletedAt
+        ? cur
+        : { ...cur, blindRecallCompletedAt: new Date().toISOString() },
+    );
+  }, []);
+
+  const recordKeyboardScrubUsed = useCallback(() => {
+    setTelemetry((cur) =>
+      cur.keyboardScrubUsed ? cur : { ...cur, keyboardScrubUsed: true },
+    );
+  }, []);
+
+  const setPinJot = useCallback((turnId: string, note: string) => {
+    const clamped = note.slice(0, 80);
+    setPinJots((cur) => {
+      const next = { ...cur };
+      if (!clamped.trim()) {
+        delete next[turnId];
+      } else {
+        next[turnId] = clamped;
+      }
+      const nextCount = Object.keys(next).length;
+      setTelemetry((t) =>
+        t.pinJotCount === nextCount ? t : { ...t, pinJotCount: nextCount },
+      );
+      return next;
+    });
+  }, []);
+
+  const toggleCarriedBridge = useCallback((hotspotId: string, text: string) => {
+    setCarriedBridges((cur) => {
+      const exists = cur.some((b) => b.hotspotId === hotspotId);
+      let next: CarriedBridge[];
+      if (exists) {
+        next = cur.filter((b) => b.hotspotId !== hotspotId);
+      } else {
+        if (cur.length >= 3) return cur;
+        next = [
+          ...cur,
+          { hotspotId, text: text.trim(), carriedAt: new Date().toISOString() },
+        ];
+      }
+      setTelemetry((t) =>
+        t.bridgeCarriedCount === next.length
+          ? t
+          : { ...t, bridgeCarriedCount: next.length },
+      );
+      return next;
+    });
+  }, []);
+
+  const removeCarriedBridge = useCallback((hotspotId: string) => {
+    setCarriedBridges((cur) => {
+      const next = cur.filter((b) => b.hotspotId !== hotspotId);
+      setTelemetry((t) =>
+        t.bridgeCarriedCount === next.length
+          ? t
+          : { ...t, bridgeCarriedCount: next.length },
+      );
+      return next;
+    });
+  }, []);
+
+  const setPostProbeItem = useCallback(
+    (key: keyof PostProbeState, value: LikertValue) => {
+      setPostProbe((cur) => ({ ...cur, [key]: value }));
+    },
+    [],
+  );
+
+  const setWithinModeProbeItem = useCallback(
+    (
+      mode: MediationMode,
+      key: "W1" | "W2" | "W3",
+      value: LikertValue,
+      hotspotId?: string | null,
+    ) => {
+      setWithinModeProbe((cur) => ({
+        ...cur,
+        targetHotspotId:
+          cur.targetHotspotId ?? (hotspotId ? hotspotId : null),
+        [mode]: {
+          ...cur[mode],
+          [key]: value,
+          answeredAt: new Date().toISOString(),
+        },
+        exposureOrder: cur.exposureOrder.includes(mode)
+          ? cur.exposureOrder
+          : [...cur.exposureOrder, mode],
+      }));
+    },
+    [],
+  );
+
+  const setUiFlag = useCallback(
+    <K extends keyof UiFlags>(key: K, value: UiFlags[K]) => {
+      setUiFlags((cur) => (cur[key] === value ? cur : { ...cur, [key]: value }));
+    },
+    [],
+  );
 
   const exportMyPacket = useCallback((): BlindPinPacket => {
     return createBlindPinPacket({
@@ -731,7 +1190,11 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
 
   const refreshMediation = useCallback(
     async (packetsOverride?: BlindPinPacket[]): Promise<boolean> => {
-      const targetPackets = packetsOverride ?? teamPackets;
+      const targetPackets = (packetsOverride ?? validTeamPackets).filter(
+        (pkt) =>
+          pkt.transcriptHash === transcriptHash &&
+          (!focusPerson.trim() || !isSameSpeakerName(pkt.speaker, focusPerson)),
+      );
       if (targetPackets.length === 0 || parsedTranscript.turns.length === 0) {
         return false;
       }
@@ -829,7 +1292,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       }
     },
     [
-      teamPackets,
+      validTeamPackets,
+      transcriptHash,
+      focusPerson,
       parsedTranscript.turns,
       selfPacket,
       analysis,
@@ -846,29 +1311,45 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         return decoded;
       }
       const pkt = decoded.packet;
+      // F5: Reject peer packets duplicating the current focus speaker
+      if (focusPerson.trim() && isSameSpeakerName(pkt.speaker, focusPerson)) {
+        return {
+          ok: false as const,
+          error: "self-duplicate",
+          selfDuplicate: true,
+          speaker: pkt.speaker,
+        };
+      }
       const hashMismatch = pkt.transcriptHash !== transcriptHash;
       setTeamPackets((cur) => {
+        const base = teamPacketsSimulated ? [] : cur;
         const key = pkt.speaker.trim().toLowerCase();
-        const filtered = cur.filter(
+        const filtered = base.filter(
           (p) => p.speaker.trim().toLowerCase() !== key,
         );
         return [...filtered, pkt];
       });
+      setTeamPacketsSimulated(false);
       setMediatedOverrides({});
       setMediatedRoomIllusion(null);
       return { ok: true as const, speaker: pkt.speaker, hashMismatch };
     },
-    [transcriptHash],
+    [transcriptHash, teamPacketsSimulated, focusPerson],
   );
 
   const removeTeamPacket = useCallback((packetId: string) => {
-    setTeamPackets((cur) => cur.filter((p) => p.packetId !== packetId));
+    setTeamPackets((cur) => {
+      const next = cur.filter((p) => p.packetId !== packetId);
+      if (next.length === 0) setTeamPacketsSimulated(false);
+      return next;
+    });
     setMediatedOverrides({});
     setMediatedRoomIllusion(null);
   }, []);
 
   const clearTeamPackets = useCallback(() => {
     setTeamPackets([]);
+    setTeamPacketsSimulated(false);
     setMediatedOverrides({});
     setMediatedRoomIllusion(null);
   }, []);
@@ -882,6 +1363,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       lang,
     );
     setTeamPackets(demo);
+    setTeamPacketsSimulated(true);
     setMediatedOverrides({});
     setMediatedRoomIllusion(null);
     void refreshMediation(demo);
@@ -918,8 +1400,15 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
 
   const toggleMarkedTurn = useCallback(
     (turnId: string, feel: PinFeel = "unresolved") => {
+      let addedPin = false;
+      let removedPin = false;
       setPredictionState((cur) => {
         const exists = cur.markedTurnIds.includes(turnId);
+        if (exists) {
+          removedPin = true;
+        } else {
+          addedPin = true;
+        }
         const nextMarked = exists
           ? cur.markedTurnIds.filter((id) => id !== turnId)
           : [...cur.markedTurnIds, turnId];
@@ -931,6 +1420,23 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         }
         return { ...cur, markedTurnIds: nextMarked, pinFeels: nextFeels };
       });
+      if (addedPin) {
+        setTelemetry((t) =>
+          t.firstPinAt ? t : { ...t, firstPinAt: new Date().toISOString() },
+        );
+      }
+      if (removedPin) {
+        setPinJots((cur) => {
+          if (!(turnId in cur)) return cur;
+          const next = { ...cur };
+          delete next[turnId];
+          const nextCount = Object.keys(next).length;
+          setTelemetry((t) =>
+            t.pinJotCount === nextCount ? t : { ...t, pinJotCount: nextCount },
+          );
+          return next;
+        });
+      }
     },
     [],
   );
@@ -943,6 +1449,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         : [...cur.markedTurnIds, turnId],
       pinFeels: { ...cur.pinFeels, [turnId]: feel },
     }));
+    setTelemetry((t) =>
+      t.firstPinAt ? t : { ...t, firstPinAt: new Date().toISOString() },
+    );
   }, []);
 
   const runAnalysisRequest = useCallback(async (): Promise<boolean> => {
@@ -1000,6 +1509,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setHasStartedSession(true);
     setPureBlindModeState(studyCondition === "C0" ? false : true);
     setPredictionState(emptyPrediction());
+    setPinJots({});
+    setCarriedBridges([]);
+    resetSensitiveStudyGates();
     setAnalysis(null);
     setActiveMomentId(null);
     setActiveTurnId(null);
@@ -1012,9 +1524,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setCheckInState(INITIAL_CHECK_IN);
     setFollowUpTranscript("");
     setFollowUpReport(null);
-    setTelemetry(createInitialTelemetry());
+    setTelemetry(createInitialTelemetry(teamId.trim()));
     void runAnalysisRequest();
-  }, [runAnalysisRequest, studyCondition]);
+  }, [runAnalysisRequest, studyCondition, resetSensitiveStudyGates, teamId]);
 
   const updateReflection = useCallback(
     (momentId: string, patch: Partial<MomentReflection>) => {
@@ -1119,6 +1631,31 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         });
 
         updateReflection(momentId, { refined: true });
+        const submittedContext = reflection?.context ?? "";
+        const lowEffort =
+          stance === "contested" && isLowEffortRationale(submittedContext);
+        const totalCitations = Object.entries({
+          ...reflections,
+          [momentId]: {
+            ...(reflection ?? {
+              stance,
+              intent: "",
+              context: "",
+              refined: true,
+            }),
+            refined: true,
+          },
+        }).reduce((acc, [, r]) => {
+          if (!r.refined) return acc;
+          return acc + extractCitationTimestamps(r.context ?? "").length;
+        }, 0);
+        setTelemetry((t) => ({
+          ...t,
+          citationCount: totalCitations,
+          lowEffortSubmitCount: lowEffort
+            ? t.lowEffortSubmitCount + 1
+            : t.lowEffortSubmitCount,
+        }));
         setTouchedSinceCompose((cur) => {
           const next = new Set(cur);
           next.add(momentId);
@@ -1137,9 +1674,19 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     if (!analysis) return;
     setIsRecomposing(true);
     try {
+      // F8: Exclude unapplied or under-8-char contested drafts from recompose-portrait
       const userInterpretations = Object.fromEntries(
         Object.entries(reflections)
-          .filter(([, v]) => v.stance !== "unset")
+          .filter(([, v]) => {
+            if (v.stance === "unset") return false;
+            if (v.stance === "contested") {
+              return (
+                v.refined === true &&
+                stripCitationTokens(v.context).length >= 8
+              );
+            }
+            return true;
+          })
           .map(([id, v]) => [
             id,
             {
@@ -1289,12 +1836,35 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           timestamp: m ? `${m.timestampStart}-${m.timestampEnd}` : "",
           title: m?.title ?? momentId,
           counterRationale: r.context.trim() || r.intent.trim(),
+          applied: Boolean(r.refined),
         };
       });
+
+    const packOrigin: PackOrigin =
+      rashomonPack.origin ??
+      (validTeamPackets.length > 0
+        ? teamPacketsSimulated
+          ? "simulated-merged"
+          : "real-merged"
+        : "preset");
+
+    const sessionId = telemetry.sessionId || createSessionId();
+    const resolvedTeamId = teamId.trim() || telemetry.teamId || "";
+
+    const telemetrySnapshot: StudyTelemetry = {
+      ...telemetry,
+      sessionId,
+      teamId: resolvedTeamId,
+      pinJotCount: Object.keys(pinJots).length,
+      bridgeCarriedCount: carriedBridges.length,
+      packOrigin,
+    };
 
     return {
       exportedAt: new Date().toISOString(),
       version: "mm-study-v1",
+      sessionId,
+      teamId: resolvedTeamId,
       studyCondition,
       participantId,
       lang,
@@ -1304,7 +1874,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       focusPerson: analysis?.focusPerson ?? focusPerson,
       mirrorMode,
       mediationMode,
-      mergedTeamPacketCount: teamPackets.length,
+      packOrigin,
+      mergedTeamPacketCount: validTeamPackets.length,
       prediction,
       calibration,
       rashomonSummary,
@@ -1318,11 +1889,20 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           }
         : null,
       checkIn,
-      telemetry,
+      postProbe,
+      withinModeProbe,
+      telemetry: telemetrySnapshot,
     };
   }, [
     reflections,
     analysis,
+    rashomonPack.origin,
+    validTeamPackets.length,
+    teamPacketsSimulated,
+    telemetry,
+    teamId,
+    pinJots,
+    carriedBridges.length,
     studyCondition,
     participantId,
     lang,
@@ -1332,7 +1912,6 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     focusPerson,
     mirrorMode,
     mediationMode,
-    teamPackets.length,
     prediction,
     calibration,
     rashomonSummary,
@@ -1340,13 +1919,18 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     customWhenCue,
     customThenMove,
     checkIn,
-    telemetry,
+    postProbe,
+    withinModeProbe,
   ]);
 
   const resetSession = useCallback(() => {
     setHasStartedSession(false);
     setPureBlindModeState(studyCondition === "C0" ? false : true);
     setPredictionState(emptyPrediction());
+    setPinJots({});
+    setCarriedBridges([]);
+    resetSensitiveStudyGates();
+    setUiFlags(createInitialUiFlags());
     setAnalysis(null);
     setActiveMomentId(null);
     setActiveTurnId(null);
@@ -1360,11 +1944,12 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setFollowUpTranscript("");
     setFollowUpReport(null);
     setTeamPackets([]);
+    setTeamPacketsSimulated(false);
     setMediatedOverrides({});
     setMediatedRoomIllusion(null);
-    setTelemetry(createInitialTelemetry());
+    setTelemetry(createInitialTelemetry(teamId.trim()));
     setError("");
-  }, [studyCondition]);
+  }, [studyCondition, resetSensitiveStudyGates, teamId]);
 
   const value: MeetingMirrorContextValue = {
     presetId,
@@ -1390,9 +1975,31 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setStudyCondition,
     participantId,
     setParticipantId,
+    teamId,
+    setTeamId,
     telemetry,
     recordContestedBlocked,
+    recordBlindRecallCompleted,
+    recordKeyboardScrubUsed,
     buildStudyTelemetryExport,
+    rawRevealConsented,
+    setRawRevealConsented,
+    facilitatorUnlocked,
+    setFacilitatorUnlocked,
+    teamPacketsSimulated,
+    validTeamPackets,
+    expectedPeerCount,
+    pinJots,
+    setPinJot,
+    carriedBridges,
+    toggleCarriedBridge,
+    removeCarriedBridge,
+    postProbe,
+    setPostProbeItem,
+    withinModeProbe,
+    setWithinModeProbeItem,
+    uiFlags,
+    setUiFlag,
     teamPackets,
     isMediating,
     exportMyPacket,
