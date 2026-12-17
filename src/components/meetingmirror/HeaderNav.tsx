@@ -5,6 +5,15 @@ import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import { BrandMark, CheckIcon } from "./icons";
 import { STEPS } from "./lib";
+import type { MessageKey } from "@/i18n/messages";
+
+/** Short nav labels so the header stays one row at 1440px in ko and en. */
+const NAV_LABEL: Record<string, MessageKey> = {
+  "/": "nav.setup",
+  "/predict": "nav.predict",
+  "/mirror": "nav.mirror",
+  "/takeaway": "nav.takeaway",
+};
 
 export function HeaderNav() {
   const pathname = usePathname();
@@ -109,7 +118,13 @@ export function HeaderNav() {
                     >
                       {isDone ? <CheckIcon className="h-3 w-3" /> : step.n}
                     </span>
-                    <span>{t(step.labelKey)}</span>
+                    <span title={t(step.labelKey)}>
+                      {t(
+                        step.labelKey === "study.c0StepLabel"
+                          ? step.labelKey
+                          : (NAV_LABEL[step.route] ?? step.labelKey),
+                      )}
+                    </span>
                   </button>
                 </li>
               );

@@ -9,15 +9,14 @@ import {
 } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import { detectTranscriptFormat, normalizeTranscript } from "@/lib/cadence";
-import {
-  parseTranscript,
-  TRANSCRIPT_PRESETS,
-  type ParsedSpeaker,
-} from "@/lib/transcript";
+import { TRANSCRIPT_PRESETS, type ParsedSpeaker } from "@/lib/transcript";
 import { TeamPacketPanel } from "./TeamPacketPanel";
+import { getPresetBriefBundle } from "@/lib/ledger";
+import { MeetingBriefHomeCard } from "./MeetingBriefCard";
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
+  BeforeAfterSummaryArt,
   ChevronDownIcon,
   HeroBrandMark,
   LockIcon,
@@ -28,7 +27,7 @@ import {
   SlidersIcon,
   UploadIcon,
 } from "./icons";
-import { PersonAvatar } from "./primitives";
+import { PersonAvatar, RoleTag } from "./primitives";
 
 type StartTab = "examples" | "mine";
 
@@ -272,10 +271,13 @@ export function SetupView() {
     transcriptHash,
     meetingGoal,
     setMeetingGoal,
-    role,
+    decisionNeeded,
+    setDecisionNeeded,
     setRole,
-    hierarchy,
-    setHierarchy,
+    customAttendeeRoles,
+    setCustomAttendeeRole,
+    attendeeProfiles,
+    recordExampleSkimOpened,
     mirrorMode,
     setMirrorMode,
     studyCondition,
@@ -305,24 +307,14 @@ export function SetupView() {
   const showParticipantEntry = isBlindCondition && !facilitatorUnlocked;
   const nextRoute = studyCondition === "C0" ? "/mirror" : "/predict";
 
-  /* Per-preset metadata (speakers for the avatar row) */
-  const presetMeta = useMemo(() => {
-    const map = new Map<
-      string,
-      { speakers: ParsedSpeaker[]; turns: number; text: string; focus: string }
-    >();
-    for (const preset of TRANSCRIPT_PRESETS) {
-      const text = lang === "ko" ? preset.transcriptKo : preset.transcriptEn;
-      const parsed = parseTranscript(text);
-      map.set(preset.id, {
-        speakers: parsed.speakers,
-        turns: parsed.turns.length,
-        text,
-        focus: lang === "ko" ? preset.defaultFocusKo : preset.defaultFocusEn,
-      });
-    }
-    return map;
-  }, [lang]);
+  /* Per-preset briefs (goal, decision needed, attendees + roles) */
+  const bundles = useMemo(
+    () => TRANSCRIPT_PRESETS.map((preset) => getPresetBriefBundle(preset.id, lang)),
+    [lang],
+  );
+  /* The 30s scene skim is example-only; never inside C1/C2 participant runs. */
+  const allowSkim =
+    !((studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked);
 
   /** True when the editor still holds one of the sample transcripts. */
   const holdsSampleText = useMemo(() => {
@@ -482,7 +474,7 @@ export function SetupView() {
   /* ---------- regular home ---------- */
 
   return (
-    <div className="mx-auto max-w-[960px] space-y-14 pb-20 pt-2 sm:pt-6">
+    <div className="mx-auto max-w-[1120px] space-y-14 pb-20 pt-2 sm:pt-6">
       {/* Resume banner */}
       {hasResumableSession && resumeRoute ? (
         <div className="mm-card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
@@ -545,40 +537,86 @@ export function SetupView() {
 
       {/* Hero */}
       {!researchOn ? (
-        <section className="mm-hero-glow pt-6 text-center sm:pt-10">
-          <HeroBrandMark className="mx-auto h-[72px] w-[72px]" />
-          <h1 className="mx-auto mt-7 max-w-[720px] font-display text-[32px] font-semibold leading-[1.2] tracking-[-0.025em] text-[#F4F5F7] sm:text-[40px]">
-            {t("home.heroTitle")}
-          </h1>
-          <p className="mx-auto mt-4 max-w-[560px] text-base leading-7 text-zinc-300">
-            {t("home.heroDesc")}
-          </p>
+        <section className="mm-hero-glow space-y-12 pt-6 sm:pt-10">
+          <div className="text-center">
+            <HeroBrandMark className="mx-auto h-[72px] w-[72px]" />
+            <h1 className="mx-auto mt-7 max-w-[760px] font-display text-[30px] font-semibold leading-[1.25] tracking-[-0.025em] text-[#F4F5F7] sm:text-[40px]">
+              {t("home.heroTitle")}
+            </h1>
+            <p className="mx-auto mt-4 max-w-[600px] text-base leading-7 text-zinc-300">
+              {t("home.heroDesc")}
+            </p>
+          </div>
 
-          <ol className="mt-12 grid gap-4 text-left sm:grid-cols-3">
-            {(
-              [
-                [OnboardingRecallArt, "home.step1Title", "home.step1Desc"],
-                [OnboardingCompareArt, "home.step2Title", "home.step2Desc"],
-                [OnboardingPrepareArt, "home.step3Title", "home.step3Desc"],
-              ] as const
-            ).map(([Art, titleKey, descKey], idx) => (
-              <li
-                key={titleKey}
-                className="mm-card flex items-center gap-4 p-5 sm:flex-col sm:items-start sm:p-6"
-              >
-                <Art className="h-16 w-24 shrink-0 sm:h-[104px] sm:w-[148px]" />
-                <div className="space-y-1.5">
-                  <p className="flex items-center gap-2 text-[15px] font-semibold text-[#F4F5F7]">
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/[0.08] text-[11px] tabular-nums text-zinc-300">
-                      {idx + 1}
-                    </span>
-                    {t(titleKey)}
-                  </p>
-                  <p className="text-sm leading-6 text-zinc-400">{t(descKey)}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          {/* Before / After */}
+          <div className="mm-card space-y-5 p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <h2 className="text-[17px] font-semibold text-[#F4F5F7]">{t("home.baTitle")}</h2>
+                <p className="mm-help">{t("ba.caption")}</p>
+              </div>
+              <BeforeAfterSummaryArt className="hidden h-20 w-[180px] shrink-0 md:block" />
+            </div>
+            <div className="mm-ba-grid">
+              <div className="mm-ba-before">
+                <p className="mm-ba-title">{t("ba.beforeTitle")}</p>
+                <p className="text-[15px] leading-7">{t("home.baBeforeBody")}</p>
+              </div>
+              <div className="mm-ba-after">
+                <p className="mm-ba-title">{t("ba.afterTitle")}</p>
+                <p className="text-[15px] leading-7 text-[#F4F5F7]">{t("home.baAfterBody")}</p>
+                <dl className="mt-3">
+                  <div className="mm-ba-row">
+                    <dt>{t("ledger.colRecorded")}</dt>
+                    <dd className="text-zinc-300">{t("ba.afterRecorded")}</dd>
+                  </div>
+                  <div className="mm-ba-row">
+                    <dt>{t("ledger.colOpen")}</dt>
+                    <dd className="space-y-0.5 text-orange-100">
+                      <span className="block">{t("ba.afterOpen1")}</span>
+                      <span className="block">{t("ba.afterOpen2")}</span>
+                    </dd>
+                  </div>
+                  <div className="mm-ba-row">
+                    <dt>{t("ledger.colAction")}</dt>
+                    <dd className="text-emerald-200">{t("ba.afterAction")}</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+            <p className="text-center text-[13px] text-zinc-500">{t("ba.ledgerPreview")}</p>
+          </div>
+
+          {/* How the ledger fills in */}
+          <div className="space-y-4">
+            <h2 className="text-[17px] font-semibold text-[#F4F5F7]">{t("home.howTitle")}</h2>
+            <ol className="grid gap-4 text-left sm:grid-cols-3">
+              {(
+                [
+                  [OnboardingRecallArt, "home.step1Title", "home.step1Desc", "home.howFills1"],
+                  [OnboardingCompareArt, "home.step2Title", "home.step2Desc", "home.howFills2"],
+                  [OnboardingPrepareArt, "home.step3Title", "home.step3Desc", "home.howFills3"],
+                ] as const
+              ).map(([Art, titleKey, descKey, fillsKey], idx) => (
+                <li
+                  key={titleKey}
+                  className="mm-card flex items-center gap-4 p-5 sm:flex-col sm:items-start sm:p-6"
+                >
+                  <Art className="h-16 w-24 shrink-0 sm:h-[104px] sm:w-[148px]" />
+                  <div className="space-y-1.5">
+                    <p className="flex items-center gap-2 text-[15px] font-semibold text-[#F4F5F7]">
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/[0.08] text-xs tabular-nums text-zinc-300">
+                        {idx + 2}
+                      </span>
+                      {t(titleKey)}
+                    </p>
+                    <p className="text-sm leading-6 text-zinc-400">{t(descKey)}</p>
+                    <p className="text-xs font-medium text-orange-200/90">{t(fillsKey)}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
         </section>
       ) : null}
 
@@ -630,97 +668,35 @@ export function SetupView() {
             id="start-panel-examples"
             role="tabpanel"
             aria-labelledby="start-tab-examples"
-            className="grid gap-4 md:grid-cols-2"
+            className="space-y-4"
           >
-            {TRANSCRIPT_PRESETS.map((preset) => {
-              const meta = presetMeta.get(preset.id);
-              if (!meta) return null;
-              const picked = pickedByPreset[preset.id] ?? meta.focus;
-              return (
-                <article
-                  key={preset.id}
-                  className="mm-card mm-card-interactive flex flex-col gap-4 p-6"
-                >
-                  <div className="space-y-2">
-                    <p className="text-[13px] text-zinc-400">
-                      {lang === "ko" ? preset.categoryKo : preset.categoryEn}
-                    </p>
-                    <h3 className="text-lg font-semibold leading-snug text-[#F4F5F7]">
-                      {lang === "ko" ? preset.labelKo : preset.labelEn}
-                    </h3>
-                    <p className="text-sm leading-6 text-zinc-400">
-                      {lang === "ko" ? preset.descKo : preset.descEn}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <p className="text-xs text-zinc-500">{t("home.examplePickOther")}</p>
-                    <div
-                      role="radiogroup"
-                      aria-label={t("home.examplePickOther")}
-                      className="flex flex-wrap gap-1.5"
-                    >
-                      {meta.speakers.map((sp, idx) => {
-                        const selected = isSameName(sp.name, picked);
-                        const suggested = isSameName(sp.name, meta.focus);
-                        return (
-                          <button
-                            key={sp.name}
-                            type="button"
-                            role="radio"
-                            aria-checked={selected}
-                            onClick={() =>
-                              setPickedByPreset((cur) => ({
-                                ...cur,
-                                [preset.id]: sp.name,
-                              }))
-                            }
-                            className={`mm-focus inline-flex h-9 items-center gap-1.5 rounded-full border pl-1 pr-3 text-[13px] transition ${
-                              selected
-                                ? "border-[#F4F5F7]/70 bg-white/[0.06] text-[#F4F5F7]"
-                                : "border-white/[0.08] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
-                            }`}
-                          >
-                            <PersonAvatar
-                              name={sp.name}
-                              index={idx}
-                              isMe={selected}
-                              size="sm"
-                            />
-                            {sp.name}
-                            {suggested ? (
-                              <span className="text-[11px] text-orange-300/90">
-                                {t("home.exampleRecommended")}
-                              </span>
-                            ) : null}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="mt-auto space-y-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => handleStartExample(preset.id, picked)}
-                      className="mm-cta mm-focus w-full !rounded-full"
-                    >
-                      {t("home.exampleStartAs", { name: picked })}
-                      <ArrowRightIcon className="h-4 w-4" />
-                    </button>
-                    <p className="text-center text-xs text-zinc-500">
-                      {t("home.exampleMeta", {
-                        speakers: meta.speakers.length,
-                        turns: meta.turns,
-                      })}
-                      {studyCondition !== "C1" && studyCondition !== "C0"
-                        ? ` · ${t("home.exampleTeamNote")}`
-                        : ""}
-                    </p>
-                  </div>
-                </article>
-              );
-            })}
+            <div className="space-y-1">
+              <h2 className="text-[17px] font-semibold text-[#F4F5F7]">{t("home.examplesTitle")}</h2>
+              <p className="mm-help">{t("home.examplesHint")}</p>
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              {bundles.map((bundle) => {
+                const picked = pickedByPreset[bundle.presetId] ?? bundle.defaultFocus;
+                return (
+                  <MeetingBriefHomeCard
+                    key={bundle.presetId}
+                    bundle={bundle}
+                    selected={picked}
+                    onSelect={(name) =>
+                      setPickedByPreset((cur) => ({ ...cur, [bundle.presetId]: name }))
+                    }
+                    onStart={(name) => handleStartExample(bundle.presetId, name)}
+                    allowSkim={allowSkim}
+                    onSkimOpened={recordExampleSkimOpened}
+                    footnote={
+                      studyCondition !== "C1" && studyCondition !== "C0"
+                        ? t("home.exampleTeamNote")
+                        : null
+                    }
+                  />
+                );
+              })}
+            </div>
           </div>
         ) : (
           <div
@@ -853,36 +829,97 @@ export function SetupView() {
               ) : null}
             </div>
 
-            {/* 4. Optional context */}
+            {/* 4. Optional context: background + attendee roles */}
             <details className="group [&_summary::-webkit-details-marker]:hidden">
-              <summary className="mm-focus flex cursor-pointer items-center justify-between px-6 py-4 text-sm text-zinc-400 transition hover:text-zinc-200">
-                {t("home.mine.more")}
-                <ChevronDownIcon className="h-4 w-4 transition-transform group-open:rotate-180" />
+              <summary className="mm-focus flex cursor-pointer items-center justify-between gap-3 px-6 py-4 text-sm text-zinc-300 transition hover:text-[#F4F5F7]">
+                <span className="space-y-0.5">
+                  <span className="block font-medium">{t("home.mine.contextTitle")}</span>
+                  <span className="block text-xs text-zinc-500">{t("home.mine.contextHint")}</span>
+                </span>
+                <ChevronDownIcon className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
               </summary>
-              <div className="grid gap-4 px-6 pb-6 sm:grid-cols-3">
-                {(
-                  [
-                    ["setup.goalLabel", "setup.goalPlaceholder", meetingGoal, setMeetingGoal],
-                    ["setup.roleLabel", "setup.rolePlaceholder", role, setRole],
+              <div className="space-y-5 px-6 pb-6">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {(
                     [
-                      "setup.hierarchyLabel",
-                      "setup.hierarchyPlaceholder",
-                      hierarchy,
-                      setHierarchy,
-                    ],
-                  ] as const
-                ).map(([labelKey, phKey, value, setter]) => (
-                  <label key={labelKey} className="block space-y-1.5">
-                    <span className="mm-label">{t(labelKey)}</span>
-                    <input
-                      type="text"
-                      value={value}
-                      onChange={(e) => setter(e.target.value)}
-                      placeholder={t(phKey)}
-                      className="mm-focus h-10 w-full rounded-[10px] border border-white/[0.08] bg-[#0D1016] px-3 text-sm text-[#F4F5F7] placeholder:text-zinc-600 focus:border-white/30"
-                    />
-                  </label>
-                ))}
+                      ["brief.mine.goal", "brief.mine.goalPlaceholder", meetingGoal, setMeetingGoal],
+                      [
+                        "brief.mine.decision",
+                        "brief.mine.decisionPlaceholder",
+                        decisionNeeded,
+                        setDecisionNeeded,
+                      ],
+                    ] as const
+                  ).map(([labelKey, phKey, value, setter]) => (
+                    <label key={labelKey} className="block space-y-1.5">
+                      <span className="mm-label">{t(labelKey)}</span>
+                      <input
+                        type="text"
+                        value={value}
+                        onChange={(e) => setter(e.target.value)}
+                        placeholder={t(phKey)}
+                        className="mm-focus h-10 w-full rounded-[10px] border border-white/[0.08] bg-[#0D1016] px-3 text-sm text-[#F4F5F7] placeholder:text-zinc-600 focus:border-white/30"
+                      />
+                    </label>
+                  ))}
+                </div>
+
+                {mineSpeakers.length > 0 ? (
+                  <div className="space-y-2">
+                    <p className="mm-label">{t("brief.mine.roles")}</p>
+                    <ul className="space-y-2">
+                      {mineSpeakers.map((sp, idx) => {
+                        const custom = customAttendeeRoles[sp.name];
+                        const suggestion = attendeeProfiles.find((p) => isSameName(p.name, sp.name));
+                        const isMe = isSameName(sp.name, focusPerson);
+                        return (
+                          <li
+                            key={sp.name}
+                            className="grid items-center gap-2 rounded-[12px] border border-white/[0.06] p-2.5 sm:grid-cols-[minmax(0,140px)_minmax(0,1fr)_minmax(0,1.4fr)]"
+                          >
+                            <span className="flex min-w-0 items-center gap-2 text-[13px] text-zinc-200">
+                              <PersonAvatar name={sp.name} index={idx} isMe={isMe} size="sm" />
+                              <span className="truncate">{sp.name}</span>
+                            </span>
+                            <input
+                              type="text"
+                              aria-label={`${sp.name} · ${t("home.mine.roleTag")}`}
+                              value={custom?.roleTag ?? ""}
+                              onChange={(e) => {
+                                setCustomAttendeeRole(sp.name, {
+                                  roleTag: e.target.value,
+                                  stake: custom?.stake ?? "",
+                                  roleType: custom?.roleType,
+                                });
+                                if (isMe) setRole(e.target.value);
+                              }}
+                              placeholder={suggestion?.roleTag || t("home.mine.roleTagPlaceholder")}
+                              className="mm-focus h-9 w-full rounded-[10px] border border-white/[0.08] bg-[#0D1016] px-3 text-[13px] text-[#F4F5F7] placeholder:text-zinc-600 focus:border-white/30"
+                            />
+                            <input
+                              type="text"
+                              aria-label={`${sp.name} · ${t("home.mine.stake")}`}
+                              value={custom?.stake ?? ""}
+                              onChange={(e) =>
+                                setCustomAttendeeRole(sp.name, {
+                                  roleTag: custom?.roleTag ?? "",
+                                  stake: e.target.value,
+                                  roleType: custom?.roleType,
+                                })
+                              }
+                              placeholder={suggestion?.stake || t("home.mine.stakePlaceholder")}
+                              className="mm-focus h-9 w-full rounded-[10px] border border-white/[0.08] bg-[#0D1016] px-3 text-[13px] text-[#F4F5F7] placeholder:text-zinc-600 focus:border-white/30"
+                            />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <p className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+                      <RoleTag tag={t("home.mine.roleTag")} />
+                      {t("brief.mine.suggested")}
+                    </p>
+                  </div>
+                ) : null}
               </div>
             </details>
 

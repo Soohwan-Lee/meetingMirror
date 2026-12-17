@@ -5,7 +5,9 @@ import { useEffect, useMemo, useRef } from "react";
 import { useLang } from "@/i18n/LanguageProvider";
 import type { TranscriptTurn } from "@/lib/transcript";
 import type { PinFeel, ReactionFeel } from "@/lib/rashomon";
+import type { TopicChapter } from "@/lib/ledger";
 import { getSpeakerTone } from "./lib";
+import { ScissorsIcon } from "./icons";
 
 /*
  * Conversation flow — one row per person, one bar per remark.
@@ -49,6 +51,14 @@ export type MeetingScoreTimelineProps = {
   onTurnClick: (turn: TranscriptTurn, anchor: HTMLElement) => void;
   onMarkerClick?: (markerId: string) => void;
   onKeyboardScrub?: () => void;
+  /** Neutral topic bands drawn above the flow (no semantic colour). */
+  topics?: TopicChapter[];
+  /** Public role tags by speaker name (map tracks only). */
+  roleTags?: Record<string, string>;
+  /** Shorter rows for the always-visible map (~200px tall). */
+  compact?: boolean;
+  /** Show a scissors cue above cut-off remarks (never while words are hidden). */
+  showCutIcons?: boolean;
 };
 
 function isSameName(a: string, b: string): boolean {
@@ -70,8 +80,11 @@ function barWidth(turn: TranscriptTurn): number {
   return Math.max(12, Math.min(56, Math.round(8 + turn.charCount / 6)));
 }
 
-const ROW_H = 56;
-const AXIS_H = 34;
+const ROW_H_FULL = 56;
+const ROW_H_COMPACT = 36;
+const AXIS_H_BASE = 34;
+const TOPIC_H = 24;
+const TOPIC_SHADES = ["bg-white/[0.05]", "bg-white/[0.09]"];
 
 const FEEL_DOT: Record<PinFeel, string> = {
   unresolved: "rounded-full bg-sky-400",
@@ -107,7 +120,16 @@ export function MeetingScoreTimeline({
   onTurnClick,
   onMarkerClick,
   onKeyboardScrub,
+  topics,
+  roleTags,
+  compact = false,
+  showCutIcons = false,
 }: MeetingScoreTimelineProps) {
+  const ROW_H = compact ? ROW_H_COMPACT : ROW_H_FULL;
+  const BAR_H = compact ? 12 : 20;
+  const hasTopics = Boolean(topics && topics.length > 0);
+  const TOPIC_OFFSET = hasTopics ? TOPIC_H : 0;
+  const AXIS_H = AXIS_H_BASE + TOPIC_OFFSET;
   const { t } = useLang();
   const scrollRef = useRef<HTMLDivElement>(null);
   const barRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -141,6 +163,29 @@ export function MeetingScoreTimeline({
   }, [turns, range]);
 
   const markedSet = useMemo(() => new Set(markedTurnIds), [markedTurnIds]);
+
+  const topicOfTurn = useMemo(() => {
+    const map = new Map<string, TopicChapter>();
+    if (!topics) return map;
+    for (const topic of topics) {
+      if (topic.turnIds.length > 0) {
+        for (const id of topic.turnIds) map.set(id, topic);
+      } else {
+        for (const turn of turns) {
+          if (turn.index >= topic.startTurnIndex && turn.index <= topic.endTurnIndex) {
+            map.set(turn.id, topic);
+          }
+        }
+      }
+    }
+    return map;
+  }, [topics, turns]);
+
+  const roleOf = (name: string): string | undefined => {
+    if (!roleTags) return undefined;
+    const hit = Object.keys(roleTags).find((k) => isSameName(k, name));
+    return hit ? roleTags[hit] : undefined;
+  };
 
   const markersByTurn = useMemo(() => {
     const map = new Map<string, FlowMarker[]>();
@@ -215,7 +260,11 @@ export function MeetingScoreTimeline({
       className="relative flex overflow-hidden rounded-[14px] border border-white/[0.06] bg-[#0D1016]"
     >
       {/* Names */}
-      <div className="w-[104px] shrink-0 border-r border-white/[0.06] sm:w-[124px]">
+      <div
+        className={`shrink-0 border-r border-white/[0.06] ${
+          roleTags ? "w-[128px] sm:w-[176px]" : "w-[104px] sm:w-[124px]"
+        }`}
+      >
         <div style={{ height: AXIS_H }} />
         {people.map((name, idx) => {
           const isMe = isSameName(name, focusPerson);
@@ -232,7 +281,7 @@ export function MeetingScoreTimeline({
                 className={`h-2 w-2 shrink-0 rounded-full ${getSpeakerTone(idx, isMe).dot}`}
               />
               <span
-                className={`truncate text-sm ${
+                className={`max-w-[96px] shrink-0 truncate text-sm ${
                   isMe ? "font-semibold text-[#F4F5F7]" : "text-zinc-300"
                 }`}
               >
@@ -241,6 +290,14 @@ export function MeetingScoreTimeline({
               {isMe ? (
                 <span className="shrink-0 text-xs text-zinc-500">
                   {t("recall.me")}
+                </span>
+              ) : null}
+              {roleOf(name) ? (
+                <span
+                  title={roleOf(name)}
+                  className="mm-role-tag hidden min-w-0 shrink overflow-hidden sm:inline-flex"
+                >
+                  <span className="truncate">{roleOf(name)}</span>
                 </span>
               ) : null}
             </div>
@@ -288,6 +345,10 @@ export function MeetingScoreTimeline({
                 })}`
               : `${turn.timestamp} ${turn.speaker}: ${turn.text}`;
             const dimmed = mode === "mirror" && markers.length > 0;
+            const topic = hasTopics ? topicOfTurn.get(turn.id) : undefined;
+            const prevTopic = hasTopics && prev ? topicOfTurn.get(prev.turn.id) : undefined;
+            const topicStart = Boolean(topic) && (!prev || prevTopic?.id !== topic?.id);
+            const showCut = showCutIcons && !hideWords && turn.isCutoffCandidate;
 
             return (
               <div
@@ -295,16 +356,41 @@ export function MeetingScoreTimeline({
                 className="relative"
                 style={{ flex: "1 0 auto", minWidth: width, maxWidth: width + 44, height: contentHeight }}
               >
+                {topic ? (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -left-[2px] -right-[2px] top-0 ${
+                      TOPIC_SHADES[(topic.order - 1) % TOPIC_SHADES.length]
+                    } ${topicStart ? "rounded-l-[6px] border-l border-white/20" : ""}`}
+                    style={{ height: TOPIC_H - 4 }}
+                  />
+                ) : null}
+                {topic && topicStart ? (
+                  <span
+                    className="pointer-events-none absolute left-1 top-0 z-[1] flex h-5 items-center whitespace-nowrap rounded-[4px] bg-[#12151c] px-1 text-xs text-zinc-300"
+                    title={topic.neutralTitle}
+                  >
+                    <span className="mr-1 font-semibold tabular-nums text-zinc-400">
+                      {topic.order}
+                    </span>
+                    <span className="max-w-[112px] truncate sm:max-w-[180px]">{topic.neutralTitle}</span>
+                  </span>
+                ) : null}
+
                 {phaseStart ? (
                   <>
                     {pos > 0 ? (
                       <span
                         aria-hidden="true"
-                        className="absolute -left-[2px] top-2 bottom-0 w-px bg-white/[0.12]"
+                        className="absolute -left-[2px] bottom-0 w-px bg-white/[0.12]"
+                        style={{ top: TOPIC_OFFSET + 8 }}
                       />
                     ) : null}
                     {turnMarkers.length === 0 ? (
-                      <span className="absolute left-1 top-2 whitespace-nowrap text-xs text-zinc-500">
+                      <span
+                        className="absolute left-1 whitespace-nowrap text-xs text-zinc-500"
+                        style={{ top: TOPIC_OFFSET + 8 }}
+                      >
                         {phaseLabel[phase]}
                       </span>
                     ) : null}
@@ -327,7 +413,8 @@ export function MeetingScoreTimeline({
                         onClick={() => onMarkerClick?.(m.id)}
                         aria-label={t("compare.momentLabel", { n: m.label })}
                         aria-pressed={Boolean(m.active)}
-                        className={`mm-focus absolute left-1/2 top-1.5 z-10 inline-flex h-6 min-w-6 -translate-x-1/2 items-center justify-center rounded-full px-1 text-xs font-semibold tabular-nums ${toneCls.dot} ${
+                        style={{ top: TOPIC_OFFSET + 6 }}
+                        className={`mm-focus absolute left-1/2 z-10 inline-flex h-6 min-w-6 -translate-x-1/2 items-center justify-center rounded-full px-1 text-xs font-semibold tabular-nums ${toneCls.dot} ${
                           m.active ? "ring-2 ring-white/80" : ""
                         }`}
                       >
@@ -363,18 +450,29 @@ export function MeetingScoreTimeline({
                           : "opacity-70 hover:opacity-100"
                   }`}
                   style={{
-                    top: AXIS_H + row * ROW_H + (ROW_H - 20) / 2,
-                    height: 20,
+                    top: AXIS_H + row * ROW_H + (ROW_H - BAR_H) / 2,
+                    height: BAR_H,
                     width,
                   }}
                 />
+
+                {showCut ? (
+                  <span
+                    aria-hidden="true"
+                    data-mm="cut-cue"
+                    className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-orange-300"
+                    style={{ top: AXIS_H + row * ROW_H + (ROW_H - BAR_H) / 2 + BAR_H }}
+                  >
+                    <ScissorsIcon className="h-3 w-3" />
+                  </span>
+                ) : null}
 
                 {marked ? (
                   <span
                     aria-hidden="true"
                     title={pinJots[turn.id] || undefined}
                     className={`pointer-events-none absolute left-1/2 h-2.5 w-2.5 -translate-x-1/2 ${FEEL_DOT[feel]}`}
-                    style={{ top: AXIS_H + row * ROW_H + 3 }}
+                    style={{ top: AXIS_H + row * ROW_H + (compact ? 0 : 3) }}
                   />
                 ) : null}
 
@@ -387,7 +485,7 @@ export function MeetingScoreTimeline({
                       data-mm="lane-reaction"
                       aria-hidden="true"
                       className={`pointer-events-none absolute left-1/2 h-2.5 w-2.5 -translate-x-1/2 ${REACTION_DOT[r.feel]}`}
-                      style={{ top: AXIS_H + rRow * ROW_H + ROW_H - 13 }}
+                      style={{ top: AXIS_H + rRow * ROW_H + ROW_H - (compact ? 10 : 13) }}
                     />
                   );
                 })}

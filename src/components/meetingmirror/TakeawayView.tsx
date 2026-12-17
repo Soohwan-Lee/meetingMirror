@@ -10,11 +10,13 @@ import {
 import { useLang } from "@/i18n/LanguageProvider";
 import {
   CITATION_TOKEN_RE,
+  stripCitationTokens,
   type EvidenceBullet,
   type Moment,
 } from "@/lib/meetingmirror";
 import { STANCE_KEY } from "./lib";
-import { PageIntro } from "./primitives";
+import { PageIntro, RoleTag } from "./primitives";
+import { RepairKitPanel } from "./RepairKitPanel";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -150,6 +152,9 @@ export function TakeawayView() {
     studyCondition,
     participantId,
     focusPerson,
+    focusProfile,
+    decisionLedger,
+    decisionResolutions,
     buildStudyTelemetryExport,
     resetSession,
   } = useMeetingMirror();
@@ -185,7 +190,12 @@ export function TakeawayView() {
   const contestedItems = useMemo(() => {
     if (!analysis) return [];
     return Object.entries(reflections)
-      .filter(([, r]) => r.stance === "contested")
+      .filter(
+        ([, r]) =>
+          r.stance === "contested" &&
+          r.refined &&
+          stripCitationTokens(r.context).trim().length >= 8,
+      )
       .map(([momentId, r]) => ({
         moment: analysis.moments.find((m) => m.id === momentId) ?? null,
         momentId,
@@ -257,12 +267,12 @@ export function TakeawayView() {
   function handleExportLog() {
     const payload = buildStudyTelemetryExport();
     const condPart = studyCondition ?? "free";
-    const idRaw = participantId.trim() || focusPerson.trim() || "session";
+    const idRaw = participantId.trim() || "anon";
     const idPart =
       idRaw
         .toLowerCase()
-        .replace(/[^a-z0-9가-힣]+/g, "-")
-        .replace(/^-+|-+$/g, "") || "session";
+        .replace(/[^a-z0-9_-]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "anon";
     const dateStr = new Date().toISOString().slice(0, 10);
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -288,21 +298,53 @@ export function TakeawayView() {
     probeRefs.current[keyName]?.[next]?.focus();
   }
 
-  const summary = t("next.summary", {
-    hit: calibration.alignedMomentIds.length,
-    miss: calibration.blindSpotMomentIds.length,
-    x: contestedItems.length,
-  });
+  const settledCount = decisionLedger.filter((r) => r.ledgerStatus === "settled").length;
+  const openCount = decisionLedger.filter((r) => r.ledgerStatus === "needs-check").length;
+  const contestedCount = decisionLedger.filter((r) => r.ledgerStatus === "contested").length;
+  const resolvedCount = decisionLedger.filter(
+    (r) => (decisionResolutions[r.id] ?? r.resolution).status === "resolved",
+  ).length;
 
   return (
-    <div className="mx-auto max-w-[880px] space-y-10 pb-28 pt-2 sm:pt-4">
-      <PageIntro step={t("takeaway.eyebrow")} title={t("takeaway.title")} desc={summary} />
+    <div className="mx-auto max-w-[1120px] space-y-10 pb-28 pt-2 sm:pt-4">
+      <PageIntro step={t("takeaway.r3.eyebrow")} title={t("takeaway.r3.title")} />
 
-      {/* 1. Notes for next meeting */}
+      {/* 1. Outcome banner */}
+      <section
+        aria-label={t("takeaway.r3.title")}
+        className="mm-card flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-l-[3px] !border-l-orange-400 px-5 py-4 sm:px-6"
+      >
+        <div className="space-y-1">
+          <p className="text-[15px] font-medium leading-7 text-[#F4F5F7]">
+            {t("takeaway.r3.banner", {
+              topics: decisionLedger.length,
+              settled: settledCount,
+              open: openCount,
+              contested: contestedCount,
+            })}
+          </p>
+          {resolvedCount > 0 ? (
+            <p className="text-[13px] text-emerald-300">
+              {t("takeaway.r3.resolved", { n: resolvedCount })}
+            </p>
+          ) : null}
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-1 text-[13px] text-sky-100">
+          <span className="h-2 w-2 rounded-full bg-sky-400" aria-hidden="true" />
+          {focusProfile.name || focusPerson}
+          <RoleTag tag={focusProfile.roleTag} />
+        </span>
+      </section>
+
+      {/* 2. Repair kit */}
+      <RepairKitPanel />
+
+      {/* 3. Next meeting (left) + where I saw it differently (right) */}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
       <section aria-labelledby="mm-notes-title" className="mm-card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4 sm:px-6">
-          <h2 id="mm-notes-title" className="text-lg font-semibold text-[#F4F5F7]">
-            {t("next.notesTitle")}
+          <h2 id="mm-notes-title" className="text-[17px] font-semibold text-[#F4F5F7]">
+            {t("takeaway.r3.nextTitle")}
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             <div className="mm-seg" role="group" aria-label={t("takeaway.agenda.preview")}>
@@ -375,7 +417,7 @@ export function TakeawayView() {
           {/* I'll try */}
           <div className="space-y-2.5">
             <p className="mm-label">{t("takeaway.agenda.myCue")}</p>
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-start">
+            <div className="grid gap-3">
               <label className="block space-y-1.5">
                 <span className="text-[13px] font-medium text-sky-200">{t("next.whenShort")}</span>
                 <textarea
@@ -386,9 +428,6 @@ export function TakeawayView() {
                   className="mm-focus w-full resize-none rounded-[12px] border border-white/[0.08] bg-[#0D1016] p-3 text-sm leading-6 text-[#F4F5F7] placeholder:text-zinc-400"
                 />
               </label>
-              <span className="hidden pt-9 sm:block" aria-hidden="true">
-                <ArrowRightIcon className="h-4 w-4 text-zinc-500" />
-              </span>
               <label className="block space-y-1.5">
                 <span className="text-[13px] font-medium text-emerald-200">{t("next.thenShort")}</span>
                 <textarea
@@ -493,12 +532,54 @@ export function TakeawayView() {
         </div>
       </section>
 
-      {/* 2. You in this meeting */}
-      <section aria-labelledby="mm-you-title" className="space-y-4">
+      {/* 3. Where I saw it differently (audit trail — always kept) */}
+      <section aria-labelledby="mm-contested-title" data-mm="contested-audit" className="mm-card space-y-4 p-5 sm:p-6">
         <div className="space-y-1">
-          <h2 id="mm-you-title" className="text-lg font-semibold text-[#F4F5F7]">
-            {t("next.youTitle")}
+          <h2 id="mm-contested-title" className="text-[17px] font-semibold text-[#F4F5F7]">
+            {t("takeaway.contestedTitle")}
           </h2>
+          <p className="mm-help">{t("takeaway.contestedDesc")}</p>
+        </div>
+        {contestedItems.length > 0 ? (
+          <ul className="space-y-2">
+            {contestedItems.map((it) => (
+              <li key={it.momentId} className="space-y-2 rounded-[12px] border border-white/[0.06] border-l-2 !border-l-amber-400/70 bg-[#0D1016] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[15px] font-medium text-[#F4F5F7]">{it.moment.title}</p>
+                  <button
+                    type="button"
+                    onClick={() => jumpToMoment(it.momentId)}
+                    className="mm-focus inline-flex items-center gap-1 rounded-[8px] px-2 py-1 font-mono text-xs tabular-nums text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+                  >
+                    {it.moment.timestampStart}
+                    <ArrowRightIcon className="h-3 w-3" />
+                  </button>
+                </div>
+                <p className="text-sm leading-6 text-zinc-300">{renderTextWithCitations(it.reason)}</p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-[12px] border border-dashed border-white/[0.08] px-4 py-3 text-sm text-zinc-500">
+            {t("next.noDisagreements")}
+          </p>
+        )}
+      </section>
+      </div>
+
+      {/* 4. My conversation habits (collapsed) */}
+      <details className="group mm-card [&_summary::-webkit-details-marker]:hidden">
+        <summary className="mm-focus flex cursor-pointer items-center justify-between gap-3 rounded-[16px] px-5 py-4 sm:px-6">
+          <span className="space-y-0.5">
+            <span id="mm-you-title" className="block text-[17px] font-semibold text-[#F4F5F7]">
+              {t("takeaway.r3.habitsTitle")}
+            </span>
+            <span className="block text-[13px] text-zinc-500">{t("takeaway.r3.habitsHint")}</span>
+          </span>
+          <ChevronDownIcon className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-open:rotate-180" />
+        </summary>
+      <section aria-labelledby="mm-you-title" className="space-y-4 border-t border-white/[0.06] p-5 sm:p-6">
+        <div className="space-y-1">
           <p className="text-[15px] leading-7 text-zinc-300">{portrait.headline}</p>
           {portrait.signature ? <p className="text-sm leading-6 text-zinc-500">{portrait.signature}</p> : null}
         </div>
@@ -554,40 +635,7 @@ export function TakeawayView() {
           <p className="mm-help">{t("takeaway.recomposeHint")}</p>
         )}
       </section>
-
-      {/* 3. Where I saw it differently (audit trail — always kept) */}
-      <section aria-labelledby="mm-contested-title" data-mm="contested-audit" className="space-y-3">
-        <div className="space-y-1">
-          <h2 id="mm-contested-title" className="text-lg font-semibold text-[#F4F5F7]">
-            {t("takeaway.contestedTitle")}
-          </h2>
-          <p className="mm-help">{t("takeaway.contestedDesc")}</p>
-        </div>
-        {contestedItems.length > 0 ? (
-          <ul className="space-y-2">
-            {contestedItems.map((it) => (
-              <li key={it.momentId} className="mm-card space-y-2 border-l-2 !border-l-amber-400/70 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[15px] font-medium text-[#F4F5F7]">{it.moment.title}</p>
-                  <button
-                    type="button"
-                    onClick={() => jumpToMoment(it.momentId)}
-                    className="mm-focus inline-flex items-center gap-1 rounded-[8px] px-2 py-1 font-mono text-xs tabular-nums text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
-                  >
-                    {it.moment.timestampStart}
-                    <ArrowRightIcon className="h-3 w-3" />
-                  </button>
-                </div>
-                <p className="text-sm leading-6 text-zinc-300">{renderTextWithCitations(it.reason)}</p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="rounded-[12px] border border-dashed border-white/[0.08] px-4 py-3 text-sm text-zinc-500">
-            {t("next.noDisagreements")}
-          </p>
-        )}
-      </section>
+      </details>
 
       {/* Moment by moment + my notes */}
       <details className="group mm-card [&_summary::-webkit-details-marker]:hidden">
@@ -815,14 +863,14 @@ export function TakeawayView() {
 
       {/* Bottom bar */}
       <div className="sticky bottom-0 z-20 -mx-4 border-t border-white/[0.06] bg-[#0A0B0D]/90 px-4 py-3 backdrop-blur-xl sm:-mx-8 sm:px-8">
-        <div className="mx-auto flex max-w-[880px] flex-wrap items-center justify-between gap-3">
+        <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => router.push("/mirror")}
             className="mm-cta-ghost mm-focus !min-h-10 !text-sm"
           >
             <ArrowLeftIcon className="h-4 w-4" />
-            {t("takeaway.back")}
+            <span className="sr-only sm:not-sr-only">{t("takeaway.back")}</span>
           </button>
           {confirmNew ? (
             <div className="flex flex-wrap items-center gap-2" role="alertdialog" aria-label={t("next.startAnother")}>
