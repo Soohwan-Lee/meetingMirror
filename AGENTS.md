@@ -18,21 +18,23 @@ npm run build    # production build + TypeScript check
 
 No test suite is configured. Verification is `npm run lint && npm run build`.
 
-## Architecture (Calibration Mirror — 4-Step Flow)
+## Architecture (Asymmetric Rashomon Mirror · Ver.12.0 — 4-Step Flow)
 
-MeetingMirror is a Next.js App Router prototype structured around **Predict-then-Reveal + Musical-Score Meeting Timeline + Lean Carry-Forward**:
+MeetingMirror is a Next.js App Router prototype addressing **Post-Meeting False Consensus & Silent Dissent** (*"Same Transcript, Different Meetings"*) through **Pure Blind Recall + Multi-Party Rashomon Divergence Timeline + Protective Mediation + Anti-Collusion Evidence Confrontation**:
 
-- `src/lib/transcript.ts` — Deterministic transcript parser (`parseTranscript()`, `getTurnsForMoment()`) extracting `turnIds`, timestamps, gaps, cutoff candidates (`isCutoffCandidate`), minimal responses (`isMinimalResponse`), and two realistic bilingual presets (`TRANSCRIPT_PRESETS`).
+- `src/lib/transcript.ts` — Deterministic transcript parser (`parseTranscript()`, `getTurnsForMoment()`) extracting `turnIds`, timestamps, gaps, cutoff candidates (`isCutoffCandidate`), minimal responses (`isMinimalResponse`), and four realistic bilingual presets (`TRANSCRIPT_PRESETS`: `pilot-direction`, `design-critique`, `advisor-scope`, `incident-retro`).
+- `src/lib/rashomon.ts` — Multi-party divergence engine (`getRashomonPack()`, `computeRashomonSummary()`) and real `mm-packet-v1` team protocol (`computeTranscriptHash()`, `createBlindPinPacket()`, UTF-8 safe `encodePacketCode()` / `decodeBlindPinPacket()`, `createSamplePeerPackets()`, `buildMergedRashomonPack()`).
 - `src/lib/meetingmirror.ts` — Domain types (`AnalysisResult`, `Moment`, `OneLineMirror`, `CollaboratorPortrait`, `NextMoveTrigger`, `UserPrediction`, `FollowUpReport`), `computeCalibrationGap()`, strict OpenAI JSON schemas (`additionalProperties: false`, `strict: true`), and perspective-aware deterministic mock fallback (`createMockAnalysis()`).
-- `src/context/MeetingMirrorProvider.tsx` — Shared client state persisted to `sessionStorage` only (`meetingmirror:v2`; transcripts are sensitive, never `localStorage`). Background-fetches `/api/analyze` when moving from Setup to Predict while keeping results sealed until `/mirror`.
+- `src/context/MeetingMirrorProvider.tsx` — Shared client state persisted to `sessionStorage` only (`meetingmirror:v3`; transcripts and study state are sensitive, never `localStorage`). Manages pure-blind masking (`pureBlindMode`, `peekedTranscript`), multi-party team packet merging (`teamPackets`), `?condition=C0|C1|C2&pid=...` study mode, study telemetry (`StudyTelemetryExport`), and background `/api/analyze` + `/api/mediate` calls.
 - `src/app/api/analyze/route.ts` — `POST /api/analyze` (GPT `gpt-5.4-mini` structured JSON or deterministic mock). Passes numbered `[turn-N]` lines so `Moment.turnIds` match parsed turns.
-- `src/app/api/refine/route.ts` — `POST /api/refine` supporting `refine-moment` (`confirmed` / `intent-gap` / `contested`) and `recompose-portrait`.
+- `src/app/api/mediate/route.ts` — `POST /api/mediate` generating identity-protected `mediatedSummary` and `bridgeQuestion` across merged team hotspots (`strict: true` JSON schema + name-sanitized deterministic mock).
+- `src/app/api/refine/route.ts` — `POST /api/refine` supporting `refine-moment` (`confirmed` / `intent-gap` / `contested` with counter-read preservation) and `recompose-portrait`.
 - `src/app/api/follow-up/route.ts` — `POST /api/follow-up` checking whether a chosen If–Then trigger appeared in a later transcript.
-- **Routes**:
-  - `/` (`SetupView`) — Paste/upload transcript or pick a preset, pick focus person from parsed speakers, optional context.
-  - `/predict` (`PredictView`) — Pre-reveal self-prediction (unresolved dissent count, quiet/cut-off speaker, intended stance) + interactive score timeline pinning before seeing AI output.
-  - `/mirror` (`MirrorView`) — Calibration gap strip + musical-score multi-speaker timeline (`MeetingScoreTimeline`) overlaying user pins vs. transcript evidence + split verbatim-thread & self-construction inspector.
-  - `/takeaway` (`TakeawayView`) — Gap-informed `CollaboratorPortrait` + editable If–Then next-meeting trigger + 30s post-meeting check-in + optional transcript follow-up drawer.
+- **Routes & Views**:
+  - `/` (`SetupView` + `TeamPacketPanel`) — Paste/upload transcript or pick from 4 scenarios, pick focus speaker, inspect/import/simulate multi-party `BlindPinPacket`s, or activate `C0`/`C1`/`C2` study condition.
+  - `/predict` (`PredictView`) — Pre-reveal self-prediction + Pure Blind Rhythm Score timeline (words and cutoff tags masked by default) + privacy-preserving `BlindPinPacket` (`MM1:` / `.json`) export (skipped automatically in `C0` baseline).
+  - `/mirror` (`MirrorView`) — Calibration & Rashomon telemetry strip + musical-score multi-speaker timeline (`MeetingScoreTimeline`) with vertical Divergence Rays + `Anonymized Mediation` vs `Raw Perspectives` switch + `TeamPacketPanel` toggle + Anti-Collusion counter-read gate (or Single AI Summary baseline view under `C0`).
+  - `/takeaway` (`TakeawayView`) — Gap-informed `CollaboratorPortrait` + `"Disputed & Set Aside"` audit trail + editable If–Then trigger + 30s post-meeting check-in + study log (`mm-study-v1`) JSON export.
   - Legacy routes (`/moments`, `/portrait`, `/experiment`, `/follow-up`) redirect cleanly to `/mirror` or `/takeaway`.
 
 ## Key Design Constraints

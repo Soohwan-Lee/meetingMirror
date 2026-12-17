@@ -32,6 +32,7 @@ Everyone walks out with the exact same verbatim transcript—yet conflicting mem
 
 - [The Problem: Post-Meeting False Consensus & Silent Dissent](#the-problem-post-meeting-false-consensus--silent-dissent)
 - [How It Works](#how-it-works)
+- [Multi-Party Team Merge & Study Mode](#multi-party-team-merge--study-mode)
 - [Visual Walkthrough](#visual-walkthrough)
 - [Theoretical Grounding](#theoretical-grounding)
 - [Architecture](#architecture)
@@ -75,6 +76,19 @@ flowchart LR
 | **2 · Pure Blind Recall** | `/predict` | Answer three recall prompts and tag 1–3 tense, cut-off, or aligned moments on a **masked rhythm timeline** (verbatim words & cutoff markers hidden by default). | Prevents manual transcript annotation from contaminating self-recall; tracks optional `peekedTranscript` usage. |
 | **3 · Divergence Mirror** | `/mirror` | Reveal vertical **Divergence Rays** across speaker lanes showing where participants left with opposite memories, switch between **Anonymized Mediation** and **Raw Perspectives**, and negotiate intent vs. impact. | Privacy-preserving synthesis (protects small-team psychological safety + offers a Bridge Question) + **Anti-Collusion** counter-rationale gate (`>= 8` chars) when disputing. |
 | **4 · Carry Forward** | `/takeaway` | Review your reconstructed dossier alongside a transparent **"Disputed & Set Aside"** counter-read audit trail, customize a `When → Then say` cue, and log a 30-second post-meeting check-in. | Implementation Intentions (`When–Then`) + non-erasure audit log + optional later-transcript verification drawer. |
+
+---
+
+## Multi-Party Team Merge & Study Mode
+
+Beyond the 4 built-in scenario packs, real teams and researchers can run empirical multi-party sessions without any backend database:
+
+- **Blind Pin Packet (`mm-packet-v1`) Export & Merge:** After pinning beats on `/predict`, each teammate exports an encrypted-free yet **transcript-free** packet (`MM1:...` share code or `.json` containing only `transcriptHash`, turn IDs, pin feels, and recall responses). Dropping 2–4 peer packets into `TeamPacketPanel` (`/` or `/mirror`) runs deterministic clustering to compute real empirical **Divergence Rays**, then calls `POST /api/mediate` for identity-protected synthesis.
+- **Zero-Setup Study Instrumentation (`?condition=C0|C1|C2&pid=P01`):**
+  - `C0` *(Baseline)* — Single AI Summary baseline directly after Setup (skips Blind Recall and Rashomon overlay).
+  - `C1` *(Solo Pure-Blind)* — Enforces `Solo Recall` + masked rhythm score + Anti-Collusion counter-read guard.
+  - `C2` *(Multi-Party Rashomon)* — Enforces `Multi-Party Rashomon` + masked rhythm score + Anonymized Protective Mediation.
+  - Step 4 provides one-click `mm-study-v1` telemetry export (`peekedTranscriptCount`, `mediationToggleCount`, `visitedRawPerspectives`, `contestedAttemptsBlocked`, step timestamps) with zero raw transcript text.
 
 ---
 
@@ -140,23 +154,25 @@ src/
 │   ├── takeaway/page.tsx         # Step 4 · TakeawayView (Dossier + Audit + If-Then)
 │   └── api/
 │       ├── analyze/route.ts      # POST — numbered [turn-N] transcript → AnalysisResult
+│       ├── mediate/route.ts      # POST — identity-protected mediation across merged team hotspots
 │       ├── refine/route.ts       # POST — refine-moment & recompose-portrait
 │       └── follow-up/route.ts    # POST — optional later-transcript trigger check
 ├── components/meetingmirror/
-│   ├── HeaderNav.tsx             # Single-row Obsidian nav + Rashomon/Solo & KOR/ENG switches
+│   ├── HeaderNav.tsx             # Single-row Obsidian nav + Study badge / mode & language switches
 │   ├── MeetingScoreTimeline.tsx  # Minimap + Blind Rhythm Bars + Vertical Divergence Rays
+│   ├── TeamPacketPanel.tsx       # BlindPinPacket (.json / MM1:) import, simulation & live merge
 │   ├── icons.tsx                 # Split-prism BrandMark & crisp 1.5px geometric SVG icons
-│   ├── SetupView.tsx             # 4 bilingual scenarios, monospaced editor, Perspective dock
-│   ├── PredictView.tsx           # Sealed pure blind recall + acoustic rhythm score
-│   ├── MirrorView.tsx            # Telemetry strip, Anonymized/Raw Mediation, Anti-Collusion
-│   ├── TakeawayView.tsx          # Dossier, Contested Audit Trail, If-Then & 30s check-in
+│   ├── SetupView.tsx             # 4 bilingual scenarios, monospaced editor, Perspective & Study dock
+│   ├── PredictView.tsx           # Sealed pure blind recall, acoustic score & Blind Packet export
+│   ├── MirrorView.tsx            # Telemetry strip, Anonymized/Raw Mediation, C0 baseline & Anti-Collusion
+│   ├── TakeawayView.tsx          # Dossier, Contested Audit Trail, If-Then, 30s check-in & study log
 │   ├── primitives.tsx            # StanceDot & collapsed InteractionDynamicsPanel
 │   └── lib.ts                    # Step definitions, speaker dark-surface palettes, initials
 ├── context/MeetingMirrorProvider.tsx  # Shared state (sessionStorage only, meetingmirror:v3)
 ├── i18n/                         # Full EN / KOR parity
 └── lib/
     ├── transcript.ts             # Deterministic parser, cutoff/minimal detection, 4 presets
-    ├── rashomon.ts               # Multi-party Divergence Hotspots & Protective Mediation packs
+    ├── rashomon.ts               # BlindPinPacket protocol, team merge, & Protective Mediation packs
     └── meetingmirror.ts          # Domain model, computeCalibrationGap(), strict JSON schemas, mocks
 ```
 
@@ -165,6 +181,7 @@ src/
 | Endpoint | Modes | Behavior |
 | --- | --- | --- |
 | `POST /api/analyze` | — | Sends numbered `[turn-N]` lines to `gpt-5.4-mini` (or deterministic mock) so every `Moment.turnIds` maps cleanly to parsed turns. |
+| `POST /api/mediate` | — | Transforms merged team divergence hotspots into speaker-anonymized `mediatedSummary` + next-meeting `bridgeQuestion`. |
 | `POST /api/refine` | `refine-moment`, `recompose-portrait` | Applies `confirmed` / `intent-gap` / `contested` stances (with transparent counter-read preservation) and rebuilds `collaboratorPortrait` + `triggers`. |
 | `POST /api/follow-up` | — | Optional check against a later transcript returning `appeared`, `evidenceQuotes`, and `portraitDelta`. |
 
