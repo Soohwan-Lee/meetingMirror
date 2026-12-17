@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono, IBM_Plex_Sans_KR, Space_Grotesk } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono, IBM_Plex_Sans_KR } from "next/font/google";
 import "./globals.css";
 import { MeetingMirrorProvider } from "@/context/MeetingMirrorProvider";
 import { HeaderNav } from "@/components/meetingmirror/HeaderNav";
@@ -15,12 +15,6 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-});
-
 const ibmPlexSansKr = IBM_Plex_Sans_KR({
   variable: "--font-kr",
   subsets: ["latin"],
@@ -33,6 +27,11 @@ export const metadata: Metadata = {
     "회의록을 보기 전에 각자의 기억을 먼저 적고 실제 대화와 비교해, 미처 말하지 못한 생각을 찾고 다음 회의를 준비하세요.",
 };
 
+export const viewport: Viewport = {
+  themeColor: "#F7F6F3",
+  colorScheme: "light",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -41,9 +40,9 @@ export default function RootLayout({
   return (
     <html
       lang="ko"
-      className={`${geistSans.variable} ${geistMono.variable} ${spaceGrotesk.variable} ${ibmPlexSansKr.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${ibmPlexSansKr.variable} h-full antialiased`}
     >
-      <body className="min-h-[100dvh] flex flex-col bg-[#0A0B0D] text-[#F4F5F7]">
+      <body className="flex min-h-[100dvh] flex-col bg-paper text-ink">
         <LanguageProvider>
           <MeetingMirrorProvider>
             <HeaderNav />
