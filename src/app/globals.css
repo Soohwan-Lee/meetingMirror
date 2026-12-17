@@ -35,6 +35,19 @@
   --dur-2: 180ms;
   --dur-3: 280ms;
 
+  /* Product surfaces (v3 · warm & roomy) */
+  --mm-card: #12151c;
+  --mm-card-hover: #161a23;
+  --mm-card-line: rgba(255, 255, 255, 0.06);
+  --mm-popover: #1a1e28;
+  --mm-bubble-other: #171b24;
+  --mm-bubble-me: #1f2533;
+  --mm-radius-card: 16px;
+  --mm-radius-bubble: 14px;
+  --mm-shadow-pop: 0 18px 48px -12px rgba(0, 0, 0, 0.6),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+  --dur-settle: 400ms;
+
   /* Layout */
   --mm-rail: 96px;
   --mm-header-h: 56px;
@@ -310,7 +323,252 @@ textarea {
   animation-delay: calc(var(--i, 0) * 40ms);
 }
 
+/* ------------------------------------------------------------------ */
+/* v3 product layer — warm, roomy, plain-language UI                   */
+/* ------------------------------------------------------------------ */
+
+/* Soft orange glow behind the home hero */
+.mm-hero-glow {
+  position: relative;
+  isolation: isolate;
+}
+
+.mm-hero-glow::before {
+  content: "";
+  position: absolute;
+  inset: -12% -8% auto;
+  height: 420px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 55% 60% at 50% 30%,
+    rgba(249, 115, 22, 0.07),
+    transparent 70%
+  );
+}
+
+/* Roomy card */
+.mm-card {
+  border-radius: var(--mm-radius-card);
+  border: 1px solid var(--mm-card-line);
+  background-color: var(--mm-card);
+  transition:
+    background-color var(--dur-2) var(--ease-studio),
+    border-color var(--dur-2) var(--ease-studio);
+}
+
+.mm-card-interactive:hover {
+  background-color: var(--mm-card-hover);
+  border-color: var(--mm-line-strong);
+}
+
+.mm-card[data-selected="true"] {
+  border-color: rgba(249, 115, 22, 0.55);
+  box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.25);
+}
+
+/* Popover (two-stage recall input, consent prompt) */
+.mm-popover {
+  border-radius: 14px;
+  border: 1px solid var(--mm-line-strong);
+  background-color: var(--mm-popover);
+  box-shadow: var(--mm-shadow-pop);
+  animation: mm-pop-in var(--dur-2) var(--ease-studio) both;
+}
+
+@keyframes mm-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Plain sentence-case label (replaces uppercase mono eyebrows) */
+.mm-label {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--mm-fg-3);
+}
+
+.mm-help {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--mm-muted);
+}
+
+/* Chat bubbles (Step 2 recall list, Step 3 conversation) */
+.mm-bubble {
+  position: relative;
+  max-width: min(560px, 82%);
+  border-radius: var(--mm-radius-bubble);
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--mm-fg-2);
+  border: 1px solid transparent;
+}
+
+.mm-bubble-other {
+  align-self: flex-start;
+  background-color: var(--mm-bubble-other);
+  border-top-left-radius: 6px;
+}
+
+.mm-bubble-me {
+  align-self: flex-end;
+  background-color: var(--mm-bubble-me);
+  color: var(--mm-fg);
+  border-top-right-radius: 6px;
+}
+
+.mm-bubble[data-moment="true"] {
+  border-color: rgba(249, 115, 22, 0.6);
+}
+
+.mm-bubble[data-marked="true"] {
+  box-shadow: inset 3px 0 0 var(--signal-recall);
+}
+
+/* A remark that was cut off fades out at its end */
+.mm-bubble-cut {
+  -webkit-mask-image: linear-gradient(to right, #000 70%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 70%, transparent 100%);
+}
+
+/* Words hidden during recall: soft bars instead of text */
+.mm-bubble-masked {
+  height: 10px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Divider inside a chat list ("여기서 생각이 갈렸어요") */
+.mm-chat-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: #fdba74;
+}
+
+.mm-chat-divider::before,
+.mm-chat-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(249, 115, 22, 0.35);
+}
+
+/* One-time coach mark */
+.mm-coach {
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background-color: rgba(56, 189, 248, 0.08);
+  color: #e0f2fe;
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 10px 12px;
+}
+
+/* Primary call to action */
+.mm-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 12px;
+  background-color: var(--mm-fg);
+  color: var(--mm-canvas);
+  font-size: 15px;
+  font-weight: 600;
+  transition:
+    background-color var(--dur-2) var(--ease-studio),
+    transform var(--dur-1) var(--ease-studio);
+}
+
+.mm-cta:hover {
+  background-color: #ffffff;
+}
+
+.mm-cta:active {
+  transform: translateY(1px);
+}
+
+.mm-cta:disabled {
+  cursor: not-allowed;
+  background-color: rgba(255, 255, 255, 0.12);
+  color: var(--mm-disabled);
+}
+
+.mm-cta-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 1px solid var(--mm-line-strong);
+  color: var(--mm-fg-2);
+  font-size: 15px;
+  font-weight: 500;
+  transition:
+    background-color var(--dur-2) var(--ease-studio),
+    border-color var(--dur-2) var(--ease-studio);
+}
+
+.mm-cta-ghost:hover {
+  background-color: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+/* Brand settle — the right half of the logo drops into its offset once */
+@keyframes mm-brand-settle {
+  from {
+    transform: translateY(-2.5px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.mm-brand-settle {
+  transform-box: fill-box;
+  animation: mm-brand-settle var(--dur-settle) var(--ease-studio) 240ms both;
+}
+
+/* Gentle highlight when jumping to a moment */
+@keyframes mm-flash {
+  0% {
+    background-color: rgba(249, 115, 22, 0.16);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.mm-flash {
+  animation: mm-flash 1200ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .mm-brand-settle,
+  .mm-popover,
+  .mm-flash {
+    animation: none;
+  }
+  .mm-card,
+  .mm-cta,
+  .mm-cta-ghost {
+    transition: none;
+  }
   .mm-reveal {
     animation: none;
   }
