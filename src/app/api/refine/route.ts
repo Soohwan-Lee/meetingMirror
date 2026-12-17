@@ -248,10 +248,10 @@ async function callOpenAI(
 function refineMomentSystemPrompt(lang: Lang) {
   return `You are MeetingMirror. The user has reviewed a specific moment on the meeting timeline and declared how it compares to their own memory/intent.${languageDirective(lang)}
 
-Honor Accountable Evidence Negotiation across the three stances:
+Honor Accountable Evidence Negotiation across the three stances (Anti-Collusion Guard):
 - "confirmed": The user recognizes the blind spot. Sharpen the observation around what happened in the turns and keep the other speaker's visible shift concrete.
 - "intent-gap": The user states a different internal intent ("I meant X, not Y"). Hold BOTH side-by-side: honor their disclosed intent without erasing what the transcript shows the other speaker heard/did. Frame the gap constructively.
-- "contested": The user rejects the reading. Soften the interpretation, acknowledge missing off-transcript context, and restate only what is strictly visible without re-asserting the contested claim.
+- "contested": The user rejects the reading AND supplied a grounded off-transcript counter-rationale. Soften the conclusion while keeping an accountable audit record: preserve what is literally observable in the verbatim turns side-by-side with the user's stated counter-context instead of sycophantically endorsing an ungrounded dismissal.
 
 Produce:
 - observation: refined 1–2 sentence behavior-level reading integrating the user's stance.
@@ -378,12 +378,12 @@ function mockRefineMoment(
     }
     return {
       observation: intentSummary
-        ? `제기하신 맥락('${intentSummary}')을 반영하면, 원래의 해석은 기록 바깥의 사정을 빠뜨렸을 가능성이 높습니다. 기록 자체에는 짧은 턴 전환만 남아 있습니다.`
-        : "이 순간은 기록 바깥의 사전 합의나 맥락이 작용했을 가능성이 커서, 원래의 해석을 확정 신호에서 내렸습니다.",
+        ? `제기하신 반론 근거('${intentSummary}')를 보류 감사 기록에 함께 남겼습니다. 단, 원문 대화 흐름 자체는 그대로 보존되며 후속 회의에서 맥락 차이를 확인할 수 있습니다.`
+        : "사전 맥락 근거를 확인하기 전까지는 확정 신호에서 내려 감사 보류 상태로 둡니다.",
       otherSpeakerShift:
-        "텍스트만으로는 상대 반응이 압박 때문인지 사전 합의에 따른 수긍인지 구분하기 어렵습니다.",
+        "반론 근거가 함께 기록되었으므로, 텍스트상 짧은 수긍이 합의였는지 사전 맥락이었는지 다음 회의에서 열려 있습니다.",
       refinedDyadPattern:
-        "기록 한계로 보류됨: 사전 맥락이 대면 해석을 대체함.",
+        "반론 보류 감사(Anti-Collusion): 해석은 유보하되 원문 근거와 대안 맥락을 나란히 보존함.",
       refinedConfidence: "low",
     };
   }
@@ -411,12 +411,12 @@ function mockRefineMoment(
   }
   return {
     observation: intentSummary
-      ? `With your off-transcript context ('${intentSummary}'), the original reading over-claimed. Only a quick turn transition appears in the text.`
-      : "Removed from firm claims: off-transcript history likely explains this transition better than the surface turns.",
+      ? `Counter-rationale logged in audit trail ('${intentSummary}'). The claim is set aside from synthesis while preserving the literal verbatim exchange side-by-side.`
+      : "Placed in counter-read audit trail until off-transcript context is reviewed alongside the literal exchange.",
     otherSpeakerShift:
-      "Text alone cannot tell whether the brief response signaled agreement or withdrawal.",
+      "Your counter-context is preserved verbatim alongside teammates' brief visible replies.",
     refinedDyadPattern:
-      "Contested due to missing context: surface turns remain inconclusive.",
+      "Contested with counter-read (Anti-Collusion): held in audit trail rather than silently erased.",
     refinedConfidence: "low",
   };
 }

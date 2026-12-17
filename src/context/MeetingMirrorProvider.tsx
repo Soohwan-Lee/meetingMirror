@@ -27,6 +27,15 @@ import {
   TRANSCRIPT_PRESETS,
   type ParsedTranscript,
 } from "@/lib/transcript";
+import {
+  computeRashomonSummary,
+  getRashomonPack,
+  type MediationMode,
+  type MirrorMode,
+  type PinFeel,
+  type RashomonSummary,
+  type ScenarioRashomonPack,
+} from "@/lib/rashomon";
 import { useLang } from "@/i18n/LanguageProvider";
 
 export type MomentReflection = {
@@ -42,7 +51,7 @@ export type CheckInState = {
   saved: boolean;
 };
 
-const STORAGE_KEY = "meetingmirror:v2";
+const STORAGE_KEY = "meetingmirror:v3";
 
 type PersistShape = {
   presetId: string;
@@ -51,6 +60,9 @@ type PersistShape = {
   meetingGoal: string;
   role: string;
   hierarchy: string;
+  mirrorMode: MirrorMode;
+  mediationMode: MediationMode;
+  pureBlindMode: boolean;
   hasStartedSession: boolean;
   prediction: UserPrediction;
   analysis: AnalysisResult | null;
@@ -81,13 +93,23 @@ type MeetingMirrorContextValue = {
   hierarchy: string;
   setHierarchy: (value: string) => void;
 
+  mirrorMode: MirrorMode;
+  setMirrorMode: (mode: MirrorMode) => void;
+  mediationMode: MediationMode;
+  setMediationMode: (mode: MediationMode) => void;
+  pureBlindMode: boolean;
+  setPureBlindMode: (enabled: boolean) => void;
+
   hasStartedSession: boolean;
   prediction: UserPrediction;
   setPrediction: (patch: Partial<UserPrediction>) => void;
-  toggleMarkedTurn: (turnId: string) => void;
+  toggleMarkedTurn: (turnId: string, feel?: PinFeel) => void;
+  setPinFeel: (turnId: string, feel: PinFeel) => void;
 
   analysis: AnalysisResult | null;
   calibration: CalibrationSummary | null;
+  rashomonPack: ScenarioRashomonPack;
+  rashomonSummary: RashomonSummary;
   activeMomentId: string | null;
   setActiveMomentId: (id: string | null) => void;
   activeMoment: Moment | null;
@@ -157,6 +179,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   );
   const [role, setRole] = useState<string>(initialPreset.roleKo);
   const [hierarchy, setHierarchy] = useState<string>(initialPreset.hierarchyKo);
+  const [mirrorMode, setMirrorMode] = useState<MirrorMode>("rashomon");
+  const [mediationMode, setMediationMode] = useState<MediationMode>("mediated");
+  const [pureBlindMode, setPureBlindModeState] = useState<boolean>(true);
 
   const [hasStartedSession, setHasStartedSession] = useState(false);
   const [prediction, setPredictionState] = useState<UserPrediction>(
@@ -208,9 +233,16 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         setMeetingGoal(saved.meetingGoal);
       if (typeof saved.role === "string") setRole(saved.role);
       if (typeof saved.hierarchy === "string") setHierarchy(saved.hierarchy);
+      if (saved.mirrorMode === "rashomon" || saved.mirrorMode === "solo")
+        setMirrorMode(saved.mirrorMode);
+      if (saved.mediationMode === "mediated" || saved.mediationMode === "raw")
+        setMediationMode(saved.mediationMode);
+      if (typeof saved.pureBlindMode === "boolean")
+        setPureBlindModeState(saved.pureBlindMode);
       if (typeof saved.hasStartedSession === "boolean")
         setHasStartedSession(saved.hasStartedSession);
-      if (saved.prediction) setPredictionState(saved.prediction);
+      if (saved.prediction)
+        setPredictionState({ ...emptyPrediction(), ...saved.prediction });
       if (saved.analysis !== undefined) setAnalysis(saved.analysis);
       if (saved.activeMomentId !== undefined)
         setActiveMomentId(saved.activeMomentId);
@@ -285,6 +317,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         meetingGoal,
         role,
         hierarchy,
+        mirrorMode,
+        mediationMode,
+        pureBlindMode,
         hasStartedSession,
         prediction,
         analysis,
@@ -311,6 +346,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     meetingGoal,
     role,
     hierarchy,
+    mirrorMode,
+    mediationMode,
+    pureBlindMode,
     hasStartedSession,
     prediction,
     analysis,
@@ -336,6 +374,28 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     if (!analysis) return null;
     return computeCalibrationGap(prediction, analysis, parsedTranscript.turns);
   }, [analysis, prediction, parsedTranscript.turns]);
+
+  const rashomonPack = useMemo(
+    () => getRashomonPack(presetId, parsedTranscript.turns, analysis, lang),
+    [presetId, parsedTranscript.turns, analysis, lang],
+  );
+
+  const rashomonSummary = useMemo(
+    () =>
+      computeRashomonSummary(
+        rashomonPack,
+        prediction.markedTurnIds,
+        prediction.pinFeels,
+        analysis?.focusPerson ?? focusPerson,
+      ),
+    [
+      rashomonPack,
+      prediction.markedTurnIds,
+      prediction.pinFeels,
+      analysis?.focusPerson,
+      focusPerson,
+    ],
+  );
 
   const activeMoment = useMemo(() => {
     if (!analysis || analysis.moments.length === 0) return null;
@@ -376,14 +436,42 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setPredictionState((cur) => ({ ...cur, ...patch }));
   }, []);
 
-  const toggleMarkedTurn = useCallback((turnId: string) => {
-    setPredictionState((cur) => {
-      const exists = cur.markedTurnIds.includes(turnId);
-      const next = exists
-        ? cur.markedTurnIds.filter((id) => id !== turnId)
-        : [...cur.markedTurnIds, turnId];
-      return { ...cur, markedTurnIds: next };
-    });
+  const setPureBlindMode = useCallback((enabled: boolean) => {
+    setPureBlindModeState(enabled);
+    if (!enabled) {
+      setPredictionState((cur) =>
+        cur.peekedTranscript ? cur : { ...cur, peekedTranscript: true },
+      );
+    }
+  }, []);
+
+  const toggleMarkedTurn = useCallback(
+    (turnId: string, feel: PinFeel = "unresolved") => {
+      setPredictionState((cur) => {
+        const exists = cur.markedTurnIds.includes(turnId);
+        const nextMarked = exists
+          ? cur.markedTurnIds.filter((id) => id !== turnId)
+          : [...cur.markedTurnIds, turnId];
+        const nextFeels = { ...cur.pinFeels };
+        if (exists) {
+          delete nextFeels[turnId];
+        } else {
+          nextFeels[turnId] = nextFeels[turnId] ?? feel;
+        }
+        return { ...cur, markedTurnIds: nextMarked, pinFeels: nextFeels };
+      });
+    },
+    [],
+  );
+
+  const setPinFeel = useCallback((turnId: string, feel: PinFeel) => {
+    setPredictionState((cur) => ({
+      ...cur,
+      markedTurnIds: cur.markedTurnIds.includes(turnId)
+        ? cur.markedTurnIds
+        : [...cur.markedTurnIds, turnId],
+      pinFeels: { ...cur.pinFeels, [turnId]: feel },
+    }));
   }, []);
 
   const runAnalysisRequest = useCallback(async (): Promise<boolean> => {
@@ -439,6 +527,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
 
   const startSession = useCallback(() => {
     setHasStartedSession(true);
+    setPureBlindModeState(true);
     setPredictionState(emptyPrediction());
     setAnalysis(null);
     setActiveMomentId(null);
@@ -720,6 +809,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
 
   const resetSession = useCallback(() => {
     setHasStartedSession(false);
+    setPureBlindModeState(true);
     setPredictionState(emptyPrediction());
     setAnalysis(null);
     setActiveMomentId(null);
@@ -749,12 +839,21 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setRole,
     hierarchy,
     setHierarchy,
+    mirrorMode,
+    setMirrorMode,
+    mediationMode,
+    setMediationMode,
+    pureBlindMode,
+    setPureBlindMode,
     hasStartedSession,
     prediction,
     setPrediction,
     toggleMarkedTurn,
+    setPinFeel,
     analysis,
     calibration,
+    rashomonPack,
+    rashomonSummary,
     activeMomentId,
     setActiveMomentId,
     activeMoment,

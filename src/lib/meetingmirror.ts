@@ -120,6 +120,8 @@ export type UserPrediction = {
   intendedStance: string;
   intendedNote: string;
   markedTurnIds: string[];
+  pinFeels: Record<string, "aligned" | "unresolved" | "cutoff">;
+  peekedTranscript: boolean;
 };
 
 export type MomentStance = "unset" | "confirmed" | "intent-gap" | "contested";
@@ -359,6 +361,8 @@ export function emptyPrediction(): UserPrediction {
     intendedStance: "",
     intendedNote: "",
     markedTurnIds: [],
+    pinFeels: {},
+    peekedTranscript: false,
   };
 }
 
