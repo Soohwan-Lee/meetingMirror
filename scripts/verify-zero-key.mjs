@@ -33,7 +33,7 @@ if (!fs.existsSync(path.join(REPO_ROOT, ".next"))) {
   process.exit(1);
 }
 
-const { parseTranscript, TRANSCRIPT_PRESETS } = await import(
+const { parseTranscript, matchExactPresetId, TRANSCRIPT_PRESETS } = await import(
   pathToFileURL(path.join(REPO_ROOT, "src", "lib", "transcript.ts")).href
 );
 const {
@@ -59,6 +59,29 @@ const {
   computeSpeakerShares,
 } = await import(
   pathToFileURL(path.join(REPO_ROOT, "src", "lib", "cadence.ts")).href
+);
+const {
+  BANNED_TOPIC_OUTCOME_WORDS_RE,
+  hasBannedTopicOutcomeWord,
+  sanitizeNeutralTopicTitle,
+  resolveEffectivePresetId,
+  isAffirmativeDecisionUtterance,
+  getPresetBriefBundle,
+  buildMeetingBrief,
+  getAttendeeProfiles,
+  extractNeutralTopics,
+  buildDecisionLedger,
+  formatDecisionLedgerMarkdown,
+  buildMinutesPatch,
+  getDefaultFollowUpAudience,
+  buildRoleFollowUpDraft,
+  validateRepairTextSafety,
+  sanitizeStudyExportFields,
+  computeTranscriptSwitchPatch,
+  shouldResetOnIdentitySwitch,
+  computeSessionStartTelemetryCount,
+} = await import(
+  pathToFileURL(path.join(REPO_ROOT, "src", "lib", "ledger.ts")).href
 );
 
 const THEORY_LEAK_RE = /\b(IPA|TKI|FIT|Belbin)\b/;
@@ -586,14 +609,14 @@ try {
   // S11: UTF-8 BlindPinPacket Roundtrip & Hash Stability
   {
     const PINNED_PRESET_HASHES = {
-      "pilot-direction:ko": "d65bfc63",
-      "pilot-direction:en": "34671b57",
-      "design-critique:ko": "f64eab87",
-      "design-critique:en": "a17ece38",
-      "advisor-scope:ko": "bb98608f",
-      "advisor-scope:en": "2bd47e9d",
-      "incident-retro:ko": "6d096990",
-      "incident-retro:en": "0ef1eaff",
+      "pilot-direction:ko": "f664b79f",
+      "pilot-direction:en": "68e4a877",
+      "design-critique:ko": "a9ef1c4c",
+      "design-critique:en": "4d175e71",
+      "advisor-scope:ko": "d40a8536",
+      "advisor-scope:en": "f3881602",
+      "incident-retro:ko": "712f74fd",
+      "incident-retro:en": "10a336a8",
     };
     for (const preset of TRANSCRIPT_PRESETS) {
       const hashKo = computeTranscriptHash(
@@ -617,9 +640,9 @@ try {
     const parsedA = parseTranscript(AD_HOC_KO);
     const hashA1 = computeTranscriptHash(parsedA.turns);
     const hashA2 = computeTranscriptHash(parseTranscript(AD_HOC_KO).turns);
-    if (hashA1 !== "5eeeb966") {
+    if (hashA1 !== "b28c22f3") {
       throw new Error(
-        `[S11] Pinned hash mismatch for AD_HOC_KO: expected 5eeeb966, got ${hashA1}`,
+        `[S11] Pinned hash mismatch for AD_HOC_KO: expected b28c22f3, got ${hashA1}`,
       );
     }
     const modifiedTranscript = AD_HOC_KO.replace(
@@ -2283,12 +2306,14 @@ Alex: We can monitor staging right after deploy.`;
       }
       const headers = csvLines[0].split(",");
       if (
-        headers.length !== 52 ||
+        headers.length !== 59 ||
         !headers.includes("sessionId") ||
-        !headers.includes("teamId")
+        !headers.includes("teamId") ||
+        !headers.includes("ledgerCopiedCount") ||
+        !headers.includes("resolvedDecisionCount")
       ) {
         throw new Error(
-          `[S15] Expected 52 CSV headers including sessionId & teamId, got ${headers.length}`,
+          `[S15] Expected 59 CSV headers including sessionId, teamId & R3 telemetry, got ${headers.length}`,
         );
       }
 
@@ -2326,7 +2351,14 @@ Alex: We can monitor staging right after deploy.`;
         p01.postG1 !== "NA" ||
         p01.modeMedW1 !== "NA" ||
         p01.firstPinSec !== "NA" ||
-        p01.blindRecallDurationSec !== "NA"
+        p01.blindRecallDurationSec !== "NA" ||
+        p01.topicRecallCount !== "NA" ||
+        p01.unsureTopicCount !== "NA" ||
+        p01.nextActionPlan !== "NA" ||
+        p01.ledgerCopiedCount !== "NA" ||
+        p01.patchCopiedCount !== "NA" ||
+        p01.followUpCopiedCount !== "NA" ||
+        p01.resolvedDecisionCount !== "NA"
       ) {
         throw new Error(
           `[S15] Legacy v12.1 NA vs 0 mismatch: ${JSON.stringify(p01)}`,
@@ -2388,11 +2420,1557 @@ Alex: We can monitor staging right after deploy.`;
     }
 
     rows.push(
-      `[PASS] S15 (p0-sealing-and-csv-aggregator) p0_1_unmarked=OK p0_2_sealed=OK f1_f2_edges=3 f5_exclude=OK f6_0pin=OK f10_leak=OK csv_headers=52 dedup_rows=3`,
+      `[PASS] S15 (p0-sealing-and-csv-aggregator) p0_1_unmarked=OK p0_2_sealed=OK f1_f2_edges=3 f5_exclude=OK f6_0pin=OK f10_leak=OK csv_headers=59 dedup_rows=3`,
     );
   }
 
-  console.log(`MeetingMirror Zero-Key Verification (${rows.length}/15 PASS):`);
+  // S16: Decision Ledger, Neutral Topic Chapters, Pre-Reveal Masking & Repair Kit Safety
+  {
+    const cleanSanitizedKo = sanitizeNeutralTopicTitle("A안 일방 합의 확정", 1, "ko");
+    const cleanSanitizedEn = sanitizeNeutralTopicTitle(
+      "Option A agreed and split",
+      1,
+      "en",
+    );
+    if (
+      hasBannedTopicOutcomeWord(cleanSanitizedKo) ||
+      hasBannedTopicOutcomeWord(cleanSanitizedEn) ||
+      sanitizeNeutralTopicTitle("합의 확정", 2, "ko") !== "안건 2" ||
+      sanitizeNeutralTopicTitle("agreed rejected", 2, "en") !== "Topic 2"
+    ) {
+      throw new Error(
+        `[S16] sanitizeNeutralTopicTitle failed: ko="${cleanSanitizedKo}", en="${cleanSanitizedEn}"`,
+      );
+    }
+
+    if (
+      getDefaultFollowUpAudience("lead") !== "team-channel" ||
+      getDefaultFollowUpAudience("practitioner") !== "lead-1on1"
+    ) {
+      throw new Error("[S16] getDefaultFollowUpAudience mismatch");
+    }
+
+    // Verify validator catches leaks on synthetic samples
+    const leakChecks = [
+      validateRepairTextSafety("태윤 님이 반대했습니다", ["태윤", "지수"]),
+      validateRepairTextSafety("2명이 걱정했습니다", ["지수"]),
+      validateRepairTextSafety("1:1로 확인해요", ["지수"]),
+      validateRepairTextSafety("Using TKI mode here", ["지수"]),
+      validateRepairTextSafety(`Great job ${String.fromCodePoint(0x1f44d)}`, ["지수"]),
+    ];
+    for (const check of leakChecks) {
+      if (check.safe) {
+        throw new Error("[S16] validateRepairTextSafety failed to catch synthetic leak");
+      }
+    }
+
+    let repairComboCount = 0;
+
+    for (const preset of TRANSCRIPT_PRESETS) {
+      for (const lang of ["ko", "en"]) {
+        const rawTranscript =
+          lang === "ko" ? preset.transcriptKo : preset.transcriptEn;
+        const parsed = parseTranscript(rawTranscript);
+        const validTurnIds = new Set(parsed.turns.map((t) => t.id));
+        const turnTsById = new Map(parsed.turns.map((t) => [t.id, t.timestamp]));
+
+        const bundle = getPresetBriefBundle(preset.id, lang);
+        const profiles = getAttendeeProfiles({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          lang,
+        });
+        const parsedSpeakerSet = new Set(parsed.speakers.map((s) => s.name));
+        const bundleSpeakerSet = new Set(bundle.attendees.map((a) => a.name));
+        const profileSpeakerSet = new Set(profiles.map((p) => p.name));
+
+        if (
+          bundle.presetId !== preset.id ||
+          bundle.brief.sceneSynopsis.length !== 3 ||
+          bundle.sampleTurns.length !== parsed.turns.length ||
+          parsedSpeakerSet.size !== bundleSpeakerSet.size ||
+          parsedSpeakerSet.size !== profileSpeakerSet.size ||
+          [...parsedSpeakerSet].some(
+            (name) => !bundleSpeakerSet.has(name) || !profileSpeakerSet.has(name),
+          )
+        ) {
+          throw new Error(
+            `[S16] Preset bundle/attendee mismatch on ${preset.id}/${lang}`,
+          );
+        }
+
+        const topics = extractNeutralTopics({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          lang,
+        });
+        if (topics.length !== 3) {
+          throw new Error(
+            `[S16] Expected 3 topics for ${preset.id}/${lang}, got ${topics.length}`,
+          );
+        }
+        for (const topic of topics) {
+          if (
+            hasBannedTopicOutcomeWord(topic.neutralTitle) ||
+            BANNED_TOPIC_OUTCOME_WORDS_RE.test(topic.neutralTitle)
+          ) {
+            throw new Error(
+              `[S16] Banned outcome word in topic title (${preset.id}/${lang}): "${topic.neutralTitle}"`,
+            );
+          }
+          if (
+            topic.turnIds.length === 0 ||
+            topic.turnIds.some((tid) => !validTurnIds.has(tid))
+          ) {
+            throw new Error(
+              `[S16] Invalid turnIds in topic ${topic.id} (${preset.id}/${lang})`,
+            );
+          }
+        }
+
+        const defaultFocus = bundle.defaultFocus;
+        const analysis = await postJson("/api/analyze", {
+          transcript: rawTranscript,
+          focusPerson: defaultFocus,
+          meetingGoal:
+            lang === "ko" ? preset.meetingGoalKo : preset.meetingGoalEn,
+          lang,
+        });
+        const rashomonPack = getRashomonPack(
+          preset.id,
+          parsed.turns,
+          analysis,
+          lang,
+        );
+
+        // Pre-reveal blind invariant check
+        const preRevealRows = buildDecisionLedger({
+          presetId: preset.id,
+          topics,
+          parsedTranscript: parsed,
+          analysis,
+          rashomonPack,
+          mirrorMode: "rashomon",
+          prediction: {
+            predictedDissentClosed: "1",
+            predictedQuietSpeaker: parsed.speakers[parsed.speakers.length - 1]?.name ?? "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [topics[0].turnIds[0]],
+            pinFeels: { [topics[0].turnIds[0]]: "unresolved" },
+            peekedTranscript: false,
+          },
+          topicFeels: {
+            [topics[0].id]: "conditional",
+            [topics[1].id]: "unsure",
+          },
+          nextActionPlan: "check-first",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: false,
+          lang,
+        });
+
+        for (const r of preRevealRows) {
+          if (
+            r.recordedAs !== "" ||
+            r.openConditions.length !== 0 ||
+            r.teamSignal !== "hidden-until-compare" ||
+            r.ledgerStatus !== "pending-recall"
+          ) {
+            throw new Error(
+              `[S16] Pre-reveal masking violated on ${preset.id}/${lang}/${r.id}: ${JSON.stringify(r)}`,
+            );
+          }
+        }
+        if (
+          preRevealRows[0].myMemoryFeel !== "conditional" ||
+          preRevealRows[0].myPinSummary.pinnedCount !== 1 ||
+          preRevealRows[0].myPinSummary.dominantFeel !== "unresolved"
+        ) {
+          throw new Error(
+            `[S16] Pre-reveal memory/pin summary mismatch on ${preset.id}/${lang}`,
+          );
+        }
+
+        // Revealed ledger + contested 8-char gate + resolved status check
+        const firstMomentId = analysis.moments[0]?.id ?? "moment-1";
+        const secondMomentId = analysis.moments[1]?.id ?? "moment-2";
+        const tooShortContestedRows = buildDecisionLedger({
+          presetId: preset.id,
+          topics,
+          parsedTranscript: parsed,
+          analysis,
+          rashomonPack,
+          mirrorMode: "rashomon",
+          prediction: {
+            predictedDissentClosed: "1",
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [topics[0].turnIds[0]],
+            pinFeels: { [topics[0].turnIds[0]]: "cutoff" },
+            peekedTranscript: false,
+          },
+          topicFeels: { [topics[0].id]: "conditional" },
+          nextActionPlan: "check-first",
+          nextActionNote: "",
+          reflections: {
+            [firstMomentId]: {
+              stance: "contested",
+              intent: "",
+              context: "[04:10] 짧음",
+              refined: true,
+            },
+          },
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+        if (tooShortContestedRows.some((r) => r.ledgerStatus === "contested")) {
+          throw new Error(
+            `[S16] 8-char contested gate allowed short rationale on ${preset.id}/${lang}`,
+          );
+        }
+
+        const revealedRows = buildDecisionLedger({
+          presetId: preset.id,
+          topics,
+          parsedTranscript: parsed,
+          analysis,
+          rashomonPack,
+          mirrorMode: "rashomon",
+          prediction: {
+            predictedDissentClosed: "1",
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [topics[0].turnIds[0]],
+            pinFeels: { [topics[0].turnIds[0]]: "cutoff" },
+            peekedTranscript: false,
+          },
+          topicFeels: {
+            [topics[0].id]: "conditional",
+            [topics[1].id]: "settled",
+          },
+          nextActionPlan: "check-first",
+          nextActionNote: "",
+          reflections: {
+            [firstMomentId]: {
+              stance: "contested",
+              intent: "",
+              context: "[04:10] UNIQUE_CONTESTED_REASON_MARKER_OK",
+              refined: true,
+            },
+          },
+          decisionResolutions: {
+            "decision-2": {
+              status: "resolved",
+              note: "Confirmed check owner",
+              updatedAt: "2026-12-17T12:00:00.000Z",
+            },
+          },
+          revealComparison: true,
+          lang,
+        });
+
+        for (const r of revealedRows) {
+          if (!r.recordedAs.trim()) {
+            throw new Error(
+              `[S16] Missing recordedAs on ${preset.id}/${lang}/${r.id}`,
+            );
+          }
+          for (const cond of r.openConditions) {
+            if (
+              cond.evidenceTurnIds.length === 0 ||
+              cond.timestamps.length === 0 ||
+              cond.evidenceTurnIds.some((tid) => !validTurnIds.has(tid)) ||
+              cond.timestamps.some(
+                (ts) =>
+                  !cond.evidenceTurnIds.some((tid) => turnTsById.get(tid) === ts),
+              )
+            ) {
+              throw new Error(
+                `[S16] Invalid openCondition evidence in ${preset.id}/${lang}/${r.id}: ${JSON.stringify(cond)}`,
+              );
+            }
+          }
+        }
+        const contestedRow = revealedRows.find(
+          (r) => r.linkedMomentId === firstMomentId,
+        );
+        if (!contestedRow || contestedRow.ledgerStatus !== "contested") {
+          throw new Error(
+            `[S16] Valid contested rationale did not transition row to 'contested' on ${preset.id}/${lang}`,
+          );
+        }
+        if (
+          secondMomentId &&
+          revealedRows[1].ledgerStatus !== "settled" &&
+          revealedRows[1].id === "decision-2"
+        ) {
+          throw new Error(
+            `[S16] Resolved decision-2 did not transition to 'settled' on ${preset.id}/${lang}: ${revealedRows[1].ledgerStatus}`,
+          );
+        }
+
+        // Exhaustive Repair Kit safety across lead & practitioner profiles and all draft options
+        const leadProfile =
+          profiles.find((p) => p.roleType === "lead") ?? profiles[0];
+        const practitionerProfile =
+          profiles.find((p) => p.roleType === "practitioner") ??
+          profiles[profiles.length - 1];
+
+        for (const focusProfile of [leadProfile, practitionerProfile]) {
+          const otherSpeakers = profiles
+            .filter((p) => p.name !== focusProfile.name)
+            .map((p) => p.name);
+
+          const ledgerMd = formatDecisionLedgerMarkdown({
+            rows: revealedRows,
+            brief: bundle.brief,
+            focusPerson: focusProfile.name,
+            lang,
+          });
+          const ledgerSafety = validateRepairTextSafety(ledgerMd, otherSpeakers);
+          if (!ledgerSafety.safe) {
+            throw new Error(
+              `[S16] Ledger markdown unsafe (${preset.id}/${lang}/${focusProfile.name}): ${ledgerSafety.violations.join(",")}`,
+            );
+          }
+
+          const patch = buildMinutesPatch({
+            rows: revealedRows,
+            brief: bundle.brief,
+            lang,
+          });
+          if (patch.blocks.length < 1) {
+            throw new Error(
+              `[S16] Expected >=1 patch block for ${preset.id}/${lang}`,
+            );
+          }
+          const patchSafety = validateRepairTextSafety(
+            patch.markdownText,
+            otherSpeakers,
+          );
+          if (!patchSafety.safe) {
+            throw new Error(
+              `[S16] Minutes patch unsafe (${preset.id}/${lang}): ${patchSafety.violations.join(",")}`,
+            );
+          }
+
+          for (const audience of ["team-channel", "lead-1on1", "owner-peer"]) {
+            for (const tone of ["gentle", "clear"]) {
+              for (const channel of ["slack", "email", "spoken"]) {
+                for (const includeContestedReason of [false, true]) {
+                  const draft = buildRoleFollowUpDraft({
+                    rows: revealedRows,
+                    brief: bundle.brief,
+                    focusProfile,
+                    audience,
+                    tone,
+                    channel,
+                    includeContestedReason,
+                    lang,
+                  });
+                  const draftSafety = validateRepairTextSafety(
+                    draft,
+                    otherSpeakers,
+                  );
+                  if (!draftSafety.safe || draft.trim().length < 20) {
+                    throw new Error(
+                      `[S16] Follow-up draft unsafe/empty (${preset.id}/${lang}/${focusProfile.roleType}/${audience}/${tone}/${channel}/contested=${includeContestedReason}): ${draftSafety.violations.join(",")} | ${draft}`,
+                    );
+                  }
+                  if (
+                    !includeContestedReason &&
+                    draft.includes("UNIQUE_CONTESTED_REASON_MARKER_OK")
+                  ) {
+                    throw new Error(
+                      `[S16] Contested reason leaked when includeContestedReason=false`,
+                    );
+                  }
+                  if (
+                    includeContestedReason &&
+                    !draft.includes("UNIQUE_CONTESTED_REASON_MARKER_OK")
+                  ) {
+                    throw new Error(
+                      `[S16] Contested reason missing when includeContestedReason=true`,
+                    );
+                  }
+                  repairComboCount += 1;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Custom transcript fallback verification (AD_HOC_KO)
+    {
+      const adHocParsed = parseTranscript(AD_HOC_KO);
+      const adHocTopics = extractNeutralTopics({
+        presetId: "custom",
+        parsedTranscript: adHocParsed,
+        lang: "ko",
+      });
+      if (adHocTopics.length < 2) {
+        throw new Error(
+          `[S16] Expected >=2 topics for AD_HOC_KO, got ${adHocTopics.length}`,
+        );
+      }
+      for (const t of adHocTopics) {
+        if (hasBannedTopicOutcomeWord(t.neutralTitle)) {
+          throw new Error(
+            `[S16] Banned word in AD_HOC_KO topic title: ${t.neutralTitle}`,
+          );
+        }
+      }
+
+      const adHocProfiles = getAttendeeProfiles({
+        presetId: "custom",
+        parsedTranscript: adHocParsed,
+        lang: "ko",
+      });
+      if (
+        adHocProfiles.length !== adHocParsed.speakers.length ||
+        adHocProfiles.some((p) => p.isSuggested !== true) ||
+        adHocProfiles[0].roleType !== "lead"
+      ) {
+        throw new Error(
+          `[S16] Custom attendee suggestions mismatch: ${JSON.stringify(adHocProfiles)}`,
+        );
+      }
+
+      const adHocOverridden = getAttendeeProfiles({
+        presetId: "custom",
+        parsedTranscript: adHocParsed,
+        customAttendeeRoles: {
+          채원: { roleTag: "인증 담당", stake: "로그인 안정성", roleType: "practitioner" },
+        },
+        lang: "ko",
+      });
+      const chaewonProfile = adHocOverridden.find((p) => p.name === "채원");
+      if (
+        !chaewonProfile ||
+        chaewonProfile.isSuggested !== false ||
+        chaewonProfile.roleTag !== "인증 담당"
+      ) {
+        throw new Error("[S16] Custom attendee role override failed");
+      }
+
+      const adHocBrief = buildMeetingBrief({
+        presetId: "custom",
+        parsedTranscript: adHocParsed,
+        meetingGoal: "스프린트 QA 범위 확정",
+        lang: "ko",
+      });
+      const adHocAnalysis = await postJson("/api/analyze", {
+        transcript: AD_HOC_KO,
+        focusPerson: "채원",
+        meetingGoal: "스프린트 QA 범위 확정",
+        lang: "ko",
+      });
+      const adHocPack = getRashomonPack(
+        "custom",
+        adHocParsed.turns,
+        adHocAnalysis,
+        "ko",
+      );
+      const adHocRows = buildDecisionLedger({
+        presetId: "custom",
+        topics: adHocTopics,
+        parsedTranscript: adHocParsed,
+        analysis: adHocAnalysis,
+        rashomonPack: adHocPack,
+        mirrorMode: "rashomon",
+        prediction: {
+          predictedDissentClosed: "1",
+          predictedQuietSpeaker: "채원",
+          intendedStance: "",
+          intendedNote: "",
+          markedTurnIds: ["turn-4"],
+          pinFeels: { "turn-4": "cutoff" },
+          peekedTranscript: false,
+        },
+        topicFeels: {},
+        nextActionPlan: "reopen",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang: "ko",
+      });
+
+      const otherAdHocSpeakers = adHocProfiles
+        .filter((p) => p.name !== chaewonProfile.name)
+        .map((p) => p.name);
+      const adHocMd = formatDecisionLedgerMarkdown({
+        rows: adHocRows,
+        brief: adHocBrief,
+        focusPerson: chaewonProfile.name,
+        lang: "ko",
+      });
+      const adHocPatch = buildMinutesPatch({
+        rows: adHocRows,
+        brief: adHocBrief,
+        lang: "ko",
+      });
+      const adHocDraft = buildRoleFollowUpDraft({
+        rows: adHocRows,
+        brief: adHocBrief,
+        focusProfile: chaewonProfile,
+        audience: getDefaultFollowUpAudience(chaewonProfile.roleType),
+        tone: "gentle",
+        channel: "slack",
+        includeContestedReason: false,
+        lang: "ko",
+      });
+      for (const [label, txt] of [
+        ["adHocMd", adHocMd],
+        ["adHocPatch", adHocPatch.markdownText],
+        ["adHocDraft", adHocDraft],
+      ]) {
+        const res = validateRepairTextSafety(txt, otherAdHocSpeakers);
+        if (!res.safe) {
+          throw new Error(
+            `[S16] Custom ${label} failed safety: ${res.violations.join(",")} | ${txt}`,
+          );
+        }
+      }
+
+      // Populated R3 telemetry CSV roundtrip check
+      const r3TmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mm-verify-r3csv-"));
+      try {
+        const r3Log = {
+          exportedAt: "2026-12-17T14:00:00.000Z",
+          version: "mm-study-v1",
+          sessionId: "sess-r3-01",
+          teamId: "team-r3",
+          studyCondition: "C2",
+          participantId: "P99",
+          lang: "ko",
+          presetId: "pilot-direction",
+          transcriptHash: "d65bfc63",
+          turnCount: 20,
+          mirrorMode: "rashomon",
+          mediationMode: "mediated",
+          mergedTeamPacketCount: 3,
+          telemetry: {
+            sessionId: "sess-r3-01",
+            teamId: "team-r3",
+            sessionStartedAt: "2026-12-17T13:50:00.000Z",
+            stepEnteredAt: {},
+            topicRecallCount: 3,
+            unsureTopicCount: 1,
+            nextActionPlan: "check-first",
+            ledgerCopiedCount: 1,
+            patchCopiedCount: 0,
+            followUpCopiedCount: 2,
+            resolvedDecisionCount: 1,
+          },
+        };
+        fs.writeFileSync(
+          path.join(r3TmpDir, "r3-sample.json"),
+          JSON.stringify(r3Log),
+          "utf8",
+        );
+        const r3Csv = execFileSync(
+          process.execPath,
+          [path.join(REPO_ROOT, "scripts", "aggregate-study-logs.mjs"), r3TmpDir],
+          { encoding: "utf8" },
+        );
+        const r3Lines = r3Csv.trim().split(/\r?\n/);
+        const r3Headers = r3Lines[0].split(",");
+        const r3Cols = r3Lines[1].split(",");
+        const r3Rec = Object.fromEntries(r3Headers.map((h, i) => [h, r3Cols[i]]));
+        if (
+          r3Headers.length !== 59 ||
+          r3Rec.topicRecallCount !== "3" ||
+          r3Rec.unsureTopicCount !== "1" ||
+          r3Rec.nextActionPlan !== "check-first" ||
+          r3Rec.ledgerCopiedCount !== "1" ||
+          r3Rec.patchCopiedCount !== "0" ||
+          r3Rec.followUpCopiedCount !== "2" ||
+          r3Rec.resolvedDecisionCount !== "1"
+        ) {
+          throw new Error(
+            `[S16] R3 telemetry CSV mismatch: ${JSON.stringify(r3Rec)}`,
+          );
+        }
+      } finally {
+        fs.rmSync(r3TmpDir, { recursive: true, force: true });
+      }
+      // SR-1..SR-8 Regression Suite (7 Strategic Reviewer mandatory assertions)
+      {
+        // 1. SR-1: Preset -> custom transcript NEVER inherits fictional preset decisions
+        const customPlanBEn =
+          "[00:10] Alex: We approved Plan B today.\n[00:25] Dana: Let's double check rollout metrics before launch.";
+        const parsedPlanBEn = parseTranscript(customPlanBEn);
+        if (resolveEffectivePresetId("pilot-direction", parsedPlanBEn) !== "custom") {
+          throw new Error("[S16/SR-1] Expected mismatched preset hash to resolve to 'custom'");
+        }
+        const planBBrief = buildMeetingBrief({
+          presetId: "pilot-direction",
+          parsedTranscript: parsedPlanBEn,
+          lang: "en",
+        });
+        const planBTopics = extractNeutralTopics({
+          presetId: "pilot-direction",
+          parsedTranscript: parsedPlanBEn,
+          lang: "en",
+        });
+        const planBLedger = buildDecisionLedger({
+          presetId: "pilot-direction",
+          topics: planBTopics,
+          parsedTranscript: parsedPlanBEn,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          prediction: {
+            predictedDissentClosed: null,
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [],
+            pinFeels: {},
+            peekedTranscript: false,
+          },
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang: "en",
+        });
+        const serializedPlanB = JSON.stringify({ planBBrief, planBTopics, planBLedger });
+        if (
+          /Option A|A안/i.test(serializedPlanB) ||
+          !planBLedger.some((r) => /Plan B/i.test(r.recordedAs))
+        ) {
+          throw new Error(
+            `[S16/SR-1] Custom transcript leaked preset or missed Plan B: ${serializedPlanB}`,
+          );
+        }
+
+        // 2. SR-3: Custom Korean & English transcripts produce strictly structural Step 2 neutralTitles
+        const customPlanBKo =
+          "[00:10] 지민: B안으로 결정했습니다.\n[00:24] 서준: 네, 일정 맞춰 진행하죠.";
+        const koCustomTopics = extractNeutralTopics({
+          presetId: "pilot-direction",
+          parsedTranscript: parseTranscript(customPlanBKo),
+          lang: "ko",
+        });
+        for (const t of koCustomTopics) {
+          if (
+            hasBannedTopicOutcomeWord(t.neutralTitle) ||
+            /B안|결정|일정|진행/.test(t.neutralTitle)
+          ) {
+            throw new Error(
+              `[S16/SR-3] Utterance/outcome leaked into KO custom topic title: "${t.neutralTitle}"`,
+            );
+          }
+        }
+        for (const t of planBTopics) {
+          if (
+            hasBannedTopicOutcomeWord(t.neutralTitle) ||
+            /Plan B|approved|rollout|metrics/i.test(t.neutralTitle)
+          ) {
+            throw new Error(
+              `[S16/SR-3] Utterance/outcome leaked into EN custom topic title: "${t.neutralTitle}"`,
+            );
+          }
+        }
+
+        // 3. SR-4: unsure / unset custom topic with empty openConditions NEVER becomes "settled"
+        const noCueCustom =
+          "[00:10] Alex: We reviewed the dashboard graphs together.\n[00:25] Dana: Those numbers look interesting.";
+        const parsedNoCue = parseTranscript(noCueCustom);
+        const noCueTopics = extractNeutralTopics({
+          presetId: "custom",
+          parsedTranscript: parsedNoCue,
+          lang: "en",
+        });
+        const noCueLedger = buildDecisionLedger({
+          presetId: "custom",
+          topics: noCueTopics,
+          parsedTranscript: parsedNoCue,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          prediction: {
+            predictedDissentClosed: null,
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [],
+            pinFeels: {},
+            peekedTranscript: false,
+          },
+          topicFeels: { [noCueTopics[0].id]: "settled" },
+          nextActionPlan: "start-now",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang: "en",
+        });
+        if (
+          noCueLedger[0].openConditions.length === 0 ||
+          noCueLedger[0].ledgerStatus === "settled"
+        ) {
+          throw new Error(
+            `[S16/SR-4] No-decision-cue chapter should keep openConditions and stay needs-check: ${JSON.stringify(noCueLedger[0])}`,
+          );
+        }
+
+        const unsureCustomLedger = buildDecisionLedger({
+          presetId: "custom",
+          topics: planBTopics,
+          parsedTranscript: parsedPlanBEn,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          prediction: {
+            predictedDissentClosed: null,
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [],
+            pinFeels: {},
+            peekedTranscript: false,
+          },
+          topicFeels: { [planBTopics[0].id]: "unsure" },
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang: "en",
+        });
+        if (unsureCustomLedger[0].ledgerStatus !== "needs-check") {
+          throw new Error(
+            `[S16/SR-4] 'unsure' topic became '${unsureCustomLedger[0].ledgerStatus}' instead of 'needs-check'`,
+          );
+        }
+        if (planBLedger[0].ledgerStatus !== "needs-check") {
+          throw new Error(
+            `[S16/SR-4] Custom 'unset' topic without settlement evidence became '${planBLedger[0].ledgerStatus}'`,
+          );
+        }
+
+        // 4. SR-5 & SR-8: MM1 BlindPinPacket categorical topicFeels/nextActionPlan roundtrip + divergent-plan + isolation contract
+        const selfWithPlanPkt = createBlindPinPacket({
+          turns: parsedPlanBEn.turns,
+          speaker: "Alex",
+          prediction: {
+            predictedDissentClosed: "0",
+            predictedQuietSpeaker: "",
+            intendedStance: "Keep schedule & decide",
+            intendedNote: "",
+            markedTurnIds: ["turn-1"],
+            pinFeels: { "turn-1": "aligned" },
+            peekedTranscript: false,
+          },
+          topicFeels: { [planBTopics[0].id]: "settled" },
+          nextActionPlan: "start-now",
+        });
+        const peerWithHoldPkt = createBlindPinPacket({
+          turns: parsedPlanBEn.turns,
+          speaker: "Dana",
+          prediction: {
+            predictedDissentClosed: "1",
+            predictedQuietSpeaker: "Dana",
+            intendedStance: "Follow the room flow",
+            intendedNote: "",
+            markedTurnIds: ["turn-2"],
+            pinFeels: { "turn-2": "unresolved" },
+            peekedTranscript: false,
+          },
+          topicFeels: { [planBTopics[0].id]: "conditional" },
+          nextActionPlan: "check-first",
+        });
+        const encodedPeer = encodePacketCode(peerWithHoldPkt);
+        const decodedPeer = decodeBlindPinPacket(encodedPeer);
+        if (
+          !decodedPeer.ok ||
+          decodedPeer.packet.nextActionPlan !== "check-first" ||
+          decodedPeer.packet.topicFeels?.[planBTopics[0].id] !== "conditional" ||
+          "nextActionNote" in decodedPeer.packet ||
+          "nextActionNote" in selfWithPlanPkt
+        ) {
+          throw new Error(
+            `[S16/SR-8] Categorical MM1 packet roundtrip mismatch: ${JSON.stringify(decodedPeer)}`,
+          );
+        }
+        const divergentLedger = buildDecisionLedger({
+          presetId: "custom",
+          topics: planBTopics,
+          parsedTranscript: parsedPlanBEn,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "rashomon",
+          prediction: {
+            predictedDissentClosed: "0",
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [],
+            pinFeels: {},
+            peekedTranscript: false,
+          },
+          topicFeels: { [planBTopics[0].id]: "settled" },
+          nextActionPlan: "start-now",
+          nextActionNote: "SECRET_NEXT_ACTION_NOTE_NEVER_IN_PACKET",
+          reflections: {},
+          decisionResolutions: {},
+          peerPackets: [decodedPeer.packet],
+          revealComparison: true,
+          lang: "en",
+        });
+        if (
+          divergentLedger[0].assumptionGap !== "divergent-plan" ||
+          divergentLedger[0].ledgerStatus !== "needs-check"
+        ) {
+          throw new Error(
+            `[S16/SR-8] Expected assumptionGap='divergent-plan' & status='needs-check', got ${JSON.stringify(divergentLedger[0])}`,
+          );
+        }
+
+        // 5. SR-6: Marking all open rows 'resolved' removes them from Minutes Patch & Follow-up pending requests + never leaks custom roleTag
+        const allResolvedRows = planBLedger.map((r) => ({
+          ...r,
+          ledgerStatus: "settled",
+          resolution: {
+            status: "resolved",
+            note: "Confirmed",
+            updatedAt: "2026-12-17T14:00:00.000Z",
+          },
+        }));
+        const resolvedPatchKo = buildMinutesPatch({
+          rows: allResolvedRows,
+          brief: planBBrief,
+          lang: "ko",
+        });
+        const resolvedPatchEn = buildMinutesPatch({
+          rows: allResolvedRows,
+          brief: planBBrief,
+          lang: "en",
+        });
+        if (
+          resolvedPatchKo.blocks.length !== 0 ||
+          resolvedPatchEn.blocks.length !== 0 ||
+          resolvedPatchKo.markdownText.includes("보완 확인 필요") ||
+          resolvedPatchEn.markdownText.includes("Still to confirm")
+        ) {
+          throw new Error("[S16/SR-6] Resolved rows leaked into Minutes Patch");
+        }
+        const customRoleProfile = {
+          name: "Alex",
+          roleTag: "SECRET_CUSTOM_ROLETAG_ONLY_STAFF_PM",
+          roleType: "practitioner",
+          stake: "Delivery",
+          seatHint: "",
+        };
+        const resolvedDraftKo = buildRoleFollowUpDraft({
+          rows: allResolvedRows,
+          brief: planBBrief,
+          focusProfile: customRoleProfile,
+          audience: "lead-1on1",
+          tone: "gentle",
+          channel: "slack",
+          lang: "ko",
+        });
+        const resolvedDraftEn = buildRoleFollowUpDraft({
+          rows: allResolvedRows,
+          brief: planBBrief,
+          focusProfile: customRoleProfile,
+          audience: "lead-1on1",
+          tone: "clear",
+          channel: "email",
+          lang: "en",
+        });
+        if (
+          resolvedDraftKo.includes("확인 부탁") ||
+          resolvedDraftKo.includes("SECRET_CUSTOM_ROLETAG") ||
+          resolvedDraftEn.includes("criteria and timing") ||
+          resolvedDraftEn.includes("SECRET_CUSTOM_ROLETAG")
+        ) {
+          throw new Error(
+            `[S16/SR-6] Resolved follow-up draft leaked pending ask or roleTag: ko="${resolvedDraftKo}" en="${resolvedDraftEn}"`,
+          );
+        }
+
+        // 6. Final 5 Surgical Fixes — Real Runtime Execution Assertions
+        // 6a. 14-turn custom transcript repeating "The pilot is cancelled" -> zero preset Option A / A안 contamination & zero fabricated peer split
+        const cancelledLines = [];
+        for (let i = 0; i < 14; i += 1) {
+          const min = String(Math.floor((i * 20) / 60)).padStart(2, "0");
+          const sec = String((i * 20) % 60).padStart(2, "0");
+          const sp = i % 2 === 0 ? "Alex" : "Dana";
+          cancelledLines.push(
+            `[${min}:${sec}] ${sp}: The pilot is cancelled until we review budget details.`,
+          );
+        }
+        const cancelledRaw = cancelledLines.join("\n");
+        const cancelledParsed = parseTranscript(cancelledRaw);
+        const cancelledAnalysis = await postJson("/api/analyze", {
+          transcript: cancelledRaw,
+          focusPerson: "Alex",
+          lang: "en",
+        });
+        const cancelledPack = getRashomonPack(
+          "pilot-direction",
+          cancelledParsed.turns,
+          cancelledAnalysis,
+          "en",
+        );
+        const cancelledTopics = extractNeutralTopics({
+          presetId: "pilot-direction",
+          parsedTranscript: cancelledParsed,
+          lang: "en",
+        });
+        const cancelledLedger = buildDecisionLedger({
+          presetId: "pilot-direction",
+          topics: cancelledTopics,
+          parsedTranscript: cancelledParsed,
+          analysis: cancelledAnalysis,
+          rashomonPack: cancelledPack,
+          mirrorMode: "rashomon",
+          focusPerson: "Alex",
+          prediction: {
+            predictedDissentClosed: null,
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [],
+            pinFeels: {},
+            peekedTranscript: false,
+          },
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang: "en",
+        });
+        const cancelledBlob = JSON.stringify({
+          cancelledAnalysis,
+          cancelledPack,
+          cancelledLedger,
+        });
+        if (/Option A|A안/i.test(cancelledBlob)) {
+          throw new Error(
+            `[S16/Fix1] 14-turn custom pilot transcript leaked preset Option A/A안`,
+          );
+        }
+        if (
+          cancelledPack.origin !== "fallback" ||
+          cancelledPack.hotspots.some((h) =>
+            h.reactions.some((r) => r.feel !== "unmarked" || r.explicit !== false),
+          )
+        ) {
+          throw new Error(
+            `[S16/Fix2] Custom transcript without peer packets fabricated non-unmarked reactions: ${JSON.stringify(cancelledPack)}`,
+          );
+        }
+
+        // 6b. pilot-direction with every "A안" replaced by "Z안" -> matchExactPresetId=null, distinct hash, resolveEffectivePresetId="custom"
+        const pilotKoMutated = presetMap["pilot-direction"].transcriptKo.replace(
+          /A안/g,
+          "Z안",
+        );
+        const pilotKoMutatedParsed = parseTranscript(pilotKoMutated);
+        const pilotKoOrigHash = computeTranscriptHash(
+          parseTranscript(presetMap["pilot-direction"].transcriptKo).turns,
+        );
+        const pilotKoMutatedHash = computeTranscriptHash(pilotKoMutatedParsed.turns);
+        if (
+          matchExactPresetId(pilotKoMutatedParsed.turns) !== null ||
+          pilotKoMutatedHash === pilotKoOrigHash ||
+          resolveEffectivePresetId("pilot-direction", pilotKoMutatedParsed) !== "custom"
+        ) {
+          throw new Error(
+            `[S16/Fix1] Mutated A안->Z안 preset was not rejected: origHash=${pilotKoOrigHash} mutHash=${pilotKoMutatedHash}`,
+          );
+        }
+
+        // 6c. Negated / interrogative / hypothetical utterances -> isAffirmativeDecisionUtterance=false, teamSignal="unverified", ledgerStatus="needs-check"
+        const affirmativeSamples = [
+          "We approved Plan B today.",
+          "B안으로 결정했습니다.",
+          "오늘 핵심 결제 시나리오 3개만 배포하기로 정리합시다.",
+        ];
+        for (const okSample of affirmativeSamples) {
+          if (!isAffirmativeDecisionUtterance(okSample)) {
+            throw new Error(
+              `[S16/Fix3] Affirmative decision sample rejected unexpectedly: "${okSample}"`,
+            );
+          }
+        }
+        const nonDecisionSamples = [
+          "We have not decided whether to ship.",
+          "We have not decided on Plan B.",
+          "Plan B was not approved.",
+          "A안으로 결정된 것은 아닙니다.",
+          "We disagree on ownership.",
+          "아직 결정하지 않았습니다.",
+          "Should we approve Plan B?",
+          "A안으로 결정할까요?",
+          "If we decide to ship tomorrow, we need QA.",
+        ];
+        for (const sample of nonDecisionSamples) {
+          if (isAffirmativeDecisionUtterance(sample)) {
+            throw new Error(
+              `[S16/Fix3] Negated/question/hypothetical accepted as affirmative decision: "${sample}"`,
+            );
+          }
+        }
+        for (const [negLang, negRaw] of [
+          [
+            "en",
+            "[00:10] Alex: We have not decided whether to ship.\n[00:25] Dana: Let's revisit next week.",
+          ],
+          [
+            "en",
+            "[00:10] Alex: We have not decided on Plan B.\n[00:25] Dana: Right, still open.",
+          ],
+          [
+            "en",
+            "[00:10] Alex: Plan B was not approved.\n[00:25] Dana: Understood.",
+          ],
+          [
+            "en",
+            "[00:10] Alex: We disagree on ownership.\n[00:25] Dana: Let's revisit later.",
+          ],
+          [
+            "ko",
+            "[00:10] 지민: 아직 결정하지 않았습니다.\n[00:25] 서준: 다음 주에 다시 보죠.",
+          ],
+          [
+            "ko",
+            "[00:10] 지민: A안으로 결정된 것은 아닙니다.\n[00:25] 서준: 알겠습니다.",
+          ],
+        ]) {
+          const negParsed = parseTranscript(negRaw);
+          const negTopics = extractNeutralTopics({
+            presetId: "custom",
+            parsedTranscript: negParsed,
+            lang: negLang,
+          });
+          const negPack = getRashomonPack("custom", negParsed.turns, null, negLang);
+          const negLedger = buildDecisionLedger({
+            presetId: "custom",
+            topics: negTopics,
+            parsedTranscript: negParsed,
+            analysis: null,
+            rashomonPack: negPack,
+            mirrorMode: "rashomon",
+            focusPerson: negParsed.speakers[0].name,
+            prediction: {
+              predictedDissentClosed: null,
+              predictedQuietSpeaker: "",
+              intendedStance: "",
+              intendedNote: "",
+              markedTurnIds: [],
+              pinFeels: {},
+              peekedTranscript: false,
+            },
+            topicFeels: { [negTopics[0].id]: "settled" },
+            nextActionPlan: "start-now",
+            nextActionNote: "",
+            reflections: {},
+            decisionResolutions: {},
+            revealComparison: true,
+            lang: negLang,
+          });
+          if (
+            negLedger[0].teamSignal !== "unverified" ||
+            negLedger[0].openConditions.length === 0 ||
+            negLedger[0].ledgerStatus !== "needs-check"
+          ) {
+            throw new Error(
+              `[S16/Fix3] Negated decision (${negLang}) did not stay unverified/needs-check: ${JSON.stringify(negLedger[0])}`,
+            );
+          }
+        }
+
+        // 6d. Cross-participant distinct assumptionGap:
+        // Two participants BOTH reporting (settled, check-first) -> "aligned-plan" (NOT "divergent-plan")
+        // Single participant reporting (settled, check-first) -> "unknown"
+        const peerSameComboPkt = createBlindPinPacket({
+          turns: parsedPlanBEn.turns,
+          speaker: "Dana",
+          prediction: {
+            predictedDissentClosed: "0",
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [],
+            pinFeels: {},
+            peekedTranscript: false,
+          },
+          topicFeels: { [planBTopics[0].id]: "settled" },
+          nextActionPlan: "check-first",
+        });
+        const alignedTwoPartyLedger = buildDecisionLedger({
+          presetId: "custom",
+          topics: planBTopics,
+          parsedTranscript: parsedPlanBEn,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "rashomon",
+          focusPerson: "Alex",
+          prediction: {
+            predictedDissentClosed: "0",
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [],
+            pinFeels: {},
+            peekedTranscript: false,
+          },
+          topicFeels: { [planBTopics[0].id]: "settled" },
+          nextActionPlan: "check-first",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          peerPackets: [peerSameComboPkt],
+          revealComparison: true,
+          lang: "en",
+        });
+        if (alignedTwoPartyLedger[0].assumptionGap !== "aligned-plan") {
+          throw new Error(
+            `[S16/Fix4] Two participants both reporting (settled, check-first) gave '${alignedTwoPartyLedger[0].assumptionGap}' instead of 'aligned-plan'`,
+          );
+        }
+        const singlePartyLedger = buildDecisionLedger({
+          presetId: "custom",
+          topics: planBTopics,
+          parsedTranscript: parsedPlanBEn,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "rashomon",
+          focusPerson: "Alex",
+          prediction: {
+            predictedDissentClosed: "0",
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [],
+            pinFeels: {},
+            peekedTranscript: false,
+          },
+          topicFeels: { [planBTopics[0].id]: "settled" },
+          nextActionPlan: "check-first",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          peerPackets: [],
+          revealComparison: true,
+          lang: "en",
+        });
+        if (singlePartyLedger[0].assumptionGap !== "unknown") {
+          throw new Error(
+            `[S16/Fix4] Single participant (settled, check-first) gave '${singlePartyLedger[0].assumptionGap}' instead of 'unknown'`,
+          );
+        }
+
+        // 6d-extra: Strict separation of assumptionGap (action plans ONLY) vs teamSignal (per-topic feels)
+        // Case 1: Different topic feels (settled vs conditional), both nextActionPlan="check-first" -> assumptionGap="aligned-plan", teamSignal="split", ledgerStatus="needs-check"
+        const peerDiffFeelSamePlanPkt = createBlindPinPacket({
+          turns: parsedPlanBEn.turns,
+          speaker: "Dana",
+          prediction: {
+            predictedDissentClosed: "1",
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [],
+            pinFeels: {},
+            peekedTranscript: false,
+          },
+          topicFeels: { [planBTopics[0].id]: "conditional" },
+          nextActionPlan: "check-first",
+        });
+        const diffFeelSamePlanLedger = buildDecisionLedger({
+          presetId: "custom",
+          topics: planBTopics,
+          parsedTranscript: parsedPlanBEn,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "rashomon",
+          focusPerson: "Alex",
+          prediction: {
+            predictedDissentClosed: "0",
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [],
+            pinFeels: {},
+            peekedTranscript: false,
+          },
+          topicFeels: { [planBTopics[0].id]: "settled" },
+          nextActionPlan: "check-first",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          peerPackets: [peerDiffFeelSamePlanPkt],
+          revealComparison: true,
+          lang: "en",
+        });
+        if (
+          diffFeelSamePlanLedger[0].assumptionGap !== "aligned-plan" ||
+          diffFeelSamePlanLedger[0].teamSignal !== "split" ||
+          diffFeelSamePlanLedger[0].ledgerStatus !== "needs-check"
+        ) {
+          throw new Error(
+            `[S16/Fix4] Case 1 (diff feels, both check-first) mismatch: ${JSON.stringify(diffFeelSamePlanLedger[0])}`,
+          );
+        }
+
+        // Case 2: Different topic feels (settled vs conditional), both nextActionPlan="unset" -> assumptionGap="unknown", teamSignal="split", ledgerStatus="needs-check"
+        const peerDiffFeelUnsetPlanPkt = createBlindPinPacket({
+          turns: parsedPlanBEn.turns,
+          speaker: "Dana",
+          prediction: {
+            predictedDissentClosed: "1",
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [],
+            pinFeels: {},
+            peekedTranscript: false,
+          },
+          topicFeels: { [planBTopics[0].id]: "conditional" },
+          nextActionPlan: "unset",
+        });
+        const diffFeelUnsetPlanLedger = buildDecisionLedger({
+          presetId: "custom",
+          topics: planBTopics,
+          parsedTranscript: parsedPlanBEn,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "rashomon",
+          focusPerson: "Alex",
+          prediction: {
+            predictedDissentClosed: "0",
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [],
+            pinFeels: {},
+            peekedTranscript: false,
+          },
+          topicFeels: { [planBTopics[0].id]: "settled" },
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          peerPackets: [peerDiffFeelUnsetPlanPkt],
+          revealComparison: true,
+          lang: "en",
+        });
+        if (
+          diffFeelUnsetPlanLedger[0].assumptionGap !== "unknown" ||
+          diffFeelUnsetPlanLedger[0].teamSignal !== "split" ||
+          diffFeelUnsetPlanLedger[0].ledgerStatus !== "needs-check"
+        ) {
+          throw new Error(
+            `[S16/Fix4] Case 2 (diff feels, both unset plan) mismatch: ${JSON.stringify(diffFeelUnsetPlanLedger[0])}`,
+          );
+        }
+
+        // Case 3: Same topic feels (settled & settled), different nextActionPlans (start-now vs check-first) -> assumptionGap="divergent-plan", ledgerStatus="needs-check"
+        const sameFeelDiffPlanLedger = buildDecisionLedger({
+          presetId: "custom",
+          topics: planBTopics,
+          parsedTranscript: parsedPlanBEn,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "rashomon",
+          focusPerson: "Alex",
+          prediction: {
+            predictedDissentClosed: "0",
+            predictedQuietSpeaker: "",
+            intendedStance: "",
+            intendedNote: "",
+            markedTurnIds: [],
+            pinFeels: {},
+            peekedTranscript: false,
+          },
+          topicFeels: { [planBTopics[0].id]: "settled" },
+          nextActionPlan: "start-now",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          peerPackets: [peerSameComboPkt],
+          revealComparison: true,
+          lang: "en",
+        });
+        if (
+          sameFeelDiffPlanLedger[0].assumptionGap !== "divergent-plan" ||
+          sameFeelDiffPlanLedger[0].ledgerStatus !== "needs-check"
+        ) {
+          throw new Error(
+            `[S16/Fix4] Case 3 (same feels, diff plans) mismatch: ${JSON.stringify(sameFeelDiffPlanLedger[0])}`,
+          );
+        }
+
+        // 6e. Default MM1 BlindPinPacket omits free-text intendedNote
+        const secretNotePkt = createBlindPinPacket({
+          turns: parsedPlanBEn.turns,
+          speaker: "Alex",
+          prediction: {
+            predictedDissentClosed: "1",
+            predictedQuietSpeaker: "Dana",
+            intendedStance: "Keep schedule & decide",
+            intendedNote: "PRIVATE_SENTINEL_DO_NOT_SHARE",
+            markedTurnIds: ["turn-1"],
+            pinFeels: { "turn-1": "aligned" },
+            peekedTranscript: false,
+          },
+        });
+        const secretNoteCode = encodePacketCode(secretNotePkt);
+        const secretNoteDecoded = decodeBlindPinPacket(secretNoteCode);
+        if (
+          !secretNoteDecoded.ok ||
+          secretNotePkt.intendedNote !== "" ||
+          secretNoteCode.includes("PRIVATE_SENTINEL_DO_NOT_SHARE") ||
+          JSON.stringify(secretNoteDecoded.packet).includes(
+            "PRIVATE_SENTINEL_DO_NOT_SHARE",
+          )
+        ) {
+          throw new Error(
+            `[S16/Fix5] Default MM1 packet leaked free-text intendedNote`,
+          );
+        }
+
+        // 6f. Real runtime execution of Provider state-transition helpers (SR-1, SR-5, SR-7)
+        const switchPatch = computeTranscriptSwitchPatch({
+          prevPresetId: "pilot-direction",
+          prevTranscriptHash: pilotKoOrigHash,
+          nextTranscript: customPlanBEn,
+          prevFocusPerson: "태윤",
+          prevMeetingGoal: presetMap["pilot-direction"].meetingGoalKo,
+          prevDecisionNeeded: getPresetBriefBundle("pilot-direction", "ko").brief
+            .decisionNeeded,
+          prevRole: presetMap["pilot-direction"].roleKo,
+          prevHierarchy: presetMap["pilot-direction"].hierarchyKo,
+        });
+        if (
+          switchPatch.nextPresetId !== "custom" ||
+          !switchPatch.shouldInvalidateSession ||
+          switchPatch.nextFocusPerson !== parsedPlanBEn.speakers[0].name ||
+          switchPatch.nextFocusPerson === "태윤" ||
+          switchPatch.nextMeetingGoal !== "" ||
+          switchPatch.nextDecisionNeeded !== "" ||
+          switchPatch.nextRole !== "" ||
+          switchPatch.nextHierarchy !== ""
+        ) {
+          throw new Error(
+            `[S16/Fix6] computeTranscriptSwitchPatch mismatch: ${JSON.stringify(switchPatch)}`,
+          );
+        }
+        const resetOnPidSwitch = shouldResetOnIdentitySwitch({
+          prevCondition: "C2",
+          nextCondition: "C2",
+          prevPid: "P01",
+          nextPid: "P02",
+          prevTeam: "T1",
+          nextTeam: "T1",
+          hasActiveProgress: true,
+        });
+        const noResetBeforeStart = shouldResetOnIdentitySwitch({
+          prevCondition: "C2",
+          nextCondition: "C2",
+          prevPid: "P0",
+          nextPid: "P01",
+          prevTeam: "T1",
+          nextTeam: "T1",
+          hasActiveProgress: false,
+        });
+        const resetOnCondSwitch = shouldResetOnIdentitySwitch({
+          prevCondition: "C1",
+          nextCondition: "C2",
+          prevPid: "P01",
+          nextPid: "P01",
+          prevTeam: "T1",
+          nextTeam: "T1",
+          hasActiveProgress: false,
+        });
+        if (!resetOnPidSwitch || noResetBeforeStart || !resetOnCondSwitch) {
+          throw new Error(
+            `[S16/Fix6] shouldResetOnIdentitySwitch mismatch: pid=${resetOnPidSwitch}, preStart=${noResetBeforeStart}, cond=${resetOnCondSwitch}`,
+          );
+        }
+        const skimPreserved = computeSessionStartTelemetryCount({
+          preserveExampleSkimCount: true,
+          prevExampleSkimOpenedCount: 2,
+        });
+        const skimReset = computeSessionStartTelemetryCount({
+          preserveExampleSkimCount: false,
+          prevExampleSkimOpenedCount: 2,
+        });
+        if (skimPreserved !== 2 || skimReset !== 0) {
+          throw new Error(
+            `[S16/Fix6] computeSessionStartTelemetryCount mismatch: preserved=${skimPreserved}, reset=${skimReset}`,
+          );
+        }
+
+        // 7. SR-2: Synthetic mm-study-v1 privacy sentinel check (both JSON export sanitizer and 59-col CSV aggregator)
+        const sanitizedExport = sanitizeStudyExportFields({
+          speakerOrder: ["SECRET_SPEAKER_ALPHA", "SECRET_SPEAKER_BETA"],
+          participantId: "",
+          focusPerson: "SECRET_SPEAKER_ALPHA",
+          prediction: {
+            predictedDissentClosed: "1",
+            predictedQuietSpeaker: "SECRET_SPEAKER_BETA",
+            intendedStance: "SECRET_FREEFORM_STANCE_TEXT",
+            intendedNote: "SECRET_INTENDED_NOTE_TEXT",
+            markedTurnIds: ["turn-1"],
+            pinFeels: { "turn-1": "cutoff" },
+            peekedTranscript: false,
+          },
+          reflections: {
+            "moment-1": {
+              stance: "contested",
+              intent: "SECRET_INTENT_PROSE",
+              context: "[01:10] SECRET_CONTESTED_RATIONALE_PROSE",
+              refined: true,
+            },
+          },
+          moments: [{ id: "moment-1", timestampStart: "01:10", timestampEnd: "01:30" }],
+          chosenTrigger: {
+            id: "trig-1",
+            whenCue: "SECRET_WHEN_CUE",
+            thenMove: "SECRET_THEN_MOVE",
+          },
+          customWhenCue: "SECRET_CUSTOM_WHEN",
+          customThenMove: "SECRET_CUSTOM_THEN",
+          checkIn: {
+            outcome: "tried",
+            note: "SECRET_CHECKIN_FREE_TEXT",
+            saved: true,
+          },
+        });
+        const sanitizedExportJson = JSON.stringify(sanitizedExport);
+        const sr2Sentinels = [
+          "SECRET_SPEAKER_ALPHA",
+          "SECRET_SPEAKER_BETA",
+          "SECRET_FREEFORM_STANCE_TEXT",
+          "SECRET_INTENDED_NOTE_TEXT",
+          "SECRET_INTENT_PROSE",
+          "SECRET_CONTESTED_RATIONALE_PROSE",
+          "SECRET_WHEN_CUE",
+          "SECRET_THEN_MOVE",
+          "SECRET_CUSTOM_WHEN",
+          "SECRET_CUSTOM_THEN",
+          "SECRET_CHECKIN_FREE_TEXT",
+          "SECRET_FILENAME_SPEAKER",
+        ];
+        for (const s of sr2Sentinels) {
+          if (sanitizedExportJson.includes(s)) {
+            throw new Error(`[S16/SR-2] Sentinel leaked into sanitized study export JSON: ${s}`);
+          }
+        }
+        if (
+          sanitizedExport.participantId !== "anon" ||
+          sanitizedExport.focusPerson !== "speaker-1" ||
+          sanitizedExport.prediction.predictedQuietSpeaker !== "speaker-2" ||
+          sanitizedExport.prediction.intendedStance !== "custom" ||
+          sanitizedExport.reflections["moment-1"].rationaleLength < 8 ||
+          sanitizedExport.reflections["moment-1"].citationCount !== 1 ||
+          sanitizedExport.contestedAuditTrail[0].applied !== true
+        ) {
+          throw new Error(
+            `[S16/SR-2] Unexpected sanitized study export metadata: ${sanitizedExportJson}`,
+          );
+        }
+
+        const sr2TmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mm-verify-sr2-"));
+        try {
+          const sentinelLog = {
+            exportedAt: "2026-12-17T14:30:00.000Z",
+            version: "mm-study-v1",
+            sessionId: "sess-sr2-01",
+            teamId: "team-sr2",
+            studyCondition: "C2",
+            participantId: "P88",
+            lang: "en",
+            presetId: "custom",
+            transcriptHash: "5eeeb966",
+            turnCount: 8,
+            focusPerson: "SECRET_SPEAKER_ALPHA",
+            mirrorMode: "rashomon",
+            mediationMode: "mediated",
+            packOrigin: "real-merged",
+            mergedTeamPacketCount: 2,
+            prediction: sanitizedExport.prediction,
+            reflections: sanitizedExport.reflections,
+            contestedAuditTrail: sanitizedExport.contestedAuditTrail,
+            chosenTrigger: sanitizedExport.chosenTrigger,
+            checkIn: sanitizedExport.checkIn,
+            telemetry: {
+              sessionId: "sess-sr2-01",
+              teamId: "team-sr2",
+              sessionStartedAt: "2026-12-17T14:20:00.000Z",
+              stepEnteredAt: {},
+              topicRecallCount: 2,
+              unsureTopicCount: 1,
+              nextActionPlan: "check-first",
+              ledgerCopiedCount: 1,
+              patchCopiedCount: 1,
+              followUpCopiedCount: 1,
+              resolvedDecisionCount: 1,
+            },
+          };
+          fs.writeFileSync(
+            path.join(sr2TmpDir, "study-SECRET_FILENAME_SPEAKER.json"),
+            JSON.stringify(sentinelLog),
+            "utf8",
+          );
+          const sr2Csv = execFileSync(
+            process.execPath,
+            [path.join(REPO_ROOT, "scripts", "aggregate-study-logs.mjs"), sr2TmpDir],
+            { encoding: "utf8" },
+          );
+          for (const s of sr2Sentinels) {
+            if (sr2Csv.includes(s)) {
+              throw new Error(`[S16/SR-2] Sentinel leaked into 59-col CSV: ${s}`);
+            }
+          }
+          const sr2Lines = sr2Csv.trim().split(/\r?\n/);
+          const sr2Headers = sr2Lines[0].split(",");
+          const sr2Cols = sr2Lines[1].split(",");
+          const sr2Row = Object.fromEntries(sr2Headers.map((h, i) => [h, sr2Cols[i]]));
+          if (
+            sr2Headers.length !== 59 ||
+            sr2Row.file !== "log-001" ||
+            sr2Row.contestedAppliedCount !== "1" ||
+            sr2Row.hasChosenTrigger !== "true" ||
+            sr2Row.checkInOutcome !== "tried"
+          ) {
+            throw new Error(
+              `[S16/SR-2] Unexpected SR-2 CSV output: ${JSON.stringify(sr2Row)}`,
+            );
+          }
+        } finally {
+          fs.rmSync(sr2TmpDir, { recursive: true, force: true });
+        }
+      }
+    }
+
+    rows.push(
+      `[PASS] S16 (decision-ledger-and-repair-kit) presets=4x2 topics_neutral=OK pre_reveal_masked=OK repair_safety_combos=${repairComboCount} ad_hoc=OK r3_csv=59 sr1_sr8=OK`,
+    );
+  }
+
+  console.log(`MeetingMirror Zero-Key Verification (${rows.length}/16 PASS):`);
   for (const line of rows) {
     console.log(line);
   }

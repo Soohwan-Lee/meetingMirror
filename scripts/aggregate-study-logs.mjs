@@ -54,6 +54,13 @@ const HEADERS = [
   "modeRawW2",
   "modeRawW3",
   "modeExposureOrder",
+  "topicRecallCount",
+  "unsureTopicCount",
+  "nextActionPlan",
+  "ledgerCopiedCount",
+  "patchCopiedCount",
+  "followUpCopiedCount",
+  "resolvedDecisionCount",
 ];
 
 function printUsage() {
@@ -162,8 +169,51 @@ function boolOrNa(value) {
   return typeof value === "boolean" ? (value ? "true" : "false") : "NA";
 }
 
-function strOrNa(value) {
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : "NA";
+const ALLOWED_STUDY_CONDITIONS = new Set(["free", "C0", "C1", "C2"]);
+const ALLOWED_LANGS = new Set(["ko", "en"]);
+const ALLOWED_PRESET_IDS = new Set([
+  "pilot-direction",
+  "design-critique",
+  "advisor-scope",
+  "incident-retro",
+  "custom",
+]);
+const ALLOWED_MIRROR_MODES = new Set(["rashomon", "solo"]);
+const ALLOWED_MEDIATION_MODES = new Set(["mediated", "raw"]);
+const ALLOWED_PACK_ORIGINS = new Set([
+  "preset",
+  "real-merged",
+  "simulated-merged",
+  "fallback",
+]);
+const ALLOWED_PREDICTED_DISSENT = new Set(["0", "1", "2", "3+"]);
+const ALLOWED_CHECKIN_OUTCOMES = new Set(["unset", "tried", "missed", "no-chance"]);
+const ALLOWED_NEXT_ACTION_PLANS = new Set([
+  "unset",
+  "start-now",
+  "check-first",
+  "reopen",
+  "custom",
+]);
+const SAFE_ID_TOKEN_RE = /^[A-Za-z0-9._-]{1,64}$/;
+
+function enumOrNa(value, allowed) {
+  if (typeof value !== "string") return "NA";
+  const trimmed = value.trim();
+  return allowed.has(trimmed) ? trimmed : "NA";
+}
+
+function idTokenOrNa(value) {
+  if (typeof value !== "string") return "NA";
+  const trimmed = value.trim();
+  return SAFE_ID_TOKEN_RE.test(trimmed) ? trimmed : "NA";
+}
+
+function isoOrNa(value) {
+  if (typeof value !== "string") return "NA";
+  const trimmed = value.trim();
+  if (!trimmed || !Number.isFinite(Date.parse(trimmed))) return "NA";
+  return /^[0-9TZ:.+-]{10,35}$/.test(trimmed) ? trimmed : "NA";
 }
 
 function diffSecOrNa(endIso, startIso) {
@@ -296,8 +346,9 @@ function countReflections(log) {
   };
 }
 
-function toCsvRow(record) {
-  const { displayName, log } = record;
+function toCsvRow(record, rowIndex) {
+  const { log } = record;
+  const displayName = `log-${String(rowIndex + 1).padStart(3, "0")}`;
   const telemetry = log.telemetry && typeof log.telemetry === "object" ? log.telemetry : {};
   const prediction = log.prediction && typeof log.prediction === "object" ? log.prediction : null;
   const calibration =
@@ -314,7 +365,7 @@ function toCsvRow(record) {
   const studyCondition =
     log.studyCondition === null
       ? "free"
-      : strOrNa(log.studyCondition);
+      : enumOrNa(log.studyCondition, ALLOWED_STUDY_CONDITIONS);
 
   const quietMatched = calibration
     ? boolOrNa(calibration.quietSpeakerMatched ?? calibration.quietMatched)
@@ -330,25 +381,31 @@ function toCsvRow(record) {
         : "false";
 
   const exposureOrder = Array.isArray(withinModeProbe?.exposureOrder)
-    ? withinModeProbe.exposureOrder.join("->") || "NA"
+    ? withinModeProbe.exposureOrder
+        .filter((m) => typeof m === "string" && ALLOWED_MEDIATION_MODES.has(m.trim()))
+        .map((m) => m.trim())
+        .join("->") || "NA"
     : "NA";
 
   const rowByHeader = {
     file: displayName,
-    exportedAt: strOrNa(log.exportedAt),
-    sessionId: strOrNa(log.sessionId ?? telemetry.sessionId),
-    teamId: strOrNa(log.teamId ?? telemetry.teamId),
+    exportedAt: isoOrNa(log.exportedAt),
+    sessionId: idTokenOrNa(log.sessionId ?? telemetry.sessionId),
+    teamId: idTokenOrNa(log.teamId ?? telemetry.teamId),
     studyCondition,
-    participantId: strOrNa(log.participantId),
-    lang: strOrNa(log.lang),
-    presetId: strOrNa(log.presetId),
-    transcriptHash: strOrNa(log.transcriptHash),
+    participantId: idTokenOrNa(log.participantId),
+    lang: enumOrNa(log.lang, ALLOWED_LANGS),
+    presetId: enumOrNa(log.presetId, ALLOWED_PRESET_IDS),
+    transcriptHash: idTokenOrNa(log.transcriptHash),
     turnCount: numOrNa(log.turnCount),
-    mirrorMode: strOrNa(log.mirrorMode),
-    mediationMode: strOrNa(log.mediationMode),
-    packOrigin: strOrNa(log.packOrigin ?? telemetry.packOrigin),
+    mirrorMode: enumOrNa(log.mirrorMode, ALLOWED_MIRROR_MODES),
+    mediationMode: enumOrNa(log.mediationMode, ALLOWED_MEDIATION_MODES),
+    packOrigin: enumOrNa(log.packOrigin ?? telemetry.packOrigin, ALLOWED_PACK_ORIGINS),
     mergedTeamPacketCount: numOrNa(log.mergedTeamPacketCount),
-    predictedDissentClosed: strOrNa(prediction?.predictedDissentClosed),
+    predictedDissentClosed: enumOrNa(
+      prediction?.predictedDissentClosed,
+      ALLOWED_PREDICTED_DISSENT,
+    ),
     observedDissentCount: numOrNa(calibration?.observedDissentCount),
     dissentDelta: numOrNa(calibration?.dissentDelta),
     quietMatched,
@@ -380,7 +437,7 @@ function toCsvRow(record) {
     pinJotCount: numOrNa(telemetry.pinJotCount),
     bridgeCarriedCount: numOrNa(telemetry.bridgeCarriedCount),
     hasChosenTrigger,
-    checkInOutcome: strOrNa(log.checkIn?.outcome),
+    checkInOutcome: enumOrNa(log.checkIn?.outcome, ALLOWED_CHECKIN_OUTCOMES),
     postG1: numOrNa(postProbe?.G1),
     postG2: numOrNa(postProbe?.G2),
     postG3: numOrNa(postProbe?.G3),
@@ -391,6 +448,13 @@ function toCsvRow(record) {
     modeRawW2: numOrNa(withinModeProbe?.raw?.W2),
     modeRawW3: numOrNa(withinModeProbe?.raw?.W3),
     modeExposureOrder: exposureOrder,
+    topicRecallCount: numOrNa(telemetry.topicRecallCount),
+    unsureTopicCount: numOrNa(telemetry.unsureTopicCount),
+    nextActionPlan: enumOrNa(telemetry.nextActionPlan, ALLOWED_NEXT_ACTION_PLANS),
+    ledgerCopiedCount: numOrNa(telemetry.ledgerCopiedCount),
+    patchCopiedCount: numOrNa(telemetry.patchCopiedCount),
+    followUpCopiedCount: numOrNa(telemetry.followUpCopiedCount),
+    resolvedDecisionCount: numOrNa(telemetry.resolvedDecisionCount),
   };
 
   return HEADERS.map((h) => csvEscape(rowByHeader[h]));
@@ -446,9 +510,9 @@ function main() {
 
   const deduped = deduplicateRecords(validRecords);
   const lines = [HEADERS.map(csvEscape).join(",")];
-  for (const record of deduped) {
-    lines.push(toCsvRow(record).join(","));
-  }
+  deduped.forEach((record, idx) => {
+    lines.push(toCsvRow(record, idx).join(","));
+  });
   const csv = `${lines.join("\n")}\n`;
 
   if (parsed.outPath) {

@@ -1,6 +1,6 @@
 # MeetingMirror — Engineering Handoff Guide
 
-Use this document to orient any coding agent or contributor before changing code in `meetingMirror`. Every symbol, route, constraint, and verification command below reflects the current production `Ver.12.0` (**Asymmetric Rashomon Mirror**) + `Ver.12.1` (**Multi-Party Packet Merge & Study Instrumentation**) baseline.
+Use this document to orient any coding agent or contributor before changing code in `meetingMirror`. Every symbol, route, constraint, and verification command below reflects the current production `Ver.13.0` (**Decision Ledger & Post-Meeting Agreement Repair**) baseline built atop the **Asymmetric Rashomon Mirror** + **Multi-Party Packet Merge & Study Instrumentation** stack.
 
 ---
 
@@ -8,12 +8,12 @@ Use this document to orient any coding agent or contributor before changing code
 
 | Property | Value |
 | --- | --- |
-| **Canonical Concept** | `Ver.12.0` Asymmetric Rashomon Mirror (*"Same Transcript, Different Meetings"*) |
+| **Canonical Concept** | `Ver.13.0` Decision Ledger & Post-Meeting Agreement Repair (*"Same Decision Label, Incompatible Execution Assumptions"*) |
 | **Production URL** | `https://meeting-training.vercel.app` (Vercel, auto-deploys on push to `main`) |
 | **Framework Stack** | Next.js `16.2.6` (App Router, Turbopack), React `19.2.4`, TypeScript `5`, Tailwind CSS `v4` |
 | **LLM Integration** | OpenAI Responses API (`gpt-5.4-mini`, `text.format.type = "json_schema"`, `strict: true`) |
 | **Zero-Key Mode** | Runs 100% end-to-end when `OPENAI_API_KEY` is omitted via deterministic local engines |
-| **Client Persistence** | `sessionStorage` only (`meetingmirror:v3`, refresh-safe via `isHydrated`), plus optional URL study params `?mode=research` / `?condition=C0\|C1\|C2&pid=...` (`isResearchMode`) |
+| **Client Persistence** | `sessionStorage` only (`meetingmirror:v4` with automatic fallback read from `meetingmirror:v3`, refresh-safe via `isHydrated`), plus optional URL study params `?mode=research` / `?condition=C0\|C1\|C2&pid=...` (`isResearchMode`) |
 | **Language Parity** | Full bilingual support (`en` / `ko`, persisted in `localStorage` under `meetingmirror:lang` only) |
 
 ---
@@ -26,27 +26,33 @@ Use this document to orient any coding agent or contributor before changing code
    - Computes non-lexical structural cadence (`computeCadencePhases()` with neutral `P01..P05` spans, `computeCadenceBeats()`, `computeSpeakerShares()`).
    - Ships four bilingual presets (`TRANSCRIPT_PRESETS`): `pilot-direction` (4P), `design-critique` (3P), `advisor-scope` (3P hierarchy), and `incident-retro` (4P blame loop).
 
-2. **One-Click Example Entry, Plain-Language Pure Blind Recall & Research Mode Separation (`/`, `/predict`, `SetupView.tsx`, `PredictView.tsx`, `MeetingScoreTimeline.tsx`):**
-   - General entry (`/`) opens into a plain-language hero, 3-step overview, and default **Example Meetings** tab where every preset card launches in one click (`startExample(presetId, focus?)`, pre-selecting the recommended speaker and `"rashomon"` mode) alongside a **"Use my transcript"** tab (`/?start=mine`) and a session-resume banner (`hasResumableSession`, `resumeRoute`).
-   - Research UI (Condition selector, Participant Blind Entry Shield under `C1`/`C2` until `!facilitatorUnlocked`, `W1–W3` / `G1–G3` Likert probes, `mm-study-v1` telemetry export) is isolated behind `?mode=research` or `?condition=C0|C1|C2` (`isResearchMode`) so everyday users never encounter study chrome.
-   - On `/predict`, masks verbatim transcript lines, structural `+2s` cutoff tags, and minimal-response column widths by default (`pureBlindMode === true`, sizing columns strictly by `charCount`), rendering proportional acoustic rhythm blocks with quick-select popovers, keyboard scrubbing, session-once inline Peek confirmation, and device-local private notes (`pinJots`, never exported in `MM1:` codes or study logs).
-   - Tracks optional peeking via `prediction.peekedTranscript` and `telemetry.peekedTranscriptCount`, plus `firstPinAt` and `blindRecallCompletedAt` timing markers.
-   - Exports transcript-free `BlindPinPacket`s (`mm-packet-v1`) as `MM1:` share codes or `.json` files (hidden for solo/example runs), with batch multi-line `MM1:` import in `TeamPacketPanel`.
+2. **Before/After Showcase, Meeting Brief & Stakeholder Role Cards, and Independent Action-Assumption Recall (`/`, `/predict`, `SetupView.tsx`, `MeetingBriefCard.tsx`, `PredictView.tsx`, `DecisionLedgerRail.tsx`, `src/lib/ledger.ts`):**
+   - General entry (`/`) opens with a side-by-side **Before/After comparison card** (*standard meeting summary* vs. *MeetingMirror Decision Ledger*), a 3-step cumulative ledger overview, and a 2×2 grid of rich **`MeetingBriefCard`s** (`goal`, `decisionNeeded`, 3-bullet `sceneSynopsis`, interactive `AttendeeProfile` role/stake selector, perspective preview, and an optional **`30-second Meeting Scene Skim`** drawer for first-time example runs that auto-closes before recall and hides automatically under `C1`/`C2` study links). The **"Use my transcript"** tab accepts `.txt`/`.vtt`/`.srt` plus optional goal, decision needed, and per-speaker role/stake inputs (`customAttendeeRoles`).
+   - Research UI (Condition selector, Participant Blind Entry Shield under `C1`/`C2` until `!facilitatorUnlocked`, `W1–W3` / `G1–G3` Likert probes, `InteractionDynamicsPanel`, `mm-study-v1` telemetry export) is isolated behind `?mode=research` or `?condition=C0|C1|C2` (`isResearchMode`) so everyday users never encounter study chrome.
+   - On `/predict`, a **3-pane workspace** pairs a sticky left Meeting Brief & Role rail, a center memory canvas (**intended post-meeting next action** `nextActionPlan` + **3–4 outcome-neutral Topic Chapters** `extractNeutralTopics()` with 4-way feel `[settled / conditional / unspoken / unsure]`, expandable masked turn-bar detail pinning, and compact Q1–Q3 prompts), and a sticky right **`DecisionLedgerRail`** (`stage="recall"`, backed by `recallDecisionLedger` with `revealComparison: false` so Step 3 conclusions never leak before recall).
+   - Masks verbatim transcript lines, structural cutoff cues, and minimal-response column widths while `pureBlindMode === true`, tracking `prediction.peekedTranscript`, `telemetry.peekedTranscriptCount`, `firstPinAt`, `blindRecallCompletedAt`, `topicRecallCount`, `unsureTopicCount`, and `exampleSkimOpenedCount`.
+   - Exports transcript-free `BlindPinPacket`s (`mm-packet-v1`) as `MM1:` share codes or `.json` files, with batch multi-line `MM1:` import in `TeamPacketPanel`.
 
 3. **Multi-Party Divergence Merge & Strict Small-Team Protective Mediation (`src/lib/rashomon.ts`, `TeamPacketPanel.tsx`, `/api/mediate`):**
-   - Computes deterministic 8-char FNV-1a `transcriptHash` (`computeTranscriptHash`) over turn metadata (`id|speaker|timestamp|charCount`) with zero transcript leakage.
+   - Computes deterministic 8-char FNV-1a `transcriptHash` (`computeTranscriptHash`) over normalized turn metadata and content (`id|speaker|timestamp|charCount|normalizedText`, outputting an irreversible 8-char hex checksum with zero transcript text inside packets), while `matchExactPresetId()` enforces exact content matching before enabling preset mocks.
    - Preserves unmarked-pin fidelity (`ReactionFeel = PinFeel | "unmarked"`, `explicit: false`) so non-responses in Pure Blind Recall are never misclassified as `aligned`, and tracks `ScenarioRashomonPack.origin` (`preset` | `real-merged` | `simulated-merged` | `fallback`).
    - Enforces strict small-team sealing when `mediationMode === "mediated"`: zero individual speaker names, zero exact headcounts or participant ratios in `buildMergedRashomonPack` and `POST /api/mediate`, zero `[data-mm="lane-reaction"]` DOM nodes/tooltips/per-speaker colors on `MeetingScoreTimeline`, neutral Prism Capsules (`Revisit point` / `Shared anchor`), hidden `constrainedVoice.speaker` under `HIDDEN DISSENT`, hidden per-peer pin counts in `TeamPacketPanel`, and a session-once inline Raw Reveal Consent Gate (`rawRevealConsented`) before switching to `Raw Perspectives`.
 
-4. **Plain-Language Comparison Workbench, Chat-Style Transcript & Expandable Flow Score (`/mirror`, `MirrorView.tsx`):**
-   - Uses a focused single-column flow (`max-w-[880px]`): moment selector chips, a compact position strip with an expandable **`View full conversation flow` / `[전체 대화 흐름 크게 보기]`** toggle revealing the streamlined `MeetingScoreTimeline` (respecting `mediationMode` sealing), the Split-Bubble Comparison Card (`What was said` vs `How it felt` with name-hiding consent toggle and `Carry question` to Step 4), a **chat-style actual conversation view** (with `"Cite as evidence"` buttons during disagreement), and the 3-option reflection card.
-   - **Anti-Collusion Guard:** Supports `[MM:SS]` turn citation chips; hard-blocks `contested` submissions with `< 8` substantive characters (excluding citation tokens, incrementing `telemetry.contestedAttemptsBlocked`) while surfacing a non-blocking amber filler warning (`isLowEffortRationale()`) and preserving disputed items under `"Where I disagreed"` / `"내가 다르게 본 부분"`.
-   - Under `isResearchMode` + `C2`, surfaces the inline `W1–W3` Mode Probe and peer-packet readiness gate.
+4. **3-Pane Comparison Workspace, Always-Visible Conversation Map & Live Decision Ledger (`/mirror`, `MirrorView.tsx`, `MeetingScoreTimeline.tsx`, `DecisionLedgerRail.tsx`):**
+   - Displays an **always-visible Top Conversation Map** with neutral Topic Bands, role-tagged speaker tracks, cut-off scissors indicators (`!hideWords && turn.isCutoffCandidate`), and numbered orange split markers (`1..N`), above a **3-pane workspace** (`max-w-[1360px]`):
+     - **Left pane:** Role-tagged chat-style verbatim dialogue with active-moment highlighting, cut-off fade, and 1-tap `[MM:SS]` evidence citation.
+     - **Center pane:** Deliberately smooth grey **"Standard summary view (apparent decision)"** card (`recordedAs` + surface closing quote) stacked directly above the orange-accented **"Open execution conditions"** card (`openConditions` + clickable `[MM:SS]` timestamp chips + scale-neutral protected team comparison with zero role tags + inline name-reveal consent + `Carry question` to Step 4) and 3-option stance selector.
+     - **Right pane:** Sticky live **`DecisionLedgerRail`** (`stage="compare"`) updating row statuses (`settled` / `needs-check` / `contested`) immediately as stances are saved.
+   - **Anti-Collusion Guard:** Hard-blocks `contested` submissions with `< 8` substantive characters (excluding citation tokens, incrementing `telemetry.contestedAttemptsBlocked`) while surfacing a non-blocking amber filler warning (`isLowEffortRationale()`) and requiring `refined && >= 8 chars` across the ledger, Step 4 banner, and `"Where I disagreed"` record.
+   - Under `C0`, shows only the baseline grey summary view; under `isResearchMode` + `C2`, surfaces the inline `W1–W3` Mode Probe and peer-packet readiness gate.
 
-5. **Carry Forward, Pocket Agenda & Study Telemetry Pipeline (`/takeaway`, `TakeawayView.tsx`, `MeetingMirrorProvider.tsx`, `scripts/aggregate-study-logs.mjs`):**
-   - Opens with a collapsible `Calibration Journey Strip` above the Action Blueprint and sticky `Next-Meeting Pocket Agenda Card` (Markdown / Slack mrkdwn copy with anonymous carried `Bridge Question`s + `When → Then` cue by default; opt-in contested titles/reasons default OFF and reset after copy).
-   - Recomposes `CollaboratorPortrait` (`recompose-portrait`), preserves `"Disputed & Set Aside"` audit items with `[MM:SS]` citation chips, captures a 30s post-meeting check-in plus `G1–G3` Post-Session General Probe (visible in study conditions, collapsible in free mode), and optionally verifies follow-up transcripts (`/api/follow-up`).
-   - Exports `mm-study-v1` JSON logs (`sessionId`, `teamId`, counts-only for `pinJotCount` and `bridgeCarriedCount`; zero raw transcript, jot text, or carried bridge prose leaked) and converts batches of logs into a 52-column flat analysis CSV via `npm run study:csv -- <dir-or-files> [--out out.csv]`.
+5. **Post-Meeting Repair Kit, Resolution Tracker & Study Telemetry Pipeline (`/takeaway`, `TakeawayView.tsx`, `RepairKitPanel.tsx`, `src/lib/ledger.ts`, `scripts/aggregate-study-logs.mjs`):**
+   - Opens with an outcome banner (`topics` / `settled` / `open` / `contested` + resolved count) above the 3-tab **`RepairKitPanel`**:
+     1. **Completed Decision Ledger:** Full table with interactive per-row **Resolution Status** tracking (`needs-check` → `sent` → `resolved` + 1-line resolution note) and 1-click Notion/Markdown table copy (`formatDecisionLedgerMarkdown()`).
+     2. **Minutes / Record Patch (`+` added lines):** Visual green `+` diff blocks (`buildMinutesPatch()`) appending open execution conditions under the apparent decision line without naming or blaming any attendee.
+     3. **Role-Aware Follow-up Message Builder:** Generates editable 1st-person messages (`buildRoleFollowUpDraft()`, validated via `validateRepairTextSafety()`) tailored to Lead vs. Practitioner role × audience (`team-channel` | `lead-1on1` | `owner-peer`) × tone (`gentle` | `clear`) × channel (`slack` | `email` | `spoken`), excluding peer memories/names and defaulting contested rationale OFF unless explicitly checked.
+   - Below the Repair Kit, preserves next-meeting opening questions & editable `When → Then` cues, `"Where I disagreed"`, collapsible behavior-level habits (`CollaboratorPortrait`), 30s check-in + later-transcript check (`/api/follow-up`), and (`isResearchMode`-only) `G1–G3` probe + `mm-study-v1` JSON export.
+   - Converts batches of `mm-study-v1` logs into a **59-column** flat analysis CSV via `npm run study:csv -- <dir-or-files> [--out out.csv]`.
 
 ---
 
@@ -59,16 +65,17 @@ Use this document to orient any coding agent or contributor before changing code
 | `src/lib/transcript.ts` | `parseTranscript()`, `getTurnsForMoment()`, `TRANSCRIPT_PRESETS`, `TranscriptTurn` (re-exports `detectTranscriptFormat`, `normalizeTranscript`, `TranscriptFormat`) |
 | `src/lib/cadence.ts` | `detectTranscriptFormat()`, `normalizeTranscript()`, `computeCadencePhases()`, `computeCadenceBeats()`, `computeSpeakerShares()`, `CadencePhase`, `CadenceBeat`, `SpeakerShare` |
 | `src/lib/rashomon.ts` | `BlindPinPacket`, `ReactionFeel`, `MediatedOverride`, `DivergenceHotspot`, `ScenarioRashomonPack`, `getHotspotCounts()`, `isHotspotSplit()`, `isHotspotRevisit()`, `computeTranscriptHash()`, `createBlindPinPacket()`, `encodePacketCode()`, `decodeBlindPinPacket()`, `createSamplePeerPackets()`, `buildMergedRashomonPack()`, `getRashomonPack()`, `computeRashomonSummary()` |
+| `src/lib/ledger.ts` | `MeetingBrief`, `AttendeeProfile`, `TopicChapter`, `DecisionLedgerRow`, `MinutesPatchOutput`, `BANNED_TOPIC_OUTCOME_WORDS_RE`, `sanitizeNeutralTopicTitle()`, `getPresetBriefBundle()`, `buildMeetingBrief()`, `getAttendeeProfiles()`, `extractNeutralTopics()`, `buildDecisionLedger()`, `formatDecisionLedgerMarkdown()`, `buildMinutesPatch()`, `buildRoleFollowUpDraft()`, `validateRepairTextSafety()` |
 | `src/lib/meetingmirror.ts` | `AnalysisResult`, `Moment`, `OneLineMirror`, `CollaboratorPortrait`, `NextMoveTrigger`, `UserPrediction`, `FollowUpReport`, `computeCalibrationGap()`, `createMockAnalysis()`, `extractCitationTimestamps()`, `stripCitationTokens()`, `isLowEffortRationale()`, strict JSON schemas |
-| `src/context/MeetingMirrorProvider.tsx` | Client provider (`STORAGE_KEY = "meetingmirror:v3"`), `isHydrated`, `isResearchMode`, `hasResumableSession`, `resumeRoute`, `startExample`, `UiFlags` (`coachTimelineSeen`, `coachCompareSeen`, `keyHelpSeen`), `StudyCondition`, `StudyTelemetry`, `StudyTelemetryExport`, `PostProbeState`, `WithinModeProbeState`, `CarriedBridge`, `pinJots`, `rawRevealConsented`, `facilitatorUnlocked`, `teamPacketsSimulated`, `importTeamPacket`, `loadDemoTeamPackets`, `refreshMediation`, `recordContestedBlocked`, `recordBlindRecallCompleted`, `recordKeyboardScrubUsed`, `buildStudyTelemetryExport` |
+| `src/context/MeetingMirrorProvider.tsx` | Client provider (`STORAGE_KEY = "meetingmirror:v4"`, `v3` fallback), `isHydrated`, `isResearchMode`, `meetingBrief`, `attendeeProfiles`, `focusProfile`, `topics`, `topicFeels`, `nextActionPlan`, `recallDecisionLedger`, `decisionLedger`, `decisionResolutions`, `followUpDraftOverrides`, `recordExampleSkimOpened`, `recordRepairCopy`, `StudyTelemetryExport` |
 | `src/app/api/analyze/route.ts` | `POST /api/analyze` — numbered `[turn-N]` analysis via `gpt-5.4-mini` or deterministic mock |
 | `src/app/api/mediate/route.ts` | `POST /api/mediate` — speaker- and headcount-anonymized mediation + `bridgeQuestion` (`createMockMediation()`) |
 | `src/app/api/refine/route.ts` | `POST /api/refine` — `refine-moment` (`confirmed` / `intent-gap` / `contested`) & `recompose-portrait` |
 | `src/app/api/follow-up/route.ts` | `POST /api/follow-up` — later-transcript cue detection |
-| `src/components/meetingmirror/` | `HeaderNav`, `SetupView`, `PredictView`, `MirrorView`, `TakeawayView`, `MeetingScoreTimeline`, `TeamPacketPanel`, `primitives`, `icons`, `lib` |
-| `src/i18n/messages.ts` | Complete `en` and `ko` message dictionaries (`MessageKey`) |
-| `scripts/verify-zero-key.mjs` | Cross-platform zero-key API + packet protocol + format normalization + P0 sealing + CSV aggregator verification (`npm run verify`, S1–S15) |
-| `scripts/aggregate-study-logs.mjs` | Zero-dependency CLI aggregator converting `mm-study-v1` JSON logs to a 52-column flat CSV (`npm run study:csv`) |
+| `src/components/meetingmirror/` | `HeaderNav`, `SetupView`, `PredictView`, `MirrorView`, `TakeawayView`, `DecisionLedgerRail`, `MeetingBriefCard`, `RepairKitPanel`, `MeetingScoreTimeline`, `TeamPacketPanel`, `primitives`, `icons`, `lib` |
+| `src/i18n/messages.ts` | Complete `en` and `ko` message dictionaries (`MessageKey`, 770 keys each) |
+| `scripts/verify-zero-key.mjs` | Cross-platform zero-key API + packet protocol + format normalization + P0 sealing + Decision Ledger & Repair Kit + CSV aggregator verification (`npm run verify`, S1–S16) |
+| `scripts/aggregate-study-logs.mjs` | Zero-dependency CLI aggregator converting `mm-study-v1` JSON logs to a 59-column flat CSV (`npm run study:csv`) |
 
 ### Key Serialization Formats
 
@@ -105,7 +112,7 @@ Preserving these rules prevents regressions across research assumptions, SSR bui
 8. **Episode Clustering Tolerance:**
    - In `buildMergedRashomonPack`, keep timestamp-aware clustering (`turnGap <= 2 && secDiff <= 120`) so discussions minutes apart never merge into a single artificial hotspot, and keep 0-pin fallback intact.
 9. **Session Storage & Strict OpenAI Schemas:**
-   - Keep sensitive state strictly in `sessionStorage` (`meetingmirror:v3`), never `localStorage`.
+   - Keep sensitive state strictly in `sessionStorage` (`meetingmirror:v4`), never `localStorage`.
    - Keep TypeScript domain types strictly aligned with `strict: true`, `additionalProperties: false` schemas in `src/lib/meetingmirror.ts`, `src/app/api/refine/route.ts`, and `src/app/api/mediate/route.ts`.
    - Maintain complete `en` and `ko` parity in `src/i18n/messages.ts`, presets, and API mock/prompt branches.
    - Use strictly fictional, neutral speaker names in scenarios, mocks, and tests.
@@ -119,7 +126,7 @@ Run all checks after edits (note: in Windows PowerShell 5.1, chain with `; if ($
 ```bash
 npm run lint      # ESLint (React 19 + Next.js rules; excludes archive/)
 npm run build     # Production build + TypeScript strict check (16 routes)
-npm run verify    # Starts production Next server with OPENAI_API_KEY="" and runs S1–S15
+npm run verify    # Starts production Next server with OPENAI_API_KEY="" and runs S1–S16
 npm run study:csv # Converts exported mm-study-v1 JSON logs to flat analysis CSV
 ```
 

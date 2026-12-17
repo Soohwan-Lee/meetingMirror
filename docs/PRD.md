@@ -1,15 +1,15 @@
-# PRD: MeetingMirror (Asymmetric Rashomon Mirror · Ver.12.0)
+# PRD: MeetingMirror (Decision Ledger & Agreement Repair · Ver.13.0)
 
 ## 1. Product Summary
 
-MeetingMirror is a research prototype that tackles **post-meeting false consensus and silent dissent** (*"Same Transcript, Different Meetings"*).
+MeetingMirror is a post-meeting alignment repair workspace that addresses **incompatible execution assumptions behind apparently shared decisions** (*"Same Decision Label, Different Next-Day Plans"*).
 
-When rushed meetings close on polite phrases such as `"Okay, sounds good"` or `"네, 알겠습니다"`, every attendee walks away with identical literal words yet conflicting memories of what was agreed, whose concern was brushed aside, and who got cut off. Rather than generating a single consensus-smoothing recap or upfront AI coaching verdict, MeetingMirror orchestrates a four-step workflow across **Multi-Party Rashomon** and **Solo Recall** modes:
+When rushed meetings close on polite phrases such as `"Okay, sounds good"` or `"네, 알겠습니다"`, standard meeting summaries record *"Agreed on Plan A"*—yet attendees often walk away with conflicting assumptions about validation criteria, schedule buffers, or ownership. Rather than producing another single-truth recap or upfront personality verdict, MeetingMirror centers a four-step workflow around a cumulative **Decision Ledger (`회의 합의 대조표`)**:
 
-1. **Setup (`/`)** — Paste or upload a speaker-labeled transcript or select one of four bilingual presets (*Pilot Direction*, *Design Critique*, *Lab Paper Scope*, *Checkout Incident Postmortem*), select a perspective lens, optionally import peer `BlindPinPacket`s (`mm-packet-v1`) or simulate peer recalls, and optionally select a study condition (`C0` / `C1` / `C2`). Starting moves silently into sealed `/api/analyze` execution.
-2. **Pure Blind Recall (`/predict`)** — While AI analysis and peer packets remain sealed, the user records their memory (closed-dissent frequency, quietest/cut-off voice, intended stance) and pins 1–3 beats as `aligned`, `unresolved`, or `cutoff` on a **masked acoustic rhythm timeline** (verbatim transcript words and structural `+2s` cutoff tags stay hidden by default, while `peekedTranscript` tracks any word inspection). Users can export their privacy-preserving `BlindPinPacket` (`MM1:` share code or `.json` containing zero raw transcript text).
-3. **Divergence Mirror (`/mirror`)** — Overlays the user's pins against anonymized peer perceptions or transcript evidence on a multi-track **Musical-Score Timeline** (`MeetingScoreTimeline`) with vertical **Divergence Rays**. Supports live merging of 2–4 real team packets (`buildMergedRashomonPack`), inline toggling between **Anonymized Mediation** (identity-protected plausible-deniability summary + next-meeting Bridge Question via `POST /api/mediate`) and **Raw Perspectives**, plus an **Anti-Collusion Evidence Workbench** requiring grounded counter-rationale (`>= 8` characters) before disputing an observed reading.
-4. **Carry forward (`/takeaway`)** — Recomposes an evidence-linked `CollaboratorPortrait` alongside a transparent **"Disputed & Set Aside"** counter-read audit trail, provides an editable **If–Then trigger** (`When ... → Then say ...`), captures a 30-second post-meeting check-in (plus optional follow-up transcript drawer), and exports structured study telemetry logs (`mm-study-v1` JSON without raw transcript text).
+1. **Load & Meeting Brief (`/`)** — Side-by-side Before/After contrast (*Standard Summary* vs. *MeetingMirror Decision Ledger*), four rich bilingual **Meeting Brief & Stakeholder Role Cards** (`goal`, `decisionNeeded`, attendee roles/stakes, optional 30-second scene skim for first-time example runs), or custom `.txt`/`.vtt`/`.srt` import with optional role/goal context.
+2. **Independent Memory Check (`/predict`)** — Before transcript conclusions and AI summaries are revealed, captures the user's intended next-day action (`nextActionPlan`), 4-way agreement recall across 3–4 outcome-neutral **Topic Chapters** (`settled` | `conditional` | `unspoken` | `unsure`), and optional turn-level rhythm pins while populating the `"What I remembered"` column of the live **Decision Ledger** (`revealComparison: false`). Supports transcript-free `BlindPinPacket` (`MM1:` / `.json`) export.
+3. **3-Pane Comparison Workspace (`/mirror`)** — Combines an always-visible **Top Conversation Map** (neutral Topic Bands, role-tagged speaker tracks, cut-off cues, numbered split markers), a **Role-Tagged Dialogue Thread** with 1-tap `[MM:SS]` citation, a stacked **"Standard summary view" vs. "Open execution conditions"** comparison card (with scale-neutral small-team protective mediation and zero role-tag leakage), and the live **Decision Ledger** updating as stances (`confirmed` | `intent-gap` | `contested` with `>= 8` char Anti-Collusion gate) are saved.
+4. **Post-Meeting Repair Kit (`/takeaway`)** — Delivers three one-click outputs tied directly to open decisions: (1) the completed **Decision Ledger** with per-row resolution tracking (`needs-check` → `sent` → `resolved`), (2) a non-blaming **`+` Minutes/Record Patch**, and (3) a **Role-Aware Follow-up Message Builder** tailored to Lead vs. Practitioner role, audience, tone, and channel in 1st-person voice—alongside next-meeting cues, 30s check-in, and (`isResearchMode`-only) `mm-study-v1` telemetry export.
 
 ## 2. Core Problem & Differentiation
 
@@ -70,9 +70,9 @@ Legacy routes (`/moments`, `/portrait`, `/experiment`, `/follow-up`) redirect cl
 
 ## 5. Privacy & Design Constraints
 
-- **Session-only persistence:** Transcripts, blind packets, telemetry, and analyses are stored only in `sessionStorage` (`meetingmirror:v3`), never `localStorage` and never a persistent database.
+- **Session-only persistence:** Transcripts, blind packets, ledger states, telemetry, and analyses are stored only in `sessionStorage` (`meetingmirror:v4`), never `localStorage` and never a persistent database.
 - **Zero-transcript packet exchange:** `BlindPinPacket` (`mm-packet-v1`) and `StudyTelemetryExport` (`mm-study-v1`) omit raw transcript text.
-- **Identity-protected mediation:** `POST /api/mediate` and merged mediation synthesis omit individual speaker names in `mediatedSummary` and `bridgeQuestion`.
+- **Identity- & role-protected mediation:** `POST /api/mediate`, merged mediation synthesis, record patches, and follow-up message drafts omit individual speaker names, headcounts, and identifying role tags.
 - **Behavior-level only (FIT):** No personality scores, fixed traits, or manager surveillance dashboards.
 - **Hidden theory labels:** IPA and TKI metadata remain strictly inside `internalAnalysis` and the collapsed `InteractionDynamicsPanel`.
 - **Strict schema parity & bilingual parity:** All OpenAI JSON schemas specify `additionalProperties: false` and `strict: true`; full `KOR` / `ENG` support across UI chrome, presets, mock engines, packets, and LLM prompts.
