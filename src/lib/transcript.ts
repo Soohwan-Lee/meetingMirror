@@ -1,3 +1,11 @@
+import { detectTranscriptFormat, normalizeTranscript } from "./cadence";
+
+export {
+  detectTranscriptFormat,
+  normalizeTranscript,
+  type TranscriptFormat,
+} from "./cadence";
+
 export type TranscriptTurn = {
   id: string;
   index: number;
@@ -117,7 +125,7 @@ function matchTurnHeader(line: string): LineMatch | null {
   return null;
 }
 
-export function parseTranscript(raw: string): ParsedTranscript {
+export function parseStandardTranscript(raw: string): ParsedTranscript {
   const lines = raw.replace(/\r\n/g, "\n").split("\n");
   const rawTurns: { timestamp: string; speaker: string; text: string }[] = [];
 
@@ -193,6 +201,14 @@ export function parseTranscript(raw: string): ParsedTranscript {
   );
 
   return { turns, speakers };
+}
+
+export function parseTranscript(raw: string): ParsedTranscript {
+  const fmt = detectTranscriptFormat(raw);
+  if (fmt === "standard" || fmt === "unknown") {
+    return parseStandardTranscript(raw);
+  }
+  return parseStandardTranscript(normalizeTranscript(raw, fmt).text);
 }
 
 export function getTurnsForMoment(

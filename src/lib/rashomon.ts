@@ -4,6 +4,7 @@ import type { TranscriptTurn } from "@/lib/transcript";
 export type MirrorMode = "rashomon" | "solo";
 export type MediationMode = "mediated" | "raw";
 export type PinFeel = "aligned" | "unresolved" | "cutoff";
+export type ReactionFeel = PinFeel | "unmarked";
 
 export type BlindPinPacket = {
   version: "mm-packet-v1";
@@ -29,14 +30,16 @@ export type MediatedOverride = {
 
 export type ParticipantReaction = {
   speaker: string;
-  feel: PinFeel;
+  feel: ReactionFeel;
+  explicit?: boolean;
   privateRead: string;
 };
 
 export type DivergenceType =
   | "false-consensus"
   | "silent-dissent"
-  | "salience-split";
+  | "salience-split"
+  | "aligned-anchor";
 
 export type DivergenceHotspot = {
   id: string;
@@ -57,6 +60,7 @@ export type DivergenceHotspot = {
 export type ScenarioRashomonPack = {
   presetId: string;
   source: "preset" | "merged" | "generic";
+  origin?: "preset" | "real-merged" | "simulated-merged" | "fallback";
   participantCount: number;
   roomConsensusIllusion: string;
   hotspots: DivergenceHotspot[];
@@ -69,6 +73,45 @@ export type RashomonSummary = {
   splitHotspotCount: number;
   unseenByFocusCount: number;
 };
+
+export function getHotspotCounts(hotspot: DivergenceHotspot): {
+  aligned: number;
+  unresolved: number;
+  cutoff: number;
+  unmarked: number;
+  explicitTotal: number;
+  total: number;
+} {
+  let aligned = 0;
+  let unresolved = 0;
+  let cutoff = 0;
+  let unmarked = 0;
+  for (const r of hotspot.reactions) {
+    if (r.feel === "aligned") aligned += 1;
+    else if (r.feel === "unresolved") unresolved += 1;
+    else if (r.feel === "cutoff") cutoff += 1;
+    else unmarked += 1;
+  }
+  const explicitTotal = aligned + unresolved + cutoff;
+  return {
+    aligned,
+    unresolved,
+    cutoff,
+    unmarked,
+    explicitTotal,
+    total: hotspot.reactions.length,
+  };
+}
+
+export function isHotspotSplit(hotspot: DivergenceHotspot): boolean {
+  const counts = getHotspotCounts(hotspot);
+  return counts.aligned > 0 && counts.unresolved + counts.cutoff > 0;
+}
+
+export function isHotspotRevisit(hotspot: DivergenceHotspot): boolean {
+  const counts = getHotspotCounts(hotspot);
+  return counts.unresolved + counts.cutoff > 0;
+}
 
 function countUniqueReactors(
   specs: Array<{ reactions: ParticipantReaction[] }>,
@@ -361,6 +404,7 @@ function buildPilotRashomonPack(
   return {
     presetId: "pilot-direction",
     source: "preset",
+    origin: "preset",
     participantCount: countUniqueReactors(specs, turns),
     roomConsensusIllusion: ko
       ? "전원 'Option A 확정'으로 끝난 회의록 뒤에서 3곳의 인식 분기가 포착됨"
@@ -525,6 +569,7 @@ function buildCritiqueRashomonPack(
   return {
     presetId: "design-critique",
     source: "preset",
+    origin: "preset",
     participantCount: countUniqueReactors(specs, turns),
     roomConsensusIllusion: ko
       ? "'스프린트 범위 깔끔히 확정'으로 보이지만 3곳 모두 표면 동조 뒤 우려·역할 괴리가 남음"
@@ -700,6 +745,7 @@ function buildAdvisorRashomonPack(
   return {
     presetId: "advisor-scope",
     source: "preset",
+    origin: "preset",
     participantCount: countUniqueReactors(specs, turns),
     roomConsensusIllusion: ko
       ? "윗선(지도교수·선배)은 '깔끔한 3조건 합의', 1저자는 '3번 연속 막힌 일정·IRB 경고'로 전혀 다른 회의를 기억함"
@@ -885,6 +931,7 @@ function buildIncidentRashomonPack(
   return {
     presetId: "incident-retro",
     source: "preset",
+    origin: "preset",
     participantCount: countUniqueReactors(specs, turns),
     roomConsensusIllusion: ko
       ? "'백오프 핫픽스 액션 합의 완료'로 적힌 회고 뒤에서 백엔드·프론트·인프라 3팀의 원인·안전망 인식이 완전히 어긋남"
@@ -901,12 +948,72 @@ function buildIncidentRashomonPack(
   };
 }
 
+function buildZeroPinFallbackPack(
+  turns: TranscriptTurn[],
+  analysis: AnalysisResult | null,
+  mergedPackets: BlindPinPacket[],
+  lang: "en" | "ko",
+): ScenarioRashomonPack {
+  const ko = lang === "ko";
+  const moments = analysis?.moments ?? [];
+  const speakers = Array.from(new Set(turns.map((t) => t.speaker)));
+  const fallbackSpeakers =
+    mergedPackets.length > 0
+      ? mergedPackets.map((p) => p.speaker)
+      : speakers.slice(0, 3);
+  const unmarkedRead = ko
+    ? "순수 블라인드 회상에서 별도 핀을 남기지 않음 (미표시)."
+    : "Left unmarked during Pure Blind Recall.";
+
+  const hotspots: DivergenceHotspot[] = moments.map((m, idx) => {
+    const anchorTurnId =
+      m.turnIds[Math.max(0, m.turnIds.length - 1)] ?? turns[0]?.id ?? "turn-1";
+    const lastTurn = turns.find((t) => t.id === anchorTurnId);
+    const reactions: ParticipantReaction[] = fallbackSpeakers.map((speaker) => ({
+      speaker,
+      feel: "unmarked" as const,
+      explicit: false,
+      privateRead: unmarkedRead,
+    }));
+
+    return {
+      id: `hotspot-${idx + 1}`,
+      linkedMomentId: m.id,
+      anchorTurnId,
+      turnIds: m.turnIds,
+      timestampStart: m.timestampStart,
+      timestampEnd: m.timestampEnd,
+      title: m.title,
+      falseConsensusSpeaker: lastTurn?.speaker ?? speakers[0] ?? (ko ? "화자" : "Speaker"),
+      falseConsensusQuote: lastTurn?.text ?? m.observation.slice(0, 80),
+      divergenceType: "aligned-anchor",
+      reactions,
+      mediatedSummary: ko
+        ? "제출된 블라인드 회상 패킷에 표시된 핀이 없어, 전사 기반 참고 구간만 미표시 상태로 보여줍니다."
+        : "No blind-recall pins were logged in the submitted packets; showing transcript reference moments as unmarked.",
+      bridgeQuestion: m.reflectionPrompt,
+    };
+  });
+
+  return {
+    presetId: "merged-team",
+    source: "merged",
+    origin: "fallback",
+    participantCount: Math.max(mergedPackets.length, 1),
+    roomConsensusIllusion: ko
+      ? "제출된 블라인드 회상 패킷에 표시된 핀이 없어 전사 참고 구간으로 폴백되었습니다."
+      : "No blind-recall pins were marked in submitted packets; showing unmarked transcript fallback.",
+    hotspots,
+  };
+}
+
 function buildGenericRashomonPack(
   turns: TranscriptTurn[],
   analysis: AnalysisResult | null,
   lang: "en" | "ko",
   sourceOverride: "generic" | "merged" = "generic",
   participantCountOverride?: number,
+  originOverride?: ScenarioRashomonPack["origin"],
 ): ScenarioRashomonPack {
   const ko = lang === "ko";
   const moments = analysis?.moments ?? [];
@@ -963,6 +1070,8 @@ function buildGenericRashomonPack(
   return {
     presetId: sourceOverride === "merged" ? "merged-team" : "custom",
     source: sourceOverride,
+    origin:
+      originOverride ?? (sourceOverride === "merged" ? "fallback" : "preset"),
     participantCount: participantCountOverride ?? Math.max(speakers.length, 2),
     roomConsensusIllusion: ko
       ? `표면적으로는 정리된 회의록에서 ${hotspots.length}곳의 잠재적 인식 분기 지점이 감지됨`
@@ -1014,9 +1123,10 @@ export function getRashomonPack(
 export function computeRashomonSummary(
   pack: ScenarioRashomonPack,
   userMarkedTurnIds: string[],
-  userPinFeels: Record<string, PinFeel>,
+  _userPinFeels: Record<string, PinFeel>,
   focusPerson: string,
 ): RashomonSummary {
+  void _userPinFeels;
   const markedSet = new Set(userMarkedTurnIds);
   let alignedHotspotCount = 0;
   let splitHotspotCount = 0;
@@ -1024,12 +1134,6 @@ export function computeRashomonSummary(
 
   for (const hotspot of pack.hotspots) {
     const userPinnedHere = hotspot.turnIds.some((id) => markedSet.has(id));
-    const pinnedTurnId = hotspot.turnIds.find((id) => markedSet.has(id));
-    const userFeel = pinnedTurnId ? userPinFeels[pinnedTurnId] : undefined;
-
-    const othersNegative = hotspot.reactions.some(
-      (r) => !isSameName(r.speaker, focusPerson) && r.feel !== "aligned",
-    );
     const focusReaction = hotspot.reactions.find((r) =>
       isSameName(r.speaker, focusPerson),
     );
@@ -1037,16 +1141,9 @@ export function computeRashomonSummary(
     if (userPinnedHere) {
       alignedHotspotCount += 1;
     }
-    if (
-      othersNegative ||
-      (userFeel && userFeel !== "aligned") ||
-      hotspot.reactions.some((r) => r.feel === "aligned")
-    ) {
-      const hasAligned = hotspot.reactions.some((r) => r.feel === "aligned");
-      const hasNonAligned = hotspot.reactions.some((r) => r.feel !== "aligned");
-      if (hasAligned && hasNonAligned) {
-        splitHotspotCount += 1;
-      }
+
+    if (isHotspotSplit(hotspot)) {
+      splitHotspotCount += 1;
     }
     if (!userPinnedHere && focusReaction?.feel === "aligned") {
       unseenByFocusCount += 1;
@@ -1054,14 +1151,14 @@ export function computeRashomonSummary(
   }
 
   const hiddenDissentCount = pack.hotspots.filter((h) =>
-    h.reactions.some((r) => r.feel !== "aligned"),
+    h.reactions.some((r) => r.feel === "unresolved" || r.feel === "cutoff"),
   ).length;
 
   return {
     hotspotCount: pack.hotspots.length,
     hiddenDissentCount,
     alignedHotspotCount,
-    splitHotspotCount: Math.max(splitHotspotCount, hiddenDissentCount > 0 ? 1 : 0),
+    splitHotspotCount,
     unseenByFocusCount,
   };
 }
@@ -1287,9 +1384,10 @@ export function createSamplePeerPackets(
         if (!markedTurnIds.includes(preferredTurn)) {
           markedTurnIds.push(preferredTurn);
         }
-        pinFeels[preferredTurn] = rx.feel;
+        const peerFeel: PinFeel = rx.feel === "unmarked" ? "unresolved" : rx.feel;
+        pinFeels[preferredTurn] = peerFeel;
         notes.push(rx.privateRead);
-        if (rx.feel !== "aligned") closedCount += 1;
+        if (peerFeel !== "aligned") closedCount += 1;
       }
     }
 
@@ -1319,7 +1417,9 @@ export function createSamplePeerPackets(
 
     const firstCutoffSpeaker =
       turns.find((t) => t.isCutoffCandidate)?.speaker ??
-      basePack.hotspots[0]?.reactions.find((r) => r.feel !== "aligned")?.speaker ??
+      basePack.hotspots[0]?.reactions.find(
+        (r) => r.feel === "unresolved" || r.feel === "cutoff",
+      )?.speaker ??
       peerSpeaker;
 
     return {
@@ -1370,6 +1470,7 @@ export function buildMergedRashomonPack(params: {
   lang: "en" | "ko";
   mediatedOverrides?: Record<string, MediatedOverride>;
   mediatedRoomIllusion?: string | null;
+  origin?: ScenarioRashomonPack["origin"];
 }): ScenarioRashomonPack {
   const {
     packets,
@@ -1379,18 +1480,32 @@ export function buildMergedRashomonPack(params: {
     lang,
     mediatedOverrides,
     mediatedRoomIllusion,
+    origin,
   } = params;
   const ko = lang === "ko";
 
-  // Deduplicate by speaker lowercase, latest packet wins; add selfPacket if not overridden
+  const currentHash = turns.length > 0 ? computeTranscriptHash(turns) : "";
+  const selfKey = selfPacket?.speaker.trim().toLowerCase() ?? "";
+
+  // F5: Exclude hash-mismatched packets and peer packets duplicating the focus speaker
   const bySpeaker = new Map<string, BlindPinPacket>();
   for (const pkt of packets) {
     const key = pkt.speaker.trim().toLowerCase();
-    if (key) bySpeaker.set(key, pkt);
+    if (!key) continue;
+    if (currentHash && pkt.transcriptHash && pkt.transcriptHash !== currentHash) {
+      continue;
+    }
+    if (selfKey && key === selfKey) {
+      continue;
+    }
+    bySpeaker.set(key, pkt);
   }
-  if (selfPacket && selfPacket.speaker.trim()) {
-    const selfKey = selfPacket.speaker.trim().toLowerCase();
-    if (!bySpeaker.has(selfKey)) {
+  if (selfPacket && selfKey) {
+    if (
+      !currentHash ||
+      !selfPacket.transcriptHash ||
+      selfPacket.transcriptHash === currentHash
+    ) {
       bySpeaker.set(selfKey, selfPacket);
     }
   }
@@ -1425,15 +1540,9 @@ export function buildMergedRashomonPack(params: {
 
   const sortedIndices = Array.from(pinnedTurnMap.keys()).sort((a, b) => a - b);
 
-  // 0-pin safe fallback
+  // F6: 0-pin safe fallback — never fabricate aligned/unresolved reactions
   if (sortedIndices.length === 0 || turns.length === 0) {
-    return buildGenericRashomonPack(
-      turns,
-      analysis,
-      lang,
-      "merged",
-      participantCount,
-    );
+    return buildZeroPinFallbackPack(turns, analysis, mergedPackets, lang);
   }
 
   // Group into contiguous episodes where gap <= 2 turns AND timestamps (if present) are within 120 seconds
@@ -1489,10 +1598,11 @@ export function buildMergedRashomonPack(params: {
       if (matchedPins.length === 0) {
         return {
           speaker: pkt.speaker,
-          feel: "aligned" as const,
+          feel: "unmarked" as const,
+          explicit: false,
           privateRead: ko
-            ? "순수 블라인드 회상에서 문제나 긴장으로 표시하지 않음 (원만한 진행으로 기억)."
-            : "Did not flag this beat during Pure Blind Recall (recalled as routine flow).",
+            ? "순수 블라인드 회상에서 별도 핀을 남기지 않음 (미표시)."
+            : "Left unmarked during Pure Blind Recall.",
         };
       }
 
@@ -1505,17 +1615,23 @@ export function buildMergedRashomonPack(params: {
       return {
         speaker: pkt.speaker,
         feel: picked.feel,
+        explicit: true,
         privateRead: noteTrimmed ? `${baseLabel} "${noteTrimmed}"` : baseLabel,
       };
     });
 
-    const hasAligned = reactions.some((r) => r.feel === "aligned");
+    const hasExplicitAligned = reactions.some((r) => r.feel === "aligned");
     const hasCutoff = reactions.some((r) => r.feel === "cutoff");
     const hasUnresolved = reactions.some((r) => r.feel === "unresolved");
-    const isTrueSplit = hasAligned && (hasCutoff || hasUnresolved);
-    const nonAlignedCount = reactions.filter((r) => r.feel !== "aligned").length;
+    const hasUnmarked = reactions.some((r) => r.feel === "unmarked");
+    const alignedCount = reactions.filter((r) => r.feel === "aligned").length;
+    const strainedCount = reactions.filter(
+      (r) => r.feel === "unresolved" || r.feel === "cutoff",
+    ).length;
+    // F1: True split ONLY when BOTH explicit aligned and explicit strained coexist
+    const isTrueSplit = alignedCount > 0 && strainedCount > 0;
     const rankScore =
-      (isTrueSplit ? 100 : 0) + nonAlignedCount * 10 + clusterIndices.length;
+      (isTrueSplit ? 100 : 0) + strainedCount * 10 + clusterIndices.length;
 
     return {
       anchorIdx,
@@ -1524,16 +1640,18 @@ export function buildMergedRashomonPack(params: {
       anchorTurnId,
       turnIds,
       reactions,
-      hasAligned,
+      hasExplicitAligned,
       hasCutoff,
       hasUnresolved,
-      nonAlignedCount,
+      hasUnmarked,
+      alignedCount,
+      strainedCount,
       rankScore,
     };
   });
 
-  const nonZeroClusters = allScored.some((c) => c.nonAlignedCount > 0)
-    ? allScored.filter((c) => c.nonAlignedCount > 0)
+  const nonZeroClusters = allScored.some((c) => c.strainedCount > 0)
+    ? allScored.filter((c) => c.strainedCount > 0)
     : allScored;
 
   const ranked = nonZeroClusters
@@ -1551,37 +1669,81 @@ export function buildMergedRashomonPack(params: {
     const anchorTurn = turns[cluster.anchorIdx];
     const firstTurn = turns[cluster.winStart];
     const lastTurn = turns[cluster.winEnd];
-    const divergenceType: DivergenceType =
-      cluster.hasCutoff && cluster.hasAligned
-        ? "salience-split"
-        : cluster.hasUnresolved && cluster.hasAligned
-          ? "false-consensus"
-          : "silent-dissent";
-
-    const alignedCount = cluster.reactions.filter((r) => r.feel === "aligned").length;
+    const alignedCount = cluster.alignedCount;
     const unresolvedCount = cluster.reactions.filter(
       (r) => r.feel === "unresolved",
     ).length;
     const cutoffCount = cluster.reactions.filter((r) => r.feel === "cutoff").length;
+    const strainedCount = unresolvedCount + cutoffCount;
+
+    // F1: Classify aligned-only cleanly as "aligned-anchor" (never "silent-dissent")
+    const divergenceType: DivergenceType =
+      strainedCount === 0
+        ? "aligned-anchor"
+        : alignedCount > 0 && cutoffCount > 0
+          ? "salience-split"
+          : alignedCount > 0 && unresolvedCount > 0
+            ? "false-consensus"
+            : cutoffCount > 0
+              ? "salience-split"
+              : "silent-dissent";
 
     const rawSnippet = (anchorTurn?.text ?? "")
       .replace(/["“”]/g, "")
       .trim()
       .slice(0, 48);
     const safeTopic = sanitizeSpeakerNames(rawSnippet, allSpeakers, ko);
+    const topicQuote = `${safeTopic}${safeTopic.length >= 46 ? "…" : ""}`;
+    const tsLabel = anchorTurn?.timestamp ?? "";
+    const strainDetailKo =
+      cutoffCount > 0 && unresolvedCount > 0
+        ? "진입 끊김과 미해소 우려"
+        : cutoffCount > 0
+          ? "발화 진입 끊김"
+          : "미해소 우려";
+    const strainDetailEn =
+      cutoffCount > 0 && unresolvedCount > 0
+        ? "interrupted entries and unresolved tension"
+        : cutoffCount > 0
+          ? "an interrupted entry"
+          : "unresolved tension";
 
     const override = mediatedOverrides?.[id];
-    const defaultTitle = ko
-      ? `${anchorTurn?.timestamp ?? ""} 구간 기억 분기 (일치 ${alignedCount} · 보류/끊김 ${unresolvedCount + cutoffCount})`
-      : `Memory split around ${anchorTurn?.timestamp ?? ""} (${alignedCount} aligned · ${unresolvedCount + cutoffCount} strained)`;
+    let defaultTitle: string;
+    let defaultSummary: string;
 
-    const defaultSummary = ko
-      ? `${anchorTurn?.timestamp ?? ""} 부근("${safeTopic}${safeTopic.length >= 46 ? "…" : ""}")을 두고 ${participantCount}명의 기억이 갈렸습니다. ${alignedCount}명은 원만한 합의로 기억한 반면, 다른 시선에서는 ${cutoffCount > 0 ? "발언 맥락이 잘리거나" : ""}${cutoffCount > 0 && unresolvedCount > 0 ? "·" : ""}${unresolvedCount > 0 ? "이견이 충분히 해소되지 않은" : ""} 긴장으로 남았습니다.`
-      : `Across ${participantCount} independent recalls around ${anchorTurn?.timestamp ?? ""} ("${safeTopic}${safeTopic.length >= 46 ? "…" : ""}"), ${alignedCount} recalled smooth alignment while ${unresolvedCount + cutoffCount} experienced ${cutoffCount > 0 ? "a cut-off entry or " : ""}unresolved tension.`;
+    // F2 + Size-Neutral Sealing: 3 structural states, ZERO headcount or cardinality hints
+    if (alignedCount > 0 && strainedCount > 0) {
+      defaultTitle = ko
+        ? `${tsLabel} 구간 인식 분기 (재검토 지점)`
+        : `Divergent recall around ${tsLabel}`;
+      defaultSummary = ko
+        ? `${tsLabel} 부근("${topicQuote}")에서는 합의 종결로 기억된 회상과 ${strainDetailKo} 회상이 공존하는 인식 분기가 확인되었습니다.`
+        : `Around ${tsLabel} ("${topicQuote}"), smooth-closure recall and recall logging ${strainDetailEn} coexist.`;
+    } else if (alignedCount === 0 && strainedCount > 0) {
+      defaultTitle = ko
+        ? `${tsLabel} 구간 재검토 지점 (${cutoffCount > 0 && unresolvedCount === 0 ? "발화 끊김" : "미해소 우려"})`
+        : `Revisit point around ${tsLabel}`;
+      defaultSummary = ko
+        ? `${tsLabel} 부근("${topicQuote}")에서는 명시적 합의 표시 없이 ${strainDetailKo}가 지목된 재검토 구간입니다.`
+        : `Around ${tsLabel} ("${topicQuote}"), this exchange was flagged for revisit due to ${strainDetailEn}, with no explicit alignment pin.`;
+    } else {
+      defaultTitle = ko
+        ? `${tsLabel} 구간 합의 표시 지점`
+        : `Aligned anchor around ${tsLabel}`;
+      defaultSummary = ko
+        ? `${tsLabel} 부근("${topicQuote}")은 미해소 우려 표시 없이 합의 지점으로 기록된 구간입니다.`
+        : `Around ${tsLabel} ("${topicQuote}"), this exchange was logged as an aligned anchor with no unresolved tension flagged.`;
+    }
 
-    const defaultBridge = ko
-      ? `${anchorTurn?.timestamp ?? ""} 전후 논의 주제에 대해, 다음 회의 시작 5분 동안 다뤄야 할 확인 질문 한 가지는 무엇인가요?`
-      : `Reopening the topic from ${anchorTurn?.timestamp ?? ""}, what single clarifying check would make this feel genuinely settled next time?`;
+    const defaultBridge =
+      strainedCount === 0
+        ? ko
+          ? `${tsLabel} 전후로 확인된 합의 방향을 기준으로, 다음 실행에서 바로 확인할 체크포인트 한 가지는 무엇인가요?`
+          : `Building on the aligned checkpoint around ${tsLabel}, what next-step detail should we confirm before executing?`
+        : ko
+          ? `${tsLabel} 전후 논의 주제에 대해, 다음 회의 시작 5분 동안 다뤄야 할 확인 질문 한 가지는 무엇인가요?`
+          : `Reopening the topic from ${tsLabel}, what clarifying check would make this feel genuinely settled next time?`;
 
     return {
       id,
@@ -1600,13 +1762,33 @@ export function buildMergedRashomonPack(params: {
     };
   });
 
-  const defaultIllusion = ko
-    ? `${participantCount}명의 독립 블라인드 회상을 병합해 ${hotspots.length}곳의 실제 인식 분기점을 추출함`
-    : `Merged ${participantCount} independent blind recalls revealing ${hotspots.length} real divergence hotspots`;
+  const splitCount = hotspots.filter((h) => isHotspotSplit(h)).length;
+  const revisitOnlyCount = hotspots.filter(
+    (h) => !isHotspotSplit(h) && isHotspotRevisit(h),
+  ).length;
+  let defaultIllusion: string;
+  if (splitCount > 0 && revisitOnlyCount > 0) {
+    defaultIllusion = ko
+      ? `익명 블라인드 회상 병합 결과, 인식 분기 ${splitCount}개 구간과 추가 재검토 필요 ${revisitOnlyCount}개 구간이 식별됨`
+      : `Merged anonymous recalls surfaced ${splitCount} divergent ${splitCount === 1 ? "exchange" : "exchanges"} and ${revisitOnlyCount} additional revisit ${revisitOnlyCount === 1 ? "point" : "points"}`;
+  } else if (splitCount > 0) {
+    defaultIllusion = ko
+      ? `익명 블라인드 회상 병합 결과, 특정인 지목 없이 인식 분기 ${splitCount}개 구간이 확인됨`
+      : `Merged anonymous recalls surfaced ${splitCount} divergent ${splitCount === 1 ? "exchange" : "exchanges"} beneath smooth transcript closure`;
+  } else if (revisitOnlyCount > 0) {
+    defaultIllusion = ko
+      ? `익명 블라인드 회상 병합 결과, 명시적 합의 표시 없이 재검토 필요 ${revisitOnlyCount}개 구간이 식별됨`
+      : `Merged anonymous recalls surfaced ${revisitOnlyCount} revisit ${revisitOnlyCount === 1 ? "point" : "points"} without explicit alignment pins`;
+  } else {
+    defaultIllusion = ko
+      ? "익명 블라인드 회상 병합 결과, 미해소 우려 표시 없이 합의 지점이 확인됨"
+      : "Merged anonymous recalls logged aligned anchors with no unresolved tension flagged";
+  }
 
   return {
     presetId: "merged-team",
     source: "merged",
+    origin: origin ?? "real-merged",
     participantCount,
     roomConsensusIllusion: mediatedRoomIllusion ?? defaultIllusion,
     hotspots,

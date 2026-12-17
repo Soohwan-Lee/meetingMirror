@@ -3011,3 +3011,35 @@ function buildGenericTranscriptMock(
     usedMock: true,
   };
 }
+
+export const CITATION_TOKEN_RE = /\[(\d{1,2}:\d{2}(?::\d{2})?)\]/g;
+
+export function extractCitationTimestamps(text: string): string[] {
+  const matches: string[] = [];
+  const seen = new Set<string>();
+  for (const match of text.matchAll(CITATION_TOKEN_RE)) {
+    const ts = match[1];
+    if (ts && !seen.has(ts)) {
+      seen.add(ts);
+      matches.push(ts);
+    }
+  }
+  return matches;
+}
+
+export function stripCitationTokens(text: string): string {
+  return text
+    .replace(CITATION_TOKEN_RE, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function isLowEffortRationale(text: string): boolean {
+  const substantive = stripCitationTokens(text);
+  if (substantive.length < 8) return false;
+  const compact = substantive.replace(/\s+/g, "");
+  if (/^[\d\p{P}\p{S}]+$/u.test(compact)) return true;
+  if (/^(.{1,2})\1{3,}$/u.test(compact)) return true;
+  if (/^(.)\1{4,}/u.test(compact)) return true;
+  return false;
+}

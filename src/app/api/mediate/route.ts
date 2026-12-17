@@ -153,40 +153,64 @@ export async function POST(request: Request) {
     };
 
     const allSpeakers = Array.from(new Set(parsed.turns.map((t) => t.speaker)));
+    const fallbackAll = createMockMediation(
+      parsed.turns,
+      hotspots,
+      meetingGoal,
+      lang,
+    );
     const sanitizedMediations: MediationItem[] = hotspots.map((hs, idx) => {
       const found =
         raw.mediations.find((m) => m.hotspotId === hs.id) ??
         raw.mediations[idx];
+      const safeFallback =
+        fallbackAll.mediations.find((m) => m.hotspotId === hs.id) ??
+        fallbackAll.mediations[idx] ??
+        createMockMediation(parsed.turns, [hs], meetingGoal, lang).mediations[0];
+
       if (!found) {
-        return createMockMediation(
-          parsed.turns,
-          [hs],
-          meetingGoal,
-          lang,
-        ).mediations[0];
+        return safeFallback;
       }
+
+      const cleanTitle = sanitizeSpeakerNames(found.title, allSpeakers, lang === "ko");
+      const cleanSummary = sanitizeSpeakerNames(
+        found.mediatedSummary,
+        allSpeakers,
+        lang === "ko",
+      );
+      const cleanBridge = sanitizeSpeakerNames(
+        found.bridgeQuestion,
+        allSpeakers,
+        lang === "ko",
+      );
+
+      // F10: Replace any live LLM item leaking exact headcounts/ratios with safe neutral fallback
+      if (
+        containsHeadcountLeak(cleanTitle) ||
+        containsHeadcountLeak(cleanSummary) ||
+        containsHeadcountLeak(cleanBridge)
+      ) {
+        return safeFallback;
+      }
+
       return {
         hotspotId: hs.id,
-        title: sanitizeSpeakerNames(found.title, allSpeakers, lang === "ko"),
-        mediatedSummary: sanitizeSpeakerNames(
-          found.mediatedSummary,
-          allSpeakers,
-          lang === "ko",
-        ),
-        bridgeQuestion: sanitizeSpeakerNames(
-          found.bridgeQuestion,
-          allSpeakers,
-          lang === "ko",
-        ),
+        title: cleanTitle,
+        mediatedSummary: cleanSummary,
+        bridgeQuestion: cleanBridge,
       };
     });
 
+    const cleanIllusion = sanitizeSpeakerNames(
+      raw.roomConsensusIllusion,
+      allSpeakers,
+      lang === "ko",
+    );
+
     const result: MediationResponse = {
-      roomConsensusIllusion: sanitizeSpeakerNames(
-        raw.roomConsensusIllusion,
-        allSpeakers,
-        lang === "ko",
-      ),
+      roomConsensusIllusion: containsHeadcountLeak(cleanIllusion)
+        ? fallbackAll.roomConsensusIllusion
+        : cleanIllusion,
       mediations: sanitizedMediations,
       modelUsed: OPENAI_MODEL,
       usedMock: false,
@@ -225,9 +249,10 @@ Your job is to transform divergent post-meeting recall hotspots into **identity-
 
 ## CRITICAL IDENTITY-PROTECTION RULES (NEVER VIOLATE)
 1. **ZERO personal names or identifying pointers:** NEVER include ANY speaker name, pronoun pointing to a specific named speaker, or identifying hint like "the junior member" or "the quietest person" in \`roomConsensusIllusion\`, \`title\`, \`mediatedSummary\`, or \`bridgeQuestion\`.
-2. **Aggregate neutral framing only:** Frame splits cleanly around the topic and exchange structure (e.g., "Across post-meeting recalls around [timestamp], one read logged smooth agreement while other perspectives held open questions about [topic]...").
-3. **Behavior & topic level (FIT):** Never assign personality traits, fixed labels, blame, or hidden theory tags (no IPA/TKI/FIT words).
-4. **Actionable Bridge Question:** End each hotspot with one concrete, low-face-threat question anchored to the topic/exchange that helps the team safely re-verify the split item in their next meeting.`;
+2. **ZERO headcounts or participant ratios:** NEVER include exact participant counts, team size, or ratios (such as "2 of 3", "2 recalls", "1 person", "2명", "3명의 회상") in \`roomConsensusIllusion\`, \`title\`, \`mediatedSummary\`, or \`bridgeQuestion\`. In small 3–5 person teams, exact counts allow teammates to infer who dissented.
+3. **Aggregate neutral framing only:** Frame splits cleanly around the topic and exchange structure (e.g., "Across post-meeting recalls around [timestamp], one read logged smooth agreement while other perspectives held open questions about [topic]...").
+4. **Behavior & topic level (FIT):** Never assign personality traits, fixed labels, blame, or hidden theory tags (no IPA/TKI/FIT words).
+5. **Actionable Bridge Question:** End each hotspot with one concrete, low-face-threat question anchored to the topic/exchange that helps the team safely re-verify the split item in their next meeting.`;
 }
 
 function userPrompt(
@@ -251,7 +276,7 @@ function userPrompt(
     })
     .join("\n");
 
-  return `${meetingGoal ? `Meeting goal: ${meetingGoal}\n\n` : ""}Divergence hotspots (anonymized counts — preserve strict speaker anonymity in ALL outputs):
+  return `${meetingGoal ? `Meeting goal: ${meetingGoal}\n\n` : ""}Divergence hotspots (internal structural context ONLY — NEVER echo participant counts, ratios, or speaker names in ANY output):
 ${hotspotLines}
 
 Relevant transcript turns (topic grounding ONLY — do NOT echo any speaker names in your output):
@@ -260,6 +285,15 @@ ${snippetLines}`;
 
 function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const TIMESTAMP_PATTERN = /\b\d{1,2}:\d{2}(?::\d{2})?\b/g;
+const HEADCOUNT_LEAK_RE =
+  /(?:\b\d+\s*(?:participants?|speakers?|members?|reads?|recalls?|aligned|split|unresolved|strained|merged|people|persons?|of\s+\d+)\b|\d+\s*(?:명|인)\b|\d+\s*(?:명|인)(?=[\s.,)의은는이가을를에과와]|$)|\b\d+\s*[:/]\s*\d+\b|\b(?:multiple|single|sole|unanimous)\s+(?:blind\s+)?(?:recalls?|reads?|pins?)\b|(?:단독|복수의|다수의|만장일치)\s*(?:블라인드\s*)?(?:회상|시선|핀|표시|재검토|합의)?)/i;
+
+export function containsHeadcountLeak(text: string): boolean {
+  const withoutTimestamps = text.replace(TIMESTAMP_PATTERN, " ");
+  return HEADCOUNT_LEAK_RE.test(withoutTimestamps);
 }
 
 function sanitizeSpeakerNames(
@@ -299,11 +333,6 @@ export function createMockMediation(
   const ko = lang === "ko";
   const allSpeakers = Array.from(new Set(turns.map((t) => t.speaker)));
   const turnsById = new Map(turns.map((t) => [t.id, t]));
-  const totalParties = hotspots.reduce(
-    (max, h) =>
-      Math.max(max, h.alignedCount + h.unresolvedCount + h.cutoffCount),
-    2,
-  );
 
   const mediations: MediationItem[] = hotspots.map((hs) => {
     const matchingTurns = hs.turnIds
@@ -322,55 +351,111 @@ export function createMockMediation(
       .trim()
       .slice(0, 52);
     const safeTopic = sanitizeSpeakerNames(shortRaw, allSpeakers, ko);
-    const strainedCount = hs.unresolvedCount + hs.cutoffCount;
+    const topicQuote = `${safeTopic}${safeTopic.length >= 50 ? "…" : ""}`;
+    const alignedCount = Math.max(0, hs.alignedCount ?? 0);
+    const unresolvedCount = Math.max(0, hs.unresolvedCount ?? 0);
+    const cutoffCount = Math.max(0, hs.cutoffCount ?? 0);
+    const strainedCount = unresolvedCount + cutoffCount;
 
-    if (hs.divergenceType === "salience-split") {
+    const strainDetailKo =
+      cutoffCount > 0 && unresolvedCount > 0
+        ? "발화 끊김과 미해소 우려"
+        : cutoffCount > 0
+          ? "발화 진입 끊김"
+          : "미해소 우려";
+    const strainDetailEn =
+      cutoffCount > 0 && unresolvedCount > 0
+        ? "interrupted entries and unresolved tension"
+        : cutoffCount > 0
+          ? "an interrupted entry"
+          : "unresolved tension";
+
+    // Size-neutral Case 3: aligned >= 1 && strained === 0 (or 0-pin fallback)
+    if (strainedCount === 0) {
       return {
         hotspotId: hs.id,
         title: ko
-          ? `${hs.timestampStart} 전후 흐름 전환에 대한 상반된 체감`
-          : `Split salience around pacing shift at ${hs.timestampStart}`,
+          ? `${hs.timestampStart} 전후 합의 표시 지점`
+          : `Aligned anchor around ${hs.timestampStart}`,
         mediatedSummary: ko
-          ? `${hs.timestampStart}–${hs.timestampEnd} 구간("${safeTopic}${safeTopic.length >= 50 ? "…" : ""}")에서 ${hs.alignedCount}명의 기억은 자연스러운 결론 정리로 남은 반면, ${strainedCount}명의 회상에서는 진입 타이밍이 끊기거나 보류된 채 넘어간 구간으로 기록되었습니다.`
-          : `Across ${hs.timestampStart}–${hs.timestampEnd} ("${safeTopic}${safeTopic.length >= 50 ? "…" : ""}"), ${hs.alignedCount} recalls registered smooth closure while ${strainedCount} experienced an interrupted entry that stayed unresolved.`,
+          ? `${hs.timestampStart}–${hs.timestampEnd} 구간("${topicQuote}")은 미해소 우려 표시 없이 합의 지점으로 기록된 구간입니다.`
+          : `Around ${hs.timestampStart}–${hs.timestampEnd} ("${topicQuote}"), this exchange was logged as an aligned anchor with no unresolved tension flagged.`,
         bridgeQuestion: ko
-          ? `${hs.timestampStart} 직전 다뤄지려던 논점에 대해, 다음 회의 시작 전 3분 동안 비동기 메모나 오프닝 확인으로 다시 열어볼까요?`
-          : `Before locking the follow-up from ${hs.timestampStart}, could the room open a quick async check for any question that got cut short?`,
+          ? `${hs.timestampStart} 전후 합의된 방향을 기준으로, 다음 실행 단계에서 바로 확정할 체크포인트는 무엇인가요?`
+          : `Building on the aligned direction around ${hs.timestampStart}, what next-step checkpoint keeps execution steady?`,
       };
     }
 
-    if (hs.divergenceType === "false-consensus") {
+    // Size-neutral Case 1: aligned > 0 && strained > 0 (True Split)
+    if (alignedCount > 0 && strainedCount > 0) {
+      if (hs.divergenceType === "salience-split" || cutoffCount > 0) {
+        return {
+          hotspotId: hs.id,
+          title: ko
+            ? `${hs.timestampStart} 전후 흐름 전환에 대한 상반된 체감`
+            : `Split salience around pacing shift at ${hs.timestampStart}`,
+          mediatedSummary: ko
+            ? `${hs.timestampStart}–${hs.timestampEnd} 구간("${topicQuote}")에서는 합의 종결로 기억된 회상과 ${strainDetailKo} 회상이 공존하는 인식 분기가 확인되었습니다.`
+            : `Around ${hs.timestampStart}–${hs.timestampEnd} ("${topicQuote}"), smooth-closure recall and recall logging ${strainDetailEn} coexist.`,
+          bridgeQuestion: ko
+            ? `${hs.timestampStart} 직전 다뤄지려던 논점에 대해, 다음 회의 시작 전 3분 동안 비동기 메모나 오프닝 확인으로 다시 열어볼까요?`
+            : `Before locking the follow-up from ${hs.timestampStart}, could the room open a quick async check for any question that got cut short?`,
+        };
+      }
       return {
         hotspotId: hs.id,
         title: ko
           ? `${hs.timestampStart} 합의 종결 직후 남은 미해소 조건`
           : `Fast verbal closure vs. open doubts at ${hs.timestampStart}`,
         mediatedSummary: ko
-          ? `${hs.timestampStart}–${hs.timestampEnd} 논의("${safeTopic}${safeTopic.length >= 50 ? "…" : ""}")가 회의록상으로는 빠르게 정리됐지만, ${hs.alignedCount}명의 '합의됨' 기억과 달리 ${strainedCount}명의 기억에서는 실행 조건이나 대안 검증이 여전히 열려 있었습니다.`
-          : `Although the literal log settled cleanly around ${hs.timestampStart}–${hs.timestampEnd} ("${safeTopic}${safeTopic.length >= 50 ? "…" : ""}"), ${strainedCount} post-meeting reads still held open doubts beneath ${hs.alignedCount} reads of agreement.`,
+          ? `${hs.timestampStart}–${hs.timestampEnd} 논의("${topicQuote}")에서는 합의 종결로 기억된 회상과 실행 조건·대안 검증에 대한 미해소 우려 회상이 공존하고 있습니다.`
+          : `Across ${hs.timestampStart}–${hs.timestampEnd} ("${topicQuote}"), smooth-closure recall coexists with open doubts about execution conditions or alternatives.`,
         bridgeQuestion: ko
-          ? `결정된 방향은 유지하되, ${hs.timestampStart} 구간에서 남아 있는 전제 조건이나 최소 검증 기준 한 가지를 실행 전 먼저 맞춰볼까요?`
-          : `Keeping the direction agreed at ${hs.timestampStart}, what single assumption or edge check should we confirm together before acting?`,
+          ? `결정된 방향은 유지하되, ${hs.timestampStart} 구간에서 남아 있는 전제 조건이나 최소 검증 기준을 실행 전 먼저 맞춰볼까요?`
+          : `Keeping the direction agreed at ${hs.timestampStart}, which assumption or edge check should we confirm together before acting?`,
       };
     }
 
+    // Size-neutral Case 2: aligned === 0 && strained > 0 (Revisit point — NO cardinality hint, NO fabricated consensus)
     return {
       hotspotId: hs.id,
       title: ko
-        ? `${hs.timestampStart} 짧은 수긍 이면에 남은 침묵된 우려`
-        : `Silent reservation beneath polite closure at ${hs.timestampStart}`,
+        ? `${hs.timestampStart} 전후 재검토 지점`
+        : `Revisit point around ${hs.timestampStart}`,
       mediatedSummary: ko
-        ? `${hs.timestampStart}–${hs.timestampEnd} 전후("${safeTopic}${safeTopic.length >= 50 ? "…" : ""}")에서는 표면적 마찰 없이 넘어간 것처럼 보였으나, 다수의 블라인드 회상(${strainedCount}명)에서 말로 꺼내지 못한 리스크와 압박이 독립적으로 지목되었습니다.`
-        : `Around ${hs.timestampStart}–${hs.timestampEnd} ("${safeTopic}${safeTopic.length >= 50 ? "…" : ""}"), brief closing phrasing masked silent reservations flagged independently across ${strainedCount} blind recalls.`,
+        ? `${hs.timestampStart}–${hs.timestampEnd} 구간("${topicQuote}")에서는 명시적 합의 표시 없이 ${strainDetailKo}가 지목된 재검토 구간입니다.`
+        : `Around ${hs.timestampStart}–${hs.timestampEnd} ("${topicQuote}"), this exchange was flagged for revisit due to ${strainDetailEn}, with no explicit alignment pin.`,
       bridgeQuestion: ko
-        ? `별다른 이견 없이 넘어간 ${hs.timestampStart} 결론과 관련해, 최악의 경우를 막기 위한 안전장치 하나를 액션 보드에 추가할 필요가 있을까요?`
-        : `Looking back at the quick wrap-up around ${hs.timestampStart}, is there one low-cost safeguard we should add before calling it final?`,
+        ? `다음 회의에서 ${hs.timestampStart} 구간에 남아 있는 우려나 놓친 전제를 확인하기 위해, 어떤 안전장치를 먼저 짚어볼까요?`
+        : `Looking back at ${hs.timestampStart}, what clarifying check or safeguard should we verify before moving on?`,
     };
   });
 
-  const roomConsensusIllusion = ko
-    ? `${totalParties}명의 익명 블라인드 핀 병합 결과, 특정인 지목 없이 ${hotspots.length}개 구간에서 인식 비대칭과 침묵된 이견이 확인됨`
-    : `Across ${totalParties} merged anonymous recalls, ${hotspots.length} exchanges diverged beneath smooth transcript closure`;
+  const splitCount = hotspots.filter(
+    (h) => h.alignedCount > 0 && h.unresolvedCount + h.cutoffCount > 0,
+  ).length;
+  const revisitOnlyCount = hotspots.filter(
+    (h) => h.alignedCount === 0 && h.unresolvedCount + h.cutoffCount > 0,
+  ).length;
+
+  let roomConsensusIllusion: string;
+  if (splitCount > 0 && revisitOnlyCount > 0) {
+    roomConsensusIllusion = ko
+      ? `익명 블라인드 핀 병합 결과, 인식 분기 ${splitCount}개 구간과 추가 재검토 필요 ${revisitOnlyCount}개 구간이 식별됨`
+      : `Merged anonymous recalls surfaced ${splitCount} divergent ${splitCount === 1 ? "exchange" : "exchanges"} and ${revisitOnlyCount} additional revisit ${revisitOnlyCount === 1 ? "point" : "points"}`;
+  } else if (splitCount > 0) {
+    roomConsensusIllusion = ko
+      ? `익명 블라인드 핀 병합 결과, 특정인 지목 없이 인식 분기 ${splitCount}개 구간이 확인됨`
+      : `Merged anonymous recalls surfaced ${splitCount} divergent ${splitCount === 1 ? "exchange" : "exchanges"} beneath smooth transcript closure`;
+  } else if (revisitOnlyCount > 0) {
+    roomConsensusIllusion = ko
+      ? `익명 블라인드 핀 병합 결과, 명시적 합의 표시 없이 재검토 필요 ${revisitOnlyCount}개 구간이 식별됨`
+      : `Merged anonymous recalls surfaced ${revisitOnlyCount} revisit ${revisitOnlyCount === 1 ? "point" : "points"} without explicit alignment pins`;
+  } else {
+    roomConsensusIllusion = ko
+      ? "익명 블라인드 핀 병합 결과, 미해소 우려 표시 없이 합의 지점이 확인됨"
+      : "Merged anonymous recalls logged aligned anchors with no unresolved tension flagged";
+  }
 
   return {
     roomConsensusIllusion,
