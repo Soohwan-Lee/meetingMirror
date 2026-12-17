@@ -1,9 +1,31 @@
-import type { AnalysisResult } from "@/lib/meetingmirror";
+import type { AnalysisResult, UserPrediction } from "@/lib/meetingmirror";
 import type { TranscriptTurn } from "@/lib/transcript";
 
 export type MirrorMode = "rashomon" | "solo";
 export type MediationMode = "mediated" | "raw";
 export type PinFeel = "aligned" | "unresolved" | "cutoff";
+
+export type BlindPinPacket = {
+  version: "mm-packet-v1";
+  packetId: string;
+  transcriptHash: string;
+  turnCount: number;
+  speaker: string;
+  exportedAt: string;
+  predictedDissentClosed: "0" | "1" | "2" | "3+" | null;
+  predictedQuietSpeaker: string;
+  intendedStance: string;
+  intendedNote: string;
+  markedTurnIds: string[];
+  pinFeels: Record<string, PinFeel>;
+  peekedTranscript: boolean;
+};
+
+export type MediatedOverride = {
+  title: string;
+  mediatedSummary: string;
+  bridgeQuestion: string;
+};
 
 export type ParticipantReaction = {
   speaker: string;
@@ -34,6 +56,8 @@ export type DivergenceHotspot = {
 
 export type ScenarioRashomonPack = {
   presetId: string;
+  source: "preset" | "merged" | "generic";
+  participantCount: number;
   roomConsensusIllusion: string;
   hotspots: DivergenceHotspot[];
 };
@@ -45,6 +69,90 @@ export type RashomonSummary = {
   splitHotspotCount: number;
   unseenByFocusCount: number;
 };
+
+function countUniqueReactors(
+  specs: Array<{ reactions: ParticipantReaction[] }>,
+  turns: TranscriptTurn[],
+): number {
+  const names = new Set<string>();
+  for (const s of specs) {
+    for (const r of s.reactions) {
+      if (r.speaker.trim()) names.add(r.speaker.trim().toLowerCase());
+    }
+  }
+  return Math.max(names.size, Math.min(turns.length, 2));
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function sanitizeSpeakerNames(
+  text: string,
+  speakers: string[],
+  ko: boolean,
+): string {
+  let clean = text;
+  const placeholder = ko ? "한 참석자" : "one speaker";
+  const sorted = [...speakers]
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2)
+    .sort((a, b) => b.length - a.length);
+  for (const sp of sorted) {
+    const tokens = [sp];
+    // Also strip English first/last segments if multi-word like "Prof. Park"
+    for (const part of sp.split(/\s+/)) {
+      if (part.length >= 3) tokens.push(part);
+    }
+    for (const tok of tokens) {
+      const re = new RegExp(`\\b${escapeRegExp(tok)}\\b`, "gi");
+      clean = clean.replace(re, placeholder);
+      if (/[\uAC00-\uD7A3]/.test(tok)) {
+        const koRe = new RegExp(escapeRegExp(tok), "g");
+        clean = clean.replace(koRe, placeholder);
+      }
+    }
+  }
+  return clean.replace(/\s+/g, " ").trim();
+}
+
+function assignUniqueMomentIds(
+  clusters: Array<{ turnIds: string[]; anchorTurnId: string }>,
+  analysis: AnalysisResult | null,
+): string[] {
+  const moments = analysis?.moments ?? [];
+  if (moments.length === 0) {
+    return clusters.map((_, idx) => `moment-${idx + 1}`);
+  }
+  const used = new Set<string>();
+  return clusters.map((cluster, idx) => {
+    const idSet = new Set(cluster.turnIds);
+    const scored = moments
+      .map((m) => {
+        const overlap = m.turnIds.filter((tid) => idSet.has(tid)).length;
+        const anchorBonus = m.turnIds.includes(cluster.anchorTurnId) ? 2 : 0;
+        return { id: m.id, score: overlap + anchorBonus };
+      })
+      .sort((a, b) => b.score - a.score);
+
+    const bestUnused = scored.find((s) => s.score > 0 && !used.has(s.id));
+    if (bestUnused) {
+      used.add(bestUnused.id);
+      return bestUnused.id;
+    }
+    const anyUnused = scored.find((s) => !used.has(s.id));
+    if (anyUnused) {
+      used.add(anyUnused.id);
+      return anyUnused.id;
+    }
+    return findMatchingMomentId(
+      cluster.turnIds,
+      cluster.anchorTurnId,
+      analysis,
+      idx,
+    );
+  });
+}
 
 function isSameName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -252,6 +360,8 @@ function buildPilotRashomonPack(
 
   return {
     presetId: "pilot-direction",
+    source: "preset",
+    participantCount: countUniqueReactors(specs, turns),
     roomConsensusIllusion: ko
       ? "전원 'Option A 확정'으로 끝난 회의록 뒤에서 3곳의 인식 분기가 포착됨"
       : "Behind a 'unanimous Option A' transcript, 3 moments split sharply across attendees",
@@ -414,6 +524,8 @@ function buildCritiqueRashomonPack(
 
   return {
     presetId: "design-critique",
+    source: "preset",
+    participantCount: countUniqueReactors(specs, turns),
     roomConsensusIllusion: ko
       ? "'스프린트 범위 깔끔히 확정'으로 보이지만 3곳 모두 표면 동조 뒤 우려·역할 괴리가 남음"
       : "Behind a polite 'sprint scope locked' log, 3 polite nods masked unresolved critiques and lost ownership",
@@ -587,6 +699,8 @@ function buildAdvisorRashomonPack(
 
   return {
     presetId: "advisor-scope",
+    source: "preset",
+    participantCount: countUniqueReactors(specs, turns),
     roomConsensusIllusion: ko
       ? "윗선(지도교수·선배)은 '깔끔한 3조건 합의', 1저자는 '3번 연속 막힌 일정·IRB 경고'로 전혀 다른 회의를 기억함"
       : "Advisor & senior left remembering clean scope alignment; first author left holding 3 blocked feasibility warnings",
@@ -770,6 +884,8 @@ function buildIncidentRashomonPack(
 
   return {
     presetId: "incident-retro",
+    source: "preset",
+    participantCount: countUniqueReactors(specs, turns),
     roomConsensusIllusion: ko
       ? "'백오프 핫픽스 액션 합의 완료'로 적힌 회고 뒤에서 백엔드·프론트·인프라 3팀의 원인·안전망 인식이 완전히 어긋남"
       : "Behind a 'backoff action locked' postmortem log, Backend, Frontend, and SRE left with three contradictory reads",
@@ -789,6 +905,8 @@ function buildGenericRashomonPack(
   turns: TranscriptTurn[],
   analysis: AnalysisResult | null,
   lang: "en" | "ko",
+  sourceOverride: "generic" | "merged" = "generic",
+  participantCountOverride?: number,
 ): ScenarioRashomonPack {
   const ko = lang === "ko";
   const moments = analysis?.moments ?? [];
@@ -843,7 +961,9 @@ function buildGenericRashomonPack(
   });
 
   return {
-    presetId: "custom",
+    presetId: sourceOverride === "merged" ? "merged-team" : "custom",
+    source: sourceOverride,
+    participantCount: participantCountOverride ?? Math.max(speakers.length, 2),
     roomConsensusIllusion: ko
       ? `표면적으로는 정리된 회의록에서 ${hotspots.length}곳의 잠재적 인식 분기 지점이 감지됨`
       : `${hotspots.length} potential divergence points surfaced across this custom transcript`,
@@ -943,5 +1063,552 @@ export function computeRashomonSummary(
     alignedHotspotCount,
     splitHotspotCount: Math.max(splitHotspotCount, hiddenDissentCount > 0 ? 1 : 0),
     unseenByFocusCount,
+  };
+}
+
+export function computeTranscriptHash(turns: TranscriptTurn[]): string {
+  const basis = turns
+    .map((t) => `${t.id}|${t.speaker.trim().toLowerCase()}|${t.timestamp}|${t.charCount}`)
+    .join("\n");
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < basis.length; i += 1) {
+    hash ^= basis.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
+export function createBlindPinPacket(params: {
+  turns: TranscriptTurn[];
+  speaker: string;
+  prediction: UserPrediction;
+}): BlindPinPacket {
+  const transcriptHash = computeTranscriptHash(params.turns);
+  const validTurnIds = new Set(params.turns.map((t) => t.id));
+  const uniqueMarked = Array.from(
+    new Set(params.prediction.markedTurnIds.filter((id) => validTurnIds.has(id))),
+  );
+  const pinFeels: Record<string, PinFeel> = {};
+  for (const tid of uniqueMarked) {
+    const feel = params.prediction.pinFeels[tid];
+    pinFeels[tid] =
+      feel === "aligned" || feel === "unresolved" || feel === "cutoff"
+        ? feel
+        : "unresolved";
+  }
+
+  const slug =
+    params.speaker
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 12) || "speaker";
+  const rand = Math.random().toString(36).slice(2, 6);
+
+  return {
+    version: "mm-packet-v1",
+    packetId: `pkt-${transcriptHash}-${slug}-${Date.now().toString(36).slice(-4)}${rand}`,
+    transcriptHash,
+    turnCount: params.turns.length,
+    speaker: params.speaker.trim(),
+    exportedAt: new Date().toISOString(),
+    predictedDissentClosed: params.prediction.predictedDissentClosed,
+    predictedQuietSpeaker: params.prediction.predictedQuietSpeaker,
+    intendedStance: params.prediction.intendedStance,
+    intendedNote: params.prediction.intendedNote,
+    markedTurnIds: uniqueMarked,
+    pinFeels,
+    peekedTranscript: Boolean(params.prediction.peekedTranscript),
+  };
+}
+
+export function encodePacketCode(packet: BlindPinPacket): string {
+  const json = JSON.stringify(packet);
+  const bytes = new TextEncoder().encode(json);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  const b64 = btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+  return `MM1:${b64}`;
+}
+
+export function decodeBlindPinPacket(
+  rawInput: string,
+): { ok: true; packet: BlindPinPacket } | { ok: false; error: string } {
+  const trimmed = rawInput.trim();
+  if (!trimmed) {
+    return { ok: false, error: "Empty packet input" };
+  }
+
+  let parsed: unknown;
+  try {
+    if (trimmed.startsWith("MM1:")) {
+      const token = trimmed.slice(4).replace(/\s+/g, "");
+      if (!token || token.length % 4 === 1) {
+        return { ok: false, error: "Invalid MM1 share code" };
+      }
+      const padded =
+        token.replace(/-/g, "+").replace(/_/g, "/") +
+        "=".repeat((4 - (token.length % 4)) % 4);
+      const binary = atob(padded);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const jsonStr = new TextDecoder().decode(bytes);
+      parsed = JSON.parse(jsonStr);
+    } else {
+      parsed = JSON.parse(trimmed);
+    }
+  } catch {
+    return { ok: false, error: "Could not parse packet JSON or MM1 code" };
+  }
+
+  if (!parsed || typeof parsed !== "object") {
+    return { ok: false, error: "Packet payload is not an object" };
+  }
+
+  const obj = parsed as Record<string, unknown>;
+  if (obj.version !== "mm-packet-v1") {
+    return { ok: false, error: "Unsupported packet version" };
+  }
+  if (typeof obj.speaker !== "string" || !obj.speaker.trim()) {
+    return { ok: false, error: "Packet missing speaker name" };
+  }
+  if (typeof obj.transcriptHash !== "string" || !obj.transcriptHash.trim()) {
+    return { ok: false, error: "Packet missing transcript hash" };
+  }
+  if (!Array.isArray(obj.markedTurnIds)) {
+    return { ok: false, error: "Packet missing markedTurnIds array" };
+  }
+
+  const cleanMarked = Array.from(
+    new Set(
+      obj.markedTurnIds.filter(
+        (id): id is string => typeof id === "string" && id.trim().length > 0,
+      ),
+    ),
+  );
+
+  const rawFeels =
+    obj.pinFeels && typeof obj.pinFeels === "object"
+      ? (obj.pinFeels as Record<string, unknown>)
+      : {};
+  const cleanFeels: Record<string, PinFeel> = {};
+  for (const tid of cleanMarked) {
+    const val = rawFeels[tid];
+    cleanFeels[tid] =
+      val === "aligned" || val === "unresolved" || val === "cutoff"
+        ? val
+        : "unresolved";
+  }
+
+  const predClosed = obj.predictedDissentClosed;
+  const cleanDissent: BlindPinPacket["predictedDissentClosed"] =
+    predClosed === "0" ||
+    predClosed === "1" ||
+    predClosed === "2" ||
+    predClosed === "3+"
+      ? predClosed
+      : null;
+
+  const packet: BlindPinPacket = {
+    version: "mm-packet-v1",
+    packetId:
+      typeof obj.packetId === "string" && obj.packetId.trim()
+        ? obj.packetId
+        : `pkt-${obj.transcriptHash}-${obj.speaker.trim().toLowerCase()}`,
+    transcriptHash: obj.transcriptHash.trim(),
+    turnCount: typeof obj.turnCount === "number" ? obj.turnCount : 0,
+    speaker: obj.speaker.trim(),
+    exportedAt:
+      typeof obj.exportedAt === "string" && obj.exportedAt
+        ? obj.exportedAt
+        : new Date().toISOString(),
+    predictedDissentClosed: cleanDissent,
+    predictedQuietSpeaker:
+      typeof obj.predictedQuietSpeaker === "string"
+        ? obj.predictedQuietSpeaker
+        : "",
+    intendedStance:
+      typeof obj.intendedStance === "string" ? obj.intendedStance : "",
+    intendedNote:
+      typeof obj.intendedNote === "string" ? obj.intendedNote : "",
+    markedTurnIds: cleanMarked,
+    pinFeels: cleanFeels,
+    peekedTranscript: Boolean(obj.peekedTranscript),
+  };
+
+  return { ok: true, packet };
+}
+
+export function createSamplePeerPackets(
+  turns: TranscriptTurn[],
+  presetId: string,
+  focusPerson: string,
+  analysis: AnalysisResult | null,
+  lang: "en" | "ko",
+): BlindPinPacket[] {
+  const ko = lang === "ko";
+  const basePack = getRashomonPack(presetId, turns, analysis, lang);
+  const hash = computeTranscriptHash(turns);
+
+  const turnSpeakers = Array.from(new Set(turns.map((t) => t.speaker)));
+  const reactionSpeakers = Array.from(
+    new Set(basePack.hotspots.flatMap((h) => h.reactions.map((r) => r.speaker))),
+  );
+  const allPeers = Array.from(
+    new Set([...reactionSpeakers, ...turnSpeakers]),
+  ).filter((sp) => !isSameName(sp, focusPerson));
+
+  const targetPeers = allPeers.slice(0, 3);
+  return targetPeers.map((peerSpeaker, peerIdx) => {
+    const markedTurnIds: string[] = [];
+    const pinFeels: Record<string, PinFeel> = {};
+    const notes: string[] = [];
+    let closedCount = 0;
+
+    for (const hotspot of basePack.hotspots) {
+      const rx = hotspot.reactions.find((r) =>
+        isSameName(r.speaker, peerSpeaker),
+      );
+      if (rx) {
+        const preferredTurn =
+          hotspot.turnIds.find((tid) => {
+            const tr = turns.find((t) => t.id === tid);
+            return tr && isSameName(tr.speaker, peerSpeaker);
+          }) ?? hotspot.anchorTurnId;
+
+        if (!markedTurnIds.includes(preferredTurn)) {
+          markedTurnIds.push(preferredTurn);
+        }
+        pinFeels[preferredTurn] = rx.feel;
+        notes.push(rx.privateRead);
+        if (rx.feel !== "aligned") closedCount += 1;
+      }
+    }
+
+    if (markedTurnIds.length === 0 && turns.length > 0) {
+      const fallbackTurn =
+        turns.find(
+          (t, i) =>
+            (isSameName(t.speaker, peerSpeaker) && t.isCutoffCandidate) ||
+            i === Math.min(turns.length - 1, (peerIdx + 1) * 3),
+        ) ?? turns[Math.min(turns.length - 1, peerIdx)];
+      markedTurnIds.push(fallbackTurn.id);
+      pinFeels[fallbackTurn.id] = fallbackTurn.isCutoffCandidate
+        ? "cutoff"
+        : peerIdx % 2 === 0
+          ? "aligned"
+          : "unresolved";
+    }
+
+    const predictedDissentClosed: BlindPinPacket["predictedDissentClosed"] =
+      closedCount === 0
+        ? "0"
+        : closedCount === 1
+          ? "1"
+          : closedCount === 2
+            ? "2"
+            : "3+";
+
+    const firstCutoffSpeaker =
+      turns.find((t) => t.isCutoffCandidate)?.speaker ??
+      basePack.hotspots[0]?.reactions.find((r) => r.feel !== "aligned")?.speaker ??
+      peerSpeaker;
+
+    return {
+      version: "mm-packet-v1",
+      packetId: `pkt-${hash}-peer-${peerIdx + 1}`,
+      transcriptHash: hash,
+      turnCount: turns.length,
+      speaker: peerSpeaker,
+      exportedAt: new Date().toISOString(),
+      predictedDissentClosed,
+      predictedQuietSpeaker: firstCutoffSpeaker,
+      intendedStance: ko
+        ? closedCount > 0
+          ? "흐름을 깨지 않으려 일단 수긍함"
+          : "논의를 빠르게 정리하고 합의함"
+        : closedCount > 0
+          ? "Held back doubts to keep momentum"
+          : "Aligned and closed efficiently",
+      intendedNote: notes[0] ?? "",
+      markedTurnIds,
+      pinFeels,
+      peekedTranscript: false,
+    };
+  });
+}
+
+function feelNoteLabel(feel: PinFeel, ko: boolean): string {
+  if (feel === "cutoff") {
+    return ko
+      ? "블라인드 회상에서 '말 끊김 · 삼킴'으로 표시함."
+      : "Flagged this beat as 'cut off / held back' in Pure Blind Recall.";
+  }
+  if (feel === "unresolved") {
+    return ko
+      ? "블라인드 회상에서 '우려 · 긴장 남음'으로 표시함."
+      : "Flagged this beat as 'unresolved / tense' in Pure Blind Recall.";
+  }
+  return ko
+    ? "블라인드 회상에서 '합의됐다고 느낌'으로 표시함."
+    : "Tagged this beat as 'felt aligned' in Pure Blind Recall.";
+}
+
+export function buildMergedRashomonPack(params: {
+  packets: BlindPinPacket[];
+  selfPacket?: BlindPinPacket | null;
+  turns: TranscriptTurn[];
+  analysis: AnalysisResult | null;
+  lang: "en" | "ko";
+  mediatedOverrides?: Record<string, MediatedOverride>;
+  mediatedRoomIllusion?: string | null;
+}): ScenarioRashomonPack {
+  const {
+    packets,
+    selfPacket,
+    turns,
+    analysis,
+    lang,
+    mediatedOverrides,
+    mediatedRoomIllusion,
+  } = params;
+  const ko = lang === "ko";
+
+  // Deduplicate by speaker lowercase, latest packet wins; add selfPacket if not overridden
+  const bySpeaker = new Map<string, BlindPinPacket>();
+  for (const pkt of packets) {
+    const key = pkt.speaker.trim().toLowerCase();
+    if (key) bySpeaker.set(key, pkt);
+  }
+  if (selfPacket && selfPacket.speaker.trim()) {
+    const selfKey = selfPacket.speaker.trim().toLowerCase();
+    if (!bySpeaker.has(selfKey)) {
+      bySpeaker.set(selfKey, selfPacket);
+    }
+  }
+
+  const mergedPackets = Array.from(bySpeaker.values());
+  const participantCount = Math.max(mergedPackets.length, 1);
+  const allSpeakers = Array.from(
+    new Set([
+      ...turns.map((t) => t.speaker),
+      ...mergedPackets.map((p) => p.speaker),
+    ]),
+  );
+
+  const turnIndexMap = new Map<string, number>();
+  turns.forEach((t, idx) => turnIndexMap.set(t.id, idx));
+
+  const pinnedTurnMap = new Map<
+    number,
+    Array<{ packet: BlindPinPacket; turnId: string; feel: PinFeel }>
+  >();
+
+  for (const pkt of mergedPackets) {
+    for (const tid of pkt.markedTurnIds) {
+      const idx = turnIndexMap.get(tid);
+      if (idx === undefined) continue;
+      const feel = pkt.pinFeels[tid] ?? "unresolved";
+      const list = pinnedTurnMap.get(idx) ?? [];
+      list.push({ packet: pkt, turnId: tid, feel });
+      pinnedTurnMap.set(idx, list);
+    }
+  }
+
+  const sortedIndices = Array.from(pinnedTurnMap.keys()).sort((a, b) => a - b);
+
+  // 0-pin safe fallback
+  if (sortedIndices.length === 0 || turns.length === 0) {
+    return buildGenericRashomonPack(
+      turns,
+      analysis,
+      lang,
+      "merged",
+      participantCount,
+    );
+  }
+
+  // Group into contiguous episodes where gap <= 2 turns AND timestamps (if present) are within 120 seconds
+  const rawClusters: number[][] = [];
+  for (const idx of sortedIndices) {
+    const last = rawClusters[rawClusters.length - 1];
+    if (last) {
+      const prevIdx = last[last.length - 1];
+      const prevSec = turns[prevIdx]?.seconds ?? null;
+      const currSec = turns[idx]?.seconds ?? null;
+      const secDiff =
+        prevSec !== null && currSec !== null ? Math.abs(currSec - prevSec) : null;
+      if (idx - prevIdx <= 2 && (secDiff === null || secDiff <= 120)) {
+        last.push(idx);
+        continue;
+      }
+    }
+    rawClusters.push([idx]);
+  }
+
+  const allScored = rawClusters.map((clusterIndices) => {
+    const minIdx = clusterIndices[0];
+    const maxIdx = clusterIndices[clusterIndices.length - 1];
+    const winStart = Math.max(0, minIdx - 1);
+    const winEnd = Math.min(turns.length - 1, maxIdx + 1);
+    const turnIds = turns.slice(winStart, winEnd + 1).map((t) => t.id);
+
+    // Pick anchor: prefer turn pinned as cutoff, else most-pinned turn, else last pinned turn
+    let anchorIdx = clusterIndices[clusterIndices.length - 1];
+    let bestAnchorScore = -1;
+    for (const cIdx of clusterIndices) {
+      const pinsHere = pinnedTurnMap.get(cIdx) ?? [];
+      const hasCutoff = pinsHere.some((p) => p.feel === "cutoff") ? 10 : 0;
+      const score = hasCutoff + pinsHere.length;
+      if (score >= bestAnchorScore) {
+        bestAnchorScore = score;
+        anchorIdx = cIdx;
+      }
+    }
+    const anchorTurnId = turns[anchorIdx].id;
+
+    const reactions: ParticipantReaction[] = mergedPackets.map((pkt) => {
+      const matchedPins: Array<{ idx: number; feel: PinFeel }> = [];
+      for (const tid of pkt.markedTurnIds) {
+        const pIdx = turnIndexMap.get(tid);
+        if (pIdx !== undefined && pIdx >= winStart && pIdx <= winEnd) {
+          matchedPins.push({
+            idx: pIdx,
+            feel: pkt.pinFeels[tid] ?? "unresolved",
+          });
+        }
+      }
+      if (matchedPins.length === 0) {
+        return {
+          speaker: pkt.speaker,
+          feel: "aligned" as const,
+          privateRead: ko
+            ? "순수 블라인드 회상에서 문제나 긴장으로 표시하지 않음 (원만한 진행으로 기억)."
+            : "Did not flag this beat during Pure Blind Recall (recalled as routine flow).",
+        };
+      }
+
+      const picked =
+        matchedPins.find((p) => p.feel === "cutoff") ??
+        matchedPins.find((p) => p.feel === "unresolved") ??
+        matchedPins[0];
+      const noteTrimmed = pkt.intendedNote.trim();
+      const baseLabel = feelNoteLabel(picked.feel, ko);
+      return {
+        speaker: pkt.speaker,
+        feel: picked.feel,
+        privateRead: noteTrimmed ? `${baseLabel} "${noteTrimmed}"` : baseLabel,
+      };
+    });
+
+    const hasAligned = reactions.some((r) => r.feel === "aligned");
+    const hasCutoff = reactions.some((r) => r.feel === "cutoff");
+    const hasUnresolved = reactions.some((r) => r.feel === "unresolved");
+    const isTrueSplit = hasAligned && (hasCutoff || hasUnresolved);
+    const nonAlignedCount = reactions.filter((r) => r.feel !== "aligned").length;
+    const rankScore =
+      (isTrueSplit ? 100 : 0) + nonAlignedCount * 10 + clusterIndices.length;
+
+    return {
+      anchorIdx,
+      winStart,
+      winEnd,
+      anchorTurnId,
+      turnIds,
+      reactions,
+      hasAligned,
+      hasCutoff,
+      hasUnresolved,
+      nonAlignedCount,
+      rankScore,
+    };
+  });
+
+  const nonZeroClusters = allScored.some((c) => c.nonAlignedCount > 0)
+    ? allScored.filter((c) => c.nonAlignedCount > 0)
+    : allScored;
+
+  const ranked = nonZeroClusters
+    .sort((a, b) => b.rankScore - a.rankScore)
+    .slice(0, 5)
+    .sort((a, b) => a.anchorIdx - b.anchorIdx);
+
+  const assignedMomentIds = assignUniqueMomentIds(
+    ranked.map((c) => ({ turnIds: c.turnIds, anchorTurnId: c.anchorTurnId })),
+    analysis,
+  );
+
+  const hotspots: DivergenceHotspot[] = ranked.map((cluster, idx) => {
+    const id = `hotspot-${idx + 1}`;
+    const anchorTurn = turns[cluster.anchorIdx];
+    const firstTurn = turns[cluster.winStart];
+    const lastTurn = turns[cluster.winEnd];
+    const divergenceType: DivergenceType =
+      cluster.hasCutoff && cluster.hasAligned
+        ? "salience-split"
+        : cluster.hasUnresolved && cluster.hasAligned
+          ? "false-consensus"
+          : "silent-dissent";
+
+    const alignedCount = cluster.reactions.filter((r) => r.feel === "aligned").length;
+    const unresolvedCount = cluster.reactions.filter(
+      (r) => r.feel === "unresolved",
+    ).length;
+    const cutoffCount = cluster.reactions.filter((r) => r.feel === "cutoff").length;
+
+    const rawSnippet = (anchorTurn?.text ?? "")
+      .replace(/["“”]/g, "")
+      .trim()
+      .slice(0, 48);
+    const safeTopic = sanitizeSpeakerNames(rawSnippet, allSpeakers, ko);
+
+    const override = mediatedOverrides?.[id];
+    const defaultTitle = ko
+      ? `${anchorTurn?.timestamp ?? ""} 구간 기억 분기 (일치 ${alignedCount} · 보류/끊김 ${unresolvedCount + cutoffCount})`
+      : `Memory split around ${anchorTurn?.timestamp ?? ""} (${alignedCount} aligned · ${unresolvedCount + cutoffCount} strained)`;
+
+    const defaultSummary = ko
+      ? `${anchorTurn?.timestamp ?? ""} 부근("${safeTopic}${safeTopic.length >= 46 ? "…" : ""}")을 두고 ${participantCount}명의 기억이 갈렸습니다. ${alignedCount}명은 원만한 합의로 기억한 반면, 다른 시선에서는 ${cutoffCount > 0 ? "발언 맥락이 잘리거나" : ""}${cutoffCount > 0 && unresolvedCount > 0 ? "·" : ""}${unresolvedCount > 0 ? "이견이 충분히 해소되지 않은" : ""} 긴장으로 남았습니다.`
+      : `Across ${participantCount} independent recalls around ${anchorTurn?.timestamp ?? ""} ("${safeTopic}${safeTopic.length >= 46 ? "…" : ""}"), ${alignedCount} recalled smooth alignment while ${unresolvedCount + cutoffCount} experienced ${cutoffCount > 0 ? "a cut-off entry or " : ""}unresolved tension.`;
+
+    const defaultBridge = ko
+      ? `${anchorTurn?.timestamp ?? ""} 전후 논의 주제에 대해, 다음 회의 시작 5분 동안 다뤄야 할 확인 질문 한 가지는 무엇인가요?`
+      : `Reopening the topic from ${anchorTurn?.timestamp ?? ""}, what single clarifying check would make this feel genuinely settled next time?`;
+
+    return {
+      id,
+      linkedMomentId: assignedMomentIds[idx] ?? `moment-${idx + 1}`,
+      anchorTurnId: cluster.anchorTurnId,
+      turnIds: cluster.turnIds,
+      timestampStart: firstTurn?.timestamp ?? anchorTurn?.timestamp ?? "00:00",
+      timestampEnd: lastTurn?.timestamp ?? anchorTurn?.timestamp ?? "00:00",
+      title: override?.title ?? defaultTitle,
+      falseConsensusSpeaker: anchorTurn?.speaker ?? mergedPackets[0].speaker,
+      falseConsensusQuote: anchorTurn?.text ?? "",
+      divergenceType,
+      reactions: cluster.reactions,
+      mediatedSummary: override?.mediatedSummary ?? defaultSummary,
+      bridgeQuestion: override?.bridgeQuestion ?? defaultBridge,
+    };
+  });
+
+  const defaultIllusion = ko
+    ? `${participantCount}명의 독립 블라인드 회상을 병합해 ${hotspots.length}곳의 실제 인식 분기점을 추출함`
+    : `Merged ${participantCount} independent blind recalls revealing ${hotspots.length} real divergence hotspots`;
+
+  return {
+    presetId: "merged-team",
+    source: "merged",
+    participantCount,
+    roomConsensusIllusion: mediatedRoomIllusion ?? defaultIllusion,
+    hotspots,
   };
 }
