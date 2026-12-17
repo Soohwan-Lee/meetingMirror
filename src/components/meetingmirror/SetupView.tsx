@@ -3,12 +3,17 @@
 import type { ChangeEvent } from "react";
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
+import {
+  useMeetingMirror,
+  type StudyCondition,
+} from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
+import { TeamPacketPanel } from "./TeamPacketPanel";
 import {
   ArrowRightIcon,
   ChevronDownIcon,
+  SlidersIcon,
   SplitIcon,
   UploadIcon,
 } from "./icons";
@@ -32,6 +37,11 @@ export function SetupView() {
     setHierarchy,
     mirrorMode,
     setMirrorMode,
+    studyCondition,
+    setStudyCondition,
+    participantId,
+    setParticipantId,
+    teamPackets,
     loadPreset,
     startSession,
   } = useMeetingMirror();
@@ -62,8 +72,15 @@ export function SetupView() {
   function handleStart() {
     if (!canProceed) return;
     startSession();
-    router.push("/predict");
+    router.push(studyCondition === "C0" ? "/mirror" : "/predict");
   }
+
+  const studyOptions: { value: StudyCondition; label: string; desc?: string }[] = [
+    { value: null, label: t("study.free") },
+    { value: "C0", label: t("study.c0"), desc: t("study.c0Desc") },
+    { value: "C1", label: t("study.c1"), desc: t("study.c1Desc") },
+    { value: "C2", label: t("study.c2"), desc: t("study.c2Desc") },
+  ];
 
   return (
     <div className="space-y-6">
@@ -190,6 +207,85 @@ export function SetupView() {
               className="score-scroll h-[272px] w-full resize-y bg-transparent p-4 font-mono text-xs leading-6 text-zinc-300 outline-none placeholder:text-zinc-600 focus:text-[#F4F5F7]"
             />
           </section>
+
+          {/* Collapsible Multi-Party Team Packets & Study Mode */}
+          <details
+            open={teamPackets.length > 0 || studyCondition !== null}
+            className="group obsidian-panel rounded-[10px] [&_summary::-webkit-details-marker]:hidden"
+          >
+            <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-xs font-semibold text-zinc-300 transition hover:text-[#F4F5F7]">
+              <span className="inline-flex items-center gap-2">
+                <SlidersIcon className="h-3.5 w-3.5 text-zinc-400" />
+                <span>{t("study.drawerTitle")}</span>
+                {teamPackets.length > 0 ? (
+                  <span className="rounded-[4px] border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                    {teamPackets.length}P
+                  </span>
+                ) : null}
+                {studyCondition ? (
+                  <span className="rounded-[4px] border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
+                    {studyCondition}
+                  </span>
+                ) : null}
+              </span>
+              <ChevronDownIcon className="h-4 w-4 shrink-0 text-zinc-500 transition-transform duration-200 group-open:rotate-180" />
+            </summary>
+
+            <div className="space-y-4 border-t border-white/[0.08] bg-[#0B0D12] p-4 rounded-b-[10px]">
+              <TeamPacketPanel compact />
+
+              {/* Researcher Study Condition Controls */}
+              <div className="space-y-3 rounded-[9px] border border-white/[0.08] bg-[#0C0E14] p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+                    {t("study.conditionLabel")}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="study-pid-input"
+                      className="font-mono text-[10px] uppercase tracking-wider text-zinc-500"
+                    >
+                      {t("study.pidLabel")}
+                    </label>
+                    <input
+                      id="study-pid-input"
+                      type="text"
+                      value={participantId}
+                      onChange={(e) => setParticipantId(e.target.value)}
+                      placeholder={t("study.pidPlaceholder")}
+                      className="h-7 w-24 rounded-[5px] border border-white/[0.1] bg-[#090B0F] px-2 font-mono text-[11px] text-[#F4F5F7] outline-none placeholder:text-zinc-600 focus:border-sky-400/60"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  {studyOptions.map((opt) => {
+                    const active = studyCondition === opt.value;
+                    return (
+                      <button
+                        key={opt.value ?? "free"}
+                        type="button"
+                        onClick={() => setStudyCondition(opt.value)}
+                        className={`rounded-[6px] border px-2.5 py-1.5 text-left text-[11px] font-semibold transition ${
+                          active
+                            ? "border-sky-400 bg-sky-500/15 text-[#F4F5F7]"
+                            : "border-white/[0.08] bg-[#12151E] text-zinc-400 hover:border-white/25 hover:text-zinc-200"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {studyCondition ? (
+                  <p className="font-mono text-[11px] leading-5 text-sky-300/90">
+                    {studyOptions.find((o) => o.value === studyCondition)?.desc}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          </details>
         </div>
 
         {/* Right Column: Perspective & Mode Instrument Panel */}
@@ -213,27 +309,35 @@ export function SetupView() {
                   ] as const
                 ).map(([modeKey, label]) => {
                   const active = mirrorMode === modeKey;
+                  const disabled = studyCondition !== null;
                   return (
                     <button
                       key={modeKey}
                       type="button"
+                      disabled={disabled}
                       onClick={() => setMirrorMode(modeKey)}
                       className={`rounded-[6px] px-2.5 py-2 text-xs font-semibold transition ${
                         active
                           ? "bg-[#1C212E] text-[#F4F5F7] ring-1 ring-white/15"
                           : "text-zinc-400 hover:text-zinc-200"
-                      }`}
+                      } ${disabled ? "cursor-not-allowed opacity-70" : ""}`}
                     >
                       {label}
                     </button>
                   );
                 })}
               </div>
-              <p className="text-[11px] leading-5 text-[#8B92A2]">
-                {mirrorMode === "rashomon"
-                  ? t("mode.rashomonHint")
-                  : t("mode.soloHint")}
-              </p>
+              {studyCondition ? (
+                <p className="font-mono text-[11px] leading-5 text-sky-300/90">
+                  {t("study.lockedHint", { cond: studyCondition })}
+                </p>
+              ) : (
+                <p className="text-[11px] leading-5 text-[#8B92A2]">
+                  {mirrorMode === "rashomon"
+                    ? t("mode.rashomonHint")
+                    : t("mode.soloHint")}
+                </p>
+              )}
             </div>
 
             {/* Speakers List + Precision Share Bars */}
@@ -372,7 +476,9 @@ export function SetupView() {
               onClick={handleStart}
               className="studio-ease group inline-flex h-12 w-full items-center justify-between rounded-full bg-[#F4F5F7] pl-6 pr-2 text-sm font-semibold text-[#0A0B0D] transition-all duration-150 hover:bg-white active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-400"
             >
-              <span>{t("setup.cta")}</span>
+              <span>
+                {studyCondition === "C0" ? t("study.c0Cta") : t("setup.cta")}
+              </span>
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#0A0B0D] text-[#F4F5F7] transition-transform duration-150 group-hover:translate-x-0.5">
                 <ArrowRightIcon className="h-4 w-4" />
               </span>

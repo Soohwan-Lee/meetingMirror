@@ -14,6 +14,7 @@ import {
   ChevronDownIcon,
   ClockIcon,
   CopyIcon,
+  DownloadIcon,
   PinIcon,
   RotateCcwIcon,
 } from "./icons";
@@ -102,10 +103,15 @@ export function TakeawayView() {
     followUpReport,
     isCheckingFollowUp,
     checkFollowUp,
+    studyCondition,
+    participantId,
+    focusPerson,
+    buildStudyTelemetryExport,
     resetSession,
   } = useMeetingMirror();
 
   const [copied, setCopied] = useState(false);
+  const [exportedLog, setExportedLog] = useState(false);
 
   useEffect(() => {
     if (!analysis) {
@@ -152,6 +158,29 @@ export function TakeawayView() {
     } catch {
       // ignore clipboard errors in restricted contexts
     }
+  }
+
+  function handleExportStudyLog() {
+    const payload = buildStudyTelemetryExport();
+    const condPart = studyCondition ?? "free";
+    const idRaw = participantId.trim() || focusPerson.trim() || "session";
+    const idPart =
+      idRaw
+        .toLowerCase()
+        .replace(/[^a-z0-9가-힣]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "session";
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `meetingmirror-study-${condPart}-${idPart}-${dateStr}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setExportedLog(true);
+    setTimeout(() => setExportedLog(false), 2000);
   }
 
   return (
@@ -559,17 +588,34 @@ export function TakeawayView() {
           <span>{t("takeaway.back")}</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            resetSession();
-            router.push("/");
-          }}
-          className="inline-flex h-10 items-center gap-2 rounded-full border border-white/[0.12] bg-[#11141B] px-4 text-xs font-semibold text-zinc-200 transition hover:border-white/30"
-        >
-          <RotateCcwIcon className="h-3.5 w-3.5" />
-          <span>{t("takeaway.newSession")}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleExportStudyLog}
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-sky-400/35 bg-sky-500/10 px-4 text-xs font-semibold text-sky-200 transition hover:border-sky-400/60"
+          >
+            {exportedLog ? (
+              <CheckIcon className="h-3.5 w-3.5 text-emerald-300" />
+            ) : (
+              <DownloadIcon className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {exportedLog ? t("study.exportedLog") : t("study.exportLogBtn")}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              resetSession();
+              router.push("/");
+            }}
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-white/[0.12] bg-[#11141B] px-4 text-xs font-semibold text-zinc-200 transition hover:border-white/30"
+          >
+            <RotateCcwIcon className="h-3.5 w-3.5" />
+            <span>{t("takeaway.newSession")}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

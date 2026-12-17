@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
-import { BrandMark, CheckIcon } from "./icons";
+import { BrandMark, CheckIcon, XIcon } from "./icons";
 import { STEPS } from "./lib";
 
 export function HeaderNav() {
@@ -16,9 +16,22 @@ export function HeaderNav() {
     parsedTranscript,
     mirrorMode,
     setMirrorMode,
+    studyCondition,
+    participantId,
+    setStudyCondition,
   } = useMeetingMirror();
 
-  const activeIndex = STEPS.findIndex((s) =>
+  const visibleSteps =
+    studyCondition === "C0"
+      ? STEPS.filter((s) => s.route !== "/predict").map((s, idx) => ({
+          ...s,
+          n: idx + 1,
+          labelKey:
+            s.route === "/mirror" ? ("study.c0StepLabel" as const) : s.labelKey,
+        }))
+      : STEPS;
+
+  const activeIndex = visibleSteps.findIndex((s) =>
     s.route === "/" ? pathname === "/" : pathname.startsWith(s.route),
   );
 
@@ -28,6 +41,9 @@ export function HeaderNav() {
       return (
         parsedTranscript.turns.length === 0 || (!hasStartedSession && !analysis)
       );
+    }
+    if (route === "/mirror" && studyCondition === "C0") {
+      return !hasStartedSession && !analysis;
     }
     return !analysis;
   }
@@ -59,7 +75,7 @@ export function HeaderNav() {
           className="order-3 w-full shrink-0 border-t border-white/[0.06] md:order-2 md:h-full md:w-auto md:border-t-0"
         >
           <ol className="flex items-stretch justify-between gap-1 md:h-full md:gap-2">
-            {STEPS.map((step, index) => {
+            {visibleSteps.map((step, index) => {
               const locked = isLocked(step.route);
               const isActive = index === activeIndex;
               const isDone = activeIndex > index && !locked;
@@ -110,32 +126,51 @@ export function HeaderNav() {
 
         {/* Right Compact Controls */}
         <div className="order-2 flex shrink-0 items-center gap-2 py-2.5 md:order-3 md:py-0">
-          {/* Solo / Multi-Party Rashomon Mode Switch */}
-          <div
-            className="inline-flex rounded-[7px] border border-white/[0.08] bg-[#11141B] p-0.5"
-            role="group"
-            aria-label="Mirror mode"
-          >
-            {(
-              [
-                ["solo", t("mode.solo")],
-                ["rashomon", t("mode.rashomon")],
-              ] as const
-            ).map(([modeKey, label]) => (
+          {/* Study Condition Lock Badge OR Solo / Multi-Party Rashomon Mode Switch */}
+          {studyCondition !== null ? (
+            <div className="inline-flex items-center gap-1.5 rounded-[7px] border border-sky-400/35 bg-sky-500/10 px-2.5 py-1 font-mono text-[10px] font-semibold text-sky-200">
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+              <span className="whitespace-nowrap">
+                STUDY · {studyCondition}
+                {participantId ? ` · ${participantId}` : ""}
+              </span>
               <button
-                key={modeKey}
                 type="button"
-                onClick={() => setMirrorMode(modeKey)}
-                className={`whitespace-nowrap rounded-[5px] px-2.5 py-1 text-[11px] font-medium transition ${
-                  mirrorMode === modeKey
-                    ? "bg-[#222735] text-[#F4F5F7] shadow-2xs ring-1 ring-white/10"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
+                onClick={() => setStudyCondition(null)}
+                title={t("study.exitMode")}
+                aria-label={t("study.exitMode")}
+                className="ml-0.5 rounded-[4px] p-0.5 text-sky-300/75 transition hover:bg-sky-400/20 hover:text-white"
               >
-                {label}
+                <XIcon className="h-2.5 w-2.5" />
               </button>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div
+              className="inline-flex rounded-[7px] border border-white/[0.08] bg-[#11141B] p-0.5"
+              role="group"
+              aria-label="Mirror mode"
+            >
+              {(
+                [
+                  ["solo", t("mode.solo")],
+                  ["rashomon", t("mode.rashomon")],
+                ] as const
+              ).map(([modeKey, label]) => (
+                <button
+                  key={modeKey}
+                  type="button"
+                  onClick={() => setMirrorMode(modeKey)}
+                  className={`whitespace-nowrap rounded-[5px] px-2.5 py-1 text-[11px] font-medium transition ${
+                    mirrorMode === modeKey
+                      ? "bg-[#222735] text-[#F4F5F7] shadow-2xs ring-1 ring-white/10"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* KOR / ENG Switch */}
           <div

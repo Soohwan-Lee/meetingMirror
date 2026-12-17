@@ -4,11 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
-import type { PinFeel } from "@/lib/rashomon";
+import { encodePacketCode, type PinFeel } from "@/lib/rashomon";
 import { MeetingScoreTimeline } from "./MeetingScoreTimeline";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
   EyeIcon,
   EyeOffIcon,
   LockIcon,
@@ -27,6 +30,9 @@ export function PredictView() {
     isAnalyzing,
     error,
     mirrorMode,
+    studyCondition,
+    transcriptHash,
+    exportMyPacket,
     pureBlindMode,
     setPureBlindMode,
     prediction,
@@ -39,16 +45,22 @@ export function PredictView() {
   const [previewTurnId, setPreviewTurnId] = useState<string | null>(null);
   const [activePinFeel, setActivePinFeel] = useState<PinFeel>("unresolved");
   const [waitingToAdvance, setWaitingToAdvance] = useState(false);
+  const [showExportTray, setShowExportTray] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
-  // Guard: require valid parsed transcript & active session
+  // Guard: C0 skips Blind Recall directly to /mirror; otherwise require valid parsed transcript & active session
   useEffect(() => {
+    if (studyCondition === "C0") {
+      router.replace("/mirror");
+      return;
+    }
     if (
       parsedTranscript.turns.length === 0 ||
       (!hasStartedSession && !analysis)
     ) {
       router.replace("/");
     }
-  }, [parsedTranscript.turns.length, hasStartedSession, analysis, router]);
+  }, [studyCondition, parsedTranscript.turns.length, hasStartedSession, analysis, router]);
 
   // Auto-advance once background analysis finishes if user already clicked proceed
   useEffect(() => {
@@ -115,6 +127,39 @@ export function PredictView() {
       void retryAnalyze();
     }
   }
+
+  function handleDownloadPacketJson() {
+    const packet = exportMyPacket();
+    const slug =
+      packet.speaker
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9가-힣]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "speaker";
+    const blob = new Blob([JSON.stringify(packet, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `meetingmirror-pin-${slug}-${transcriptHash}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleCopyPacketCode() {
+    const code = encodePacketCode(exportMyPacket());
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // ignore clipboard errors in restricted contexts
+    }
+  }
+
+  const canShowPacketExport =
+    mirrorMode === "rashomon" || studyCondition === "C2";
 
   return (
     <div className="space-y-6">
@@ -432,6 +477,42 @@ export function PredictView() {
         </div>
       ) : null}
 
+      {/* Optional Blind Pin Packet Export Tray */}
+      {canShowPacketExport && showExportTray ? (
+        <section className="obsidian-panel space-y-3 rounded-[10px] border-sky-400/30 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-sky-300">
+              {t("packet.exportBtn")} · HASH {transcriptHash}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadPacketJson}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-white/[0.12] bg-[#141822] px-3 text-xs font-medium text-zinc-200 transition hover:border-white/30"
+              >
+                <DownloadIcon className="h-3.5 w-3.5 text-zinc-400" />
+                <span>{t("packet.downloadJson")}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopyPacketCode()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-sky-400/40 bg-sky-500/15 px-3 text-xs font-semibold text-sky-200 transition hover:border-sky-400/70"
+              >
+                {copiedCode ? (
+                  <CheckIcon className="h-3.5 w-3.5 text-emerald-300" />
+                ) : (
+                  <CopyIcon className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {copiedCode ? t("packet.copied") : t("packet.copyCode")}
+                </span>
+              </button>
+            </div>
+          </div>
+          <p className="text-xs text-zinc-400">{t("packet.privacyNote")}</p>
+        </section>
+      ) : null}
+
       {/* Bottom Step Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-5">
         <button
@@ -443,21 +524,38 @@ export function PredictView() {
           <span>{t("predict.back")}</span>
         </button>
 
-        <button
-          type="button"
-          disabled={waitingToAdvance && isAnalyzing}
-          onClick={handleProceed}
-          className="studio-ease group inline-flex h-11 items-center gap-3 rounded-full bg-[#F4F5F7] pl-5 pr-2 text-sm font-semibold text-[#0A0B0D] transition-all duration-150 hover:bg-white active:scale-[0.98] disabled:bg-zinc-700 disabled:text-zinc-400"
-        >
-          <span>
-            {waitingToAdvance && isAnalyzing
-              ? t("predict.waiting")
-              : t("predict.cta")}
-          </span>
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0A0B0D] text-[#F4F5F7] transition-transform duration-150 group-hover:translate-x-0.5">
-            <ArrowRightIcon className="h-3.5 w-3.5" />
-          </span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {canShowPacketExport ? (
+            <button
+              type="button"
+              onClick={() => setShowExportTray((v) => !v)}
+              className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-xs font-semibold transition ${
+                showExportTray
+                  ? "border-sky-400/50 bg-sky-500/15 text-sky-200"
+                  : "border-white/[0.12] bg-[#11141B] text-zinc-200 hover:border-white/30"
+              }`}
+            >
+              <DownloadIcon className="h-3.5 w-3.5" />
+              <span>{t("packet.exportBtn")}</span>
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            disabled={waitingToAdvance && isAnalyzing}
+            onClick={handleProceed}
+            className="studio-ease group inline-flex h-11 items-center gap-3 rounded-full bg-[#F4F5F7] pl-5 pr-2 text-sm font-semibold text-[#0A0B0D] transition-all duration-150 hover:bg-white active:scale-[0.98] disabled:bg-zinc-700 disabled:text-zinc-400"
+          >
+            <span>
+              {waitingToAdvance && isAnalyzing
+                ? t("predict.waiting")
+                : t("predict.cta")}
+            </span>
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0A0B0D] text-[#F4F5F7] transition-transform duration-150 group-hover:translate-x-0.5">
+              <ArrowRightIcon className="h-3.5 w-3.5" />
+            </span>
+          </button>
+        </div>
       </div>
     </div>
   );

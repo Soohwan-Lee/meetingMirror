@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import {
   computeCalibrationGap,
   emptyPrediction,
@@ -28,8 +29,15 @@ import {
   type ParsedTranscript,
 } from "@/lib/transcript";
 import {
+  buildMergedRashomonPack,
   computeRashomonSummary,
+  computeTranscriptHash,
+  createBlindPinPacket,
+  createSamplePeerPackets,
+  decodeBlindPinPacket,
   getRashomonPack,
+  type BlindPinPacket,
+  type MediatedOverride,
   type MediationMode,
   type MirrorMode,
   type PinFeel,
@@ -51,7 +59,61 @@ export type CheckInState = {
   saved: boolean;
 };
 
+export type StudyCondition = "C0" | "C1" | "C2" | null;
+
+export type StudyTelemetry = {
+  sessionStartedAt: string;
+  stepEnteredAt: Record<string, string>;
+  peekedTranscriptCount: number;
+  mediationToggleCount: number;
+  visitedRawPerspectives: boolean;
+  contestedAttemptsBlocked: number;
+};
+
+export type StudyTelemetryExport = {
+  exportedAt: string;
+  version: "mm-study-v1";
+  studyCondition: StudyCondition;
+  participantId: string;
+  lang: "en" | "ko";
+  presetId: string;
+  transcriptHash: string;
+  turnCount: number;
+  focusPerson: string;
+  mirrorMode: MirrorMode;
+  mediationMode: MediationMode;
+  mergedTeamPacketCount: number;
+  prediction: UserPrediction;
+  calibration: CalibrationSummary | null;
+  rashomonSummary: RashomonSummary;
+  reflections: Record<string, MomentReflection>;
+  contestedAuditTrail: Array<{
+    momentId: string;
+    timestamp: string;
+    title: string;
+    counterRationale: string;
+  }>;
+  chosenTrigger: {
+    id: string;
+    whenCue: string;
+    thenMove: string;
+  } | null;
+  checkIn: CheckInState;
+  telemetry: StudyTelemetry;
+};
+
 const STORAGE_KEY = "meetingmirror:v3";
+
+function createInitialTelemetry(): StudyTelemetry {
+  return {
+    sessionStartedAt: new Date().toISOString(),
+    stepEnteredAt: {},
+    peekedTranscriptCount: 0,
+    mediationToggleCount: 0,
+    visitedRawPerspectives: false,
+    contestedAttemptsBlocked: 0,
+  };
+}
 
 type PersistShape = {
   presetId: string;
@@ -63,6 +125,12 @@ type PersistShape = {
   mirrorMode: MirrorMode;
   mediationMode: MediationMode;
   pureBlindMode: boolean;
+  teamPackets: BlindPinPacket[];
+  mediatedOverrides: Record<string, MediatedOverride>;
+  mediatedRoomIllusion: string | null;
+  studyCondition: StudyCondition;
+  participantId: string;
+  telemetry: StudyTelemetry;
   hasStartedSession: boolean;
   prediction: UserPrediction;
   analysis: AnalysisResult | null;
@@ -86,6 +154,7 @@ type MeetingMirrorContextValue = {
   transcript: string;
   setTranscript: (value: string) => void;
   parsedTranscript: ParsedTranscript;
+  transcriptHash: string;
   meetingGoal: string;
   setMeetingGoal: (value: string) => void;
   role: string;
@@ -99,6 +168,27 @@ type MeetingMirrorContextValue = {
   setMediationMode: (mode: MediationMode) => void;
   pureBlindMode: boolean;
   setPureBlindMode: (enabled: boolean) => void;
+
+  studyCondition: StudyCondition;
+  setStudyCondition: (cond: StudyCondition, pid?: string) => void;
+  participantId: string;
+  setParticipantId: (pid: string) => void;
+  telemetry: StudyTelemetry;
+  recordContestedBlocked: () => void;
+  buildStudyTelemetryExport: () => StudyTelemetryExport;
+
+  teamPackets: BlindPinPacket[];
+  isMediating: boolean;
+  exportMyPacket: () => BlindPinPacket;
+  importTeamPacket: (
+    rawInput: string,
+  ) =>
+    | { ok: true; speaker: string; hashMismatch: boolean }
+    | { ok: false; error: string };
+  removeTeamPacket: (packetId: string) => void;
+  clearTeamPackets: () => void;
+  loadDemoTeamPackets: () => void;
+  refreshMediation: (packetsOverride?: BlindPinPacket[]) => Promise<boolean>;
 
   hasStartedSession: boolean;
   prediction: UserPrediction;
@@ -165,13 +255,14 @@ const INITIAL_CHECK_IN: CheckInState = {
 
 export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const { lang } = useLang();
+  const pathname = usePathname();
   const initialPreset = TRANSCRIPT_PRESETS[0];
 
   const [presetId, setPresetId] = useState<string>(initialPreset.id);
   const [focusPerson, setFocusPerson] = useState<string>(
     initialPreset.defaultFocusKo,
   );
-  const [transcript, setTranscript] = useState<string>(
+  const [transcript, setTranscriptState] = useState<string>(
     initialPreset.transcriptKo,
   );
   const [meetingGoal, setMeetingGoal] = useState<string>(
@@ -179,9 +270,26 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   );
   const [role, setRole] = useState<string>(initialPreset.roleKo);
   const [hierarchy, setHierarchy] = useState<string>(initialPreset.hierarchyKo);
-  const [mirrorMode, setMirrorMode] = useState<MirrorMode>("rashomon");
-  const [mediationMode, setMediationMode] = useState<MediationMode>("mediated");
+  const [mirrorMode, setMirrorModeState] = useState<MirrorMode>("rashomon");
+  const [mediationMode, setMediationModeState] =
+    useState<MediationMode>("mediated");
   const [pureBlindMode, setPureBlindModeState] = useState<boolean>(true);
+
+  const [teamPackets, setTeamPackets] = useState<BlindPinPacket[]>([]);
+  const [mediatedOverrides, setMediatedOverrides] = useState<
+    Record<string, MediatedOverride>
+  >({});
+  const [mediatedRoomIllusion, setMediatedRoomIllusion] = useState<
+    string | null
+  >(null);
+  const [isMediating, setIsMediating] = useState(false);
+
+  const [studyCondition, setStudyConditionState] =
+    useState<StudyCondition>(null);
+  const [participantId, setParticipantId] = useState<string>("");
+  const [telemetry, setTelemetry] = useState<StudyTelemetry>(
+    createInitialTelemetry,
+  );
 
   const [hasStartedSession, setHasStartedSession] = useState(false);
   const [prediction, setPredictionState] = useState<UserPrediction>(
@@ -215,7 +323,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const [isCheckingFollowUp, setIsCheckingFollowUp] = useState(false);
   const [error, setError] = useState("");
 
-  // Hydrate once from sessionStorage (client only).
+  // Hydrate once from sessionStorage (client only), then honor ?condition=C0|C1|C2&pid=... query params.
   const hydrated = useRef(false);
   useEffect(() => {
     if (hydrated.current) return;
@@ -223,51 +331,118 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     /* eslint-disable react-hooks/set-state-in-effect */
     try {
       const raw = sessionStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const saved = JSON.parse(raw) as Partial<PersistShape>;
-      if (typeof saved.presetId === "string") setPresetId(saved.presetId);
-      if (typeof saved.focusPerson === "string")
-        setFocusPerson(saved.focusPerson);
-      if (typeof saved.transcript === "string") setTranscript(saved.transcript);
-      if (typeof saved.meetingGoal === "string")
-        setMeetingGoal(saved.meetingGoal);
-      if (typeof saved.role === "string") setRole(saved.role);
-      if (typeof saved.hierarchy === "string") setHierarchy(saved.hierarchy);
-      if (saved.mirrorMode === "rashomon" || saved.mirrorMode === "solo")
-        setMirrorMode(saved.mirrorMode);
-      if (saved.mediationMode === "mediated" || saved.mediationMode === "raw")
-        setMediationMode(saved.mediationMode);
-      if (typeof saved.pureBlindMode === "boolean")
-        setPureBlindModeState(saved.pureBlindMode);
-      if (typeof saved.hasStartedSession === "boolean")
-        setHasStartedSession(saved.hasStartedSession);
-      if (saved.prediction)
-        setPredictionState({ ...emptyPrediction(), ...saved.prediction });
-      if (saved.analysis !== undefined) setAnalysis(saved.analysis);
-      if (saved.activeMomentId !== undefined)
-        setActiveMomentId(saved.activeMomentId);
-      if (saved.activeTurnId !== undefined)
-        setActiveTurnId(saved.activeTurnId);
-      if (saved.reflections) setReflections(saved.reflections);
-      if (saved.selfFlaggedNotes) setSelfFlaggedNotes(saved.selfFlaggedNotes);
-      if (Array.isArray(saved.touchedSinceCompose))
-        setTouchedSinceCompose(new Set(saved.touchedSinceCompose));
-      if (saved.chosenTriggerId !== undefined)
-        setChosenTriggerId(saved.chosenTriggerId);
-      if (typeof saved.customWhenCue === "string")
-        setCustomWhenCue(saved.customWhenCue);
-      if (typeof saved.customThenMove === "string")
-        setCustomThenMove(saved.customThenMove);
-      if (saved.checkIn) setCheckInState(saved.checkIn);
-      if (typeof saved.followUpTranscript === "string")
-        setFollowUpTranscript(saved.followUpTranscript);
-      if (saved.followUpReport !== undefined)
-        setFollowUpReport(saved.followUpReport);
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<PersistShape>;
+        if (typeof saved.presetId === "string") setPresetId(saved.presetId);
+        if (typeof saved.focusPerson === "string")
+          setFocusPerson(saved.focusPerson);
+        if (typeof saved.transcript === "string")
+          setTranscriptState(saved.transcript);
+        if (typeof saved.meetingGoal === "string")
+          setMeetingGoal(saved.meetingGoal);
+        if (typeof saved.role === "string") setRole(saved.role);
+        if (typeof saved.hierarchy === "string")
+          setHierarchy(saved.hierarchy);
+        if (saved.mirrorMode === "rashomon" || saved.mirrorMode === "solo")
+          setMirrorModeState(saved.mirrorMode);
+        if (saved.mediationMode === "mediated" || saved.mediationMode === "raw")
+          setMediationModeState(saved.mediationMode);
+        if (typeof saved.pureBlindMode === "boolean")
+          setPureBlindModeState(saved.pureBlindMode);
+        if (Array.isArray(saved.teamPackets)) setTeamPackets(saved.teamPackets);
+        if (saved.mediatedOverrides && typeof saved.mediatedOverrides === "object")
+          setMediatedOverrides(saved.mediatedOverrides);
+        if (
+          typeof saved.mediatedRoomIllusion === "string" ||
+          saved.mediatedRoomIllusion === null
+        ) {
+          setMediatedRoomIllusion(saved.mediatedRoomIllusion ?? null);
+        }
+        if (
+          saved.studyCondition === "C0" ||
+          saved.studyCondition === "C1" ||
+          saved.studyCondition === "C2" ||
+          saved.studyCondition === null
+        ) {
+          setStudyConditionState(saved.studyCondition);
+        }
+        if (typeof saved.participantId === "string")
+          setParticipantId(saved.participantId);
+        if (saved.telemetry && typeof saved.telemetry === "object") {
+          setTelemetry({ ...createInitialTelemetry(), ...saved.telemetry });
+        }
+        if (typeof saved.hasStartedSession === "boolean")
+          setHasStartedSession(saved.hasStartedSession);
+        if (saved.prediction)
+          setPredictionState({ ...emptyPrediction(), ...saved.prediction });
+        if (saved.analysis !== undefined) setAnalysis(saved.analysis);
+        if (saved.activeMomentId !== undefined)
+          setActiveMomentId(saved.activeMomentId);
+        if (saved.activeTurnId !== undefined)
+          setActiveTurnId(saved.activeTurnId);
+        if (saved.reflections) setReflections(saved.reflections);
+        if (saved.selfFlaggedNotes) setSelfFlaggedNotes(saved.selfFlaggedNotes);
+        if (Array.isArray(saved.touchedSinceCompose))
+          setTouchedSinceCompose(new Set(saved.touchedSinceCompose));
+        if (saved.chosenTriggerId !== undefined)
+          setChosenTriggerId(saved.chosenTriggerId);
+        if (typeof saved.customWhenCue === "string")
+          setCustomWhenCue(saved.customWhenCue);
+        if (typeof saved.customThenMove === "string")
+          setCustomThenMove(saved.customThenMove);
+        if (saved.checkIn) setCheckInState(saved.checkIn);
+        if (typeof saved.followUpTranscript === "string")
+          setFollowUpTranscript(saved.followUpTranscript);
+        if (saved.followUpReport !== undefined)
+          setFollowUpReport(saved.followUpReport);
+      }
     } catch {
       // ignore corrupt session cache
     }
+
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const rawCond = params.get("condition")?.trim().toUpperCase();
+      if (rawCond === "C0" || rawCond === "C1" || rawCond === "C2") {
+        setStudyConditionState(rawCond);
+        if (rawCond === "C0") {
+          setMirrorModeState("solo");
+          setPureBlindModeState(false);
+        } else if (rawCond === "C1") {
+          setMirrorModeState("solo");
+          setPureBlindModeState(true);
+        } else {
+          setMirrorModeState("rashomon");
+          setPureBlindModeState(true);
+          setMediationModeState("mediated");
+        }
+      }
+      const rawPid = params.get("pid")?.trim();
+      if (rawPid) {
+        setParticipantId(rawPid);
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
+
+  // Track route entry timestamps for researcher study telemetry.
+  useEffect(() => {
+    if (!pathname) return;
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setTelemetry((cur) => {
+      if (cur.stepEnteredAt[pathname]) return cur;
+      return {
+        ...cur,
+        stepEnteredAt: {
+          ...cur.stepEnteredAt,
+          [pathname]: new Date().toISOString(),
+        },
+      };
+    });
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [pathname]);
 
   // Automatically switch unmodified preset transcripts when toggling ENG/KOR before starting.
   useEffect(() => {
@@ -280,7 +455,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       lang === "ko" ? matched.transcriptKo : matched.transcriptEn;
     if (transcript === targetTranscript) return;
     /* eslint-disable react-hooks/set-state-in-effect */
-    setTranscript(targetTranscript);
+    setTranscriptState(targetTranscript);
     if (
       focusPerson === matched.defaultFocusKo ||
       focusPerson === matched.defaultFocusEn
@@ -320,6 +495,12 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         mirrorMode,
         mediationMode,
         pureBlindMode,
+        teamPackets,
+        mediatedOverrides,
+        mediatedRoomIllusion,
+        studyCondition,
+        participantId,
+        telemetry,
         hasStartedSession,
         prediction,
         analysis,
@@ -349,6 +530,12 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     mirrorMode,
     mediationMode,
     pureBlindMode,
+    teamPackets,
+    mediatedOverrides,
+    mediatedRoomIllusion,
+    studyCondition,
+    participantId,
+    telemetry,
     hasStartedSession,
     prediction,
     analysis,
@@ -370,15 +557,61 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     [transcript],
   );
 
+  const transcriptHash = useMemo(
+    () => computeTranscriptHash(parsedTranscript.turns),
+    [parsedTranscript.turns],
+  );
+
+  const setTranscript = useCallback(
+    (nextTranscript: string) => {
+      setTranscriptState(nextTranscript);
+      const nextHash = computeTranscriptHash(parseTranscript(nextTranscript).turns);
+      if (nextHash !== transcriptHash) {
+        setTeamPackets([]);
+        setMediatedOverrides({});
+        setMediatedRoomIllusion(null);
+      }
+    },
+    [transcriptHash],
+  );
+
   const calibration = useMemo(() => {
     if (!analysis) return null;
     return computeCalibrationGap(prediction, analysis, parsedTranscript.turns);
   }, [analysis, prediction, parsedTranscript.turns]);
 
-  const rashomonPack = useMemo(
-    () => getRashomonPack(presetId, parsedTranscript.turns, analysis, lang),
-    [presetId, parsedTranscript.turns, analysis, lang],
-  );
+  const selfPacket = useMemo(() => {
+    if (!hasStartedSession || parsedTranscript.turns.length === 0) return null;
+    return createBlindPinPacket({
+      turns: parsedTranscript.turns,
+      speaker: focusPerson,
+      prediction,
+    });
+  }, [hasStartedSession, parsedTranscript.turns, focusPerson, prediction]);
+
+  const rashomonPack = useMemo(() => {
+    if (teamPackets.length > 0) {
+      return buildMergedRashomonPack({
+        packets: teamPackets,
+        selfPacket,
+        turns: parsedTranscript.turns,
+        analysis,
+        lang,
+        mediatedOverrides,
+        mediatedRoomIllusion,
+      });
+    }
+    return getRashomonPack(presetId, parsedTranscript.turns, analysis, lang);
+  }, [
+    teamPackets,
+    selfPacket,
+    parsedTranscript.turns,
+    analysis,
+    lang,
+    mediatedOverrides,
+    mediatedRoomIllusion,
+    presetId,
+  ]);
 
   const rashomonSummary = useMemo(
     () =>
@@ -416,7 +649,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       const preset = TRANSCRIPT_PRESETS.find((p) => p.id === nextPresetId);
       if (!preset) return;
       setPresetId(preset.id);
-      setTranscript(lang === "ko" ? preset.transcriptKo : preset.transcriptEn);
+      setTranscriptState(
+        lang === "ko" ? preset.transcriptKo : preset.transcriptEn,
+      );
       setFocusPerson(
         lang === "ko" ? preset.defaultFocusKo : preset.defaultFocusEn,
       );
@@ -425,6 +660,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       );
       setRole(lang === "ko" ? preset.roleKo : preset.roleEn);
       setHierarchy(lang === "ko" ? preset.hierarchyKo : preset.hierarchyEn);
+      setTeamPackets([]);
+      setMediatedOverrides({});
+      setMediatedRoomIllusion(null);
       setHasStartedSession(false);
       setAnalysis(null);
       setError("");
@@ -432,18 +670,251 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     [lang],
   );
 
+  const setMirrorMode = useCallback(
+    (mode: MirrorMode) => {
+      if (studyCondition !== null) return;
+      setMirrorModeState(mode);
+    },
+    [studyCondition],
+  );
+
+  const setMediationMode = useCallback(
+    (mode: MediationMode) => {
+      setMediationModeState(mode);
+      if (mode !== mediationMode) {
+        setTelemetry((cur) => ({
+          ...cur,
+          mediationToggleCount: cur.mediationToggleCount + 1,
+          visitedRawPerspectives:
+            cur.visitedRawPerspectives || mode === "raw",
+        }));
+      }
+    },
+    [mediationMode],
+  );
+
+  const setStudyCondition = useCallback(
+    (cond: StudyCondition, pid?: string) => {
+      setStudyConditionState(cond);
+      if (pid !== undefined) {
+        setParticipantId(pid.trim());
+      }
+      if (cond === "C0") {
+        setMirrorModeState("solo");
+        setPureBlindModeState(false);
+      } else if (cond === "C1") {
+        setMirrorModeState("solo");
+        setPureBlindModeState(true);
+      } else if (cond === "C2") {
+        setMirrorModeState("rashomon");
+        setPureBlindModeState(true);
+        setMediationModeState("mediated");
+      }
+    },
+    [],
+  );
+
+  const recordContestedBlocked = useCallback(() => {
+    setTelemetry((cur) => ({
+      ...cur,
+      contestedAttemptsBlocked: cur.contestedAttemptsBlocked + 1,
+    }));
+  }, []);
+
+  const exportMyPacket = useCallback((): BlindPinPacket => {
+    return createBlindPinPacket({
+      turns: parsedTranscript.turns,
+      speaker: focusPerson,
+      prediction,
+    });
+  }, [parsedTranscript.turns, focusPerson, prediction]);
+
+  const refreshMediation = useCallback(
+    async (packetsOverride?: BlindPinPacket[]): Promise<boolean> => {
+      const targetPackets = packetsOverride ?? teamPackets;
+      if (targetPackets.length === 0 || parsedTranscript.turns.length === 0) {
+        return false;
+      }
+      const mergedPreview = buildMergedRashomonPack({
+        packets: targetPackets,
+        selfPacket,
+        turns: parsedTranscript.turns,
+        analysis,
+        lang,
+      });
+      if (mergedPreview.hotspots.length === 0) return false;
+
+      setIsMediating(true);
+      try {
+        const speakerList = Array.from(
+          new Set([
+            ...parsedTranscript.turns.map((t) => t.speaker),
+            ...targetPackets.map((p) => p.speaker),
+          ]),
+        ).filter((s) => s.trim().length >= 2);
+
+        const stripNames = (txt: string) => {
+          let out = txt;
+          for (const sp of speakerList) {
+            const escaped = sp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            out = out.replace(new RegExp(escaped, "gi"), "participant");
+          }
+          return out;
+        };
+
+        const hotspotsInput = mergedPreview.hotspots.map((h) => ({
+          id: h.id,
+          timestampStart: h.timestampStart,
+          timestampEnd: h.timestampEnd,
+          turnIds: h.turnIds,
+          divergenceType: h.divergenceType,
+          falseConsensusQuote: h.falseConsensusQuote,
+          alignedCount: h.reactions.filter((r) => r.feel === "aligned").length,
+          unresolvedCount: h.reactions.filter((r) => r.feel === "unresolved")
+            .length,
+          cutoffCount: h.reactions.filter((r) => r.feel === "cutoff").length,
+          anonymizedNotes: h.reactions
+            .filter((r) => r.feel !== "aligned" && r.privateRead.trim())
+            .map((r) => stripNames(r.privateRead)),
+        }));
+
+        const response = await fetch("/api/mediate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            transcript,
+            hotspots: hotspotsInput,
+            meetingGoal: meetingGoal.trim() || undefined,
+            lang,
+          }),
+        });
+
+        type MediateApiData = {
+          roomConsensusIllusion?: string;
+          mediations?: Array<{
+            hotspotId: string;
+            title: string;
+            mediatedSummary: string;
+            bridgeQuestion: string;
+          }>;
+        };
+        const rawJson = (await response.json().catch(() => null)) as
+          | (MediateApiData & { fallback?: MediateApiData })
+          | null;
+        const payload: MediateApiData | null = response.ok
+          ? rawJson
+          : rawJson?.fallback ?? null;
+
+        if (!payload?.mediations) {
+          return false;
+        }
+
+        const nextOverrides: Record<string, MediatedOverride> = {};
+        for (const item of payload.mediations) {
+          nextOverrides[item.hotspotId] = {
+            title: item.title,
+            mediatedSummary: item.mediatedSummary,
+            bridgeQuestion: item.bridgeQuestion,
+          };
+        }
+        setMediatedOverrides(nextOverrides);
+        if (payload.roomConsensusIllusion) {
+          setMediatedRoomIllusion(payload.roomConsensusIllusion);
+        }
+        return true;
+      } catch {
+        return false;
+      } finally {
+        setIsMediating(false);
+      }
+    },
+    [
+      teamPackets,
+      parsedTranscript.turns,
+      selfPacket,
+      analysis,
+      lang,
+      transcript,
+      meetingGoal,
+    ],
+  );
+
+  const importTeamPacket = useCallback(
+    (rawInput: string) => {
+      const decoded = decodeBlindPinPacket(rawInput);
+      if (!decoded.ok) {
+        return decoded;
+      }
+      const pkt = decoded.packet;
+      const hashMismatch = pkt.transcriptHash !== transcriptHash;
+      setTeamPackets((cur) => {
+        const key = pkt.speaker.trim().toLowerCase();
+        const filtered = cur.filter(
+          (p) => p.speaker.trim().toLowerCase() !== key,
+        );
+        return [...filtered, pkt];
+      });
+      setMediatedOverrides({});
+      setMediatedRoomIllusion(null);
+      return { ok: true as const, speaker: pkt.speaker, hashMismatch };
+    },
+    [transcriptHash],
+  );
+
+  const removeTeamPacket = useCallback((packetId: string) => {
+    setTeamPackets((cur) => cur.filter((p) => p.packetId !== packetId));
+    setMediatedOverrides({});
+    setMediatedRoomIllusion(null);
+  }, []);
+
+  const clearTeamPackets = useCallback(() => {
+    setTeamPackets([]);
+    setMediatedOverrides({});
+    setMediatedRoomIllusion(null);
+  }, []);
+
+  const loadDemoTeamPackets = useCallback(() => {
+    const demo = createSamplePeerPackets(
+      parsedTranscript.turns,
+      presetId,
+      focusPerson,
+      analysis,
+      lang,
+    );
+    setTeamPackets(demo);
+    setMediatedOverrides({});
+    setMediatedRoomIllusion(null);
+    void refreshMediation(demo);
+  }, [
+    parsedTranscript.turns,
+    presetId,
+    focusPerson,
+    analysis,
+    lang,
+    refreshMediation,
+  ]);
+
   const setPrediction = useCallback((patch: Partial<UserPrediction>) => {
     setPredictionState((cur) => ({ ...cur, ...patch }));
   }, []);
 
-  const setPureBlindMode = useCallback((enabled: boolean) => {
-    setPureBlindModeState(enabled);
-    if (!enabled) {
-      setPredictionState((cur) =>
-        cur.peekedTranscript ? cur : { ...cur, peekedTranscript: true },
-      );
-    }
-  }, []);
+  const setPureBlindMode = useCallback(
+    (enabled: boolean) => {
+      if (pureBlindMode && !enabled) {
+        setTelemetry((cur) => ({
+          ...cur,
+          peekedTranscriptCount: cur.peekedTranscriptCount + 1,
+        }));
+      }
+      setPureBlindModeState(enabled);
+      if (!enabled) {
+        setPredictionState((cur) =>
+          cur.peekedTranscript ? cur : { ...cur, peekedTranscript: true },
+        );
+      }
+    },
+    [pureBlindMode],
+  );
 
   const toggleMarkedTurn = useCallback(
     (turnId: string, feel: PinFeel = "unresolved") => {
@@ -527,7 +998,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
 
   const startSession = useCallback(() => {
     setHasStartedSession(true);
-    setPureBlindModeState(true);
+    setPureBlindModeState(studyCondition === "C0" ? false : true);
     setPredictionState(emptyPrediction());
     setAnalysis(null);
     setActiveMomentId(null);
@@ -541,8 +1012,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setCheckInState(INITIAL_CHECK_IN);
     setFollowUpTranscript("");
     setFollowUpReport(null);
+    setTelemetry(createInitialTelemetry());
     void runAnalysisRequest();
-  }, [runAnalysisRequest]);
+  }, [runAnalysisRequest, studyCondition]);
 
   const updateReflection = useCallback(
     (momentId: string, patch: Partial<MomentReflection>) => {
@@ -807,9 +1279,73 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     lang,
   ]);
 
+  const buildStudyTelemetryExport = useCallback((): StudyTelemetryExport => {
+    const contestedAuditTrail = Object.entries(reflections)
+      .filter(([, r]) => r.stance === "contested")
+      .map(([momentId, r]) => {
+        const m = analysis?.moments.find((item) => item.id === momentId);
+        return {
+          momentId,
+          timestamp: m ? `${m.timestampStart}-${m.timestampEnd}` : "",
+          title: m?.title ?? momentId,
+          counterRationale: r.context.trim() || r.intent.trim(),
+        };
+      });
+
+    return {
+      exportedAt: new Date().toISOString(),
+      version: "mm-study-v1",
+      studyCondition,
+      participantId,
+      lang,
+      presetId,
+      transcriptHash,
+      turnCount: parsedTranscript.turns.length,
+      focusPerson: analysis?.focusPerson ?? focusPerson,
+      mirrorMode,
+      mediationMode,
+      mergedTeamPacketCount: teamPackets.length,
+      prediction,
+      calibration,
+      rashomonSummary,
+      reflections,
+      contestedAuditTrail,
+      chosenTrigger: chosenTrigger
+        ? {
+            id: chosenTrigger.id,
+            whenCue: customWhenCue.trim() || chosenTrigger.whenCue,
+            thenMove: customThenMove.trim() || chosenTrigger.thenMove,
+          }
+        : null,
+      checkIn,
+      telemetry,
+    };
+  }, [
+    reflections,
+    analysis,
+    studyCondition,
+    participantId,
+    lang,
+    presetId,
+    transcriptHash,
+    parsedTranscript.turns.length,
+    focusPerson,
+    mirrorMode,
+    mediationMode,
+    teamPackets.length,
+    prediction,
+    calibration,
+    rashomonSummary,
+    chosenTrigger,
+    customWhenCue,
+    customThenMove,
+    checkIn,
+    telemetry,
+  ]);
+
   const resetSession = useCallback(() => {
     setHasStartedSession(false);
-    setPureBlindModeState(true);
+    setPureBlindModeState(studyCondition === "C0" ? false : true);
     setPredictionState(emptyPrediction());
     setAnalysis(null);
     setActiveMomentId(null);
@@ -823,8 +1359,12 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setCheckInState(INITIAL_CHECK_IN);
     setFollowUpTranscript("");
     setFollowUpReport(null);
+    setTeamPackets([]);
+    setMediatedOverrides({});
+    setMediatedRoomIllusion(null);
+    setTelemetry(createInitialTelemetry());
     setError("");
-  }, []);
+  }, [studyCondition]);
 
   const value: MeetingMirrorContextValue = {
     presetId,
@@ -833,6 +1373,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     transcript,
     setTranscript,
     parsedTranscript,
+    transcriptHash,
     meetingGoal,
     setMeetingGoal,
     role,
@@ -845,6 +1386,21 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setMediationMode,
     pureBlindMode,
     setPureBlindMode,
+    studyCondition,
+    setStudyCondition,
+    participantId,
+    setParticipantId,
+    telemetry,
+    recordContestedBlocked,
+    buildStudyTelemetryExport,
+    teamPackets,
+    isMediating,
+    exportMyPacket,
+    importTeamPacket,
+    removeTeamPacket,
+    clearTeamPackets,
+    loadDemoTeamPackets,
+    refreshMediation,
     hasStartedSession,
     prediction,
     setPrediction,
