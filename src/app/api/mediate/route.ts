@@ -252,7 +252,12 @@ Your job is to transform divergent post-meeting recall hotspots into **identity-
 2. **ZERO headcounts or participant ratios:** NEVER include exact participant counts, team size, or ratios (such as "2 of 3", "2 recalls", "1 person", "2명", "3명의 회상") in \`roomConsensusIllusion\`, \`title\`, \`mediatedSummary\`, or \`bridgeQuestion\`. In small 3–5 person teams, exact counts allow teammates to infer who dissented.
 3. **Aggregate neutral framing only:** Frame splits cleanly around the topic and exchange structure (e.g., "Across post-meeting recalls around [timestamp], one read logged smooth agreement while other perspectives held open questions about [topic]...").
 4. **Behavior & topic level (FIT):** Never assign personality traits, fixed labels, blame, or hidden theory tags (no IPA/TKI/FIT words).
-5. **Actionable Bridge Question:** End each hotspot with one concrete, low-face-threat question anchored to the topic/exchange that helps the team safely re-verify the split item in their next meeting.`;
+5. **Actionable Bridge Question:** End each hotspot with one concrete, low-face-threat question anchored to the topic/exchange that helps the team safely re-verify the split item in their next meeting.
+
+## PLAIN EVERYDAY TONE
+- Keep sentences warm, plain, and concise (in Korean: friendly 해요체 around 50 characters per sentence; avoid stiff report endings like ~함/~됨/~식별됨 or formal ~습니다).
+- In English, write in plain everyday present tense; spell out abbreviations (such as usability instead of UX, ethics approval instead of IRB, code change instead of PR) unless quoting verbatim.
+- Avoid internal jargon ("블라인드 회상", "핀", "패킷", "인식 분기", "허위 합의", "구간", "턴", "폴백", "감사 기록", "자화상", "blind recall", "pin", "packet", "false consensus"). Use everyday words ("early memory", "mark", "views split", "moment", "remark") instead.`;
 }
 
 function userPrompt(
@@ -302,7 +307,7 @@ function sanitizeSpeakerNames(
   ko: boolean,
 ): string {
   let clean = text;
-  const placeholder = ko ? "한 참석자" : "one participant";
+  const placeholder = ko ? "누군가" : "someone";
   const sorted = [...speakers]
     .map((s) => s.trim())
     .filter((s) => s.length >= 2)
@@ -359,30 +364,30 @@ export function createMockMediation(
 
     const strainDetailKo =
       cutoffCount > 0 && unresolvedCount > 0
-        ? "발화 끊김과 미해소 우려"
+        ? "말이 끊긴 느낌과 마음에 걸린 부분"
         : cutoffCount > 0
-          ? "발화 진입 끊김"
-          : "미해소 우려";
+          ? "말이 끊긴 느낌"
+          : "마음에 걸린 부분";
     const strainDetailEn =
       cutoffCount > 0 && unresolvedCount > 0
-        ? "interrupted entries and unresolved tension"
+        ? "getting cut off and lingering worries"
         : cutoffCount > 0
-          ? "an interrupted entry"
-          : "unresolved tension";
+          ? "getting cut off"
+          : "lingering worries";
 
     // Size-neutral Case 3: aligned >= 1 && strained === 0 (or 0-pin fallback)
     if (strainedCount === 0) {
       return {
         hotspotId: hs.id,
         title: ko
-          ? `${hs.timestampStart} 전후 합의 표시 지점`
-          : `Aligned anchor around ${hs.timestampStart}`,
+          ? `${hs.timestampStart} 무렵 비슷하게 기억한 순간`
+          : `Aligned moment around ${hs.timestampStart}`,
         mediatedSummary: ko
-          ? `${hs.timestampStart}–${hs.timestampEnd} 구간("${topicQuote}")은 미해소 우려 표시 없이 합의 지점으로 기록된 구간입니다.`
-          : `Around ${hs.timestampStart}–${hs.timestampEnd} ("${topicQuote}"), this exchange was logged as an aligned anchor with no unresolved tension flagged.`,
+          ? `${hs.timestampStart}–${hs.timestampEnd} 무렵("${topicQuote}")은 걱정이나 막힘 없이 비슷하게 기억한 순간이에요.`
+          : `Around ${hs.timestampStart}–${hs.timestampEnd} ("${topicQuote}"), this moment was remembered as steady with no worries marked.`,
         bridgeQuestion: ko
-          ? `${hs.timestampStart} 전후 합의된 방향을 기준으로, 다음 실행 단계에서 바로 확정할 체크포인트는 무엇인가요?`
-          : `Building on the aligned direction around ${hs.timestampStart}, what next-step checkpoint keeps execution steady?`,
+          ? `${hs.timestampStart} 무렵 정한 방향을 바탕으로, 다음 실행에서 바로 확인할 점 하나는 무엇인가요?`
+          : `Building on what felt steady around ${hs.timestampStart}, what's one detail to check before we act?`,
       };
     }
 
@@ -392,27 +397,27 @@ export function createMockMediation(
         return {
           hotspotId: hs.id,
           title: ko
-            ? `${hs.timestampStart} 전후 흐름 전환에 대한 상반된 체감`
-            : `Split salience around pacing shift at ${hs.timestampStart}`,
+            ? `${hs.timestampStart} 무렵 대화 흐름을 다르게 느낀 순간`
+            : `Different reads on pacing around ${hs.timestampStart}`,
           mediatedSummary: ko
-            ? `${hs.timestampStart}–${hs.timestampEnd} 구간("${topicQuote}")에서는 합의 종결로 기억된 회상과 ${strainDetailKo} 회상이 공존하는 인식 분기가 확인되었습니다.`
-            : `Around ${hs.timestampStart}–${hs.timestampEnd} ("${topicQuote}"), smooth-closure recall and recall logging ${strainDetailEn} coexist.`,
+            ? `${hs.timestampStart}–${hs.timestampEnd} 무렵("${topicQuote}")에서는 잘 넘어갔다고 기억한 쪽과 ${strainDetailKo}이 남았다고 기억한 쪽이 갈렸어요.`
+            : `Around ${hs.timestampStart}–${hs.timestampEnd} ("${topicQuote}"), memories split between feeling settled and ${strainDetailEn}.`,
           bridgeQuestion: ko
-            ? `${hs.timestampStart} 직전 다뤄지려던 논점에 대해, 다음 회의 시작 전 3분 동안 비동기 메모나 오프닝 확인으로 다시 열어볼까요?`
-            : `Before locking the follow-up from ${hs.timestampStart}, could the room open a quick async check for any question that got cut short?`,
+            ? `${hs.timestampStart} 무렵 꺼내려던 이야기에 대해, 다음 회의 시작 3분 동안 가볍게 다시 물어볼까요?`
+            : `Before moving on from ${hs.timestampStart}, could we check in briefly for any question that got cut short?`,
         };
       }
       return {
         hotspotId: hs.id,
         title: ko
-          ? `${hs.timestampStart} 합의 종결 직후 남은 미해소 조건`
-          : `Fast verbal closure vs. open doubts at ${hs.timestampStart}`,
+          ? `${hs.timestampStart} 무렵 정리 뒤 남은 걱정`
+          : `Quick wrap-up vs. open worries at ${hs.timestampStart}`,
         mediatedSummary: ko
-          ? `${hs.timestampStart}–${hs.timestampEnd} 논의("${topicQuote}")에서는 합의 종결로 기억된 회상과 실행 조건·대안 검증에 대한 미해소 우려 회상이 공존하고 있습니다.`
-          : `Across ${hs.timestampStart}–${hs.timestampEnd} ("${topicQuote}"), smooth-closure recall coexists with open doubts about execution conditions or alternatives.`,
+          ? `${hs.timestampStart}–${hs.timestampEnd} 무렵("${topicQuote}")에서는 다들 동의했다고 기억한 쪽과 실행 방법·대안에 대한 걱정이 남은 쪽이 갈렸어요.`
+          : `Around ${hs.timestampStart}–${hs.timestampEnd} ("${topicQuote}"), memories split between feeling settled and open worries about how to make it work.`,
         bridgeQuestion: ko
-          ? `결정된 방향은 유지하되, ${hs.timestampStart} 구간에서 남아 있는 전제 조건이나 최소 검증 기준을 실행 전 먼저 맞춰볼까요?`
-          : `Keeping the direction agreed at ${hs.timestampStart}, which assumption or edge check should we confirm together before acting?`,
+          ? `정한 방향은 두되, ${hs.timestampStart} 무렵 남아 있던 조건이나 확인 기준을 먼저 맞춰 볼까요?`
+          : `Keeping the direction from ${hs.timestampStart}, what edge check or detail should we confirm together first?`,
       };
     }
 
@@ -420,14 +425,14 @@ export function createMockMediation(
     return {
       hotspotId: hs.id,
       title: ko
-        ? `${hs.timestampStart} 전후 재검토 지점`
-        : `Revisit point around ${hs.timestampStart}`,
+        ? `${hs.timestampStart} 무렵 다시 얘기해 볼 순간`
+        : `Moment to revisit around ${hs.timestampStart}`,
       mediatedSummary: ko
-        ? `${hs.timestampStart}–${hs.timestampEnd} 구간("${topicQuote}")에서는 명시적 합의 표시 없이 ${strainDetailKo}가 지목된 재검토 구간입니다.`
-        : `Around ${hs.timestampStart}–${hs.timestampEnd} ("${topicQuote}"), this exchange was flagged for revisit due to ${strainDetailEn}, with no explicit alignment pin.`,
+        ? `${hs.timestampStart}–${hs.timestampEnd} 무렵("${topicQuote}")에서는 동의 표시 없이 ${strainDetailKo}이 남아서, 다시 얘기해 볼 만해요.`
+        : `Around ${hs.timestampStart}–${hs.timestampEnd} ("${topicQuote}"), ${strainDetailEn} came up without any mark of agreement, so it's worth revisiting.`,
       bridgeQuestion: ko
-        ? `다음 회의에서 ${hs.timestampStart} 구간에 남아 있는 우려나 놓친 전제를 확인하기 위해, 어떤 안전장치를 먼저 짚어볼까요?`
-        : `Looking back at ${hs.timestampStart}, what clarifying check or safeguard should we verify before moving on?`,
+        ? `다음 회의에서 ${hs.timestampStart} 무렵 남은 걱정이나 빠뜨린 조건을 확인하려면, 무엇부터 짚어 볼까요?`
+        : `Looking back at ${hs.timestampStart}, what quick check should we make together before moving on?`,
     };
   });
 
@@ -441,20 +446,20 @@ export function createMockMediation(
   let roomConsensusIllusion: string;
   if (splitCount > 0 && revisitOnlyCount > 0) {
     roomConsensusIllusion = ko
-      ? `익명 블라인드 핀 병합 결과, 인식 분기 ${splitCount}개 구간과 추가 재검토 필요 ${revisitOnlyCount}개 구간이 식별됨`
-      : `Merged anonymous recalls surfaced ${splitCount} divergent ${splitCount === 1 ? "exchange" : "exchanges"} and ${revisitOnlyCount} additional revisit ${revisitOnlyCount === 1 ? "point" : "points"}`;
+      ? `이름을 가린 채 모아 보니, 생각이 갈린 순간이 ${splitCount}곳, 다시 얘기해 볼 순간이 ${revisitOnlyCount}곳 있었어요.`
+      : `With names hidden, views split at ${splitCount} ${splitCount === 1 ? "moment" : "moments"}, and ${revisitOnlyCount} more ${revisitOnlyCount === 1 ? "is" : "are"} worth revisiting.`;
   } else if (splitCount > 0) {
     roomConsensusIllusion = ko
-      ? `익명 블라인드 핀 병합 결과, 특정인 지목 없이 인식 분기 ${splitCount}개 구간이 확인됨`
-      : `Merged anonymous recalls surfaced ${splitCount} divergent ${splitCount === 1 ? "exchange" : "exchanges"} beneath smooth transcript closure`;
+      ? `이름을 가린 채 모아 보니, 생각이 갈린 순간이 ${splitCount}곳 있었어요.`
+      : `With names hidden, views split at ${splitCount} ${splitCount === 1 ? "moment" : "moments"} after what sounded like agreement.`;
   } else if (revisitOnlyCount > 0) {
     roomConsensusIllusion = ko
-      ? `익명 블라인드 핀 병합 결과, 명시적 합의 표시 없이 재검토 필요 ${revisitOnlyCount}개 구간이 식별됨`
-      : `Merged anonymous recalls surfaced ${revisitOnlyCount} revisit ${revisitOnlyCount === 1 ? "point" : "points"} without explicit alignment pins`;
+      ? `이름을 가린 채 모아 보니, 다시 얘기해 볼 순간이 ${revisitOnlyCount}곳 있었어요.`
+      : `With names hidden, ${revisitOnlyCount} ${revisitOnlyCount === 1 ? "moment is" : "moments are"} worth revisiting.`;
   } else {
     roomConsensusIllusion = ko
-      ? "익명 블라인드 핀 병합 결과, 미해소 우려 표시 없이 합의 지점이 확인됨"
-      : "Merged anonymous recalls logged aligned anchors with no unresolved tension flagged";
+      ? "이름을 가린 채 모아 보니, 걱정이나 막힘이 따로 표시된 순간은 없었어요."
+      : "With names hidden, the marked moments didn't flag any worries or cut-offs.";
   }
 
   return {

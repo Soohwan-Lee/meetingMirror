@@ -119,7 +119,11 @@ Produce:
   - addToBlindSpots: 0–2 evidence bullets if the old pattern persisted; evidenceMomentIds may be empty arrays.
   - note: one plain sentence summarizing the delta.
 
-Behavior-level only. No theory names (IPA, TKI, FIT). No personality labels.`;
+Behavior-level only. No theory names (IPA, TKI, FIT). No personality labels.
+
+## Plain everyday tone
+- Keep sentences short, warm, and conversational (Korean: friendly 해요체 around 50 characters per sentence without stiff ~함/~됨 or formal ~습니다; English: plain everyday 2nd-person present tense without unexplained abbreviations).
+- Avoid internal jargon ("블라인드 회상", "핀", "패킷", "인식 분기", "허위 합의", "구간", "턴", "폴백", "감사 기록", "자화상", "blind recall", "pin", "packet", "portrait", "audit trail", "turn"). Use plain words ("미리 정해 둔 말", "순간", "발언", "planned phrase", "moment", "remark") instead.`;
 }
 
 function userPrompt(
@@ -174,13 +178,13 @@ function mockFollowUp(
       appeared,
       evidenceQuotes,
       reflectionPrompt: appeared
-        ? `"${snippet}" 시도를 건넸을 때 상대방 반응이 이전과 어떻게 달랐나요?`
-        : `해당 상황("${chosenTrigger.whenCue}")이 왔는데 "${snippet}"를 꺼내기 어려웠던 마찰은 무엇이었나요?`,
+        ? `"${snippet}"라고 말을 꺼냈을 때, 상대방 반응은 전과 어떻게 달랐나요?`
+        : `"${chosenTrigger.whenCue}" 상황이 왔을 때, 준비한 말을 꺼내기 어려웠던 이유가 있었나요?`,
       portraitDelta: {
         addToStrengths: appeared
           ? [
               {
-                text: "다음 회의의 전환 시점에서 약속한 If–Then 문장을 실제로 실행했습니다.",
+                text: "다음 회의에서 미리 정해 둔 말을 실제로 꺼냈어요.",
                 evidenceMomentIds: [],
               },
             ]
@@ -189,13 +193,13 @@ function mockFollowUp(
           ? []
           : [
               {
-                text: "유사한 전환 순간이 왔지만 의도했던 질문 전환은 아직 나오지 않았습니다.",
+                text: "비슷한 순간이 왔지만, 미리 정해 둔 말은 아직 나오지 않았어요.",
                 evidenceMomentIds: [],
               },
             ],
         note: appeared
-          ? "이후 회의 기록에서 의도한 전환 발화가 포착되었어요."
-          : "이후 기록에서 해당 전환이 확인되지 않았습니다 — 상황 자체가 안 왔는지, 타이밍이 빨랐는지 살펴보세요.",
+          ? "다음 회의 기록에서 미리 정해 둔 말이 보였어요."
+          : "이번 회의 기록에는 아직 안 보였어요. 그 상황이 안 왔는지, 타이밍이 빨랐는지 가볍게 돌아보세요.",
       },
     };
   }
@@ -204,13 +208,13 @@ function mockFollowUp(
     appeared,
     evidenceQuotes,
     reflectionPrompt: appeared
-      ? `When you tried "${snippet}", what shifted in the other person's reply?`
-      : `When "${chosenTrigger.whenCue}" appeared, what made it tough to land that move?`,
+      ? `When you tried "${snippet}", how did the other person respond differently?`
+      : `When "${chosenTrigger.whenCue}" came up, what got in the way of trying that line?`,
     portraitDelta: {
       addToStrengths: appeared
         ? [
             {
-              text: "Acted on the committed If–Then trigger in a later meeting.",
+              text: "You tried your planned phrase in the next meeting.",
               evidenceMomentIds: [],
             },
           ]
@@ -219,13 +223,13 @@ function mockFollowUp(
         ? []
         : [
             {
-              text: "The committed trigger did not surface in the later transcript.",
+              text: "Your planned phrase didn't show up in this follow-up meeting.",
               evidenceMomentIds: [],
             },
           ],
       note: appeared
-        ? "The intended shift appeared in the follow-up transcript."
-        : "The move did not surface in this transcript—treat it as timing data, not a verdict.",
+        ? "Your planned phrase showed up in the follow-up notes."
+        : "That phrase didn't appear this time — treat it as timing info, not a pass-or-fail grade.",
     },
   };
 }

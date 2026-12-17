@@ -259,7 +259,12 @@ Produce:
 - refinedDyadPattern: one sentence capturing the dyad pattern cleanly (no theory acronyms).
 - refinedConfidence: "low" | "medium" | "high".
 
-Behavior-level only. No theory names (IPA, TKI, FIT). No personality labels.`;
+Behavior-level only. No theory names (IPA, TKI, FIT). No personality labels.
+
+Plain everyday tone:
+- Keep sentences short, warm, and conversational (in Korean: friendly 해요체 around 50 characters per sentence; avoid stiff report endings like ~함/~됨/~식별됨 or formal ~습니다).
+- In English, write in plain everyday 2nd-person present tense and spell out technical abbreviations unless quoting verbatim.
+- Avoid internal jargon ("블라인드 회상", "핀", "패킷", "인식 분기", "허위 합의", "구간", "턴", "폴백", "보류 감사 기록", "감사 기록", "자화상", "blind recall", "pin", "packet", "audit trail", "portrait", "turn"). Use everyday words ("내가 다르게 본 부분" / "Where I disagreed", "이번 회의 속 나" / "You in this meeting", "순간" / "moment", "발언" / "remark") instead.`;
 }
 
 function refineMomentUserPrompt(
@@ -303,7 +308,8 @@ Rules:
 - For "intent-gap" moments, weave the user's stated intent alongside the transcript effect ("While intending X, in the room it landed as Y").
 - Every bullet in strengths/pressures/blindSpots MUST include at least one non-contested evidenceMomentIds entry.
 - "triggers": 2–4 concrete If–Then triggers ("whenCue" + "thenMove" + "expectedShift") anchored to confirmed/intent-gap moments.
-- Behavior-level only. No theory names (IPA, TKI, FIT). No personality labels.`;
+- Behavior-level only. No theory names (IPA, TKI, FIT). No personality labels.
+- Plain everyday tone: keep user-visible strings short, warm, and conversational (Korean: natural 해요체 around 50 characters per sentence without stiff report endings ~함/~됨 or formal ~습니다; English: plain everyday 2nd-person present tense without unexplained abbreviations). Never use internal jargon ("자화상", "감사 기록", "블라인드", "턴", "구간", "portrait", "audit trail", "turn").`;
 }
 
 function recomposePortraitUserPrompt(
@@ -358,32 +364,32 @@ function mockRefineMoment(
     if (stance === "confirmed") {
       return {
         observation: intentSummary
-          ? `${moment.observation} 본인도 당시 '${intentSummary}' 쪽으로 움직였음을 확인했고, 기록상으로도 그 지점이 분명히 드러납니다.`
-          : `${moment.observation} 당신 스스로도 이 순간의 맹점을 직접 확인해, 다음 회의에서 다룰 확실한 근거가 되었습니다.`,
+          ? `${moment.observation} 그때 '${intentSummary}' 쪽으로 움직였다는 점도 직접 짚어 주셨어요.`
+          : `${moment.observation} 이 순간을 직접 확인해 주셔서, 다음 회의를 준비할 뚜렷한 기준이 생겼어요.`,
         otherSpeakerShift: moment.otherSpeakerShift,
-        refinedDyadPattern: `${moment.internalAnalysis.tkiDyadPattern} (사용자 확인됨)`,
+        refinedDyadPattern: `${moment.internalAnalysis.tkiDyadPattern} (직접 확인했어요)`,
         refinedConfidence: "high",
       };
     }
     if (stance === "intent-gap") {
       const intentText =
-        intentSummary || "회의 흐름을 실용적으로 유지하려는 의도";
+        intentSummary || "회의 흐름을 실용적으로 이어 가려는 마음";
       return {
-        observation: `당신의 의도는 '${intentText}'에 가까웠지만, 기록상 전달된 방식은 다르게 읽혔습니다: ${moment.observation}`,
-        otherSpeakerShift: `${moment.otherSpeakerShift} 즉, 속마음의 의도와 달리 상대에게 비친 신호 사이에 간극이 생겼어요.`,
+        observation: `속으로는 '${intentText}'에 가까웠지만, 실제 대화에서는 다르게 전해졌어요. ${moment.observation}`,
+        otherSpeakerShift: `${moment.otherSpeakerShift} 내 마음속 의도와 상대가 들은 신호 사이에 틈이 생겼어요.`,
         refinedDyadPattern:
-          "의도–영향 간극: 발화자의 실무적 의도가 대화 전환 속도에 가려 상대에게는 논의 종료로 수신됨.",
+          "의도와 전달의 어긋남: 실용적으로 넘기려던 뜻이 상대에게는 이야기가 끝난 신호로 들렸어요.",
         refinedConfidence: "high",
       };
     }
     return {
       observation: intentSummary
-        ? `제기하신 반론 근거('${intentSummary}')를 보류 감사 기록에 함께 남겼습니다. 단, 원문 대화 흐름 자체는 그대로 보존되며 후속 회의에서 맥락 차이를 확인할 수 있습니다.`
-        : "사전 맥락 근거를 확인하기 전까지는 확정 신호에서 내려 감사 보류 상태로 둡니다.",
+        ? `적어 주신 이유('${intentSummary}')와 함께 '내가 다르게 본 부분'에 따로 남겨 둘게요. 실제 대화 기록은 그대로 두었어요.`
+        : "적어 주신 맥락을 확인하기 전까지는 '내가 다르게 본 부분'에 따로 남겨 둘게요. 실제 대화 기록은 그대로 두었어요.",
       otherSpeakerShift:
-        "반론 근거가 함께 기록되었으므로, 텍스트상 짧은 수긍이 합의였는지 사전 맥락이었는지 다음 회의에서 열려 있습니다.",
+        "적어 주신 이유를 함께 남겨 두어서, 당시 짧은 대답이 진짜 동의였는지 따로 살펴볼 수 있어요.",
       refinedDyadPattern:
-        "반론 보류 감사(Anti-Collusion): 해석은 유보하되 원문 근거와 대안 맥락을 나란히 보존함.",
+        "다르게 본 부분으로 따로 남김: 한쪽 해석으로 단정하지 않고 대화 기록과 이유를 나란히 두었어요.",
       refinedConfidence: "low",
     };
   }
@@ -391,32 +397,32 @@ function mockRefineMoment(
   if (stance === "confirmed") {
     return {
       observation: intentSummary
-        ? `${moment.observation} You also recognized this dynamic ('${intentSummary}'), locking it in as a clear focus point.`
-        : `${moment.observation} Confirmed directly against your own memory of the exchange.`,
+        ? `${moment.observation} You also noted this yourself ("${intentSummary}"), making it a clear focus for next time.`
+        : `${moment.observation} You confirmed this matched what happened in the room.`,
       otherSpeakerShift: moment.otherSpeakerShift,
-      refinedDyadPattern: `${moment.internalAnalysis.tkiDyadPattern} (user confirmed)`,
+      refinedDyadPattern: `${moment.internalAnalysis.tkiDyadPattern} (confirmed)`,
       refinedConfidence: "high",
     };
   }
   if (stance === "intent-gap") {
     const intentText =
-      intentSummary || "a practical desire to keep the meeting moving";
+      intentSummary || "a wish to keep the meeting moving";
     return {
-      observation: `While your intent was '${intentText}', what landed audibly in the turns diverged: ${moment.observation}`,
-      otherSpeakerShift: `${moment.otherSpeakerShift} The gap sits between what you meant silently and what the room heard.`,
+      observation: `While you meant "${intentText}", what came across in the room sounded different: ${moment.observation}`,
+      otherSpeakerShift: `${moment.otherSpeakerShift} There was a gap between what you meant and what teammates heard.`,
       refinedDyadPattern:
-        "Intent–impact gap: pragmatic internal intent was read by teammates as closing the thread.",
+        "Intent-impact gap: practical intent sounded like closing the discussion.",
       refinedConfidence: "high",
     };
   }
   return {
     observation: intentSummary
-      ? `Counter-rationale logged in audit trail ('${intentSummary}'). The claim is set aside from synthesis while preserving the literal verbatim exchange side-by-side.`
-      : "Placed in counter-read audit trail until off-transcript context is reviewed alongside the literal exchange.",
+      ? `Saved under "Where I disagreed," with your reason ("${intentSummary}"). The actual conversation stays as it was.`
+      : `Saved under "Where I disagreed" until we look at the missing context alongside what was actually said.`,
     otherSpeakerShift:
-      "Your counter-context is preserved verbatim alongside teammates' brief visible replies.",
+      "Your side of the story is saved alongside the teammates' brief replies.",
     refinedDyadPattern:
-      "Contested with counter-read (Anti-Collusion): held in audit trail rather than silently erased.",
+      "Contested with reason: saved separately rather than forcing one reading.",
     refinedConfidence: "low",
   };
 }
@@ -449,8 +455,8 @@ function mockRecomposePortrait(
       ...nextPressures[0],
       text:
         lang === "ko"
-          ? `${nextPressures[0].text} (당신의 의도 '${noteSnippet}'이 상대에겐 전달되기 전 다음 턴으로 넘어갔어요.)`
-          : `${nextPressures[0].text} (Your intent—'${noteSnippet}'—was not audible to teammates before the turn shifted.)`,
+          ? `${nextPressures[0].text} (속으로는 '${noteSnippet}' 뜻이었지만, 그 말이 나오기 전에 다음 이야기로 넘어갔어요.)`
+          : `${nextPressures[0].text} (You meant "${noteSnippet}", though the conversation moved on before teammates heard it.)`,
     };
   }
 

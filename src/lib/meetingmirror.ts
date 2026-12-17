@@ -586,48 +586,48 @@ function buildPilotPresetMock(
 
   if (isJisu) {
     return {
-      meetingTitle: ko ? "파일럿 방향 결정 회의" : "Pilot Direction Meeting",
+      meetingTitle: ko ? "마감 앞두고 급하게 정한 방향 회의" : "A rushed decision before a deadline",
       focusPerson,
       oneLineMirror: ko
         ? {
             tradeoffSummary:
-              "핵심 검증 리스크를 가장 정확히 짚었지만, 일정 반박을 들은 뒤에는 더 이상 기준을 밀지 않고 한 발 물러섰어요.",
-            strengthSide: "프롬프트 검증 누락과 모집 편향처럼 팀이 놓치기 쉬운 방법론 리스크를 조기에 포착했어요.",
-            costSide: "리드가 '나중에 챙기자'고 정리할 때 재요청 없이 넘어가면서 우려가 실제 결정 조건에 들어가지 못했어요.",
+              "검증 걱정을 가장 먼저 정확히 짚었지만, 일정 얘기가 나온 뒤에는 더 밀지 않고 한 발 물러섰어요.",
+            strengthSide: "검증 기준이 빠진 점과 참가자 모집 편향처럼 놓치기 쉬운 문제를 일찍 짚었어요.",
+            costSide: "리드가 '나중에 챙기자'고 할 때 다시 묻지 않아서, 걱정이 실제 결정 기준엔 빠졌어요.",
           }
         : {
             tradeoffSummary:
-              "You spotted the core validation risks early, yet stopped pressing once timeline pressure was cited.",
-            strengthSide: "Surfaced methodological blind spots (prompt validation and recruitment bias) before launch.",
-            costSide: "When concerns were deferred to 'during the pilot,' they stayed on a checklist without changing the decision criteria.",
+              "You spotted the core check risks early, yet stopped pressing once the deadline came up.",
+            strengthSide: "Pointed out missing prompt checks and recruitment bias before launch.",
+            costSide: "When worries got pushed to setup later, they stayed on a checklist without changing the plan.",
           },
       dissentClosedCount: 2,
       constrainedVoice: {
         speaker: quietSpeaker,
         evidence: ko
-          ? `${quietSpeaker} 님은 질문을 꺼내려다 2초 만에 끊긴 뒤 끝내 추가 발언 없이 인사로 마쳤어요.`
-          : `${quietSpeaker} was cut off mid-sentence before a summary and stayed silent until closing.`,
+          ? `${quietSpeaker} 님은 질문을 꺼내려다 2초 만에 말이 끊긴 뒤, 끝내 아무 말 없이 인사로 마쳤어요.`
+          : `${quietSpeaker} got cut off mid-sentence before a wrap-up and stayed quiet until the end.`,
       },
       moments: [
         {
           id: "moment-1",
           ...w1,
-          title: ko ? "제기한 검증 리스크가 보류됨" : "Validation risk deferred",
+          title: ko ? "꺼낸 검증 걱정이 뒤로 미뤄졌어요" : "Validation worry pushed to later",
           signalType: "deferred-concern",
           observation: ko
-            ? `${focusPerson} 님이 프롬프트 검증 누락 리스크를 구체적으로 설명했지만, ${leadSpeaker} 님이 일정을 이유로 '파일럿하면서 조정'하자고 하자 그 자리에서 멈췄어요.`
-            : `${focusPerson} raised a concrete prompt-validation risk, then stopped pressing once ${leadSpeaker} deferred it to pilot execution.`,
+            ? `${focusPerson} 님이 검증 없이 가는 위험을 짚었지만, ${leadSpeaker} 님이 일정을 들며 '하면서 손보자'고 하자 그 자리에서 멈췄어요.`
+            : `${focusPerson} raised a clear prompt-check worry, then stopped pushing once ${leadSpeaker} deferred it to next week.`,
           otherSpeakerShift: ko
-            ? `${leadSpeaker} 님은 1턴 만에 A안 고정으로 회의를 닫았고, 리스크 기준은 정해지지 않았어요.`
-            : `${leadSpeaker} locked Option A one turn later without setting validation criteria.`,
+            ? `${leadSpeaker} 님은 바로 다음 말에서 A안으로 결정을 닫았고, 검증 기준은 정해지지 않았어요.`
+            : `${leadSpeaker} locked Option A in the next reply without setting any check rule.`,
           reflectionPrompt: ko
-            ? "이 시점에서 '일단 돌리고 보자'는 말을 들었을 때, 속으로는 어떤 판단이 섰나요?"
-            : "When the concern was deferred to pilot setup, what made you hold back from pressing further?",
+            ? "'일단 돌리면서 보자'는 말을 들었을 때, 속으로는 어떤 생각이 들었나요?"
+            : "When the worry got pushed to next week, what made you hold back from pressing further?",
           starterIntents: ko
             ? [
-                "일정을 깨면서까지 막을 사안은 아니라고 봤다",
-                "더 밀면 흐름을 깨는 것처럼 보일까 봐 멈췄다",
-                "최소 검증 기준만이라도 적고 넘어가고 싶었다",
+                "일정을 깨면서까지 막을 일은 아니라고 봤어요",
+                "더 밀면 분위기를 깨는 것처럼 보일까 봐 멈췄어요",
+                "최소 확인 기준만이라도 적고 넘어가고 싶었어요",
               ]
             : [
                 "I did not think it warranted delaying the whole week",
@@ -646,22 +646,22 @@ function buildPilotPresetMock(
         {
           id: "moment-2",
           ...w2,
-          title: ko ? "B안 지지에 동조한 뒤 침묵" : "Backed Option B, then went silent",
+          title: ko ? "B안을 편든 뒤 조용히 물러났어요" : "Backed Option B, then went quiet",
           signalType: "quick-concession",
           observation: ko
-            ? `${minjunSpeaker} 님의 B안 제안에 근거를 보태며 동의했지만, 지도교수 일정 보고가 언급되자 이후 턴에서 추가 의견을 내지 않았어요.`
-            : `You reinforced ${minjunSpeaker}'s point on Option B, then stayed quiet once advisor timeline expectations were mentioned.`,
+            ? `${minjunSpeaker} 님의 B안 의견에 힘을 보탰지만, 교수님 일정 보고가 나오자 그 뒤론 더 말하지 않았어요.`
+            : `You backed ${minjunSpeaker}'s point on Option B, then stayed quiet once the advisor date came up.`,
           otherSpeakerShift: ko
-            ? `${minjunSpeaker} 님도 곧바로 A안으로 선회하면서 B안의 데이터 비교 장점이 논의에서 빠졌어요.`
-            : `${minjunSpeaker} conceded immediately afterward, dropping Option B's cleaner comparison value.`,
+            ? `${minjunSpeaker} 님도 바로 A안으로 돌아서면서 B안의 깔끔한 비교 장점이 빠졌어요.`
+            : `${minjunSpeaker} gave in right afterward, dropping Option B's cleaner comparison setup.`,
           reflectionPrompt: ko
-            ? "A안으로 가더라도 B안의 장점 중 꼭 살리고 싶었던 기준이 있었나요?"
+            ? "A안으로 가더라도 B안의 장점 중 꼭 남기고 싶었던 기준이 있었나요?"
             : "Even under Option A, was there one criterion from Option B you wished had stayed on the table?",
           starterIntents: ko
             ? [
-                "이미 외부 보고가 끝난 일정이라 뒤집을 수 없다고 느꼈다",
-                "A안 안에서 비교 조건을 살릴 타협안을 꺼낼 타이밍을 놓쳤다",
-                "실제로 A안이 현실적이라고 납득했다",
+                "이미 바깥에 보고된 일정이라 바꾸기 어렵다고 느꼈어요",
+                "A안 안에서 비교 조건을 살릴 타협안을 꺼낼 틈을 놓쳤어요",
+                "실제로 A안이 현실적이라고 납득했어요",
               ]
             : [
                 "Since the advisor timeline was set, I felt it could not be reopened",
@@ -680,22 +680,22 @@ function buildPilotPresetMock(
         {
           id: "moment-3",
           ...w4,
-          title: ko ? "마무리 직전 꺼낸 모집 편향 우려" : "Late recruitment bias concern",
+          title: ko ? "끝나기 직전 꺼낸 모집 편향 걱정" : "Late recruitment bias worry",
           signalType: "softened-stance",
           observation: ko
-            ? `회의가 끝나는 28:52에 모집 편향 우려를 말끝을 흐리며 꺼냈고, 체크리스트에 적겠다는 답만 받고 종료됐어요.`
-            : `Near close at 28:52 you voiced unease about recruitment bias trailing off, and accepted a checklist mention.`,
+            ? `끝날 무렵인 28:52에 모집 편향 걱정을 조심스럽게 꺼냈고, 할 일 목록에 적겠다는 답만 듣고 마쳤어요.`
+            : `Near close at 28:52 you voiced unease about recruitment bias softly, and settled for a checklist note.`,
           otherSpeakerShift: ko
-            ? "누구도 구체적 해결 기준을 묻지 않은 채 곧바로 종료 인사로 넘어갔어요."
-            : "Nobody unpacked how to fix recruitment bias before closing with quick sign-offs.",
+            ? "아무도 구체적으로 어떻게 고칠지 묻지 않은 채 바로 끝인사로 넘어갔어요."
+            : "Nobody asked how to fix recruitment bias before wrapping up with quick goodbyes.",
           reflectionPrompt: ko
-            ? "그 말이 체크리스트 한 줄로만 남은 게 찝찝했나요, 아니면 기록된 것만으로 충분했나요?"
-            : "Did having it added to a setup checklist feel sufficient, or did it leave the core worry unresolved?",
+            ? "체크리스트 한 줄로 남긴 게 충분했나요, 아니면 찝찝함이 남았나요?"
+            : "Did having it added to a setup checklist feel enough, or did the worry stay?",
           starterIntents: ko
             ? [
-                "지금이라도 기록해두는 게 최선이라 생각했다",
-                "더 길게 붙잡기엔 다들 회의를 끝내려는 분위기였다",
-                "실은 파일럿 전에 꼭 기준을 정했어야 했다",
+                "지금이라도 적어 두는 게 최선이라 생각했어요",
+                "더 붙잡기엔 다들 회의를 끝내려는 분위기였어요",
+                "실은 시작 전에 꼭 기준을 정했어야 했어요",
               ]
             : [
                 "Getting it on the checklist felt like the practical move",
@@ -714,71 +714,71 @@ function buildPilotPresetMock(
       ],
       collaboratorPortrait: {
         headline: ko
-          ? "이번 회의에서 당신은 문제의 핵심을 정확히 짚는 분석가였지만, 일정·위계 프레임 앞에서는 끝까지 버티지 않았어요."
-          : "You spotted the study's real validity risks, yet stepped back whenever schedule or hierarchy pressure entered.",
+          ? "문제의 핵심을 정확히 짚다가도, 일정 얘기가 나오면 끝까지 밀지 않고 물러서는 편이었어요."
+          : "When schedule pressure came up, you tended to drop your validity worries even after spotting them early.",
         signature: ko
-          ? "논의의 약한 고리를 데이터 근거와 함께 짚어내지만, 상대가 실행 속도를 내세우면 반론을 보류하고 한 발 물러섭니다."
-          : "You anchor critiques in evidence, then yield when urgency or external commitments are framed as constraints.",
+          ? "데이터 근거와 함께 약한 고리를 잘 찾지만, 상대가 바쁜 일정을 앞세우면 더 요구하지 않고 한 발 물러서요."
+          : "You anchor critiques in evidence, then step back when urgency or outside dates come up.",
         strengths: [
           {
             text: ko
-              ? "검증 누락과 모집 편향처럼 빠른 결정에 묻히기 쉬운 연구 타당성 리스크를 짚어냈어요."
-              : "Caught validity and recruitment blind spots that rapid execution would otherwise overlook.",
+              ? "빠른 결정에 묻히기 쉬운 검증 기준과 모집 편향 문제를 미리 짚었어요."
+              : "Caught validity and recruitment blind spots that fast decisions often miss.",
             evidenceMomentIds: ["moment-1", "moment-3"],
           },
         ],
         pressures: [
           {
             text: ko
-              ? "일정 압박이 언급되는 순간 '최소 조건'조차 요구하지 않고 논의를 넘기는 패턴이 보였어요."
-              : "Once timeline urgency was raised, you dropped the point without negotiating a minimum guard.",
+              ? "일정 이야기가 나오자 '최소 조건'조차 정하지 않고 이야기를 넘겼어요."
+              : "Once timeline urgency was raised, you dropped the point without setting a minimum check.",
             evidenceMomentIds: ["moment-1", "moment-2"],
           },
         ],
         blindSpots: [
           {
             text: ko
-              ? "말끝을 흐리며 우려를 내놓으면 상대는 '참고할 메모' 정도로만 듣고 결정을 그대로 닫을 수 있어요."
-              : "Trailing off near meeting close lets teammates hear a minor caveat instead of a decision gate.",
+              ? "말끝을 흐리며 걱정을 꺼내면 상대는 '참고할 메모'로만 듣고 결정을 그대로 닫아요."
+              : "Trailing off near the end lets teammates hear a small note instead of something to settle now.",
             evidenceMomentIds: ["moment-3"],
           },
         ],
         openQuestions: ko
           ? [
-              "다음에 '나중에 챙기자'는 답이 돌아올 때, 30초 안에 합의할 수 있는 최소 기준 한 가지는 무엇일까요?",
+              "다음에 '나중에 챙기자'는 답이 돌아오면, 30초 안에 맞출 최소 기준 하나는 무엇일까요?",
             ]
           : [
-              "When a risk gets deferred to 'setup later,' what single stop-criterion could you ask to lock in 30 seconds?",
+              "When a risk gets pushed to later, what single stop rule could you ask to lock in 30 seconds?",
             ],
       },
       triggers: [
         {
           id: "trigger-1",
           whenCue: ko
-            ? "리드가 '일정 때문에 나중에 조정하자'고 정리하려 할 때"
-            : "When the lead defers a concern to 'handle during setup later'",
+            ? "리드가 '일정 때문에 나중에 고치자'고 정리하려 할 때"
+            : "When the lead pushes a worry to 'fix during setup later'",
           thenMove: ko
-            ? "파일럿은 이대로 가되, 딱 하나 '이 조건이 깨지면 멈춘다'는 기준만 지금 정하고 넘어가도 될까요?"
-            : "I'm fine keeping the timeline—can we name the one threshold that would tell us to pause once we start?",
+            ? "일정은 이대로 가되, 딱 하나 '이 조건이 깨지면 멈춘다'는 기준만 지금 정하고 넘어가도 될까요?"
+            : "I'm fine keeping the timeline—can we name one clear rule that tells us when to pause?",
           motivatedByMomentIds: ["moment-1", "moment-3"],
           motivatedByPortraitBullet: "pressures",
           expectedShift: ko
-            ? "일정을 멈추지 않으면서도 검증 기준이 단순 메모가 아니라 실행 조건으로 남습니다."
-            : "Keeps momentum intact while turning a soft caveat into a shared quality check.",
+            ? "일정을 늦추지 않으면서도 검증 기준이 메모가 아니라 실행 조건으로 남아요."
+            : "Keeps the schedule intact while turning a soft worry into a shared quality rule.",
         },
         {
           id: "trigger-2",
           whenCue: ko
-            ? "회의 종료 직전 찝찝한 리스크가 아직 입 밖으로 안 나왔을 때"
-            : "When an unresolved risk feels awkward to bring up right before close",
+            ? "회의가 끝나기 직전 찝찝한 걱정이 아직 입 밖에 안 나왔을 때"
+            : "When an open worry feels awkward to raise right before closing",
           thenMove: ko
-            ? "마치기 전에 1분만, 이 부분 기준만 정하면 저는 완전히 편해질 것 같아요."
-            : "Before we wrap, taking 60 seconds on one boundary here will let me sign off cleanly.",
+            ? "마치기 전에 1분만, 이 부분 기준만 정하면 저는 마음이 편할 것 같아요."
+            : "Before we wrap, taking 60 seconds on this one rule will let me sign off comfortably.",
           motivatedByMomentIds: ["moment-3"],
           motivatedByPortraitBullet: "blindSpots",
           expectedShift: ko
-            ? "상대가 단순 넋두리가 아니라 공식 결정 요청으로 받아들일 여지가 커집니다."
-            : "Signals a concrete sign-off condition rather than an optional afterthought.",
+            ? "상대가 단순 하소연이 아니라 꼭 정해야 할 기준으로 받아들이기 쉬워져요."
+            : "Signals a real sign-off condition rather than an optional afterthought.",
         },
       ],
       modelUsed: "mock",
@@ -788,48 +788,48 @@ function buildPilotPresetMock(
 
   if (isMinjun) {
     return {
-      meetingTitle: ko ? "파일럿 방향 결정 회의" : "Pilot Direction Meeting",
+      meetingTitle: ko ? "마감 앞두고 급하게 정한 방향 회의" : "A rushed decision before a deadline",
       focusPerson,
       oneLineMirror: ko
         ? {
             tradeoffSummary:
-              "질문으로 갈등을 부드럽게 잇는 윤활유 역할을 했지만, 정작 본인이 지지하던 B안은 일정 반박 한 턴 만에 접었어요.",
-            strengthSide: "탐색 질문으로 지수 님의 구체적 근거를 끌어내고 대화를 매끄럽게 유지했어요.",
-            costSide: "지도교수 보고 일정을 듣자마자 '그럼 A가 낫겠네요'로 한 번에 물러나 B안의 핵심 장점이 묻혔어요.",
+              "질문으로 대화를 부드럽게 이어 갔지만, 정작 본인이 꺼낸 B안은 일정 얘기가 나오자 바로 접었어요.",
+            strengthSide: "질문을 던져 지수 님의 구체적인 근거를 끌어내고 대화를 매끄럽게 이어 갔어요.",
+            costSide: "교수님 일정을 듣자마자 '그럼 A가 낫겠네요'로 한 번에 물러나서 B안의 장점이 묻혔어요.",
           }
         : {
             tradeoffSummary:
-              "You kept the room constructive with curious questions, yet folded your own Option B argument in a single turn.",
-            strengthSide: "Asked concrete questions that helped Jisu articulate the half-day validation estimate.",
-            costSide: "Immediately conceded to Option A once an external timeline was raised, leaving your data-quality point behind.",
+              "You kept the room warm with curious questions, yet dropped your own Option B argument right away.",
+            strengthSide: "Asked concrete questions that helped Jisu spell out the half-day check effort.",
+            costSide: "Gave in to Option A as soon as an outside date came up, leaving your data-quality point behind.",
           },
       dissentClosedCount: 2,
       constrainedVoice: {
         speaker: quietSpeaker,
         evidence: ko
-          ? `${quietSpeaker} 님은 22:19에 질문하려다 끊긴 뒤 거의 최소 맞장구만 남겼어요.`
-          : `${quietSpeaker} was interrupted at 22:19 and responded mostly in one-word acknowledgements.`,
+          ? `${quietSpeaker} 님은 22:19에 질문하려다 말이 끊긴 뒤 거의 짧은 맞장구만 남겼어요.`
+          : `${quietSpeaker} got interrupted at 22:19 and only gave short replies afterward.`,
       },
       moments: [
         {
           id: "moment-1",
           ...w1,
-          title: ko ? "시간 질문으로 근거는 끌어냈지만 결론엔 침묵" : "Asked a clarifying question, stayed quiet on lock",
+          title: ko ? "질문으로 근거는 끌어냈지만 결론엔 침묵했어요" : "Asked a helpful question, stayed quiet at lock",
           signalType: "silent-exit",
           observation: ko
-            ? `${focusPerson} 님이 소요 시간을 물어 논의가 구체화됐지만, ${leadSpeaker} 님이 곧바로 A안 고정을 선언할 때는 별다른 입장을 내지 않았어요.`
-            : `${focusPerson} surfaced the half-day validation estimate via a question, then stayed silent when ${leadSpeaker} locked Option A.`,
+            ? `${focusPerson} 님이 걸리는 시간을 물어 이야기가 구체화됐지만, ${leadSpeaker} 님이 바로 A안을 정할 땐 말을 보태지 않았어요.`
+            : `${focusPerson} surfaced the half-day estimate via a question, then stayed quiet when ${leadSpeaker} locked Option A.`,
           otherSpeakerShift: ko
-            ? `${leadSpeaker} 님은 추가 반대가 없다고 해석하고 A안 트랙을 확정했어요.`
-            : `${leadSpeaker} read the silence as consent and closed the Option A decision.`,
+            ? `${leadSpeaker} 님은 더 반대가 없다고 보고 A안으로 결정을 닫았어요.`
+            : `${leadSpeaker} read the silence as agreement and closed on Option A.`,
           reflectionPrompt: ko
-            ? "그 질문은 중립적인 확인이었나요, 아니면 검증이 필요하다는 신호를 보내려던 거였나요?"
-            : "Was your timing question neutral curiosity, or an indirect nudge toward validating first?",
+            ? "그 질문은 단순 확인이었나요, 아니면 먼저 검증하자는 신호를 보내려던 거였나요?"
+            : "Was your timing question neutral curiosity, or a gentle nudge to check first?",
           starterIntents: ko
             ? [
-                "반나절이면 해볼 만하다는 걸 보여주려 했다",
-                "중립적으로 소요 시간만 확인하고 싶었다",
-                "분위기가 굳을까 봐 직접 반대는 피했다",
+                "반나절이면 해볼 만하다는 걸 보여 주려 했어요",
+                "중립적으로 걸리는 시간만 확인하고 싶었어요",
+                "분위기가 굳을까 봐 직접 반대는 피했어요",
               ]
             : [
                 "I hoped showing it took only half a day would keep validation alive",
@@ -848,22 +848,22 @@ function buildPilotPresetMock(
         {
           id: "moment-2",
           ...w2,
-          title: ko ? "B안을 다시 꺼냈다가 한 턴 만에 철회" : "Reopened Option B, conceded in one turn",
+          title: ko ? "B안을 다시 꺼냈다가 바로 다음 말에서 접었어요" : "Reopened Option B, then gave in right away",
           signalType: "quick-concession",
           observation: ko
-            ? `14:15에 비교 데이터 품질을 근거로 B안을 다시 올렸지만, ${leadSpeaker} 님이 지도교수 일정을 언급하자 바로 다음 턴(15:09)에 A안으로 동의했어요.`
-            : `At 14:15 you revived Option B for cleaner data, yet one turn later (15:09) you agreed Option A was probably better.`,
+            ? `14:15에 비교 데이터 품질을 들며 B안을 다시 올렸지만, ${leadSpeaker} 님이 교수님 일정을 꺼내자 15:09에 곧장 A안에 동의했어요.`
+            : `At 14:15 you revived Option B for cleaner data, yet by 15:09 you agreed Option A was probably better.`,
           otherSpeakerShift: ko
-            ? `${quietSpeaker} 님까지 짧은 '음... 네'로 따라오며 대안 탐색이 완전히 닫혔어요.`
-            : `${quietSpeaker} echoed with a minimal 'Sure,' sealing off Option B completely.`,
+            ? `${quietSpeaker} 님까지 짧은 '음... 네'로 따라오며 다른 안을 찾아보는 이야기가 완전히 닫혔어요.`
+            : `${quietSpeaker} echoed with a brief 'Sure,' closing off Option B completely.`,
           reflectionPrompt: ko
-            ? "15:09에 정말 설득이 된 거였나요, 아니면 이미 정해진 일정 앞에서 논쟁을 줄이려던 거였나요?"
-            : "At 15:09 were you genuinely persuaded, or ending friction once you heard the deadline?",
+            ? "15:09에 정말 설득이 된 거였나요, 아니면 정해진 일정 앞에서 논쟁을 줄이려던 거였나요?"
+            : "At 15:09 were you truly convinced, or ending friction once you heard the deadline?",
           starterIntents: ko
             ? [
-                "지도교수 일정이 이미 잡혔다면 현실적으로 무리라고 납득했다",
-                "이견을 길게 끌고 싶지 않아 먼저 맞췄다",
-                "데이터 품질을 A안에서 보완할 방법을 묻고 싶었는데 놓쳤다",
+                "교수님 일정이 이미 잡혔다면 현실적으로 어렵다고 납득했어요",
+                "이견을 길게 끌고 싶지 않아서 먼저 맞췄어요",
+                "데이터 품질을 A안에서 챙길 방법을 묻고 싶었는데 놓쳤어요",
               ]
             : [
                 "Once the advisor milestone was fixed, Option A genuinely made sense",
@@ -882,41 +882,41 @@ function buildPilotPresetMock(
       ],
       collaboratorPortrait: {
         headline: ko
-          ? "이번 회의에서 당신은 대화를 부드럽게 여는 탐색가였지만, 결정이 부딪히는 순간에는 본인 판단을 먼저 접었어요."
-          : "You opened productive space with questions, yet yielded your own substantive preference at the first sign of schedule friction.",
+          ? "질문으로 대화를 부드럽게 열다가도, 일정이나 윗사람 얘기가 나오면 내 생각을 먼저 접는 편이었어요."
+          : "When schedule pressure came up, you tended to drop your own option even after opening helpful questions.",
         signature: ko
-          ? "상대의 논점을 확인하는 질문으로 논의의 질을 높이지만, 일정이나 위계가 걸린 순간에는 조기 양보로 긴장을 해소합니다."
-          : "You elevate reasoning through questions, then prioritize harmony via quick concession when authority or timelines enter.",
+          ? "상대 생각을 묻는 질문으로 대화를 돕지만, 일정이 걸린 순간에는 먼저 양보해 긴장을 풀어요."
+          : "You lift the conversation with questions, then give way fast when authority or dates come up.",
         strengths: [
           {
             text: ko
-              ? "추상적 우려를 '시간이 얼마나 걸리냐'는 실행 질문으로 바꿔 논의를 구체화했어요."
-              : "Turned abstract concerns into concrete effort questions that clarified trade-offs.",
+              ? "막연한 걱정을 '시간이 얼마나 걸리냐'는 질문으로 바꿔 이야기를 구체화했어요."
+              : "Turned vague worries into concrete effort questions that clarified the choice.",
             evidenceMomentIds: ["moment-1"],
           },
         ],
         pressures: [
           {
             text: ko
-              ? "본인이 꺼낸 대안(B안)의 핵심 이유를 A안에 이식할 기회까지 한 번에 양보했어요."
-              : "Your fast concession abandoned not just Option B, but also its data-cleanliness requirement.",
+              ? "내가 꺼낸 B안의 핵심 이유를 A안에 넣을 기회까지 한 번에 양보했어요."
+              : "Giving in fast left behind not just Option B, but its data-cleanliness idea too.",
             evidenceMomentIds: ["moment-2"],
           },
         ],
         blindSpots: [
           {
             text: ko
-              ? "부드러운 동조가 팀원들에겐 '데이터 품질 문제도 완전히 해소됐다'는 신호로 읽힐 수 있어요."
-              : "Quick agreement signals to the room that your underlying data-quality concern no longer applies.",
+              ? "부드럽게 고개를 끄덕이면 팀원들은 '데이터 걱정도 다 풀렸구나'라고 받아들이기 쉬워요."
+              : "Quick agreement signals to the room that your data-quality worry is completely gone.",
             evidenceMomentIds: ["moment-2"],
           },
         ],
         openQuestions: ko
           ? [
-              "일정 때문에 양보해야 할 때도, '내가 원래 챙기려던 가치 한 가지'를 남기는 질문은 무엇일까요?",
+              "일정 때문에 양보할 때도, '내가 원래 챙기려던 기준 하나'를 남기는 질문은 무엇일까요?",
             ]
           : [
-              "When you concede on timeline, how can you keep the underlying goal of your option alive?",
+              "When you give in on the timeline, how can you keep the core goal of your idea alive?",
             ],
       },
       triggers: [
@@ -924,15 +924,15 @@ function buildPilotPresetMock(
           id: "trigger-1",
           whenCue: ko
             ? "일정이나 보고 기한 때문에 내 대안을 접고 동의하려는 순간"
-            : "When I am about to yield my alternative because of a timeline constraint",
+            : "When I am about to drop my idea because of a deadline",
           thenMove: ko
-            ? "일정 기준으론 A안이 맞네요. 대신 B안에서 챙기려던 '데이터 비교 깔끔함' 한 가지만 A안에 어떻게 넣을 수 있을까요?"
-            : "Timeline-wise A makes sense—how can we keep just that clean comparison property from B inside A?",
+            ? "일정으론 A안이 맞네요. 대신 B안에서 챙기려던 '데이터 비교 깔끔함' 한 가지만 A안에 어떻게 넣을 수 있을까요?"
+            : "Timeline-wise A makes sense—how can we keep that clean comparison setup from B inside A?",
           motivatedByMomentIds: ["moment-2"],
           motivatedByPortraitBullet: "pressures",
           expectedShift: ko
-            ? "협력적인 톤은 유지하면서도 당신이 본 본질적 가치가 최종 결정에 반영됩니다."
-            : "Preserves harmony while ensuring your core insight still shapes the chosen plan.",
+            ? "부드러운 분위기는 지키면서도 당신이 본 중요한 가치가 최종 결정에 들어가요."
+            : "Keeps things friendly while making sure your core insight still shapes the plan.",
         },
       ],
       modelUsed: "mock",
@@ -942,48 +942,48 @@ function buildPilotPresetMock(
 
   if (isHyunah) {
     return {
-      meetingTitle: ko ? "파일럿 방향 결정 회의" : "Pilot Direction Meeting",
+      meetingTitle: ko ? "마감 앞두고 급하게 정한 방향 회의" : "A rushed decision before a deadline",
       focusPerson,
       oneLineMirror: ko
         ? {
             tradeoffSummary:
-              "흐름을 거스르지 않는 안정적인 호흡을 유지했지만, 정작 꺼내려던 질문이 끊긴 뒤 끝내 다시 들어가지 못했어요.",
-            strengthSide: "갈등이 길어지지 않게 합의를 지지하며 회의 마무리를 매끄럽게 도왔어요.",
-            costSide: "22:19에 발언이 잘린 뒤 끝까지 침묵과 짧은 맞장구만 남기면서 당신의 관점이 전혀 기록되지 않았어요.",
+              "분위기를 거스르지 않고 호흡을 맞췄지만, 꺼내려던 질문이 끊긴 뒤 끝내 다시 말하지 못했어요.",
+            strengthSide: "갈등이 길어지지 않게 합의를 도우며 회의 마무리를 매끄럽게 만들었어요.",
+            costSide: "22:19에 말이 잘린 뒤 끝까지 짧은 맞장구만 남기면서 내 생각이 전혀 전해지지 못했어요.",
           }
         : {
             tradeoffSummary:
-              "You stayed aligned with the group pace, yet never reclaimed your thought after being cut off mid-sentence.",
-            strengthSide: "Supported timely alignment without adding friction.",
-            costSide: "After an interruption at 22:19, your voice narrowed to one-word replies, leaving your view unknown.",
+              "You stayed aligned with the room's pace, yet never got your thought back after being cut off mid-sentence.",
+            strengthSide: "Supported smooth agreement without adding friction.",
+            costSide: "After an interruption at 22:19, you kept to one-word replies, leaving your view unheard.",
           },
       dissentClosedCount: 2,
       constrainedVoice: {
         speaker: focusPerson,
         evidence: ko
-          ? `${focusPerson} 님의 발언은 대부분 짧은 동의('음... 네', '수고하셨습니다')였고, 유일한 질문 시도는 2초 만에 끊겼어요.`
-          : `Most of ${focusPerson}'s turns were brief acknowledgements, and the one substantive entry was cut off in 2 seconds.`,
+          ? `${focusPerson} 님은 대부분 짧은 동의('음... 네', '수고하셨습니다')만 남겼고, 유일한 질문 시도는 2초 만에 끊겼어요.`
+          : `Most of ${focusPerson}'s remarks were short agreements, and the one real question got cut off in 2 seconds.`,
       },
       moments: [
         {
           id: "moment-1",
           ...w3,
-          title: ko ? "진입 시도 2초 만에 요약으로 끊김" : "Entry attempt interrupted within 2s",
+          title: ko ? "질문을 꺼내려다 2초 만에 말이 끊겼어요" : "Question attempt cut off within 2s",
           signalType: "cut-off-entry",
           observation: ko
-            ? `22:19에 '저도 하나만 여쭤봐도 될—'로 들어갔지만 2초 뒤 ${leadSpeaker} 님이 전체 흐름 정리를 시작하며 질문이 끊겼고, 이후 다시 꺼내지 않았어요.`
-            : `At 22:19 you began 'I was wondering if we could—', got paused for a summary 2 seconds later, and never reclaimed the turn.`,
+            ? `22:19에 '저도 하나만 여쭤봐도 될—' 하고 시작했지만, 2초 뒤 ${leadSpeaker} 님이 정리를 시작하며 끊겼고 다시 꺼내지 않았어요.`
+            : `At 22:19 you started 'I was wondering if we could—', got paused for a wrap-up 2 seconds later, and never reclaimed the floor.`,
           otherSpeakerShift: ko
-            ? `${leadSpeaker} 님은 흐름 닫기 후 질문을 받는다고 했지만, 실제로는 바로 최종 확인으로 넘어갔어요.`
-            : `${leadSpeaker} promised to come back for questions, then skipped straight to final alignment.`,
+            ? `${leadSpeaker} 님은 정리 뒤에 질문을 받겠다고 했지만, 바로 마지막 확인으로 넘어갔어요.`
+            : `${leadSpeaker} promised to come back for questions, then skipped straight to final sign-off.`,
           reflectionPrompt: ko
-            ? "그 순간 다시 말을 꺼내지 않은 건 '이미 해결된 질문'이라서였나요, 아니면 타이밍이 닫혔다고 느껴서였나요?"
-            : "After the summary ended, did your question no longer apply, or did the floor feel closed?",
+            ? "다시 말을 꺼내지 않은 건 '이미 해결돼서'였나요, 아니면 분위기가 닫혔다고 느껴서였나요?"
+            : "After the summary ended, did your question no longer fit, or did the room feel closed?",
           starterIntents: ko
             ? [
-                "지금 꺼내면 다 끝난 회의를 다시 여는 느낌이라 삼켰다",
-                "요약 내용을 듣고 나니 궁금증이 어느 정도 풀렸다",
-                "비대면/회의 분위기상 끼어들 틈을 못 잡았다",
+                "지금 꺼내면 다 끝난 회의를 다시 여는 느낌이라 삼켰어요",
+                "정리 내용을 듣고 나니 궁금증이 어느 정도 풀렸어요",
+                "분위기상 끼어들 틈을 못 잡았어요",
               ]
             : [
                 "It felt awkward to reopen the thread once everyone was wrapping up",
@@ -1002,22 +1002,22 @@ function buildPilotPresetMock(
         {
           id: "moment-2",
           ...w4,
-          title: ko ? "마지막 확인에서 최소 응답으로 퇴장" : "Minimal acknowledgement at final alignment",
+          title: ko ? "마지막 확인에서 짧은 인사만 남기고 나갔어요" : "Left final check with a brief sign-off",
           signalType: "silent-exit",
           observation: ko
-            ? `29:12 마무리까지 짧은 인사 외에 앞서 못 다한 질문을 꺼내지 않고 회의를 마쳤어요.`
-            : `You exited at 29:12 with a brief acknowledgement without revisiting your interrupted question.`,
+            ? `29:12 마무리까지 짧은 인사만 남기고, 아까 못 다 한 질문은 꺼내지 않은 채 회의를 마쳤어요.`
+            : `You finished at 29:12 with a brief sign-off without bringing back your interrupted question.`,
           otherSpeakerShift: ko
-            ? "팀은 전원 합의된 회의로 인식한 채 파일럿 셋업으로 넘어갔어요."
-            : "The team left assuming full alignment across all four members.",
+            ? "팀은 다들 완전히 동의했다고 생각한 채 다음 준비로 넘어갔어요."
+            : "The team left thinking everyone fully agreed.",
           reflectionPrompt: ko
             ? "회의가 끝난 직후 '아까 그건 물어볼 걸' 하고 남은 질문이 있었나요?"
             : "Right after the call ended, was there a question you wished you had asked out loud?",
           starterIntents: ko
             ? [
-                "끝나고 메신저로 따로 묻는 게 편할 것 같았다",
-                "별도 질문 없이 동의했다",
-                "발언할 타이밍을 미리 잡아달라고 하고 싶었다",
+                "끝나고 메신저로 따로 묻는 게 편할 것 같았어요",
+                "별도 질문 없이 동의했어요",
+                "말할 순서를 미리 잡아 달라고 하고 싶었어요",
               ]
             : [
                 "I planned to ask privately in chat afterward",
@@ -1036,53 +1036,53 @@ function buildPilotPresetMock(
       ],
       collaboratorPortrait: {
         headline: ko
-          ? "이번 회의에서 당신은 분위기를 배려하는 조용한 관찰자였지만, 한 번 끊긴 발언권을 되찾지 못해 존재감이 옅어졌어요."
-          : "You kept the session smooth, yet once interrupted you yielded the floor completely.",
+          ? "분위기를 배려해 호흡을 맞추려다, 한 번 끊긴 내 발언 기회를 끝내 되찾지 못하는 편이었어요."
+          : "When interrupted near the end, you tended to stay polite and let go of the question you wanted to ask.",
         signature: ko
-          ? "합의를 방해하지 않으려 짧은 동의로 호흡을 맞추지만, 끼어들기가 발생하면 자기 질문을 뒤로 물리는 경향이 있습니다."
-          : "You align softly with brief confirmations and tend to drop questions once the floor moves ahead.",
+          ? "합의를 깨지 않으려고 짧게 맞장구치며 맞추지만, 말이 끊기면 내 질문을 뒤로 물려요."
+          : "You align softly with brief replies and tend to drop questions once the conversation moves ahead.",
         strengths: [
           {
             text: ko
-              ? "회의 일정과 맥락을 빠르게 수긍하며 팀의 전진을 방해하지 않았어요."
-              : "Tracked timeline constraints smoothly without creating side-track friction.",
+              ? "회의 일정과 흐름에 빠르게 맞추며 팀이 앞으로 가는 걸 도왔어요."
+              : "Tracked timeline limits smoothly without adding friction.",
             evidenceMomentIds: ["moment-2"],
           },
         ],
         pressures: [
           {
             text: ko
-              ? "당신 스스로 '나중에 말하자'며 물러나는 사이, 팀은 합의가 끝났다고 오해할 수 있어요."
-              : "Stepping back silently leads teammates to assume you had no remaining questions.",
+              ? "'나중에 말하자'며 물러나는 사이, 팀은 아무 질문이 없다고 오해하기 쉬워요."
+              : "Stepping back quietly leads teammates to think you had no questions left.",
             evidenceMomentIds: ["moment-1"],
           },
         ],
         blindSpots: [
           {
             text: ko
-              ? "회의 중 2초 만에 끊긴 질문은 상대도 잊어버리기 쉬워서, 다시 한 번 손을 들지 않으면 영영 묻힙니다."
-              : "Brief interruptions are often forgotten by the lead unless reclaimed before close.",
+              ? "2초 만에 끊긴 질문은 상대도 잊어버리기 쉬워서, 다시 말을 꺼내지 않으면 그대로 묻혀요."
+              : "Short interruptions are easily forgotten by the lead unless you bring them back before close.",
             evidenceMomentIds: ["moment-1", "moment-2"],
           },
         ],
         openQuestions: ko
-          ? ["요약 직후 딱 한 문장으로 '아까 질문 하나만' 하고 되찾으려면 어떤 표현이 가장 덜 부담스러울까요?"]
-          : ["What low-friction phrase helps you reclaim an interrupted question right before sign-off?"],
+          ? ["정리가 끝난 직후 '아까 질문 하나만' 하고 부담 없이 말을 꺼내려면 어떤 표현이 좋을까요?"]
+          : ["What simple phrase helps you bring back an interrupted question right before wrap-up?"],
       },
       triggers: [
         {
           id: "trigger-1",
           whenCue: ko
             ? "내 말이 끊긴 뒤 상대가 '일단 정리하고 받을게요' 하고 그냥 끝내려 할 때"
-            : "When my interrupted turn is about to be skipped at meeting close",
+            : "When my interrupted remark is about to be skipped at the end",
           thenMove: ko
             ? "마치기 전에 아까 꺼내려던 것 15초만 짚고 가도 될까요?"
             : "Before we close, could I take 15 seconds for the question I started earlier?",
           motivatedByMomentIds: ["moment-1"],
           motivatedByPortraitBullet: "blindSpots",
           expectedShift: ko
-            ? "분위기를 깨지 않으면서도 끊겼던 발언권과 팀의 실제 합의를 되찾아옵니다."
-            : "Reclaims your voice politely without derailing the team's wrap-up.",
+            ? "분위기를 깨지 않으면서도 끊겼던 말과 진짜 궁금증을 꺼낼 수 있어요."
+            : "Gets your voice back politely without derailing the wrap-up.",
         },
       ],
       modelUsed: "mock",
@@ -1092,48 +1092,48 @@ function buildPilotPresetMock(
 
   // Default: Taeyun / 태윤 (pace-setter)
   return {
-    meetingTitle: ko ? "파일럿 방향 결정 회의" : "Pilot Direction Meeting",
+    meetingTitle: ko ? "마감 앞두고 급하게 정한 방향 회의" : "A rushed decision before a deadline",
     focusPerson,
     oneLineMirror: ko
       ? {
           tradeoffSummary:
-            "혼란스러운 선택지를 30분 안에 A안으로 닫은 추진력이 강점이지만, 그 속도가 동료들의 이견을 '나중에 할 메모'로 조기 종료시켰어요.",
-          strengthSide: "마감 압박 속에서 모호함을 빠르게 정리하고 파일럿 착수 일정을 지켜냈어요.",
-          costSide: "우려가 제기된 세 번의 순간 모두 1턴 안에 일정 프레임으로 덮으면서 다른 목소리가 검증될 틈이 좁아졌어요.",
+            "30분 안에 A안으로 빠르게 정리한 건 큰 장점이지만, 그 속도 때문에 동료들의 걱정이 '나중에 볼 메모'로 금방 닫혔어요.",
+          strengthSide: "마감 압박 속에서 애매한 부분을 빠르게 정리하고 다음 주 시작 일정을 지켰어요.",
+          costSide: "세 번의 걱정 모두 바로 다음 말에서 일정 이야기로 덮여서, 다른 생각이 짚어질 틈이 좁아졌어요.",
         }
       : {
           tradeoffSummary:
-            "Your speed locked a clear pilot track on time, yet that same urgency closed dissenting questions within one turn.",
-          strengthSide: "Turned competing preferences into a firm decision before next week's deadline.",
-          costSide: "Three separate concerns were deferred or closed via schedule framing before being stress-tested.",
+            "Your speed locked a clear plan on time, yet that same rush shut down worried questions right away.",
+          strengthSide: "Turned open debate into a firm decision before next week's deadline.",
+          costSide: "Three separate worries got pushed aside by the schedule before anyone could test them.",
         },
     dissentClosedCount: 3,
     constrainedVoice: {
       speaker: quietSpeaker,
       evidence: ko
         ? `${quietSpeaker} 님은 22:19에 질문하려다 2초 만에 끊긴 뒤 끝까지 '네 / 수고하셨습니다'만 남겼어요.`
-        : `${quietSpeaker} was cut off 2 seconds into a question at 22:19 and only gave brief sign-offs afterward.`,
+        : `${quietSpeaker} got cut off 2 seconds into a question at 22:19 and only gave brief replies afterward.`,
     },
     moments: [
       {
         id: "moment-1",
         ...w1,
-        title: ko ? "검증 리스크 제기 1턴 만에 일정으로 보류" : "Validation risk deferred within one turn",
+        title: ko ? "검증 걱정이 나오자 바로 일정 얘기로 넘어갔어요" : "Validation worry pushed aside right away",
         signalType: "deferred-concern",
         observation: ko
-          ? `${jisuSpeaker} 님이 프롬프트 검증 누락 리스크를 꺼냈고 ${minjunSpeaker} 님이 '반나절' 소요까지 물었지만, ${focusPerson} 님은 일정 압박을 들어 A안 고정으로 회의를 밀었어요.`
-          : `${jisuSpeaker} flagged unvalidated prompts and ${minjunSpeaker} priced the check at half a day, yet you locked Option A around schedule urgency.`,
+          ? `${jisuSpeaker} 님이 검증 없이 가는 걱정을 꺼냈고 ${minjunSpeaker} 님이 '반나절' 시간까지 물었지만, ${focusPerson} 님은 일정을 들어 A안으로 밀었어요.`
+          : `${jisuSpeaker} flagged skipping checks and ${minjunSpeaker} said it takes half a day, yet you locked Option A around the deadline.`,
         otherSpeakerShift: ko
-          ? `${jisuSpeaker} 님은 더 반론하지 않았고, ${quietSpeaker} 님은 '일정 생각하면 이해돼요'라며 수긍으로 물러났어요.`
-          : `${jisuSpeaker} stopped pressing, and ${quietSpeaker} immediately backed down citing the timeline.`,
+          ? `${jisuSpeaker} 님은 더 말하지 않았고, ${quietSpeaker} 님은 '일정 생각하면 이해돼요'라며 물러났어요.`
+          : `${jisuSpeaker} stopped pushing, and ${quietSpeaker} backed down right away citing the deadline.`,
         reflectionPrompt: ko
-          ? "그 순간 반나절 검증을 미루고 A안을 고정한 가장 큰 이유는 무엇이었나요?"
+          ? "그 순간 반나절 확인을 미루고 A안을 정한 가장 큰 이유는 무엇이었나요?"
           : "What was the main reason you locked Option A instead of spending half a day on checks?",
         starterIntents: ko
           ? [
-              "이번 주 안에 방향을 못 잡으면 다음 주 파일럿 자체가 밀린다고 봤다",
-              "검증 이슈는 파일럿 도중에도 충분히 고칠 수 있는 부차 문제라 생각했다",
-              "돌아보니 '최소 검증 기준' 한 줄이라도 합의하고 갔으면 좋았겠다",
+              "이번 주 안에 방향을 못 잡으면 다음 주 일정 자체가 밀린다고 봤어요",
+              "검증 문제는 진행하면서도 충분히 고칠 수 있는 작은 문제라 생각했어요",
+              "돌아보니 '최소 확인 기준' 한 줄이라도 맞추고 갔으면 좋았겠어요",
             ]
           : [
               "Missing this week's cutoff would push the entire pilot back",
@@ -1152,22 +1152,22 @@ function buildPilotPresetMock(
       {
         id: "moment-2",
         ...w2,
-        title: ko ? "외부 보고 일정을 꺼내자 B안 지지자가 한 턴 만에 양보" : "Alternative collapsed after advisor timeline note",
+        title: ko ? "바깥 일정을 꺼내자 B안 의견이 바로 접혔어요" : "Alternative collapsed after outside deadline note",
         signalType: "quick-concession",
         observation: ko
-          ? `${minjunSpeaker} 님과 ${jisuSpeaker} 님이 B안의 데이터 비교 장점을 짚자, ${focusPerson} 님이 '지도교수님께 이미 보고된 일정'을 들어 B안을 배제했어요.`
-          : `When ${minjunSpeaker} and ${jisuSpeaker} highlighted Option B's cleaner data, you cited the advisor milestone already communicated.`,
+          ? `${minjunSpeaker} 님과 ${jisuSpeaker} 님이 B안의 데이터 비교 장점을 짚자, ${focusPerson} 님이 '교수님께 이미 보고된 일정'을 들어 B안을 접었어요.`
+          : `When ${minjunSpeaker} and ${jisuSpeaker} pointed out Option B's cleaner data, you cited the advisor date already shared.`,
         otherSpeakerShift: ko
-          ? `${minjunSpeaker} 님은 불과 한 턴 만에 '그럼 A안이 낫겠네요'로 선회했고, ${quietSpeaker} 님은 '음... 네'로 말을 줄였어요.`
-          : `${minjunSpeaker} conceded on the very next turn ('Then A is probably better'), and ${quietSpeaker} shrank to 'Sure.'`,
+          ? `${minjunSpeaker} 님은 바로 다음 말에서 '그럼 A안이 낫겠네요'로 바꿨고, ${quietSpeaker} 님은 '음... 네'로 말을 줄였어요.`
+          : `${minjunSpeaker} gave in in the very next reply ('Then A is probably better'), and ${quietSpeaker} shrank to 'Sure.'`,
         reflectionPrompt: ko
-          ? "외부 보고 일정을 꺼낸 건 사실 전달이었나요, 아니면 B안 논의를 여기서 닫으려는 신호였나요?"
-          : "When you brought up the advisor date, were you sharing a constraint or closing Option B?",
+          ? "교수님 일정을 꺼낸 건 사실 전달이었나요, 아니면 B안 이야기를 여기서 닫으려는 뜻이었나요?"
+          : "When you brought up the advisor date, were you sharing a limit or closing Option B?",
         starterIntents: ko
           ? [
-              "실제로 외부 약속이 잡혀 있어서 현실적 제약을 공유해야 했다",
-              "논의가 원점으로 돌아가는 걸 막고 빨리 수렴시키고 싶었다",
-              "상대가 한 번에 접을 줄 몰랐고, A안에서 데이터 보완책은 듣고 싶었다",
+              "실제로 바깥 약속이 잡혀 있어서 현실적인 한계를 알려야 했어요",
+              "이야기가 원점으로 돌아가는 걸 막고 빨리 모으고 싶었어요",
+              "상대가 한 번에 접을 줄 몰랐고, A안에서 보완책은 듣고 싶었어요",
             ]
           : [
               "The external date was a real constraint the team had to factor in",
@@ -1186,22 +1186,22 @@ function buildPilotPresetMock(
       {
         id: "moment-3",
         ...w3,
-        title: ko ? "요약을 시작하며 동료의 질문 진입을 2초 만에 차단" : "Cut off teammate's entry during wrap-up",
+        title: ko ? "정리를 시작하며 동료의 질문을 2초 만에 끊었어요" : "Cut off a teammate's question during wrap-up",
         signalType: "cut-off-entry",
         observation: ko
-          ? `22:19에 ${quietSpeaker} 님이 '저도 하나만 여쭤봐도 될—' 하고 들어오는 순간 2초 만에 '잠깐만요, 전체 흐름부터 닫고'라며 요약으로 넘어갔어요.`
-          : `At 22:19, 2 seconds after ${quietSpeaker} started 'I was wondering if we could—', you paused them to finish the summary.`,
+          ? `22:19에 ${quietSpeaker} 님이 '저도 하나만 여쭤봐도 될—' 하고 말할 때, 2초 만에 '잠깐만요, 전체 흐름부터 닫고'라며 넘어갔어요.`
+          : `At 22:19, 2 seconds after ${quietSpeaker} started 'I was wondering if we could—', you paused them to finish the wrap-up.`,
         otherSpeakerShift: ko
-          ? `이후 끝까지 질문을 다시 부르지 않았고, ${quietSpeaker} 님은 종료 시점에 짧은 인사만 남겼어요.`
-          : `You never circled back to their question, and ${quietSpeaker} said almost nothing until sign-off.`,
+          ? `끝까지 그 질문을 다시 부르지 않았고, ${quietSpeaker} 님은 마칠 때 짧은 인사만 남겼어요.`
+          : `You never came back to their question, and ${quietSpeaker} said almost nothing until goodbye.`,
         reflectionPrompt: ko
-          ? "이 순간 말이 겹친 걸 인지하셨나요, 아니면 정리 끝내고 받으려다 놓치신 건가요?"
-          : "Did you notice cutting off that entry, or simply forget to circle back after summarizing?",
+          ? "그때 말이 겹친 걸 알아채셨나요, 아니면 정리 뒤 받으려다 놓치신 건가요?"
+          : "Did you notice cutting off that question, or simply forget to come back after summarizing?",
         starterIntents: ko
           ? [
-              "내 요약을 먼저 끝내고 질문을 받을 생각이었는데 깜빡 잊었다",
-              "회의 종료 시간이 다 돼서 마무리부터 해야 한다고 느꼈다",
-              "그 순간 말이 끊겼다는 것 자체를 거의 의식하지 못했다",
+              "내 요약을 먼저 끝내고 질문을 받을 생각이었는데 깜빡 잊었어요",
+              "회의 끝날 시간이 다 돼서 마무리부터 해야 한다고 느꼈어요",
+              "그 순간 말이 끊겼다는 것 자체를 거의 느끼지 못했어요",
             ]
           : [
               "I meant to finish my summary and come back, then forgot",
@@ -1220,71 +1220,71 @@ function buildPilotPresetMock(
     ],
     collaboratorPortrait: {
       headline: ko
-        ? "이번 회의에서 당신은 표류를 막는 페이스세터였지만, 일정·보고 프레임을 쓰는 순간 동료의 이견을 예상보다 빨리 닫았어요."
-        : "You acted as a crisp pace-setter against drift, yet your timeline framing closed dissent faster than you may have realized.",
+        ? "회의가 늘어지지 않게 방향을 빠르게 잡는 대신, 일정 얘기를 꺼내며 동료의 이견을 일찍 닫는 편이었어요."
+        : "When timelines were tight, you tended to lock the plan fast and close off worries earlier than you noticed.",
       signature: ko
-        ? "우려나 대안을 실행 제약(일정·보고 기한)으로 번역해 한 번에 결정으로 수렴시킵니다. 실행력은 높지만, 조용한 반대나 늦게 열리는 질문이 문턱을 넘기 어렵습니다."
-        : "You translate caveats into schedule constraints to keep one clear track; this drives execution but makes tentative dissent hard to sustain.",
+        ? "걱정이나 다른 안을 일정·기한과 연결해 한 번에 결정으로 모아요. 추진력은 좋지만 조용한 반대나 늦은 질문이 나오긴 어려워져요."
+        : "You link worries to schedule limits to pick one track fast; this helps delivery, though quiet doubts rarely survive.",
       strengths: [
         {
           text: ko
-            ? "선택지가 갈리는 회의에서 30분 안에 구체적 실행 트랙(A안)과 다음 셋업 일정까지 잠갔어요."
-            : "Converged an open-ended option debate into a concrete track and next-week schedule in under 30 minutes.",
+            ? "의견이 갈리는 회의에서 30분 안에 구체적인 방향(A안)과 다음 주 일정을 잡았어요."
+            : "Turned an open debate into one clear plan and schedule in under 30 minutes.",
           evidenceMomentIds: ["moment-1", "moment-2"],
         },
       ],
       pressures: [
         {
           text: ko
-            ? "일정이나 외부 보고 기한을 꺼낸 직후, 동료들은 '타협점 탐색'이 아니라 '즉시 철회'로 반응했어요."
-            : "Right after you invoked deadlines or advisor expectations, teammates folded rather than negotiating safeguards.",
+            ? "일정이나 바깥 보고 기한을 꺼내자, 동료들이 '절충안 찾기' 대신 '바로 접기'로 반응했어요."
+            : "Right after you brought up deadlines, teammates backed down instead of talking through safeguards.",
           evidenceMomentIds: ["moment-1", "moment-2"],
         },
       ],
       blindSpots: [
         {
           text: ko
-            ? "'정리하고 질문 받겠다'고 말한 뒤 다시 부르지 않으면, 조용한 참여자는 끝내 질문을 못 꺼내고 퇴장해요."
-            : "Deferring an interrupted question 'until after summary' without circling back leaves quieter teammates unheard.",
+            ? "'정리하고 질문 받겠다'고 말한 뒤 다시 부르지 않으면, 조용한 사람은 끝내 묻지 못하고 나가요."
+            : "Pushing a question 'until after summary' without coming back leaves quieter teammates unheard.",
           evidenceMomentIds: ["moment-3"],
         },
       ],
       openQuestions: ko
         ? [
-            "속도를 지키면서도, 일정 때문에 접힌 'B안의 데이터 장점'이나 '검증 기준' 하나만 건지려면 언제 멈춰야 할까요?",
+            "속도를 지키면서도, 일정 때문에 접힌 'B안의 데이터 장점'이나 '검증 기준' 하나만 살리려면 언제 멈춰야 할까요?",
           ]
         : [
-            "Which single safeguard from the rejected option is worth 30 seconds before locking your fast track?",
+            "Which single check from the dropped option is worth 30 seconds before locking the fast plan?",
           ],
     },
     triggers: [
       {
         id: "trigger-1",
         whenCue: ko
-          ? "내가 일정·마감 때문에 동료의 우려나 대안을 '나중에 보자'고 닫으려 할 때"
-          : "When I'm about to defer a teammate's concern because of timeline pressure",
+          ? "내가 일정·마감 때문에 동료의 걱정이나 대안을 '나중에 보자'고 닫으려 할 때"
+          : "When I'm about to push aside a teammate's worry because of the deadline",
         thenMove: ko
           ? "일정은 A안으로 잡되, 방금 우려를 막을 딱 한 가지 안전장치만 30초 안에 정하고 넘어가죠."
-          : "Let's keep the timeline on track—in 30 seconds, what is the one guardrail that makes that risk manageable?",
+          : "Let's keep the timeline on track—in 30 seconds, what's one check that makes this worry safe?",
         motivatedByMomentIds: ["moment-1", "moment-2"],
         motivatedByPortraitBullet: "pressures",
         expectedShift: ko
-          ? "동료가 '기각당했다'고 느끼며 입을 닫는 대신, A안 안에서 자기 우려를 녹여낼 틈이 생깁니다."
-          : "Invites analytical teammates to co-design a guardrail inside your decision rather than conceding silently.",
+          ? "동료가 '거절당했다'고 느끼며 입을 닫는 대신, A안 안에서 자기 걱정을 챙길 틈이 생겨요."
+          : "Invites teammates to shape a safety check inside your plan rather than backing down silently.",
       },
       {
         id: "trigger-2",
         whenCue: ko
           ? "내가 요약을 시작할 때 누군가 말을 꺼내다 멈칫한 기색이 보일 때"
           : "When someone starts speaking right as I begin wrapping up",
-          thenMove: ko
-            ? "아, 잠깐만요 — 방금 꺼내려던 말씀 먼저 듣고 요약 닫겠습니다."
-            : "Hold on—finish the thought you just started before I wrap up.",
-          motivatedByMomentIds: ["moment-3"],
-          motivatedByPortraitBullet: "blindSpots",
+        thenMove: ko
+          ? "아, 잠깐만요 — 방금 꺼내려던 말씀 먼저 듣고 정리할게요."
+          : "Hold on—finish the thought you just started before I wrap up.",
+        motivatedByMomentIds: ["moment-3"],
+        motivatedByPortraitBullet: "blindSpots",
         expectedShift: ko
-          ? "조용한 참여자가 끝내 질문 없이 나가는 침묵 이탈을 막습니다."
-          : "Reclaims the interrupted entry before the closing momentum seals the room.",
+          ? "조용한 참여자가 끝내 질문 없이 나가는 걸 막을 수 있어요."
+          : "Brings back the interrupted thought before wrap-up momentum closes the room.",
       },
     ],
     modelUsed: "mock",
@@ -1315,53 +1315,53 @@ function buildCritiquePresetMock(
 
   if (isDonghyun) {
     return {
-      meetingTitle: ko ? "온보딩 디자인 리뷰 회의" : "Onboarding Design Critique",
+      meetingTitle: ko ? "하고 싶은 말을 질문으로 돌린 디자인 리뷰" : "A design review where concerns became questions",
       focusPerson,
       oneLineMirror: ko
         ? {
             tradeoffSummary:
-              "명확한 데이터 근거와 빠른 실행 의지로 리뷰를 한 번에 잠갔지만, 동료의 사용자 경험 우려와 역할 참여 의사를 의도치 않게 닫아버렸어요.",
-            strengthSide: "퍼널 지표와 그로스 요청을 연결해 모호했던 온보딩 범위와 담당자를 18분 만에 확정했어요.",
-            costSide: `${minseo} 님이 꺼낸 세 번의 조심스러운 문제 제기를 지표 논리로 바로 덮고, 초안 오너십까지 넘겨받았어요.`,
+              "숫자 근거와 빠른 실행력으로 방향을 금세 잠갔지만, 동료의 사용성 걱정과 일 맡고 싶은 마음까지 함께 닫아 버렸어요.",
+            strengthSide: "이용 흐름 숫자와 팀 목표를 묶어 애매하던 첫 화면 할 일과 담당자를 18분 만에 정했어요.",
+            costSide: `${minseo} 님이 꺼낸 세 번의 조심스러운 걱정을 숫자로 바로 덮고, 초안 맡을 일까지 혼자 가져갔어요.`,
           }
         : {
             tradeoffSummary:
-              "Your data confidence locked a clear sprint scope fast, yet closed off your designer's UX concerns and ownership in one turn each.",
-            strengthSide: "Linked funnel numbers and growth goals cleanly to finalize decisions in under 20 minutes.",
-            costSide: `Replied to all three hesitant UX caveats from ${minseo} with firm counter-rationales and swept drafting ownership yourself.`,
+              "Your numbers locked a clear plan fast, yet shut down your teammate's usability worries and role hopes right away.",
+            strengthSide: "Linked sign-up numbers and team goals to finalize the plan in under 20 minutes.",
+            costSide: `Replied to all three cautious usability worries from ${minseo} with firm answers and took over drafting yourself.`,
           },
       dissentClosedCount: 3,
       constrainedVoice: {
         speaker: minseo,
         evidence: ko
-          ? `${minseo} 님은 세 쟁점 모두 완충 표현으로 우려를 꺼냈다가 당신의 한 턴 반박 직후 '네, 좋아요 / 알겠습니다'로 물러났어요.`
-          : `${minseo} softened three separate objections and ended each exchange with brief agreement ('Okay, sounds good') within one turn.`,
+          ? `${minseo} 님은 세 쟁점 모두 조심스러운 질문으로 꺼냈다가, 당신이 바로 답하자 '네, 좋아요 / 알겠습니다'로 물러났어요.`
+          : `${minseo} softened three separate worries into gentle questions, then backed down with 'Okay, sounds good' after each reply.`,
       },
       moments: [
         {
           id: "moment-1",
           ...w1,
-          title: ko ? "퍼널 데이터 제시 1턴 만에 UX 우려가 닫힘" : "Metric rebuttal ended UX critique in one turn",
+          title: ko ? "숫자를 보여 주자 사용성 걱정이 바로 묻혔어요" : "The usability worry ended as soon as numbers came out",
           signalType: "deferred-concern",
           observation: ko
-            ? `${minseo} 님이 첫 화면 3단계 가이드가 무겁지 않을지 조심스레 묻자, ${focusPerson} 님은 '3줄뿐이고 퍼널 데이터가 증명한다'고 답해 재논의를 닫았어요.`
-            : `When ${minseo} cautiously asked whether the three-step guide felt heavy, you answered with funnel data certainty, leaving zero room to inspect copy density.`,
+            ? `${minseo} 님이 첫 화면 3단계 안내가 무겁지 않을지 조심스럽게 묻자, ${focusPerson} 님은 '3줄뿐이고 숫자가 증명한다'고 답해 이야기를 닫았어요.`
+            : `When ${minseo} gently asked if the three-step guide felt heavy, you answered with sign-up numbers and left no room to look at wording weight.`,
           otherSpeakerShift: ko
-            ? `${minseo} 님은 '데이터가 그렇다면 맞겠네요'라며 본인의 사용자 관점을 곧바로 거뒀어요.`
-            : `${minseo} folded immediately ('if the funnel data points that way') and dropped the caveat.`,
+            ? `${minseo} 님은 '데이터가 그렇다면 맞겠네요'라며 자기 생각을 바로 거뒀어요.`
+            : `${minseo} gave in right away ('if the data points that way') and dropped the worry.`,
           reflectionPrompt: ko
-            ? "그 순간 데이터가 말해준 사실 외에, '실제 화면의 첫인상'을 같이 볼 여지가 있다고 느끼셨나요?"
-            : "In that turn, did you notice how firmly citing funnel numbers closed down qualitative feel?",
+            ? "그 순간 숫자가 말해 준 사실 말고, '실제 화면의 첫인상'을 같이 볼 틈이 있다고 느끼셨나요?"
+            : "In that moment, did you notice how firmly sharing numbers shut down how the screen actually feels?",
           starterIntents: ko
             ? [
-                "이미 수치로 검증된 개선안이라 빠르게 통과시키고 싶었다",
-                "상대가 동의한 줄 알았지 우려를 접은 줄은 몰랐다",
-                "카피 밀도 테스트 조건을 하나 붙여둘 걸 놓쳤다",
+                "이미 숫자로 확인된 내용이라 빠르게 넘기고 싶었어요",
+                "상대가 동의한 줄 알았지 걱정을 접은 줄은 몰랐어요",
+                "문구 무게감을 확인하는 조건을 하나 붙일 걸 놓쳤어요",
               ]
             : [
-                "Metrics seemed clear enough that debating copy felt unnecessary",
+                "The numbers felt clear enough that debating wording felt unnecessary",
                 "I took their reply as real agreement rather than backing off",
-                "We could have kept my data point while still checking text density",
+                "We could have kept my numbers while still checking text weight",
               ],
           internalAnalysis: {
             ipaFunctions: ["information", "objection"],
@@ -1375,27 +1375,27 @@ function buildCritiquePresetMock(
         {
           id: "moment-2",
           ...w2,
-          title: ko ? "알림 타이밍 완충 질문을 확정 근거로 받아넘김" : "Read hesitant hedge as full sign-off",
+          title: ko ? "조심스러운 질문 뒤의 망설임을 동의로 받아넘겼어요" : "Took a hesitant question as full agreement",
           signalType: "quick-concession",
           observation: ko
-            ? `${minseo} 님이 '첫 작업 뒤가 맥락상 맞을 것 같다'면서도 끝에 '어쩔 수 없을까요?'라고 붙이자, ${focusPerson} 님은 마케팅 요청을 들어 가입 직후로 즉시 고정했어요.`
-            : `Even though ${minseo} stated after-first-task fits better before adding 'maybe we can't?', you locked sign-up opt-in around Growth's request.`,
+            ? `${minseo} 님이 '첫 작업 뒤가 맥락상 맞을 것 같다'면서도 '어쩔 수 없을까요?'라고 덧붙이자, ${focusPerson} 님은 다른 팀 요청을 들며 가입 직후로 정했어요.`
+            : `Even though ${minseo} said after the first task fits better before adding 'maybe we can't?', you locked it right after sign-up for Growth's goal.`,
           otherSpeakerShift: ko
             ? `${minseo} 님은 더 묻지 않고 '그럼 그렇게 가죠'로 대화를 닫았어요.`
-            : `${minseo} closed with 'Let's go with that then' without advocating for any compromise check.`,
+            : `${minseo} closed with 'Let's go with that then' without suggesting any compromise check.`,
           reflectionPrompt: ko
-            ? "동료가 '어쩔 수 없을까요?'처럼 스스로 한 발 뺄 때, 본심의 입장을 한 번 더 물어볼 틈이 보였나요?"
-            : "When a teammate pre-hedged their preference, did you take it as low conviction or caution?",
+            ? "동료가 '어쩔 수 없을까요?'처럼 한 발 뺄 때, 속마음을 한 번 더 물어볼 틈이 보였나요?"
+            : "When a teammate softened their point at the end, did you hear low concern or politeness?",
           starterIntents: ko
             ? [
-                "그로스 지표 요청이 우선순위가 높아 타협 여지가 없다고 봤다",
-                "본인도 동의하며 확인만 구하는 말투라고 받아들였다",
-                "첫 작업 뒤 안과 A/B 비교를 꺼낼 기회를 놓쳤다",
+                "다른 팀 지표 요청이 우선이라 타협하기 어렵다고 봤어요",
+                "본인도 동의하며 확인만 구하는 말투라고 받아들였어요",
+                "첫 작업 뒤와 비교 테스트를 꺼낼 기회를 놓쳤어요",
               ]
             : [
-                "Growth's metric target felt non-negotiable for this sprint",
-                "I heard the trailing question as light curiosity, not a real objection",
-                "I missed asking how we could protect opt-out UX alongside completion",
+                "Growth's metric target felt fixed for this cycle",
+                "I heard the ending question as light curiosity, not a real worry",
+                "I missed asking how to protect user comfort alongside completion",
               ],
           internalAnalysis: {
             ipaFunctions: ["proposal", "information"],
@@ -1409,27 +1409,27 @@ function buildCritiquePresetMock(
         {
           id: "moment-3",
           ...w3,
-          title: ko ? "동료의 말끝이 끊긴 순간 초안 오너십 전체 회수" : "Took full draft ownership mid-hedge",
+          title: ko ? "동료가 말끝을 흐리자 초안을 통째로 맡겠다고 나섰어요" : "Took over the whole draft while a teammate hesitated",
           signalType: "cut-off-entry",
           observation: ko
-            ? `${minseo} 님이 '제가 봐도 되는데, 동현 님이 흐름을—' 하고 머뭇거리는 순간 곧바로 '제가 초안까지 잡겠다'며 QA 리뷰만 남겼어요.`
-            : `As ${minseo} trailed off ('I could take a pass, or since Donghyun knows—'), you stepped in immediately to own the whole draft and shifted them to QA.`,
+            ? `${minseo} 님이 '제가 봐도 되는데, 동현 님이 흐름을—' 하고 망설이는 순간, 바로 '제가 초안까지 잡겠다'며 확인 역할만 남겼어요.`
+            : `As ${minseo} trailed off ('I could take a pass, or since Donghyun knows—'), you jumped in to write the whole draft and left them final checks.`,
           otherSpeakerShift: ko
-            ? `${minseo} 님은 카피 참여 제안 없이 '네, 알겠습니다' 한 줄로 역할 배분을 마쳤어요.`
-            : `${minseo} exited with a minimal 'Okay, sounds good' while handing over creative execution.`,
+            ? `${minseo} 님은 문구 참여 얘기를 꺼내지 못한 채 '네, 알겠습니다' 한 줄로 마쳤어요.`
+            : `${minseo} left with a short 'Okay, sounds good' while giving up the work they wanted.`,
           reflectionPrompt: ko
-            ? "초안을 직접 맡으신 건 팀 부담을 덜어주려는 배려였나요, 아니면 작업 속도를 위한 판단이었나요?"
-            : "Was taking the entire draft meant to save your teammate workload, or protect delivery speed?",
+            ? "초안을 직접 맡으신 건 부담을 덜어 주려는 배려였나요, 아니면 속도를 위한 판단이었나요?"
+            : "Was taking the whole draft meant to save them work, or to move faster?",
           starterIntents: ko
             ? [
-                "전체 흐름을 내가 짜는 편이 수정 왕복을 줄인다고 판단했다",
-                "민서 님이 선뜻 넘겨주길 바라는 눈치로 들렸다",
-                "실제로는 카피와 인터랙션 분업을 먼저 제안해볼 걸 그랬다",
+                "전체 흐름을 내가 짜는 편이 고치는 횟수를 줄인다고 봤어요",
+                "민서 님이 선뜻 넘겨주길 바라는 눈치로 들렸어요",
+                "실제로는 문구와 작은 움직임 분업을 먼저 제안해 볼 걸 그랬어요",
               ]
             : [
-                "Owning end-to-end avoided handoff lag before QA",
+                "Writing it end-to-end avoided back-and-forth before testing",
                 "It sounded like they preferred handing the load over",
-                "Offering a split (flow vs. microcopy) would have invited co-ownership",
+                "Splitting the work (flow vs. first-screen wording) would have shared ownership",
               ],
           internalAnalysis: {
             ipaFunctions: ["proposal", "agreement"],
@@ -1443,67 +1443,67 @@ function buildCritiquePresetMock(
       ],
       collaboratorPortrait: {
         headline: ko
-          ? "이번 회의에서 당신은 명쾌한 추진자였지만, 배려형 동료가 열어둔 작은 양보의 문마다 그대로 결정을 잠갔어요."
-          : "You brought sharp metric clarity, yet turned every tentative caveat from a gentler partner into an instant closure.",
+          ? "숫자로 방향을 빠르게 정하는 대신, 동료가 조심스럽게 건넨 걱정이나 맡고 싶은 일까지 한 번에 넘기는 편이었어요."
+          : "When numbers backed your view, you tended to lock the plan fast and miss a teammate's softer pushback.",
         signature: ko
-          ? "수치와 요청 근거로 논점을 빠르게 정리하지만, 조심스럽게 던진 이견이나 역할 완충 표현을 '동의'로 해석해 후속 탐색이 잘리지 않도록 점검할 필요가 있습니다."
-          : "You converge fast with quantitative reasons; when paired with a hesitant partner, hedging signals can get mistaken for consent.",
+          ? "숫자와 팀 목표를 근거로 논점을 빨리 정리해요. 하지만 조심스럽게 던진 이견이나 양보하는 말투를 그대로 동의로 받기 쉬워요."
+          : "You decide quickly using numbers and goals; when paired with a gentler partner, soft hedging easily looks like agreement.",
         strengths: [
           {
             text: ko
-              ? "퍼널 데이터와 팀 목표를 근거로 온보딩 개편 쟁점을 20분 안에 실행 단계로 옮겼어요."
-              : "Anchored sprint decisions in explicit funnel metrics rather than subjective taste.",
+              ? "이용 흐름 숫자와 팀 목표를 근거로 첫 화면 개편 쟁점을 20분 안에 실행으로 옮겼어요."
+              : "Grounded team choices in clear sign-up numbers rather than personal guesses.",
             evidenceMomentIds: ["moment-1", "moment-2"],
           },
         ],
         pressures: [
           {
             text: ko
-              ? "상대가 말끝을 흐리거나 조건을 낮출 때 '진짜 본심'을 묻지 않고 바로 결론을 확정하는 패턴이 보였어요."
-              : "Accepted tentative trailing caveats as consensus without pausing to check what the designer still worried about.",
+              ? "상대가 말끝을 흐리거나 한 발 물러날 때, 진짜 속마음을 묻지 않고 바로 결론을 닫았어요."
+              : "Took trailing hedges as agreement without pausing to ask what the designer still worried about.",
             evidenceMomentIds: ["moment-1", "moment-2"],
           },
         ],
         blindSpots: [
           {
             text: ko
-              ? "내가 초안까지 다 맡겠다고 나선 배려가 상대에겐 협업 기회를 닫고 QA로 밀려난 경험으로 남을 수 있어요."
-              : "Stepping in to draft everything can unintentionally sideline a collaborator into a review-only role.",
+              ? "내가 초안까지 다 맡겠다고 나선 배려가 상대에겐 함께 만들 기회를 닫고 확인만 맡는 일로 남을 수 있어요."
+              : "Stepping in to draft everything can push a teammate out of making things into a check-only role.",
             evidenceMomentIds: ["moment-3"],
           },
         ],
         openQuestions: ko
-          ? ["동료가 '어쩔 수 없을까요'처럼 조심스럽게 물러설 때, 진짜 우려를 20초만 다시 여는 질문은 무엇일까요?"]
-          : ["When a teammate yields with a hedge, what short question keeps their core UX concern in the design?"],
+          ? ["동료가 '어쩔 수 없을까요'처럼 조심스럽게 물러설 때, 진짜 걱정을 20초만 다시 여는 질문은 무엇일까요?"]
+          : ["When a teammate yields gently, what quick question keeps their usability worry in the plan?"],
       },
       triggers: [
         {
           id: "trigger-1",
           whenCue: ko
-            ? "데이터로 내 안을 설명한 직후 동료가 너무 빨리 '그럼 그렇게 가죠' 할 때"
-            : "Right after my metric explanation makes a teammate fold in a single turn",
+            ? "숫자로 내 안을 설명한 직후 동료가 너무 빨리 '그럼 그렇게 가죠' 할 때"
+            : "Right after my numbers make a teammate give in right away",
           thenMove: ko
-            ? "수치 방향은 이쪽이지만, 방금 짚으신 사용자 부담을 줄일 최소 장치를 시안에 뭘 넣으면 좋을까요?"
-            : "Data backs testing this track—what is one safeguard from your UX concern we should bake into the draft?",
+            ? "숫자 방향은 이쪽이지만, 방금 짚으신 사용자 부담을 줄일 최소 장치를 시안에 뭘 넣으면 좋을까요?"
+            : "Numbers back trying this track—what's one safety check from your usability worry we should build in?",
           motivatedByMomentIds: ["moment-1", "moment-2"],
           motivatedByPortraitBullet: "pressures",
           expectedShift: ko
-            ? "속도와 지표 논리를 지키면서도 디자이너의 실질적 문제 의식이 시안에 살아남습니다."
-            : "Keeps metric momentum while drawing out concrete design solutions from quieter peers.",
+            ? "속도와 숫자 근거를 지키면서도 디자이너의 실질적인 사용성 고민이 시안에 살아요."
+            : "Keeps metric momentum while drawing real usability fixes out of quieter teammates.",
         },
         {
           id: "trigger-2",
           whenCue: ko
             ? "담당을 나눌 때 동료가 '더 잘 아시니까' 하고 말을 흐릴 때"
-            : "When a partner trails off while deferring task ownership to me",
+            : "When a teammate trails off while handing work over to me",
           thenMove: ko
-            ? "전체 골격은 제가 빠르게 잡을 테니, 첫 화면 카피와 톤은 민서 님이 직접 잡아주시면 딱 맞을 것 같아요."
-            : "Let me sketch the structure fast while you take direct ownership of the first-screen copy and micro-interactions.",
+            ? "전체 골격은 제가 빠르게 잡을 테니, 첫 화면 문구랑 느낌은 민서 님이 직접 잡아 주시면 딱 맞을 것 같아요."
+            : "Let me sketch the overall flow fast while you shape the first-screen wording and small details.",
           motivatedByMomentIds: ["moment-3"],
           motivatedByPortraitBullet: "blindSpots",
           expectedShift: ko
-            ? "선한 배려가 단독 독점으로 흐르지 않고 공동 오너십을 지킵니다."
-            : "Turns polite deferral into concrete shared authorship.",
+            ? "선의의 배려가 혼자 다 맡는 일로 흐르지 않고 함께 만드는 몫을 지켜요."
+            : "Turns polite deferral into clear shared work.",
         },
       ],
       modelUsed: "mock",
@@ -1512,52 +1512,52 @@ function buildCritiquePresetMock(
   }
 
   return {
-    meetingTitle: ko ? "온보딩 디자인 리뷰 회의" : "Onboarding Design Critique",
+    meetingTitle: ko ? "하고 싶은 말을 질문으로 돌린 디자인 리뷰" : "A design review where concerns became questions",
     focusPerson,
     oneLineMirror: ko
       ? {
           tradeoffSummary:
-            "팀의 속도와 매끄러운 합의를 지켜냈지만, 핵심 사용자 경험 우려 세 건을 모두 질문형으로 부드럽게 던진 뒤 한 턴 만에 양보했어요.",
-          strengthSide: "공격적이지 않은 어조로 사용자 관점의 핵심 쟁점(가이드 길이·알림 타이밍)을 정확히 짚었어요.",
-          costSide: "상대가 수치나 요청을 언급하자마자 '그럼 그렇게 가죠'로 물러나면서 디자인 오너십까지 넘겨주었어요.",
+            "팀의 속도와 좋은 분위기를 지켜냈지만, 정작 사용성 걱정 세 가지는 모두 질문으로 부드럽게 던진 뒤 한 번에 양보했어요.",
+          strengthSide: "부담 없는 말투로 사용자 관점의 핵심 걱정(안내 길이·알림 시점)을 정확히 짚었어요.",
+          costSide: "상대가 숫자나 다른 팀 요청을 들자마자 '그럼 그렇게 가죠'로 물러나면서 맡고 싶던 일까지 넘겼어요.",
         }
       : {
           tradeoffSummary:
-            "You kept the critique collegial and friction-free, yet folded three UX reservations—and task ownership—within a single turn each.",
-          strengthSide: "Identified real onboarding UX risks (cognitive load and permission timing) cleanly.",
-          costSide: "Framed every critique tentatively and conceded as soon as growth metrics or confidence were cited.",
+            "You kept the review warm and smooth, yet gave up three usability worries—and the role you wanted—right after each reply.",
+          strengthSide: "Spotted real user worries (screen clutter and notification timing) cleanly.",
+          costSide: "Softened every worry into a question and backed down as soon as numbers or outside requests came up.",
         },
     dissentClosedCount: 3,
     constrainedVoice: {
       speaker: focusPerson,
       evidence: ko
-        ? `${focusPerson} 님은 세 번의 쟁점 모두 마지막 턴을 '네, 좋아요 / 알겠습니다'로 닫으며 본인의 초기 제안을 철회했어요.`
-        : `${focusPerson} closed all three decision moments with brief concessions ('Okay, sounds good') despite raising concerns first.`,
+        ? `${focusPerson} 님은 세 번 모두 마지막 말을 '네, 좋아요 / 알겠습니다'로 닫으며 원래 의견을 거뒀어요.`
+        : `${focusPerson} closed all three moments with brief 'Okay, sounds good' replies after raising worries first.`,
     },
     moments: [
       {
         id: "moment-1",
         ...w1,
-        title: ko ? "초기 화면 부담감을 질문으로 돌렸다가 즉시 수긍" : "Softened screen-load critique and yielded quickly",
+        title: ko ? "첫 화면 부담 걱정을 질문으로 돌렸다가 바로 수긍했어요" : "Softened a screen-load worry and gave in right away",
         signalType: "softened-stance",
         observation: ko
-          ? `${yuna} 님이 의견을 묻자 '너무 길다고 느끼지는 않을까'라며 조심스레 꺼냈고, ${donghyun} 님이 퍼널 데이터를 언급하자 바로 '그게 맞겠네요'로 물러났어요.`
-          : `When invited to critique, you phrased cognitive-load concern tentatively, then agreed immediately once ${donghyun} cited funnel data.`,
+          ? `${yuna} 님이 의견을 묻자 '너무 길다고 느끼지는 않을까'라며 조심스럽게 꺼냈고, ${donghyun} 님이 숫자를 들자 바로 '그게 맞겠네요'로 물러났어요.`
+          : `When asked for your view, you raised screen weight gently, then agreed right away once ${donghyun} brought up numbers.`,
         otherSpeakerShift: ko
-          ? `${donghyun} 님은 시안에 대한 UX 수정 논의 없이 다음 안건으로 바로 넘어갔어요.`
-          : `${donghyun} moved straight ahead with the original screen without revisiting copy density.`,
+          ? `${donghyun} 님은 시안 수정 이야기 없이 다음 안건으로 바로 넘어갔어요.`
+          : `${donghyun} moved straight on without revisiting the first-screen wording.`,
         reflectionPrompt: ko
-          ? "퍼널 데이터를 들었을 때 진짜로 설득되셨나요, 아니면 데이터 앞에서 디자인 직관을 밀기 어려우셨나요?"
-          : "Did the funnel data fully resolve your worry, or did it feel hard to push back with UX intuition?",
+          ? "숫자 이야기를 들었을 때 진짜로 설득되셨나요, 아니면 숫자 앞에서 디자인 느낌을 밀기 어려우셨나요?"
+          : "Did the numbers fully ease your worry, or did it feel hard to push back with usability instincts?",
         starterIntents: ko
           ? [
-              "데이터 근거가 있으니 일단 해보는 게 맞다고 생각했다",
-              "확실한 대체 데이터 없이 반론하기 부담스러웠다",
-              "3줄 카피라도 실제 화면에선 답답할 수 있다는 말은 더 하고 싶었다",
+              "숫자 근거가 있으니 일단 해보는 게 맞다고 생각했어요",
+              "뚜렷한 반대 숫자 없이 더 말하기 부담스러웠어요",
+              "3줄 문구라도 실제 화면에선 답답할 수 있다는 말은 더 하고 싶었어요",
             ]
           : [
-              "Given the funnel data, testing it felt reasonable",
-              "It felt hard to push back on qualitative feel against metrics",
+              "Given the sign-up numbers, testing it felt reasonable",
+              "It felt hard to push usability feel against hard numbers",
               "I still thought three lines could feel heavy in practice",
             ],
         internalAnalysis: {
@@ -1572,27 +1572,27 @@ function buildCritiquePresetMock(
       {
         id: "moment-2",
         ...w2,
-        title: ko ? "알림 권한 타이밍 의견을 '어쩔 수 없을까요?'로 스스로 닫음" : "Pre-conceded on notification timing before rebuttal",
+        title: ko ? "알림 시점 의견을 '어쩔 수 없을까요?'로 먼저 닫았어요" : "Gave yourself an exit before any pushback",
         signalType: "quick-concession",
         observation: ko
-          ? `'첫 작업 뒤가 맥락상 맞다'고 말하면서도 같은 문장 끝에 '어쩔 수 없을까요?'를 붙여 스스로 양보의 출구를 먼저 열어뒀어요.`
-          : `You stated after-first-task fits better, yet ended the same turn with 'maybe we can't?'—pre-opening the exit to yield.`,
+          ? `'첫 작업 뒤가 맥락상 맞다'고 말하면서도 문장 끝에 '어쩔 수 없을까요?'를 붙여, 스스로 물러날 출구를 먼저 열어 뒀어요.`
+          : `You said after the first task fits better, yet ended with 'maybe we can't?'—opening the door to give in before anyone replied.`,
         otherSpeakerShift: ko
-          ? `${donghyun} 님은 그 출구를 그대로 받아 가입 직후 푸시 요청으로 확정했어요.`
-          : `${donghyun} took that opening immediately and locked permission right after sign-up.`,
+          ? `${donghyun} 님은 그 출구를 그대로 받아 가입 직후로 정했어요.`
+          : `${donghyun} took that opening right away and locked notifications after sign-up.`,
         reflectionPrompt: ko
-          ? "의견 뒤에 '어쩔 수 없을까요'를 덧붙일 때 어떤 관계적 계산이 작동했나요?"
-          : "What prompted ending your own UX stance with 'maybe we can't?' before hearing a counter-argument?",
+          ? "의견 뒤에 '어쩔 수 없을까요'를 덧붙일 때 어떤 마음이 작용했나요?"
+          : "What led you to end your own usability point with 'maybe we can't?' before hearing a reply?",
         starterIntents: ko
           ? [
-              "다른 팀 요청과 부딪히는 걸 피하고 싶었다",
-              "내 선호를 강하게 고집하는 사람처럼 보이고 싶지 않았다",
-              "조건부 테스트(A/B나 1주 후 점검)라도 제안할 걸 놓쳤다",
+              "다른 팀 요청과 부딪히는 걸 피하고 싶었어요",
+              "내 생각만 고집하는 사람처럼 보이고 싶지 않았어요",
+              "조건부 테스트(1주 뒤 확인 등)라도 제안할 걸 놓쳤어요",
             ]
           : [
               "I did not want to clash with another team's request",
-              "I avoided sounding rigid about a single detail",
-              "I missed proposing a timed check instead of a full concession",
+              "I avoided sounding stubborn about a single detail",
+              "I missed suggesting a timed check instead of giving in completely",
             ],
         internalAnalysis: {
           ipaFunctions: ["opinion", "question", "agreement"],
@@ -1606,27 +1606,27 @@ function buildCritiquePresetMock(
       {
         id: "moment-3",
         ...w3,
-        title: ko ? "작업 오너십 배분에서 말끝이 끊기며 QA로 물러남" : "Cut off during task ownership and shifted to QA",
+        title: ko ? "일 나누기에서 말끝이 끊기며 점검 역할로 물러났어요" : "Trailed off while splitting tasks and moved to final checks",
         signalType: "cut-off-entry",
         observation: ko
-          ? `'제가 봐도 되는데, 동현 님이 흐름을 잘 아시니까—'에서 말이 끊기며 ${donghyun} 님이 초안까지 가져갔고, 당신은 '네, 알겠습니다'로 수락했어요.`
-          : `Starting 'I could take a pass, or since Donghyun knows...' trailed off; ${donghyun} took the whole draft and assigned you QA.`,
+          ? `'제가 봐도 되는데, 동현 님이 흐름을 잘 아시니까—'에서 말이 끊기며 ${donghyun} 님이 초안까지 가져갔고, 당신은 '네, 알겠습니다'로 받았어요.`
+          : `Starting 'I could take a pass, or since Donghyun knows...' trailed off; ${donghyun} took the whole draft and left you final checks.`,
         otherSpeakerShift: ko
-          ? `사실상 온보딩 전체 카피와 인터랙션 결정권이 ${donghyun} 님 쪽으로 완전히 넘어갔어요.`
-          : `Full drafting ownership shifted away from you while the sprint scope closed.`,
+          ? `사실상 첫 화면 문구와 세부 결정까지 ${donghyun} 님 쪽으로 완전히 넘어갔어요.`
+          : `All the hands-on wording and detail work shifted away from you as the plan closed.`,
         reflectionPrompt: ko
-          ? "실제로 초안을 맡고 싶으셨나요, 아니면 선뜻 가져가줘서 다행이었나요?"
-          : "Did you actually want to co-own the draft, or were you relieved to hand it off?",
+          ? "실제로 초안을 맡고 싶으셨나요, 아니면 선뜻 가져가 줘서 다행이었나요?"
+          : "Did you actually want to share writing the draft, or were you glad to hand it over?",
         starterIntents: ko
           ? [
-              "내가 챙겨야 할 영역이었는데 양보하는 습관 때문에 놓쳤다",
-              "업무량 생각하면 맡겨두는 게 현실적이라 판단했다",
-              "공동 작업(카피만 내가 보기)을 말하려다 타이밍을 놓쳤다",
+              "내가 챙겨야 할 부분이었는데 양보하는 습관 때문에 놓쳤어요",
+              "일 양을 생각하면 맡겨 두는 게 현실적이라 봤어요",
+              "같이 맡는 안(문구만 내가 보기)을 말하려다 타이밍을 놓쳤어요",
             ]
           : [
-              "I wanted to own it but yielded out of habit",
-              "Handing off saved bandwidth I needed elsewhere",
-              "I meant to propose splitting copy and flow but trailed off",
+              "I wanted to shape it but gave way out of habit",
+              "Handing it off saved time I needed elsewhere",
+              "I meant to suggest splitting wording and flow but trailed off",
             ],
         internalAnalysis: {
           ipaFunctions: ["proposal", "agreement"],
@@ -1640,67 +1640,67 @@ function buildCritiquePresetMock(
     ],
     collaboratorPortrait: {
       headline: ko
-        ? "이번 회의에서 당신은 배려 깊은 협업자였지만, 자기 의견을 꺼내는 문장 안에 이미 '물러날 출구'를 같이 넣어두었어요."
-        : "You brought thoughtful UX critique, yet built an exit clause into nearly every opinion you voiced.",
+        ? "의견을 낼 때 조심스럽게 묻고, 상대가 숫자나 계획을 말하면 금방 양보하는 편이었어요."
+        : "When sharing concerns, you tended to soften them as questions and give way right after numbers came up.",
       signature: ko
-        ? "사용자 경험 문제를 정확히 보지만 '아닐까요 / 어쩔 수 없을까요' 같은 완충으로 자기 입장의 무게를 먼저 낮춘 뒤 한 턴 만에 합의합니다."
-        : "You spot real user friction, soften it into tentative caveats, and concede quickly once metrics or momentum appear.",
+        ? "사용자가 겪을 불편을 정확히 보지만 '아닐까요 / 어쩔 수 없을까요'처럼 힘을 빼서 말한 뒤 금세 동의해요."
+        : "You spot real user friction, soften it into gentle questions, and give in quickly once numbers appear.",
       strengths: [
         {
           text: ko
-            ? "마케팅 지표나 속도 논리에 가려진 신규 사용자 부담과 알림 맥락 문제를 정확히 짚었어요."
-            : "Named concrete user-experience risks around onboarding friction and notification timing.",
+            ? "숫자나 속도 논리에 가려진 첫 사용자의 피로감과 알림 맥락 문제를 정확히 짚었어요."
+            : "Named concrete usability worries around first-screen overload and notification timing.",
           evidenceMomentIds: ["moment-1", "moment-2"],
         },
       ],
       pressures: [
         {
           text: ko
-            ? "의견 끝에 '어쩔 수 없을까요' 같은 양보 단서를 미리 달면, 팀원들은 당신의 우려가 가벼운 참고사항이라고 받아들여요."
-            : "Pre-hedging opinions signals to teammates that your objection does not require resolving.",
+            ? "의견 끝에 '어쩔 수 없을까요' 같은 말을 미리 달면, 팀원들은 가벼운 참고 사항으로만 듣기 쉬워요."
+            : "Softening opinions at the end signals to teammates that your worry doesn't need fixing.",
           evidenceMomentIds: ["moment-2", "moment-3"],
         },
       ],
       blindSpots: [
         {
           text: ko
-            ? "디자인 오너십이 넘어가는 순간까지도 부드러운 맞장구로 답해, 상대는 당신이 그 결정에 완전히 만족한다고 생각해요."
-            : "Agreeing smoothly at role handoff leaves teammates unaware if you still wanted creative ownership.",
+            ? "맡고 싶은 일이 넘어가는 순간까지도 부드럽게 맞장구치면, 상대는 당신이 완전히 만족한다고 생각해요."
+            : "Agreeing smoothly when tasks get handed over hides that you still wanted to shape the work.",
           evidenceMomentIds: ["moment-3"],
         },
       ],
       openQuestions: ko
-        ? ["'어쩔 수 없을까요?' 대신, 데이터/요청을 존중하면서도 내 기준을 남기는 한 문장은 무엇일까요?"]
-        : ["How can you drop the trailing 'maybe we can't?' so your UX criterion stays on the table?"],
+        ? ["'어쩔 수 없을까요?' 대신, 숫자나 요청을 존중하면서도 내 기준을 남기는 한 문장은 무엇일까요?"]
+        : ["How can you drop the trailing 'maybe we can't?' so your usability point stays on the table?"],
     },
     triggers: [
       {
         id: "trigger-1",
         whenCue: ko
-          ? "내 우려 뒤에 '어쩔 수 없겠죠 / 제 생각일 뿐이지만'을 붙이려는 순간"
-          : "When I catch myself softening a critique with 'maybe we can't' or 'just my view'",
+          ? "내 걱정 뒤에 '어쩔 수 없겠죠 / 제 생각일 뿐이지만'을 붙이려는 순간"
+          : "When I catch myself softening a worry with 'maybe we can't' or 'just my view'",
         thenMove: ko
-          ? "지표 목표는 동의해요. 대신 첫 주 데이터를 볼 때 '이탈률'과 함께 '알림 거부율'도 같이 기준선으로 묶어두죠."
-          : "I support the metric goal—let's pair onboarding completion with opt-out rate as our check after week one.",
+          ? "목표 방향은 동의해요. 대신 첫 주 데이터를 볼 때 '완료율'이랑 '알림 거부율'도 같이 기준에 묶어 두죠."
+          : "I support the goal—let's pair completion numbers with opt-out rate as our check after week one.",
         motivatedByMomentIds: ["moment-1", "moment-2"],
         motivatedByPortraitBullet: "pressures",
         expectedShift: ko
-          ? "부드러운 태도는 유지하면서도 디자인 기준이 검증 지표로 살아남습니다."
-          : "Keeps the tone collaborative while turning your intuition into an explicit decision guard.",
+          ? "부드러운 태도는 지키면서도 내 사용성 기준이 실제 확인 기준에 남아요."
+          : "Keeps things collaborative while turning your instinct into a real check.",
       },
       {
         id: "trigger-2",
         whenCue: ko
-          ? "담당자를 정할 때 '상대가 더 잘 알 것 같아서' 한 발 빼려는 순간"
-          : "When assigning ownership and I start yielding because 'they know it better'",
+          ? "담당을 정할 때 '상대가 더 잘 알 것 같아서' 한 발 빼려는 순간"
+          : "When splitting tasks and I start backing off because 'they know it better'",
         thenMove: ko
-          ? "흐름은 동현 님이 잡으시되, 첫 화면 카피랑 인터랙션 톤은 제가 초안 잡아서 맞추겠습니다."
-          : "Let's split it: you frame the flow logic, and I'll draft the first-screen copy and micro-interactions.",
+          ? "흐름은 동현 님이 잡으시되, 첫 화면 문구랑 작은 움직임 느낌은 제가 초안 잡아서 맞출게요."
+          : "Let's split it: you frame the overall flow, and I'll draft the first-screen wording and small details.",
         motivatedByMomentIds: ["moment-3"],
         motivatedByPortraitBullet: "blindSpots",
         expectedShift: ko
-          ? "눈치를 보느라 역할 전체를 넘기지 않고 내 기여 지점을 명확히 지킵니다."
-          : "Prevents accidental handoff of work you actually want to shape.",
+          ? "눈치를 보느라 역할 전체를 넘기지 않고 내가 맡고 싶은 몫을 지켜요."
+          : "Keeps you from handing off work you actually want to shape.",
       },
     ],
     modelUsed: "mock",
@@ -1746,57 +1746,57 @@ function buildAdvisorPresetMock(
 
   if (isAdvisor) {
     return {
-      meetingTitle: ko ? "연구실 논문 범위 미팅" : "Lab Paper Scope Meeting",
+      meetingTitle: ko ? "교수님 아이디어로 일이 커진 연구 미팅" : "When the advisor's ideas grew the project",
       focusPerson,
       oneLineMirror: ko
         ? {
             tradeoffSummary:
-              "리뷰어 설득력을 높이는 조건들을 빠르게 묶었지만, 가벼운 아이디어와 선배의 동조가 합쳐지며 1저자의 일정·IRB 경고는 순응으로 닫혔어요.",
+              "심사위원을 설득할 조건들을 빠르게 묶었지만, 가벼운 아이디어에 선배의 동조가 붙으며 1저자의 일정·연구 승인 걱정은 모두 닫혔어요.",
             strengthSide:
-              "세 번째 베이스라인과 정성 데이터를 결합해 리뷰어가 요구할 논리적 구멍을 선제적으로 메웠어요.",
+              "세 번째 비교 조건과 인터뷰 내용을 함께 넣어 심사위원이 짚을 만한 빈틈을 미리 메웠어요.",
             costSide:
-              "범위가 두 번 커지는 동안 '대신 무엇을 뺄지' 논의 없이 1저자의 세 차례 우려가 모두 '네, 알겠습니다'로 종료됐어요.",
+              "할 일이 두 번 커지는 동안 '대신 무엇을 뺄지' 이야기 없이 1저자의 세 차례 걱정이 모두 '네, 알겠습니다'로 끝났어요.",
           }
         : {
             tradeoffSummary:
-              "You strengthened the paper's experimental story, yet casual scope ideas sounded like mandates and closed the first author's timeline cautions.",
+              "You strengthened the paper's story, yet casual ideas sounded like orders and shut down the student's timeline warnings.",
             strengthSide:
-              "Protected reviewer-facing rigor across both baseline coverage and qualitative depth.",
+              "Protected reviewer-ready depth across both comparison runs and interview details.",
             costSide:
-              "Three separate feasibility alerts from the first author folded into brief compliance without trimming anything.",
+              "Three separate feasibility worries from the student folded into quiet agreement without trimming anything.",
           },
       dissentClosedCount: 3,
       constrainedVoice: {
         speaker: student,
         evidence: ko
-          ? `${student} 님은 11:05 범위 조정 시도에서 3초 만에 끊긴 뒤, 모든 결정을 '네, 알겠습니다 / 감사합니다' 같은 짧은 순응으로 닫았어요.`
-          : `${student} was cut off +3s into proposing a trade-off at 11:05 and closed every phase with brief compliance ('Sure, got it / Okay, thanks').`,
+          ? `${student} 님은 11:05 조정 제안이 3초 만에 끊긴 뒤, 모든 결정을 '네, 알겠습니다 / 감사합니다' 같은 짧은 답으로 닫았어요.`
+          : `${student} got cut off 3 seconds into proposing a trim at 11:05 and closed every step with brief 'Sure, got it / Okay, thanks' replies.`,
       },
       moments: [
         {
           id: "moment-1",
           ...w1,
           title: ko
-            ? "탐색 질문이 선배 동조를 거쳐 범위 확정으로 굳어짐"
-            : "Casual question turned into scope lock",
+            ? "가벼운 질문이 선배 동조를 거쳐 할 일 확정으로 굳었어요"
+            : "A casual question turned into a fixed project size",
           signalType: "deferred-concern",
           observation: ko
-            ? `'추가하면 어떨까요?'라는 아이디어에 ${student} 님이 3주 일정 부담을 꺼냈지만, ${senior} 님의 즉석 지원에 곧바로 '다 돌려보자'로 목표가 고정됐어요.`
-            : `After asking 'what if we add a third baseline?', ${student} raised 3-week tightness, yet ${senior}'s offer prompted an immediate 'let's aim for all three'.`,
+            ? `'추가하면 어떨까요?'라는 아이디어에 ${student} 님이 3주 일정 부담을 꺼냈지만, ${senior} 님의 즉석 지원에 바로 '다 해 보자'로 목표가 정해졌어요.`
+            : `After asking 'what if we add a third condition?', ${student} raised 3-week tightness, yet ${senior}'s offer led right to 'let's aim for all three'.`,
           otherSpeakerShift: ko
-            ? `${student} 님은 일정 계산을 더 꺼내지 않고 '네, 알겠습니다'로 수용했어요.`
-            : `${student} dropped workload math immediately and answered 'Sure, got it.'`,
+            ? `${student} 님은 일정 계산을 더 꺼내지 않고 '네, 알겠습니다'로 받았어요.`
+            : `${student} dropped workload math right away and answered 'Sure, got it.'`,
           reflectionPrompt: ko
-            ? "그 순간 '어떨까요?'는 선택 가능한 아이디어였나요, 아니면 꼭 넣어야 할 지시로 전달됐을까요?"
-            : "Did you intend 'what if' as an optional brainstorm, or realize it landed as a non-negotiable requirement?",
+            ? "그 순간 '어떨까요?'는 선택할 수 있는 아이디어였나요, 아니면 꼭 넣어야 할 지시로 들렸을까요?"
+            : "Did you mean 'what if' as an optional brainstorm, or realize it sounded like a firm requirement?",
           starterIntents: ko
             ? [
-                "성민이가 도와준다고 해서 현실적으로 가능하다고 봤다",
-                "아이디어 수준이었지 1저자에게 무리한 부담을 줄 뜻은 아니었다",
-                "무엇을 빼야 가능한지 조건을 역으로 물어봤어야 했다",
+                "성민이가 도와준다고 해서 현실적으로 가능하다고 봤어요",
+                "아이디어 수준이었지 1저자에게 무리한 부담을 줄 뜻은 아니었어요",
+                "무엇을 빼야 가능한지 조건을 역으로 물어봤어야 했어요",
               ]
             : [
-                "Since Sungmin offered his script, the extra run sounded low-cost",
+                "Since Sungmin offered his code, the extra run sounded low-cost",
                 "It felt like brainstorming, not a mandate overriding capacity",
                 "I missed asking what would have to drop to fit it in 3 weeks",
               ],
@@ -1813,23 +1813,23 @@ function buildAdvisorPresetMock(
           id: "moment-2",
           ...w2,
           title: ko
-            ? "실행 부담을 줄이려던 1저자의 타협 제안이 3초 만에 차단됨"
-            : "Student's trade-off pitch closed without trimming",
+            ? "부담을 줄이려던 1저자의 타협 제안이 3초 만에 막혔어요"
+            : "The student's workload compromise was blocked without cutting",
           signalType: "cut-off-entry",
           observation: ko
-            ? `11:05에 ${student} 님이 인터뷰 문항 축소를 제안하려다 ${senior} 님에게 3초 만에 끊겼고, 당신도 정성 데이터 유지를 지지하며 '컴팩트하게'만 주문했어요.`
-            : `At 11:05 ${student} tried to trim interview prompts to offset the third baseline, got cut off in 3s by ${senior}, and you backed keeping both.`,
+            ? `11:05에 ${student} 님이 인터뷰 문항을 줄이자고 하려다 ${senior} 님에게 3초 만에 끊겼고, 당신도 인터뷰를 다 남기자며 '짧고 알차게'만 주문했어요.`
+            : `At 11:05 ${student} tried to trim interview questions to balance the added run, got cut off in 3s by ${senior}, and you backed keeping both.`,
           otherSpeakerShift: ko
-            ? `${student} 님은 '음... 네, 맞춰보겠습니다'라며 실제 시간 배분 논의를 포기했어요.`
-            : `${student} retreated to 'Okay, I'll try' without clarifying which hours were unrealistic.`,
+            ? `${student} 님은 '음... 네, 맞춰보겠습니다'라며 실제 시간 나누기 이야기를 접었어요.`
+            : `${student} stepped back to 'Okay, I'll try' without saying which hours wouldn't fit.`,
           reflectionPrompt: ko
-            ? "'질문 순서는 유지하고 컴팩트하게'라고 답할 때, 실무 부담이 실제로 줄 수 있다고 보셨나요?"
-            : "When asking to run the same prompts 'compactly,' did that resolve the time crunch for the runner?",
+            ? "'질문 순서는 유지하고 짧게'라고 답할 때, 실제 작업 시간이 줄 수 있다고 보셨나요?"
+            : "When asking to run the same questions 'tightly,' did that actually save time for the person running sessions?",
           starterIntents: ko
             ? [
-                "정성 인용구가 탈락 리스크를 막아주는 안전장치라 우선했다",
-                "1저자가 구체적 시간을 다시 말해줄 줄 알았다",
-                "발언이 끊긴 흐름을 짚고 1저자안을 끝까지 들어봤어야 했다",
+                "인터뷰 인용구가 탈락 위험을 막아 주는 안전장치라 우선했어요",
+                "1저자가 구체적인 시간을 다시 말해 줄 줄 알았어요",
+                "말이 끊긴 흐름을 짚고 1저자 안을 끝까지 들어 봤어야 했어요",
               ]
             : [
                 "Reviewer expectations made keeping qualitative depth feel non-negotiable",
@@ -1849,28 +1849,28 @@ function buildAdvisorPresetMock(
           id: "moment-3",
           ...w3,
           title: ko
-            ? "종료 직전 꺼낸 IRB 기간 우려를 '빨리 나온다'로 일축"
-            : "IRB amendment worry dismissed at meeting close",
+            ? "끝나기 직전 꺼낸 연구 승인 걱정을 '빨리 나온다'로 넘겼어요"
+            : "Ethics-approval worry brushed aside right at the end",
           signalType: "softened-stance",
           observation: ko
-            ? `마무리 확인 때 ${student} 님이 말끝을 흐리며 IRB 승인 1주 소요를 짚었지만, 긴급 심사 메일만 지시하며 회의를 종료했어요.`
-            : `During final alignment ${student} trailed off warning about 1-week IRB wait; you advised asking for expedited review and wrapped up.`,
+            ? `마무리 확인 때 ${student} 님이 말끝을 흐리며 연구 승인 1주 대기를 짚었지만, 긴급 심사 메일만 권하며 회의를 마쳤어요.`
+            : `Near close ${student} trailed off warning about a 1-week ethics-approval wait; you suggested emailing for expedited review and wrapped up.`,
           otherSpeakerShift: ko
-            ? `${student} 님은 비상 플랜(2조건 우선 진행 등)을 꺼내지 못한 채 '네, 감사합니다'로 마쳤어요.`
-            : `${student} closed with 'Okay, thanks' with zero fallback plan if IRB took longer.`,
+            ? `${student} 님은 다른 대안(2조건 우선 진행 등)을 꺼내지 못한 채 '네, 감사합니다'로 마쳤어요.`
+            : `${student} wrapped up with 'Okay, thanks' and zero Plan B if approval took longer.`,
           reflectionPrompt: ko
-            ? "긴급 심사가 지연될 때 '2조건으로 돌린다'는 플랜 B를 정하지 않고 끝낸 점이 짚이시나요?"
-            : "Did ending with 'email expedited review' leave the team exposed without a fallback plan?",
+            ? "긴급 심사가 늦어질 때 '2조건으로 돌린다'는 대안을 정하지 않고 끝낸 점이 걸리시나요?"
+            : "Did ending with 'email expedited review' leave the team without a Plan B?",
           starterIntents: ko
             ? [
-                "행정실이 평소보다 빨리 처리해 줄 거라고 낙관했다",
-                "회의 끝이라 추가 일정을 다시 열기엔 시간이 애매했다",
-                "안 되면 2조건으로 간다는 안전장치 한 줄만 정했으면 좋았겠다",
+                "행정실이 평소보다 빨리 처리해 줄 거라고 낙관했어요",
+                "회의 끝이라 추가 일정을 다시 열기엔 시간이 애매했어요",
+                "안 되면 2조건으로 간다는 안전선 한 줄만 정했으면 좋았겠어요",
               ]
             : [
                 "I genuinely expected expedited review would clear in a couple days",
                 "With wrap-up underway I wanted a motivating closing nudge",
-                "Naming a fallback cutoff date would have taken 20 seconds",
+                "Naming a backup cutoff date would have taken 20 seconds",
               ],
           internalAnalysis: {
             ipaFunctions: ["opinion", "agreement"],
@@ -1884,67 +1884,67 @@ function buildAdvisorPresetMock(
       ],
       collaboratorPortrait: {
         headline: ko
-          ? "이번 회의에서 당신은 논문 완성도를 높이는 멘토였지만, 위계 구조 속에서 '아이디어'와 '필수 범위'의 경계가 지워졌어요."
-          : "You raised the paper's scholarly bar, yet hierarchy turned exploratory ideas into unnegotiated scope expansion.",
+          ? "논문 완성도를 높이려 아이디어를 내다 보니, 위계 속에서 '제안'과 '꼭 할 일'의 경계가 흐려지는 편이었어요."
+          : "When aiming to raise paper quality, you tended to blur casual brainstorms into fixed workload expansions.",
         signature: ko
-          ? "리뷰어 관점의 보완점을 빠르게 포착하지만, 선배 연구원이 호응하는 순간 1저자의 현실적 제약 제기가 조기 순응으로 닫히는 경향이 보입니다."
-          : "You spot reviewer strengths fast; once a senior co-author seconds an idea, junior feasibility pushback disappears into compliance.",
+          ? "심사위원이 볼 만한 보완점을 빨리 찾아요. 하지만 선배 연구원이 호응하면 1저자의 현실 걱정이 순응으로 닫히기 쉬워요."
+          : "You spot reviewer strengths fast; once a senior co-author backs an idea, the student's schedule worries fold silently.",
         strengths: [
           {
             text: ko
-              ? "마감 3주 전 리뷰어가 공격할 만한 베이스라인과 정성 깊이 공백을 정확히 짚어냈어요."
-              : "Spotted reviewer vulnerabilities in baseline comparisons and qualitative depth early enough to act.",
+              ? "마감 3주 전 심사위원이 지적할 만한 비교 조건과 인터뷰 깊이 공백을 미리 짚었어요."
+              : "Spotted gaps in comparison runs and interview depth early enough to act.",
             evidenceMomentIds: ["moment-1", "moment-2"],
           },
         ],
         pressures: [
           {
             text: ko
-              ? "확장 제안만 있고 '그 대신 무엇을 빼거나 늦출지'를 묻지 않아 모든 부담이 1저자의 묵묵한 수용으로 쌓였어요."
-              : "Added requirements twice without asking what gets subtracted, leaving the first author to absorb the overflow silently.",
+              ? "더하자는 제안만 있고 '대신 무엇을 뺄지' 묻지 않아, 늘어난 일이 모두 1저자의 몫으로 쌓였어요."
+              : "Added work twice without asking what gets cut, leaving the first author to carry the extra hours silently.",
             evidenceMomentIds: ["moment-1", "moment-2"],
           },
         ],
         blindSpots: [
           {
             text: ko
-              ? "1저자의 '네, 알겠습니다 / 맞춰보겠습니다'가 현실적 합의가 아니라 위계 앞의 예의 있는 침묵일 수 있어요."
-              : "Brief politeness ('Sure, got it / Okay, I'll try') in an advising hierarchy can mask unresolved schedule breaks.",
+              ? "1저자의 '네, 알겠습니다 / 맞춰보겠습니다'가 실제 합의가 아니라 예의 바른 침묵일 수 있어요."
+              : "Polite replies like 'Sure, got it / Okay, I'll try' from a junior member can hide real schedule strain.",
             evidenceMomentIds: ["moment-2", "moment-3"],
           },
         ],
         openQuestions: ko
-          ? ["새 조건을 제안할 때, 1저자가 눈치 보지 않고 '대신 무엇을 줄일지' 말하게 하는 첫 질문은 무엇일까요?"]
-          : ["When proposing an addition before a deadline, what question gives the first author permission to propose cuts?"],
+          ? ["새 조건을 꺼낼 때, 1저자가 눈치 보지 않고 '대신 무엇을 줄일지' 말하게 하는 첫 질문은 무엇일까요?"]
+          : ["When suggesting an extra run before a deadline, what question gives the first author room to propose cuts?"],
       },
       triggers: [
         {
           id: "trigger-1",
           whenCue: ko
             ? "마감 전 회의에서 내가 '여기에 조건 하나만 더 넣으면 어떨까?' 하고 새 아이디어를 꺼낼 때"
-            : "When I suggest an extra condition or depth check close to a paper deadline",
+            : "When I suggest an extra condition close to a paper deadline",
           thenMove: ko
-            ? "이건 필수 지시가 아니라 후보 아이디어예요. 만약 이걸 넣으면 지금 계획에서 어떤 부분을 빼야 일정이 맞을까요?"
-            : "Treat this as a wishlist option first—if we include it, which piece of our current scope would need to shrink?",
+            ? "이건 꼭 해야 하는 지시가 아니라 후보 아이디어예요. 이걸 넣으려면 지금 계획에서 뭘 빼야 일정이 맞을까요?"
+            : "Treat this as an optional idea first—if we include it, what piece of our current plan should shrink?",
           motivatedByMomentIds: ["moment-1", "moment-2"],
           motivatedByPortraitBullet: "pressures",
           expectedShift: ko
-            ? "학생이 '안 된다'는 말 대신 구체적인 트레이드오프 대안을 편하게 테이블 위에 올릴 수 있습니다."
-            : "Replaces silent compliance with honest trade-off planning.",
+            ? "학생이 '안 된다'는 말 대신 구체적인 조정 대안을 편하게 테이블에 올릴 수 있어요."
+            : "Replaces silent agreement with honest planning about what fits.",
         },
         {
           id: "trigger-2",
           whenCue: ko
-            ? "학생이 말끝을 흐리며 일정·IRB 같은 행정 리스크를 꺼내고 바로 물러날 때"
-            : "When a student trails off mentioning an operational hurdle before agreeing briefly",
+            ? "학생이 말끝을 흐리며 일정·연구 승인 같은 행정 걱정을 꺼내고 바로 물러날 때"
+            : "When a student trails off mentioning an approval delay before agreeing briefly",
           thenMove: ko
-            ? "만약 그게 일주일 넘게 걸리면, 올해 제출본은 2조건 기준으로 잠근다는 데드라인 날짜부터 정해둡시다."
-            : "If approval slips past a clear cutoff date, let's pre-agree right now to lock the submission on two conditions.",
+            ? "만약 그게 일주일 넘게 걸리면, 이번 제출본은 2조건 기준으로 잠근다는 마감 날짜부터 정해 둡시다."
+            : "If approval slips past a set date, let's pre-agree right now to submit with two conditions.",
           motivatedByMomentIds: ["moment-3"],
           motivatedByPortraitBullet: "blindSpots",
           expectedShift: ko
-            ? "낙관적 마무리 대신 실행 가능한 플랜 B 안전선을 함께 확보합니다."
-            : "Creates an explicit safety valve instead of silent overload.",
+            ? "낙관적인 마무리 대신 실행할 수 있는 플랜 B 안전선을 함께 만들 수 있어요."
+            : "Creates a clear backup valve instead of silent overload.",
         },
       ],
       modelUsed: "mock",
@@ -1954,69 +1954,69 @@ function buildAdvisorPresetMock(
 
   // First-author lens (Seoyeon) or Senior co-author (Sungmin)
   return {
-    meetingTitle: ko ? "연구실 논문 범위 미팅" : "Lab Paper Scope Meeting",
+    meetingTitle: ko ? "교수님 아이디어로 일이 커진 연구 미팅" : "When the advisor's ideas grew the project",
     focusPerson,
     oneLineMirror: ko
       ? isSenior
         ? {
             tradeoffSummary:
-              "적극적인 코드 지원으로 지도교수의 제안을 현실화했지만, 1저자가 부담과 인터뷰 축소를 꺼낼 때마다 틈을 메우며 정작 실행 부하를 키웠어요.",
-            strengthSide: "지난 학기 베이스라인 스크립트 공유와 리뷰어 관점 방어로 팀 사기를 끌어올렸어요.",
-            costSide: `11:05에 ${student} 님이 낸 조정 시도를 3초 만에 잘라내며 합의 대신 단독 부담이 쌓였어요.`,
+              "적극적으로 코드를 나눠 주며 교수님 제안을 현실로 당겼지만, 1저자가 부담과 문항 축소를 말할 때마다 틈을 메워 실행 부담을 키웠어요.",
+            strengthSide: "지난 학기 비교 코드를 나누고 심사위원 설득 포인트를 지켜 팀 분위기를 끌어올렸어요.",
+            costSide: `11:05에 ${student} 님이 낸 조정 시도를 3초 만에 막으면서 함께 조율할 기회 없이 혼자 떠안는 부담이 쌓였어요.`,
           }
         : {
             tradeoffSummary:
-              "핵심 실행 리스크(3주 일정·IRB 승인)를 매번 정확히 짚었지만, 위계와 선배의 동조가 겹치는 순간 끝까지 버티지 못하고 짧은 순응으로 닫았어요.",
-            strengthSide: "추가 실험에 따른 모집·전처리·IRB 지연이라는 실제 병목을 전부 테이블에 올렸어요.",
-            costSide: "세 번의 결정 모두 '네, 알겠습니다 / 맞춰보겠습니다'로 물러나면서 현실적 트레이드오프가 합의 조건에 들어가지 못했어요.",
+              "현실적인 걱정(3주 일정·연구 승인)을 매번 정확히 짚었지만, 교수님과 선배가 동조하자 끝까지 밀지 못하고 짧은 답으로 닫았어요.",
+            strengthSide: "추가 실험에 따른 사람 모집·정리 시간과 연구 승인 지연이라는 진짜 걸림돌을 다 테이블에 올렸어요.",
+            costSide: "세 번의 결정 모두 '네, 알겠습니다 / 맞춰보겠습니다'로 물러나며 현실적인 조정 조건이 빠졌어요.",
           }
       : isSenior
         ? {
             tradeoffSummary:
-              "Your helpful eagerness energized the advisor's pitch, yet cutting off your co-author's trim proposal left her carrying unnegotiated load.",
-            strengthSide: "Offered reusable baseline scripts and defended qualitative reviewer appeal.",
-            costSide: `Cut off ${student}'s trade-off entry within 3 seconds at 11:05 before scope hours were balanced.`,
+              "Your eagerness energized the advisor's idea, yet cutting off your co-author's trim left her carrying unnegotiated hours.",
+            strengthSide: "Offered reusable code and defended strong reviewer-ready interview depth.",
+            costSide: `Cut off ${student}'s compromise try within 3 seconds at 11:05 before balancing the hours.`,
           }
         : {
             tradeoffSummary:
-              "You spotted every real execution bottleneck (3-week timeline, interview load, IRB), yet folded into polite compliance after one counter-turn.",
-            strengthSide: "Raised concrete operational risks calmly instead of staying completely silent.",
-            costSide: "Never pushed for a subtraction ('what gets dropped') when scope doubled, ending every turn with brief compliance.",
+              "You spotted every real bottleneck (3-week deadline, session hours, ethics approval), yet gave in politely after one reply.",
+            strengthSide: "Raised concrete time and approval worries calmly instead of staying silent.",
+            costSide: "Never pushed for a subtraction ('what gets dropped') when work doubled, ending each step with quiet compliance.",
           },
     dissentClosedCount: 3,
     constrainedVoice: {
       speaker: student,
       evidence: ko
-        ? `${student} 님은 11:05 타협 제안이 3초 만에 끊긴 뒤, 세 차례 모두 '네, 알겠습니다 / 음... 네, 맞춰보겠습니다'로 수용했어요.`
-        : `${student} was interrupted +3s into proposing an interview trim at 11:05 and closed each topic with minimal compliance.`,
+        ? `${student} 님은 11:05 타협 제안이 3초 만에 끊긴 뒤, 세 차례 모두 '네, 알겠습니다 / 음... 네, 맞춰보겠습니다'로 받았어요.`
+        : `${student} got interrupted 3 seconds into proposing an interview trim at 11:05 and closed each point with brief compliance.`,
     },
     moments: [
       {
         id: "moment-1",
         ...w1,
         title: ko
-          ? "3주 일정 우려를 꺼냈지만 선배의 낙관 앞에 접힘"
-          : "Timeline objection folded after senior's optimism",
+          ? "3주 일정 걱정을 꺼냈지만 선배의 낙관 앞에 접혔어요"
+          : "Timeline worry folded after the senior's optimism",
         signalType: "deferred-concern",
         observation: ko
-          ? `${advisor} 교수가 세 번째 베이스라인을 제안하자 ${student} 님이 모집·전처리 일정을 짚었지만, ${senior} 님의 스크립트 지원과 교수의 목표 확정에 곧바로 '네, 알겠습니다'로 물러났어요.`
-          : `After ${advisor} floated a third baseline, ${student} flagged tight recruitment, yet ${senior}'s offer and the lock decision ended discussion in one reply.`,
+          ? `${advisor} 교수가 세 번째 비교 조건을 제안하자 ${student} 님이 모집·정리 일정을 짚었지만, ${senior} 님의 코드 지원과 교수의 목표 확정에 '네, 알겠습니다'로 물러났어요.`
+          : `After ${advisor} suggested a third condition, ${student} flagged tight recruiting, yet ${senior}'s offer and the lock decision ended talk in one reply.`,
         otherSpeakerShift: ko
-          ? `${advisor} 교수와 ${senior} 님은 스크립트만 얹으면 추가 비용이 크지 않다고 보고 즉시 3조건으로 잠갔어요.`
-          : `Both co-authors treated the script reuse as solving the whole bottleneck and moved forward.`,
+          ? `${advisor} 교수와 ${senior} 님은 기존 코드만 얹으면 추가 부담이 크지 않다고 보고 바로 3가지 조건으로 잠갔어요.`
+          : `Both co-authors treated reusing code as fixing the whole bottleneck and moved on.`,
         reflectionPrompt: ko
-          ? "스크립트가 있다는 말을 들었을 때, 진짜 병목은 코드가 아니라 참가자 모집이라는 점을 다시 말하기가 왜 어려웠나요?"
-          : "When script reuse was offered, what stopped you from clarifying that recruitment—not code—was the bottleneck?",
+          ? "기존 코드가 있다는 말을 들었을 때, 진짜 걸리는 건 코드가 아니라 사람 모으기라는 점을 다시 말하기가 왜 어려웠나요?"
+          : "When code reuse was offered, what stopped you from saying recruiting—not coding—was the real limit?",
         starterIntents: ko
           ? [
-              "선배가 선뜻 돕겠다는데 초치는 것처럼 보일까 봐 삼켰다",
-              "교수님이 이미 목표로 못 박아서 다시 열 수 없다고 느꼈다",
-              "코드 외에 참가자 모집 시간까지 구체적 숫자로 말했어야 했다",
+              "선배가 선뜻 돕겠다는데 초 치는 것처럼 보일까 봐 삼켰어요",
+              "교수님이 이미 목표로 못 박아서 다시 열기 어렵다고 느꼈어요",
+              "코드 말고 참가자 모으는 시간까지 숫자로 말했어야 했어요",
             ]
           : [
-              "I worried countering a generous script offer would sound ungrateful",
-              "Once the advisor aimed for all three, reopening felt above my paygrade",
-              "I wanted to clarify recruiting hours vs. script hours but let it pass",
+              "I worried countering a generous code offer would sound ungrateful",
+              "Once the advisor aimed for all three, reopening felt hard",
+              "I wanted to clarify recruiting hours vs. coding hours but let it pass",
             ],
         internalAnalysis: {
           ipaFunctions: ["objection", "agreement"],
@@ -2031,23 +2031,23 @@ function buildAdvisorPresetMock(
         id: "moment-2",
         ...w2,
         title: ko
-          ? "인터뷰 문항 축소 타협안이 +3초 만에 끊김"
-          : "Interview trim trade-off interrupted after +3s",
+          ? "인터뷰 문항을 줄이려던 타협안이 3초 만에 끊겼어요"
+          : "Interview trim compromise got cut off in 3s",
         signalType: "cut-off-entry",
         observation: ko
-          ? `11:05에 ${student} 님이 늘어나는 실험 조건 대신 정성 문항 축소를 꺼내려다 '줄—'에서 끊겼고, ${advisor} 교수가 정성 유지를 지지하자 '맞춰보겠습니다'로 닫았어요.`
-          : `At 11:05 ${student} tried trading qualitative prompts for the added baseline, got interrupted at +3s, and yielded to 'Okay, I'll try'.`,
+          ? `11:05에 ${student} 님이 늘어난 조건 대신 인터뷰 문항을 줄이자고 꺼내려다 '줄—'에서 끊겼고, ${advisor} 교수가 다 남기자고 하자 '맞춰보겠습니다'로 닫았어요.`
+          : `At 11:05 ${student} tried trading interview questions for the extra run, got cut off at +3s, and fell back to 'Okay, I'll try'.`,
         otherSpeakerShift: ko
-          ? "양적 조건은 늘고 정성 범위도 그대로 남아 실제 작업량 배분은 전혀 조정되지 않았어요."
-          : "Experimental conditions grew while interview length stayed identical, locking quiet overload.",
+          ? "실험 조건은 늘고 인터뷰 분량도 그대로 남아서, 실제 일하는 양은 전혀 줄지 않았어요."
+          : "Study runs grew while interview length stayed the same, locking quiet overload.",
         reflectionPrompt: ko
-          ? "'맞춰보겠습니다'라고 답한 순간, 실제로 3주 안에 가능하다고 보셨나요 아니면 버겁지만 수긍하신 건가요?"
-          : "When saying 'Okay, I'll try,' did the plan actually look feasible, or did you simply absorb the risk?",
+          ? "'맞춰보겠습니다'라고 답한 순간, 실제로 3주 안에 가능하다고 보셨나요, 아니면 버겁지만 수긍하신 건가요?"
+          : "When saying 'Okay, I'll try,' did the plan actually look doable, or did you simply take on the risk?",
         starterIntents: ko
           ? [
-              "둘 다 중요하다는 말에 논리로 맞서기 어렵다고 느꼈다",
-              "속으론 무리라고 봤지만 당장 대안을 제시할 틈이 끊겼다",
-              "조건 3개면 참가자 수나 세션 길이 조정이라도 요구하고 싶었다",
+              "둘 다 중요하다는 말에 논리로 맞서기 어렵다고 느꼈어요",
+              "속으론 무리라고 봤지만 당장 대안을 말할 틈이 끊겼어요",
+              "조건이 3개면 참가자 수나 진행 시간이라도 줄이자고 하고 싶었어요",
             ]
           : [
               "Both co-authors sounded unified on quality, leaving little room",
@@ -2067,28 +2067,28 @@ function buildAdvisorPresetMock(
         id: "moment-3",
         ...w3,
         title: ko
-          ? "마감 직전 IRB 지연 우려를 꺼냈으나 감사 인사로 마무리"
-          : "Raised IRB wait softly, exited with polite thanks",
+          ? "마감 직전 연구 승인 지연 걱정을 꺼냈으나 고맙다는 인사로 끝났어요"
+          : "Raised ethics-approval delay softly, exited with polite thanks",
         signalType: "softened-stance",
         observation: ko
-          ? `19:40에 IRB 승인 기간을 언급하며 말끝을 흐렸고, ${advisor} 교수의 긴급 심사 권유 뒤 후속 조건 없이 '네, 감사합니다'로 회의를 닫았어요.`
-          : `Near closing at 19:40 you hedged an IRB wait warning trailing off, accepted the email suggestion, and closed with 'Okay, thanks'.`,
+          ? `19:40에 연구 승인 기간을 말하며 말끝을 흐렸고, ${advisor} 교수의 긴급 심사 권유 뒤 다른 조건 없이 '네, 감사합니다'로 회의를 닫았어요.`
+          : `Near close at 19:40 you raised the approval wait softly, took the email tip, and closed with 'Okay, thanks'.`,
         otherSpeakerShift: ko
-          ? "팀은 일정 리스크가 해결됐다고 받아들였지만, 승인 지연 시의 플랜 B 기준은 정해지지 않았어요."
-          : "Co-authors left assuming schedule risk was handled, with zero fallback date set.",
+          ? "팀은 일정 걱정이 해결됐다고 여겼지만, 승인이 늦어질 때의 대안 날짜는 정해지지 않았어요."
+          : "Co-authors left thinking the schedule risk was fixed, with no backup date set.",
         reflectionPrompt: ko
-          ? "회의를 닫기 전에 'IRB가 언제까지 안 나오면 2조건으로 돌리자'고 선을 그어두고 싶진 않으셨나요?"
-          : "Before thanking everyone and wrapping up, was there one deadline gate you wished you had anchored?",
+          ? "회의를 닫기 전에 '승인이 언제까지 안 나오면 2조건으로 돌리자'고 선을 그어 두고 싶진 않으셨나요?"
+          : "Before wrapping up, was there one cutoff date you wished you had locked?",
         starterIntents: ko
           ? [
-              "긴급 심사가 정말 안 될 경우를 말하면 의욕 없어 보일까 걱정됐다",
-              "이미 끝나는 분위기라 '플랜 B 날짜'를 꺼내지 못했다",
-              "메일 결과 본 뒤 랩미팅에서 다시 얘기하려 마음먹었다",
+              "긴급 심사가 안 될 경우를 말하면 의욕 없어 보일까 걱정됐어요",
+              "이미 끝나는 분위기라 '안 될 때 날짜'를 꺼내지 못했어요",
+              "메일 결과 본 뒤 다음 미팅에서 다시 얘기하려 마음먹었어요",
             ]
           : [
-              "Naming a fallback right after encouragement felt pessimistic",
-              "Closing momentum made asking for a deadline gate feel heavy",
-              "I planned to flag it only later if the email bounced back",
+              "Naming a backup plan right after encouragement felt pessimistic",
+              "Closing momentum made asking for a deadline date feel heavy",
+              "I planned to flag it later only if the email bounced back",
             ],
         internalAnalysis: {
           ipaFunctions: ["objection", "agreement"],
@@ -2103,73 +2103,73 @@ function buildAdvisorPresetMock(
     collaboratorPortrait: {
       headline: ko
         ? isSenior
-          ? "이번 회의에서 당신은 추진력 있는 선배 조력자였지만, 선의의 스크립트 지원과 즉각적인 방어가 1저자의 현실 조율 발언을 막았어요."
-          : "이번 회의에서 당신은 현실 병목을 다 본 1저자였지만, '무엇을 뺄지' 협상하기 전에 예의 바른 순응으로 매번 퇴로를 닫았어요."
+          ? "빠르게 도우려 코드를 나누다가, 1저자가 현실적인 일정을 조율하려는 말을 먼저 막아 버리는 편이었어요."
+          : "현실적인 걸림돌을 다 보면서도, '무엇을 뺄지' 맞추기 전에 공손한 답으로 먼저 물러나는 편이었어요."
         : isSenior
-          ? "You brought constructive momentum, yet rescuing the pitch with your script drowned out real scheduling constraints."
-          : "You saw every real bottleneck in the study, yet hedged and complied before forcing any concrete subtraction.",
+          ? "When trying to help fast with code, you tended to jump over your co-author's real schedule warnings."
+          : "When facing hierarchy and optimism, you tended to spot every real limit yet give in politely before asking for cuts.",
       signature: ko
         ? isSenior
-          ? "부분 해결책(코드 지원)을 빠르게 얹어 합의 속도를 높이지만, 실행 주체의 인력·일정 제약을 끝까지 듣는 호흡은 짧은 편입니다."
-          : "모집·시간·승인 같은 실제 제약을 조용히 포착하지만, 위계적 동의가 모이는 순간 숫자나 트레이드오프 대신 짧은 수긍으로 회의를 넘깁니다."
+          ? "부분 해결책(기존 코드)을 빠르게 얹어 합의 속도를 높이지만, 실제 진행하는 사람의 시간 한계를 끝까지 듣는 호흡은 짧아요."
+          : "사람 모집·시간·승인 같은 실제 한계를 조용히 짚지만, 위쪽에서 의견이 모이면 조정 대신 짧은 답으로 회의를 넘겨요."
         : isSenior
-          ? "Solves technical friction fast with reusable assets, while missing non-technical bottlenecks like recruitment and IRB lag."
-          : "Spots real execution limits early, then converts objections into polite compliance once senior momentum locks.",
+          ? "Solves coding friction fast with existing files, while missing non-coding limits like recruiting and ethics approval."
+          : "Spots real time limits early, then switches worries into polite agreement once senior backing locks.",
       strengths: [
         {
           text: ko
-            ? "베이스라인 확장, 인터뷰 부하, IRB 승인 기간까지 논문 완주의 실제 걸림돌을 빠짐없이 짚었어요."
-            : "Identified every structural bottleneck—recruitment hours, session load, and IRB approval lag.",
+            ? "비교 조건 확장, 인터뷰 부담, 연구 승인 기간까지 논문을 끝낼 때 걸리는 현실 문제를 빠짐없이 짚었어요."
+            : "Named every real bottleneck—recruiting hours, session load, and ethics-approval wait.",
           evidenceMomentIds: ["moment-1", "moment-3"],
         },
       ],
       pressures: [
         {
           text: ko
-            ? "'힘들 것 같다'는 우려만 조심스레 꺼내고 'A를 넣으려면 B를 빼야 한다'는 계산을 함께 들이밀지 못했어요."
-            : "Voiced difficulty tentatively without pairing every new addition with an explicit subtraction request.",
+            ? "'힘들 것 같다'는 걱정만 조심스럽게 꺼내고 '이걸 넣으려면 저걸 빼야 한다'는 계산을 함께 꺼내지 못했어요."
+            : "Shared difficulty softly without pairing each new item with an explicit request to cut something else.",
           evidenceMomentIds: ["moment-1", "moment-2"],
         },
       ],
       blindSpots: [
         {
           text: ko
-            ? "'맞춰보겠습니다 / 감사합니다'처럼 공손히 닫으면 지도교수와 선배는 현실적으로도 무리가 없다고 믿은 채 회의를 끝냅니다."
-            : "Polite wrap-up phrases signal to seniors that your schedule worries were minor and fully resolved.",
+            ? "'맞춰보겠습니다 / 감사합니다'처럼 공손하게 닫으면, 교수님과 선배는 정말 무리가 없다고 믿은 채 회의를 끝내요."
+            : "Polite wrap-up phrases signal to seniors that your schedule worries were small and fully settled.",
           evidenceMomentIds: ["moment-2", "moment-3"],
         },
       ],
       openQuestions: ko
-        ? ["교수님과 선배의 열의에 반대하지 않으면서도, '시간표상 딱 하나를 빼야 한다'는 사실을 수치로 보여주는 한 마디는 무엇일까요?"]
-        : ["How can you affirm the goal's quality while pinning down the concrete hours and asking what drops?"],
+        ? ["교수님과 선배의 열의에 반대하지 않으면서도, '시간표상 딱 하나를 빼야 한다'는 사실을 숫자로 보여 주는 한 마디는 무엇일까요?"]
+        : ["How can you support the goal's quality while pinning down the real hours and asking what drops?"],
     },
     triggers: [
       {
         id: "trigger-1",
         whenCue: ko
-          ? "지도교수나 선배가 새 조건을 추가하자고 하며 '금방 될 것'이라 할 때"
-          : "When seniors add scope and assume reusable assets solve the timeline",
+          ? "교수님이나 선배가 새 조건을 넣자고 하며 '금방 될 것'이라 할 때"
+          : "When seniors add work and assume existing code solves the timeline",
         thenMove: ko
-          ? "스크립트 지원 너무 감사해요. 다만 코드가 아니라 참가자 모집에 N일이 추가로 걸려서, 3조건을 다 가려면 기존 문항 중 하나는 줄여야 3주 안에 나옵니다."
-          : "Reusing the script saves coding time—since recruiting adds 5 extra days, what should we cut from the session so we still hit the 3-week deadline?",
+          ? "코드 나눠 주셔서 정말 고마워요. 다만 코드가 아니라 사람 모으는 데 며칠이 더 걸려서, 3조건을 다 하려면 기존 문항 중 하나는 줄여야 3주 안에 나와요."
+          : "Reusing the code saves setup time—since recruiting adds 5 extra days, what should we cut so we still hit the 3-week deadline?",
         motivatedByMomentIds: ["moment-1", "moment-2"],
         motivatedByPortraitBullet: "pressures",
         expectedShift: ko
-          ? "'반대'가 아니라 '공동 일정 계산'으로 프레임을 바꿔 감정을 상하지 않고 트레이드오프를 협상할 수 있습니다."
-          : "Reframes pushback from reluctance into shared math about finite calendar days.",
+          ? "'반대'가 아니라 '같이 일정 맞추기'로 이야기를 바꿔서, 감정 상하지 않게 줄일 부분을 협의할 수 있어요."
+          : "Turns pushback from reluctance into shared math about real calendar days.",
       },
       {
         id: "trigger-2",
         whenCue: ko
-          ? "IRB나 외부 승인 같은 변수를 말했는데 '빨리 될 것'이라며 회의가 닫히려 할 때"
-          : "When an external dependency is brushed off optimistically at close",
+          ? "연구 승인이나 바깥 일정 변수를 말했는데 '빨리 될 것'이라며 회의가 끝나려 할 때"
+          : "When an outside approval wait gets brushed off optimistically at the end",
         thenMove: ko
           ? "오늘 바로 긴급 심사 메일 보낼게요. 다만 다음 주 수요일까지 답이 안 오면 자동으로 2조건으로 잠그고 진행해도 될까요?"
-          : "I'll send the expedited email today—if approval isn't back by next Wednesday, can we pre-lock Plan B with two conditions?",
+          : "I'll send the expedited email today—if approval isn't back by next Wednesday, can we pre-lock a backup plan with two conditions?",
         motivatedByMomentIds: ["moment-3"],
         motivatedByPortraitBullet: "blindSpots",
         expectedShift: ko
-          ? "회의 끝 분위기를 깨지 않으면서도 나 혼자 책임을 떠안는 사태를 막는 기준선이 생깁니다."
+          ? "회의 끝 분위기를 깨지 않으면서도 나 혼자 부담을 떠안지 않는 기준선이 생겨요."
           : "Protects your timeline upfront without dampening the team's optimism.",
       },
     ],
@@ -2219,59 +2219,59 @@ function buildIncidentPresetMock(
 
   if (isDaeun) {
     return {
-      meetingTitle: ko ? "결제 장애 회고 회의" : "Checkout Incident Postmortem",
+      meetingTitle: ko ? "서로 탓하다 끝난 장애 회고" : "An outage review that turned into blame",
       focusPerson,
       oneLineMirror: ko
         ? {
             tradeoffSummary:
-              "백오프 핫픽스를 책임지고 바로 수용하면서도 API 계약 기준을 방어했지만, 슬로우 쿼리가 백로그로 밀린 직후 더 싸우지 않고 '알겠습니다'로 대화를 접었어요.",
+              "재시도 대기 수정을 바로 맡으면서도 응답 기준을 지켰지만, 느린 데이터 조회 수정을 다음으로 미루자 더 따지지 않고 '알겠습니다'로 접었어요.",
             strengthSide:
-              "즉각 실행 가능한 재시도 백오프 작업과 백엔드 지연 모니터링 연계를 함께 제안했어요.",
+              "바로 고칠 수 있는 재시도 대기 작업과 백엔드 지연 알림을 함께 챙기자고 짚었어요.",
             costSide:
-              "초반 원인 공방에 에너지가 소모된 뒤, 본인이 제안한 핵심 모니터링 조건이 제외되자 짧은 순응으로 논의에서 빠졌어요.",
+              "초반 원인 공방에 기운을 뺀 뒤, 본인이 낸 핵심 알림 조건이 빠지자 짧은 답으로 이야기에서 빠졌어요.",
           }
         : {
             tradeoffSummary:
-              "You owned the immediate backoff fix while defending the 2s API contract, yet folded into a clipped 'Fine' once slow-query alerts got deferred.",
+              "You took on the urgent retry fix while defending the response rule, yet gave in with a short 'Fine' once alerts were pushed aside.",
             strengthSide:
-              "Paired immediate client mitigation with systemic slow-query monitoring proposal.",
+              "Paired an immediate retry delay fix with a suggestion for slow-query alerts.",
             costSide:
-              "After initial blame defense, conceded in a single clipped line when backend work moved to backlog.",
+              "After defending your team early on, you stepped back in one short line when backend work was put off.",
           },
       dissentClosedCount: 3,
       constrainedVoice: {
         speaker: boram,
         evidence: ko
-          ? `${boram} 님은 DB 커넥션 상한을 꺼내려다 2초 만에 끊긴 뒤, 마지막 회고 질문에도 '아니요, 괜찮아요'로 침묵 이탈했어요.`
-          : `${boram} was cut off +2s into naming DB pool limits and declined the closing invite with 'No, sounds good.'`,
+          ? `${boram} 님은 연결 한도 이야기를 꺼내려다 2초 만에 끊긴 뒤, 마지막 질문에도 '아니요, 괜찮아요'로 입을 닫았어요.`
+          : `${boram} got cut off 2 seconds into naming database limits and ended with a quiet 'No, sounds good.'`,
       },
       moments: [
         {
           id: "moment-1",
           ...w1,
           title: ko
-            ? "프론트–백엔드 책임 방어 사이 인프라 진단이 끊김"
-            : "Frontend–backend counter-blame sidelined infra signal",
+            ? "프론트와 백엔드가 서로 방어하는 사이 서버 담당자의 말이 끊겼어요"
+            : "Back-and-forth blame sidelined a system-wide warning",
           signalType: "deferred-concern",
           observation: ko
-            ? `${jinwoo} 님이 재시도 루프와 지난 PR 코멘트를 짚자 ${focusPerson} 님은 '2초 계약 대비 8초 지연'으로 맞받았고, 그 공방 속에서 ${boram} 님의 DB 상한 언급이 2초 만에 끊겼어요.`
-            : `When ${jinwoo} blamed retry loops and an unfixed PR, you countered with 8s latency vs. the 2s contract—amid which ${boram}'s DB cap insight was cut off.`,
+            ? `${jinwoo} 님이 재시도 문제와 지난 코드 변경을 짚자 ${focusPerson} 님은 '2초 약속 대비 8초 지연'으로 맞받았고, 그 사이 ${boram} 님의 연결 한도 이야기가 2초 만에 끊겼어요.`
+            : `When ${jinwoo} blamed retry loops and an older code review, you countered with 8s delay vs. the 2s rule—cutting off ${boram}'s database point.`,
           otherSpeakerShift: ko
-            ? `${boram} 님은 '네, 알겠어요'만 남기고 원인 논의에서 완전히 빠졌어요.`
-            : `${boram} stepped out with a flat 'Okay' and offered zero infra diagnosis afterward.`,
+            ? `${boram} 님은 '네, 알겠어요'만 남기고 원인 이야기에서 완전히 빠졌어요.`
+            : `${boram} stepped back with a flat 'Okay' and offered no system diagnosis afterward.`,
           reflectionPrompt: ko
-            ? "초반 PR 코멘트 지적이 나왔을 때, 방어 대신 공동 원인을 묶을 여유가 남아 있었나요?"
-            : "When the PR comment came up, did you feel cornered into defending your team before looking wider?",
+            ? "초반 코드 변경 지적이 나왔을 때, 방어하는 대신 공동 원인을 같이 볼 여유가 있었나요?"
+            : "When the older code review came up, did you feel pushed to defend your team before looking wider?",
           starterIntents: ko
             ? [
-                "8초 백엔드 지연이 선행됐는데 프론트 탓만 되는 것 같아 짚어야 했다",
-                "공방이 길어지다 보니 인프라 쪽 발언이 끊긴 걸 놓쳤다",
-                "원인보다 시스템 전체 병목부터 같이 보자고 끊었으면 좋았겠다",
+                "8초 백엔드 지연이 먼저였는데 프론트 탓만 되는 것 같아 짚어야 했어요",
+                "공방이 이어지다 보니 서버 담당자의 말이 끊긴 걸 놓쳤어요",
+                "누구 탓보다 시스템 전체 막힘부터 같이 보자고 했으면 좋았겠어요",
               ]
             : [
-                "Leaving 8s backend latency unmentioned felt unfair to Frontend",
-                "I was focused on defending our contract and missed Boram getting cut off",
-                "Calling out the shared DB saturation layer together would have helped",
+                "Leaving 8s backend delay unmentioned felt unfair to Frontend",
+                "I was focused on defending our rule and missed Boram getting cut off",
+                "Looking at the shared database limit together would have helped",
               ],
           internalAnalysis: {
             ipaFunctions: ["objection", "information"],
@@ -2286,28 +2286,28 @@ function buildIncidentPresetMock(
           id: "moment-2",
           ...w2,
           title: ko
-            ? "슬로우 쿼리 모니터링 연계가 백로그로 밀리자 한 턴 만에 접음"
-            : "Gave up slow-query pairing with a clipped 'Fine'",
+            ? "느린 조회 알림이 다음 주 목록으로 밀리자 바로 접었어요"
+            : "Gave up slow-query alerts with a short 'Fine'",
           signalType: "quick-concession",
           observation: ko
-            ? `백오프 적용 조건으로 슬로우 쿼리 알림을 같이 잡자고 제안했지만 ${jinwoo} 님이 피처 일정을 이유로 백로그로 미루자 '아, 백로그로요. 알겠습니다'로 물러났어요.`
-            : `You conditioned backoff on slow-query alerts, yet folded with 'Backlog, right. Fine.' as soon as ${jinwoo} cited sprint feature slip.`,
+            ? `재시도 수정을 넣으면서 느린 조회 알림도 같이 잡자고 했지만 ${jinwoo} 님이 일정을 들며 다음 주로 미루자 '아, 백로그로요. 알겠습니다'로 물러났어요.`
+            : `You paired the retry fix with delay alerts, yet gave in with 'Backlog, right. Fine.' as soon as ${jinwoo} cited feature schedules.`,
           otherSpeakerShift: ko
-            ? `${pm} 님은 합의된 액션으로 정리하며 백엔드 튜닝 없이 회의를 닫았어요.`
-            : `${pm} logged it cleanly into next sprint without any interim backend mitigation.`,
+            ? `${pm} 님은 합의된 일로 정리하며 백엔드 수정 없이 회의를 닫았어요.`
+            : `${pm} wrote it down for next cycle without adding any backend safety check now.`,
           reflectionPrompt: ko
-            ? "'아, 백로그로요. 알겠습니다'라고 닫은 건 진짜 동의였나요, 아니면 더 말해봐야 안 바뀔 거라는 단념이었나요?"
-            : "Was 'Backlog, right. Fine.' real agreement, or stepping out because pushing seemed futile?",
+            ? "'아, 백로그로요. 알겠습니다'라고 닫은 건 진짜 동의였나요, 아니면 말해 봐야 안 될 것 같아 그만둔 건가요?"
+            : "Was 'Backlog, right. Fine.' real agreement, or stepping out because pushing felt pointless?",
           starterIntents: ko
             ? [
-                "더 싸우면 감정싸움만 될 것 같아 그 자리에서 멈췄다",
-                "최소한 알림 임계치 설정만이라도 이번 주에 넣자고 못 했다",
-                "정말 당장 급한 건 백오프 핫픽스라는 점엔 동의했다",
+                "더 싸우면 감정만 상할 것 같아서 그 자리에서 멈췄어요",
+                "최소한 알림 기준 한 줄만이라도 이번 주에 넣자고 못 했어요",
+                "당장 급한 건 재시도 수정이라는 점엔 동의했어요",
               ]
             : [
                 "Pressing harder felt like starting another conflict",
-                "I wished I asked for just an alert threshold instead of full query tuning",
-                "Shipping backoff first was urgent, even if incomplete",
+                "I wished I asked for just an alert rule instead of full query tuning",
+                "Shipping the retry fix first was urgent, even if incomplete",
               ],
           internalAnalysis: {
             ipaFunctions: ["proposal", "agreement"],
@@ -2322,27 +2322,27 @@ function buildIncidentPresetMock(
           id: "moment-3",
           ...w3,
           title: ko
-            ? "제3자 침묵 이탈 속 반쪽짜리 방어안으로 종료"
-            : "Closed with half a fix while infra stayed silent",
+            ? "한쪽이 조용히 빠진 채 반쪽짜리 해결로 끝났어요"
+            : "Wrapped up with half a fix while one teammate stayed quiet",
           signalType: "silent-exit",
           observation: ko
-            ? `마무리 때 ${boram} 님이 아무 말 없이 빠지는 동안에도 초반에 끊긴 커넥션 상한 논의를 다시 꺼내지 않고 종료했어요.`
-            : `When ${boram} silently declined to add anything at wrap-up, the room never reopened DB pool caps.`,
+            ? `마무리 때 ${boram} 님이 아무 말 없이 빠지는 동안에도, 초반에 끊긴 연결 한도 이야기를 다시 꺼내지 않고 마쳤어요.`
+            : `When ${boram} quietly passed at wrap-up, no one reopened the database limit question.`,
           otherSpeakerShift: ko
-            ? "프론트 백오프만 배포되고 백엔드·DB 쪽 구조적 재발 방지선은 빠진 채 마무리됐어요."
-            : "Only frontend retry shipped while backend latency & DB limits stayed unguarded.",
+            ? "프론트 쪽 재시도 수정만 남고 백엔드·데이터베이스 쪽 재발 방지선은 빠진 채 끝났어요."
+            : "Only the client retry fix shipped while backend and database limits stayed unprotected.",
           reflectionPrompt: ko
-            ? "회고 끝나고 나서 '인프라 쪽 얘기를 한 번 더 들어볼 걸' 하고 찝찝함이 남지는 않았나요?"
-            : "After closing, did leaving infra's interrupted diagnosis unexamined feel unfinished?",
+            ? "회고가 끝나고 나서 '서버 쪽 이야기를 한 번 더 들어 볼 걸' 하고 찝찝함이 남진 않았나요?"
+            : "After wrapping up, did leaving the system-side warning unheard feel unfinished?",
           starterIntents: ko
             ? [
-                "내 쪽 핫픽스 챙기기 바빠서 다른 팀 침묵까지 못 살폈다",
-                "회고 분위기가 이미 가라앉아 다시 판을 열기 부담스러웠다",
-                "마지막에 보람 님 아까 하려던 말씀을 물었으면 좋았겠다",
+                "내 쪽 긴급 수정을 챙기기 바빠서 다른 팀 침묵까지 못 살폈어요",
+                "회고 분위기가 이미 가라앉아서 다시 판을 열기 부담스러웠어요",
+                "마지막에 보람 님에게 아까 하려던 말씀을 물었으면 좋았겠어요",
               ]
             : [
-                "I was focused on my immediate fix rather than silent bystanders",
-                "The tension in the room made reopening infra feel heavy",
+                "I was focused on my urgent fix rather than quiet teammates",
+                "The tension in the room made reopening system limits feel heavy",
                 "I could have invited Boram's cut-off thought back at the end",
               ],
           internalAnalysis: {
@@ -2357,53 +2357,53 @@ function buildIncidentPresetMock(
       ],
       collaboratorPortrait: {
         headline: ko
-          ? "이번 회고에서 당신은 계약 기준과 실행 책임을 지켰지만, 초반 공방 이후 제안이 막히자 냉각된 수긍으로 대화에서 빠져버렸어요."
-          : "You stood up for API contracts and shipped the urgent fix, yet retreated into clipped compliance once backend pairing slipped.",
+          ? "약속된 기준과 맡은 일은 바로 챙겼지만, 해결책이 거절당하자 식은 말투로 대화를 바로 접는 편이었어요."
+          : "When your safeguard got pushed to later, you tended to drop the argument with a clipped 'Fine' instead of splitting out a small check.",
         signature: ko
-          ? "책임 귀속이 쏠릴 땐 수치로 강하게 맞서지만, 막상 해결책 협상에서 상대가 일정으로 밀어내면 타협선을 찾기보다 짧은 수긍으로 대화를 접습니다."
-          : "You counter attribution strongly with contract facts, then withdraw fast into terse 'Fine' compliance if systemic fixes hit pushback.",
+          ? "책임을 떠넘기면 숫자로 강하게 맞서지만, 해결 방법을 맞출 때 상대가 일정으로 밀면 타협 대신 짧은 답으로 빠져요."
+          : "You push back with facts against blame, then exit fast with 'Fine' when bigger fixes meet schedule pushback.",
         strengths: [
           {
             text: ko
-              ? "프론트엔드 백오프 책임을 회피하지 않으면서도 슬로우 쿼리 알림 같은 재발 방지 연계를 짚었어요."
-              : "Committed to shipping the backoff guard immediately while naming upstream monitoring needs.",
+              ? "프론트 쪽 수정을 회피하지 않으면서도 느린 조회 알림 같은 재발 방지 연계를 짚었어요."
+              : "Agreed to ship the retry fix right away while pointing out needed backend alerts.",
             evidenceMomentIds: ["moment-1", "moment-2"],
           },
         ],
         pressures: [
           {
             text: ko
-              ? "전체 튜닝이 백로그로 밀리자 '알림 1개만 먼저 걸자'는 절반 타협안을 내지 않고 한 번에 수긍해버렸어요."
-              : "Accepted full deferral to backlog instead of separating zero-cost alert thresholds from heavy query rewrites.",
+              ? "전체 작업이 다음으로 밀리자 '알림 1개만 먼저 걸자'는 작은 타협안을 내지 않고 한 번에 물러났어요."
+              : "Accepted pushing everything to later instead of separating one quick alert check for this week.",
             evidenceMomentIds: ["moment-2"],
           },
         ],
         blindSpots: [
           {
             text: ko
-              ? "초반 공방에 집중하는 사이 인프라 담당자의 핵심 진입이 끊긴 흐름을 놓쳤어요."
-              : "Dyadic pushback with Backend obscured that SRE had already been interrupted and exited silently.",
+              ? "초반 공방에 집중하는 사이 서버 담당자의 중요한 말이 끊긴 흐름을 놓쳤어요."
+              : "Debating back and forth hid that the system-side teammate got cut off and stayed silent.",
             evidenceMomentIds: ["moment-1", "moment-3"],
           },
         ],
         openQuestions: ko
-          ? ["'전부 다음 스프린트'라는 답이 돌아왔을 때, 30분 안에 걸 수 있는 최소 관측 지표 하나를 분리해내는 문장은 무엇일까요?"]
-          : ["When a systemic fix gets pushed to backlog, how can you split out one lightweight alert guard for this week?"],
+          ? ["'전부 다음 주'라는 답이 돌아올 때, 30분 안에 걸 수 있는 작은 알림 하나만 떼어 내는 말은 무엇일까요?"]
+          : ["When a big fix gets delayed, how can you pull out one small alert check for this week?"],
       },
       triggers: [
         {
           id: "trigger-1",
           whenCue: ko
-            ? "상대가 일정 때문에 내 연계 제안을 통째로 백로그로 빼려 해 내가 '알겠습니다'로 접고 싶을 때"
-            : "When an adjacent safeguard gets pushed to backlog and I feel ready to say 'Fine'",
+            ? "상대가 일정 때문에 내 제안을 통째로 다음으로 빼려 해 '알겠습니다'로 접고 싶을 때"
+            : "When an added safeguard gets pushed to later and I feel ready to say 'Fine'",
           thenMove: ko
-            ? "쿼리 튜닝은 다음 스프린트로 빼도 좋아요. 대신 오늘 장애 같은 8초 지연 알림 임계치 한 줄만 이번 주에 같이 걸 수 있을까요?"
-            : "Fine keeping query refactoring in backlog—can we ship just one latency alert threshold this week alongside my backoff?",
+            ? "조회 튜닝은 다음으로 빼도 좋아요. 대신 오늘 같은 8초 지연 알림 기준 한 줄만 이번 주에 같이 걸 수 있을까요?"
+            : "Fine leaving full query tuning for later—can we add just one delay alert rule this week alongside my fix?",
           motivatedByMomentIds: ["moment-2"],
           motivatedByPortraitBullet: "pressures",
           expectedShift: ko
-            ? "감정적 소모나 체념 대신 가벼운 안전장치 합의를 끌어냅니다."
-            : "Avoids cooled resignation while securing low-cost visibility.",
+            ? "감정 소모나 체념 대신 가벼운 안전장치 합의를 끌어낼 수 있어요."
+            : "Avoids cooled resignation while locking a simple early warning.",
         },
       ],
       modelUsed: "mock",
@@ -2413,59 +2413,59 @@ function buildIncidentPresetMock(
 
   if (isBoram) {
     return {
-      meetingTitle: ko ? "결제 장애 회고 회의" : "Checkout Incident Postmortem",
+      meetingTitle: ko ? "서로 탓하다 끝난 장애 회고" : "An outage review that turned into blame",
       focusPerson,
       oneLineMirror: ko
         ? {
             tradeoffSummary:
-              "시스템 병목(DB 커넥션 상한·알람 임계치)을 정확히 보고 있었지만, 초반 2초 끊김 이후 다시 들어가지 못해 인프라 관점이 아예 빠졌어요.",
+              "시스템 병목(연결 한도·알림 기준)을 정확히 보고 있었지만, 초반 2초 끊김 뒤 다시 말하지 못해 서버 쪽 대책이 아예 빠졌어요.",
             strengthSide:
-              "프론트·백엔드 공방 사이에서 전체 장애를 설명하는 공통 시스템 레이어를 포착했어요.",
+              "프론트·백엔드 공방 사이에서 전체 장애를 설명하는 공통 원인을 짚으려 했어요.",
             costSide:
-              "4:22에 끊긴 뒤 마무리 질문에서도 '아니요, 괜찮아요'로 물러나며 실제 커넥션 포화 대책이 액션에서 빠졌어요.",
+              "04:22에 말이 끊긴 뒤 마지막 질문에서도 '아니요, 괜찮아요'로 물러나며 연결 한도 대책이 할 일에서 빠졌어요.",
           }
         : {
             tradeoffSummary:
-              "You held the crucial systemic diagnosis (DB pool limits & alerts), yet after one 2-second cutoff you stayed quiet through closing.",
+              "You held the key system cause (database limits and alerts), yet stayed quiet after one 2-second cut-off.",
             strengthSide:
-              "Tried bridging the Frontend–Backend finger-pointing toward shared DB saturation limits.",
+              "Tried moving Frontend–Backend blame toward shared database limits.",
             costSide:
-              "After yielding at 04:22 and saying 'No, sounds good' at close, systemic pool guards never made the action list.",
+              "After backing down at 04:22 and saying 'No, sounds good' at close, database checks stayed off the task list.",
           },
       dissentClosedCount: 3,
       constrainedVoice: {
         speaker: focusPerson,
         evidence: ko
-          ? `${focusPerson} 님은 04:20 첫 진입이 2초 만에 끊긴 뒤, 04:41 '네, 알겠어요'와 18:30 '아니요, 괜찮아요' 두 마디만 남겼어요.`
-          : `${focusPerson} had their only diagnostic entry cut off in 2s at 04:20, leaving just 'Okay' and 'No, sounds good' thereafter.`,
+          ? `${focusPerson} 님은 04:20 첫 말이 2초 만에 끊긴 뒤, 04:41 '네, 알겠어요'와 18:30 '아니요, 괜찮아요' 두 마디만 남겼어요.`
+          : `${focusPerson} got cut off 2 seconds in at 04:20, leaving only 'Okay' and 'No, sounds good' afterward.`,
       },
       moments: [
         {
           id: "moment-1",
           ...w1,
           title: ko
-            ? "DB 커넥션 진단 진입이 핫픽스 우선 논리에 2초 만에 끊김"
-            : "Systemic DB entry cut off in +2s for hotfix focus",
+            ? "데이터베이스 원인을 말하려다 긴급 수정 이야기에 2초 만에 끊겼어요"
+            : "System limit warning cut off in 2s by urgent-fix talk",
           signalType: "cut-off-entry",
           observation: ko
-            ? `04:20에 '실은 DB 커넥션 상한이랑 알람 임계치도—' 하고 들어갔지만 2초 뒤 ${jinwoo} 님이 핫픽스 우선을 강조하며 말을 잘랐고, '네, 알겠어요'로 바로 물러났어요.`
-            : `At 04:20 you started naming DB caps and alert thresholds, got paused 2s later by ${jinwoo} prioritizing the retry hotfix, and retreated to 'Okay'.`,
+            ? `04:20에 '실은 DB 커넥션 상한이랑 알람 임계치도—' 하고 말했지만 2초 뒤 ${jinwoo} 님이 긴급 수정을 앞세워 말을 끊었고, '네, 알겠어요'로 물러났어요.`
+            : `At 04:20 you started naming database limits and alerts, got paused 2s later by ${jinwoo} pushing the quick fix, and stopped with 'Okay'.`,
           otherSpeakerShift: ko
-            ? "이후 액션 아이템 정리가 프론트 백오프와 백엔드 쿼리 논쟁만으로 좁혀졌어요."
-            : "Postmortem fixes narrowed solely to app-level retries vs. queries.",
+            ? "그 뒤 할 일 정리가 프론트 재시도와 백엔드 조회 논쟁만으로 좁아졌어요."
+            : "Next steps narrowed solely to app-level retries vs. slow queries.",
           reflectionPrompt: ko
-            ? "그 자리에서 바로 물러나신 건 핫픽스가 먼저 맞다고 동의해서였나요, 아니면 공방 분위기를 뚫기 어려워서였나요?"
-            : "When conceding immediately at 04:41, did you agree hotfix came first, or avoid stepping into high tension?",
+            ? "그 자리에서 바로 물러나신 건 긴급 수정이 먼저 맞다고 동의해서였나요, 아니면 공방 분위기를 뚫기 어려워서였나요?"
+            : "When backing down at 04:41, did you agree the quick fix came first, or avoid stepping into tension?",
           starterIntents: ko
             ? [
-                "두 팀 감정이 격해서 시스템 얘기를 꺼낼 타이밍이 아니라고 봤다",
-                "어차피 핫픽스는 급하니 끝부분 액션 논의 때 다시 말하려고 참았다",
-                "그냥 내 판단이 지금 핵심과 어긋났나 싶어 접었다",
+                "두 팀 감정이 격해서 시스템 얘기를 꺼낼 때가 아니라고 봤어요",
+                "어차피 긴급 수정은 급하니 끝부분 할 일 정할 때 다시 말하려고 참았어요",
+                "내 판단이 지금 핵심과 어긋났나 싶어서 접었어요",
               ]
             : [
-                "Tension between Frontend and Backend made jumping back in feel messy",
-                "I planned to re-raise DB limits during action items later",
-                "I second-guessed whether infra config mattered immediately",
+                "Tension between teams made jumping back in feel messy",
+                "I planned to bring database limits back during action items later",
+                "I doubted whether system config mattered right away",
               ],
           internalAnalysis: {
             ipaFunctions: ["information", "silence"],
@@ -2480,28 +2480,28 @@ function buildIncidentPresetMock(
           id: "moment-2",
           ...w3,
           title: ko
-            ? "PM의 마지막 초대에도 '아니요, 괜찮아요'로 침묵 이탈"
-            : "Declined final check-in with minimal 'No, sounds good'",
+            ? "진행자의 마지막 질문에도 '아니요, 괜찮아요'로 넘겼어요"
+            : "Turned down the final check-in with 'No, sounds good'",
           signalType: "silent-exit",
           observation: ko
-            ? `18:10에 ${pm} 님이 추가로 볼 부분이 없는지 직접 물어줬지만, 아까 못 다 한 커넥션 상한·알람 임계치를 꺼내지 않고 '아니요, 괜찮아요'로 마쳤어요.`
-            : `Even when ${pm} explicitly invited infra input at 18:10, you replied 'No, sounds good' instead of surfacing your cut-off warning.`,
+            ? `18:10에 ${pm} 님이 더 볼 부분이 없는지 직접 물어줬지만, 아까 못 다 한 연결 한도와 알림 기준을 꺼내지 않고 '아니요, 괜찮아요'로 마쳤어요.`
+            : `Even when ${pm} directly asked for system input at 18:10, you replied 'No, sounds good' instead of raising your earlier point.`,
           otherSpeakerShift: ko
-            ? "팀은 인프라 리스크가 없다고 오해한 채 회고를 공식 종료했어요."
-            : "The room closed assuming no infra safeguards were needed.",
+            ? "팀은 서버 쪽 문제가 없다고 믿은 채 회고를 마쳤어요."
+            : "The room closed assuming no database safety checks were needed.",
           reflectionPrompt: ko
-            ? "직접 발언 기회를 줬던 18:30에조차 아까 말을 꺼내지 못하게 만든 가장 큰 장벽은 무엇이었나요?"
-            : "Even with an explicit floor invitation at 18:10, what held back the DB pool point?",
+            ? "직접 말할 기회를 준 18:30에조차 아까 말을 꺼내지 못하게 만든 가장 큰 이유는 무엇이었나요?"
+            : "Even with a direct invitation at 18:10, what kept you from raising the database limit point?",
           starterIntents: ko
             ? [
-                "이미 다들 지치고 끝내는 분위기라 지금 열면 민폐 같았다",
-                "슬랙으로 나중에 따로 공유하는 편이 낫다고 넘겼다",
-                "딱 한 줄(알람 임계치만 확인)이라도 말했으면 액션에 올랐을 텐데 아쉽다",
+                "이미 다들 지치고 끝내는 분위기라 지금 열면 눈치 보였어요",
+                "메신저로 나중에 따로 공유하는 편이 낫다고 넘겼어요",
+                "딱 한 줄(알림 기준만 확인)이라도 말했으면 할 일에 올랐을 텐데 아쉬워요",
               ]
             : [
-                "Everyone looked drained and ready to close, so reopening felt awkward",
-                "I figured dropping a note in Slack afterward would be smoother",
-                "Even naming a 1-line infra check would have logged it on the board",
+                "Everyone looked drained and ready to wrap, so reopening felt awkward",
+                "I figured dropping a note in chat afterward would be smoother",
+                "Even naming a one-line check would have put it on the task list",
               ],
           internalAnalysis: {
             ipaFunctions: ["silence"],
@@ -2515,53 +2515,53 @@ function buildIncidentPresetMock(
       ],
       collaboratorPortrait: {
         headline: ko
-          ? "이번 회고에서 당신은 공방을 넘어서는 시스템 관점을 쥐고 있었지만, 한 번 끊긴 뒤 끝까지 침묵을 지키며 안전망을 놓쳤어요."
-          : "You saw the systemic bottleneck behind the blame fight, yet stayed silent after one cutoff—even when explicitly invited back.",
+          ? "전체 시스템 원인을 보고도, 초반에 말이 한 번 끊긴 뒤에는 끝까지 조용히 물러나는 편이었어요."
+          : "When cut off during tense blame, you tended to hold back completely even when directly invited later.",
         signature: ko
-          ? "갈등이 높아진 자리에서는 한 번 흐름이 막히면 추가 개입을 멈추고 나중에 따로 풀려 하지만, 회고 액션 보드에는 그 기록이 남지 않게 됩니다."
-          : "You step back completely after friction or interruption, leaving critical operational findings off the postmortem record.",
+          ? "감정이 높아진 자리에선 한 번 막히면 더 말하지 않고 나중에 따로 풀려 해요. 하지만 그 탓에 공식 할 일엔 기록이 빠지기 쉬워요."
+          : "You step back completely after an interruption, leaving vital system checks off the team's action list.",
         strengths: [
           {
             text: ko
-              ? "어플리케이션 책임 공방을 넘어서 DB 커넥션 풀 상한과 알람 임계치라는 공통 원인을 짚으려 했어요."
-              : "Looked past individual team blame toward systemic pool saturation and alert gaps.",
+              ? "어느 팀 탓인지 따지는 싸움을 넘어 데이터베이스 연결 한도와 알림 공백이라는 공통 원인을 짚으려 했어요."
+              : "Looked past blame toward shared database limits and alert gaps.",
             evidenceMomentIds: ["moment-1"],
           },
         ],
         pressures: [
           {
             text: ko
-              ? "초반에 끊긴 말을 '액션 정할 때 다시 말하자'고 미루다 결국 종료 직전엔 분위기 때문에 접어버렸어요."
-              : "Deferred reclaiming your point until closing, where wrap-up momentum made speaking up harder.",
+              ? "초반에 끊긴 말을 '할 일 정할 때 말하자'고 미루다가, 끝날 무렵엔 분위기 때문에 접어 버렸어요."
+              : "Put off bringing your point back until wrap-up, when the tired room made speaking up harder.",
             evidenceMomentIds: ["moment-1", "moment-2"],
           },
         ],
         blindSpots: [
           {
             text: ko
-              ? "초대받은 턴에서 '괜찮아요'라고 답하면 동료들은 진짜로 인프라 이슈가 없었다고 확신한 채 다음 배포로 넘어갑니다."
-              : "Saying 'No, sounds good' when invited signals zero infra risk rather than 'let's talk async'.",
+              ? "마지막에 '괜찮아요'라고 답하면 동료들은 서버 쪽엔 정말 문제가 없다고 믿고 다음 배포로 넘어가요."
+              : "Saying 'No, sounds good' when invited sounds like 'no system risk,' not 'let's talk in chat later.'",
             evidenceMomentIds: ["moment-2"],
           },
         ],
         openQuestions: ko
-          ? ["긴장된 회고 막바지에 길게 설명하지 않고 '일단 점검 티켓 한 줄만 걸자'고 던질 수 있는 최소 문장은 무엇일까요?"]
-          : ["How can you put one unblocked infra check onto the action board in 15 seconds without dragging out a tense retro?"],
+          ? ["긴장된 회고 끝자락에 길게 설명하지 않고 '일단 점검 티켓 한 줄만 걸자'고 꺼낼 수 있는 짧은 말은 무엇일까요?"]
+          : ["How can you put one quick system check on the task list in 15 seconds without dragging out a tense review?"],
       },
       triggers: [
         {
           id: "trigger-1",
           whenCue: ko
-            ? "내 시스템 진단이 끊긴 뒤 회고 마지막 확인에서 '더 볼 거 없죠?'라는 질문을 받을 때"
-            : "When an earlier diagnosis was cut off and the facilitator asks 'Anything else before we close?'",
+            ? "내 말이 끊긴 뒤 회고 마지막 확인에서 '더 볼 거 없죠?'라는 질문을 받을 때"
+            : "When an earlier point was cut off and the facilitator asks 'Anything else before we close?'",
           thenMove: ko
-            ? "긴 논의는 아니구요, 핫픽스랑 별개로 DB 커넥션 상한이랑 알람 임계치 점검 티켓 하나만 이번 주 보드에 올려둘게요."
-            : "One quick addition—independent of the retry hotfix, let me log one ticket to audit DB pool caps and alert thresholds this week.",
+            ? "긴 이야기는 아니구요, 긴급 수정이랑 별개로 연결 한도랑 알림 기준 점검 티켓 하나만 이번 주 보드에 올려 둘게요."
+            : "One quick note—aside from the retry fix, let me add one task to check database limits and alerts this week.",
           motivatedByMomentIds: ["moment-1", "moment-2"],
           motivatedByPortraitBullet: "blindSpots",
           expectedShift: ko
-            ? "공방을 재점화하지 않으면서도 핵심 인프라 안전망이 공식 액션에 포함됩니다."
-            : "Lands systemic protection cleanly onto the team's action board without reviving conflict.",
+            ? "싸움을 다시 붙이지 않으면서도 꼭 필요한 서버 안전장치가 공식 할 일에 들어가요."
+            : "Gets shared safety checks onto the team's task list without restarting conflict.",
         },
       ],
       modelUsed: "mock",
@@ -2571,59 +2571,59 @@ function buildIncidentPresetMock(
 
   // Default: Jinwoo / 진우 (Backend Tech Lead)
   return {
-    meetingTitle: ko ? "결제 장애 회고 회의" : "Checkout Incident Postmortem",
+    meetingTitle: ko ? "서로 탓하다 끝난 장애 회고" : "An outage review that turned into blame",
     focusPerson,
     oneLineMirror: ko
       ? {
           tradeoffSummary:
-            "가장 급한 재시도 루프 핫픽스를 빠르게 잠가 재발 출혈을 끊었지만, PR 책임 지적과 일정 방어 과정에서 인프라 진단과 백엔드 모니터링 합의가 모두 닫혔어요.",
+            "가장 급한 재시도 수정을 바로 정해서 장애를 막았지만, 지난 코드 변경 책임과 일정을 앞세우다 다른 팀의 경고와 알림 제안을 닫았어요.",
           strengthSide:
-            "모호한 장애 상황에서 즉시 배포 가능한 재발 차단 패치(프론트 백오프)를 최우선 액션으로 확정했어요.",
+            "혼란스러운 장애 회고에서 바로 올릴 수 있는 재시도 제한 수정을 첫 번째 할 일로 정했어요.",
           costSide:
-            `PR 책임 지적이 방어 공방을 부르면서 ${boram} 님의 DB 상한 진단이 2초 만에 끊기고, ${daeun} 님의 모니터링 조건도 백로그로 닫혔어요.`,
+            `지난 코드 변경을 지적하자 방어 공방이 붙었고, 그 사이 ${boram} 님의 말이 2초 만에 끊기고 ${daeun} 님의 알림 제안도 미뤄졌어요.`,
         }
       : {
           tradeoffSummary:
-            "You locked the urgent retry hotfix fast, yet PR attribution friction cut off SRE's infra check in 2s and shut down monitoring alignment.",
+            "You locked the urgent retry fix fast, yet blaming an older code review cut off the system check and shut down alert alignment.",
           strengthSide:
-            "Prioritized stopping cascading failures immediately with concrete backoff guard ownership.",
+            "Focused the room on stopping repeat errors right away with a clear owner.",
           costSide:
-            `Pointing to an unaddressed PR comment triggered team defense, cutting off ${boram} (+2s) and pushing ${daeun} into clipped 'Fine' withdrawal.`,
+            `Pointing to an older code comment sparked blame, cutting off ${boram} in 2s and pushing ${daeun} into a clipped 'Fine'.`,
         },
     dissentClosedCount: 3,
     constrainedVoice: {
       speaker: boram,
       evidence: ko
-        ? `${boram} 님은 04:20에 DB 커넥션 상한을 꺼내려다 2초 만에 끊긴 뒤 끝내 추가 진단 없이 '아니요, 괜찮아요'로 퇴장했어요.`
-        : `${boram} was interrupted 2 seconds into flagging DB pool limits at 04:20 and stayed silent until declining at close.`,
+        ? `${boram} 님은 04:20에 연결 한도를 꺼내려다 2초 만에 끊긴 뒤, 끝내 다른 말 없이 '아니요, 괜찮아요'로 나갔어요.`
+        : `${boram} got cut off 2 seconds into flagging database limits at 04:20 and stayed quiet until saying 'No, sounds good.'`,
     },
     moments: [
       {
         id: "moment-1",
         ...w1,
         title: ko
-          ? "PR 코멘트 지적 공방 중 인프라 담당자 진입을 +2초 만에 차단"
-          : "Cut off SRE infra check (+2s) amid PR blame exchange",
+          ? "코드 변경 책임을 따지는 사이 서버 담당자의 말이 2초 만에 끊겼어요"
+          : "Cut off a system check (+2s) amid code-review blame",
         signalType: "cut-off-entry",
         observation: ko
-          ? `03:22 재시도 루프 지적과 04:02 지난 PR 코멘트 언급으로 ${daeun} 님과 공방이 붙은 직후, 04:20에 들어온 ${boram} 님의 'DB 커넥션 상한' 발언을 '핫픽스부터 막자'며 2초 만에 끊었어요.`
-          : `Right after sparring with ${daeun} over retry loops and PR review comments, you interrupted ${boram}'s DB pool cap diagnosis after 2 seconds to push the hotfix.`,
+          ? `03:22 재시도 지적과 04:02 지난 코드 변경 언급으로 ${daeun} 님과 공방이 붙은 직후, 04:20에 들어온 ${boram} 님의 연결 한도 이야기를 '긴급 수정부터 막자'며 2초 만에 끊었어요.`
+          : `Right after arguing with ${daeun} over retries and code-review comments, you paused ${boram}'s database limit point after 2 seconds to push the quick fix.`,
         otherSpeakerShift: ko
-          ? `${boram} 님은 '네, 알겠어요'로 물러난 뒤 14분 뒤 회고가 끝날 때까지 더 이상 시스템 원인을 꺼내지 않았어요.`
-          : `${boram} withdrew with 'Okay' and offered zero architectural input for the rest of the postmortem.`,
+          ? `${boram} 님은 '네, 알겠어요'로 물러난 뒤 14분 뒤 회고가 끝날 때까지 시스템 원인을 다시 꺼내지 않았어요.`
+          : `${boram} pulled back with 'Okay' and offered zero system-level thoughts for the rest of the review.`,
         reflectionPrompt: ko
-          ? "그 순간 정말 인프라 설정이 나중 문제라고 보셨나요, 아니면 두 팀 공방을 빨리 끊고 싶어서 넘어가셨나요?"
-          : "At 04:22, did you see DB limits as secondary, or were you trying to cut the blame tension fast?",
+          ? "그 순간 정말 서버 설정이 나중 문제라고 보셨나요, 아니면 두 팀 공방을 빨리 끝내고 싶어서 넘어가셨나요?"
+          : "At 04:22, did you see database limits as minor, or were you trying to stop the blame fight fast?",
         starterIntents: ko
           ? [
-              "당장 재발을 막으려면 재시도 핫픽스가 제일 시급하다고 판단했다",
-              "프론트와 원인 논쟁에 집중하느라 보람 님 말이 핵심인지 못 들었다",
-              "지난 PR 코멘트 얘기까지 꺼낸 건 불필요하게 방어감을 키웠다",
+              "당장 재발을 막으려면 재시도 수정이 제일 급하다고 판단했어요",
+              "프론트와 원인 다툼에 집중하느라 보람 님 말이 핵심인지 못 들었어요",
+              "지난 코드 변경 얘기까지 꺼낸 건 불필요하게 방어감을 키웠어요",
             ]
           : [
               "Stopping the live retry storm felt far more urgent than config limits",
-              "Being locked into defending our latency made me gloss over Boram's entry",
-              "Bringing up the older PR comment escalated defensiveness unnecessarily",
+              "Being locked into defending our speed made me miss Boram's point",
+              "Bringing up the older code comment escalated defensiveness unnecessarily",
             ],
         internalAnalysis: {
           ipaFunctions: ["objection", "proposal"],
@@ -2638,28 +2638,28 @@ function buildIncidentPresetMock(
         id: "moment-2",
         ...w2,
         title: ko
-          ? "일정 프레임으로 슬로우 쿼리 모니터링을 백로그로 미뤄 동료가 냉각됨"
-          : "Pushed slow-query alerts to backlog, cooling teammate alignment",
+          ? "일정 이유로 느린 조회 알림을 다음 주로 미루자 동료가 식어 버렸어요"
+          : "Pushed slow-query alerts to later, cooling agreement",
         signalType: "deferred-concern",
         observation: ko
-          ? `${daeun} 님이 백오프와 함께 결제 쿼리 슬로우 쿼리 알림 구성을 요청했지만, 피처 일정을 들어 다음 스프린트 백로그로 뺐어요.`
-          : `${daeun} paired shipping backoff with slow-query monitoring alerts, yet you deferred query work to next sprint's backlog citing feature schedules.`,
+          ? `${daeun} 님이 재시도 수정과 함께 느린 조회 알림을 달자고 했지만, 일정이 밀린다며 다음 주 목록으로 뺐어요.`
+          : `${daeun} asked to pair the retry fix with slow-query alerts, yet you pushed query work to next sprint's list citing schedules.`,
         otherSpeakerShift: ko
-          ? `${daeun} 님은 '아, 백로그로요. 알겠습니다'라며 협상 없이 대화를 즉시 닫았어요.`
-          : `${daeun} shut down immediately ('Backlog, right. Fine.') without negotiating lightweight alerts.`,
+          ? `${daeun} 님은 '아, 백로그로요. 알겠습니다'라며 다른 타협 없이 대화를 바로 닫았어요.`
+          : `${daeun} shut down right away ('Backlog, right. Fine.') without asking for a lightweight alert.`,
         reflectionPrompt: ko
-          ? "쿼리 튜닝 전체는 못 넣더라도, '알림 한 줄'까지 같이 백로그로 보낸 건 의도한 결정이었나요?"
-          : "While heavy query tuning took time, did you notice you also pushed out lightweight failure alerts?",
+          ? "조회 튜닝 전체는 못 넣더라도, '알림 한 줄'까지 같이 미룬 건 의도한 결정이었나요?"
+          : "While heavy query tuning took time, did you notice you also pushed out a simple delay alert?",
         starterIntents: ko
           ? [
-              "슬로우 쿼리 작업까지 넣으면 이번 주 배포가 진짜 밀린다고 봤다",
-              "튜닝과 단순 알림 설정을 분리해서 받을 생각을 못 했다",
-              "상대의 '알겠습니다'를 순순한 동의가 아니라 서운한 철회로 못 읽었다",
+              "느린 조회 작업까지 넣으면 이번 주 배포가 진짜 밀린다고 봤어요",
+              "무거운 튜닝과 간단한 알림 설정을 따로 떼어 받을 생각을 못 했어요",
+              "상대의 '알겠습니다'를 순순한 동의가 아니라 서운한 철회로 못 읽었어요",
             ]
           : [
-              "Adding database refactoring genuinely risked this sprint's release",
-              "I conflated heavy query tuning with simple monitoring alerts",
-              "I read 'Fine' as closing consent rather than silent frustration",
+              "Adding database refactoring genuinely risked this week's release",
+              "I lumped heavy query tuning together with simple delay alerts",
+              "I heard 'Fine' as agreement instead of quiet frustration",
             ],
         internalAnalysis: {
           ipaFunctions: ["proposal", "objection"],
@@ -2674,28 +2674,28 @@ function buildIncidentPresetMock(
         id: "moment-3",
         ...w3,
         title: ko
-          ? "인프라 담당자의 침묵 이탈을 확인하지 않고 핫픽스로 마무리"
-          : "Wrapped on hotfix while infra stayed silent",
+          ? "서버 담당자가 조용히 빠진 걸 확인하지 않고 마쳤어요"
+          : "Wrapped up on the quick fix while the system side stayed quiet",
         signalType: "silent-exit",
         observation: ko
-          ? `18:30에 ${boram} 님이 '아니요, 괜찮아요'로 입을 닫은 채 끝나는데도, 초반에 끊긴 커넥션 상한 이야기를 다시 청하지 않고 머지 공유로 마무리했어요.`
-          : `When ${boram} opted out silently at 18:30 ('No, sounds good'), you wrapped with channel updates without inviting back their cut-off point.`,
+          ? `18:30에 ${boram} 님이 '아니요, 괜찮아요'로 입을 닫은 채 끝나는데도, 초반에 끊긴 연결 한도 이야기를 다시 묻지 않고 마쳤어요.`
+          : `When ${boram} stepped back quietly at 18:30 ('No, sounds good'), you closed with update notes without asking about their cut-off point.`,
         otherSpeakerShift: ko
-          ? "인프라와 백엔드 쪽 근본 방지선 없이 프론트엔드 패치만 들고 회고가 종료됐어요."
-          : "Postmortem closed with client mitigation only and zero DB-level ceiling guard.",
+          ? "서버와 백엔드 쪽 근본 방지선 없이 프론트 쪽 수정만 들고 회고가 끝났어요."
+          : "The review ended with only the client fix and no database-level safety cap.",
         reflectionPrompt: ko
-          ? "회고를 닫기 전에 보람 님과 다은 님이 왜 말수를 줄였는지 잠깐이라도 걸리는 지점이 있었나요?"
-          : "Before closing on your hotfix merge note, did the sudden quiet from two leads register?",
+          ? "회고를 닫기 전에 보람 님과 다은 님이 왜 말수를 줄였는지 잠깐이라도 걸리는 점이 있었나요?"
+          : "Before wrapping up on the fix note, did the sudden quiet from two teammates catch your attention?",
         starterIntents: ko
           ? [
-              "핫픽스 합의가 났으니 회고가 잘 끝났다고 생각했다",
-              "보람 님이 '괜찮아요'라고 해서 진짜 이슈가 없는 줄 알았다",
-              "아까 끊은 걸 기억해서 마지막에 한 번 더 물어줬어야 했다",
+              "긴급 수정 합의가 났으니 회고가 잘 끝났다고 생각했어요",
+              "보람 님이 '괜찮아요'라고 해서 진짜 문제가 없는 줄 알았어요",
+              "아까 말을 끊은 걸 기억해서 마지막에 한 번 더 물어줬어야 했어요",
             ]
           : [
-              "Since the urgent hotfix owner was set, the retro felt successful",
+              "Since the urgent fix owner was set, the review felt complete",
               "I took 'No, sounds good' literally at face value",
-              "Remembering the 04:20 cutoff at close would have fixed the blind spot",
+              "Remembering the 04:20 cutoff at the end would have caught the blind spot",
             ],
         internalAnalysis: {
           ipaFunctions: ["agreement", "silence"],
@@ -2709,67 +2709,67 @@ function buildIncidentPresetMock(
     ],
     collaboratorPortrait: {
       headline: ko
-        ? "이번 회고에서 당신은 즉시 실행에 강한 테크 리드였지만, 방어와 일정 프레임이 겹치며 타 팀의 구조적 진단을 모두 닫았어요."
-        : "You drove rapid incident containment, yet PR blame defense and sprint urgency closed both SRE and Frontend safeguards.",
+        ? "급한 불을 빠르게 끄는 대신, 책임을 따지고 일정을 앞세우며 다른 팀의 경고를 함께 닫는 편이었어요."
+        : "When containing an outage fast, you tended to bring up past blame and deadlines in ways that shut out other teams' safeguards.",
       signature: ko
-        ? "장애 회고를 '가장 빠른 핫픽스 1개 잠그기'로 몰아가는 추진력이 있지만, 그 과정에서 과거 PR 책임을 짚거나 연계 제안을 통째로 백로그로 미뤄 협업 에너지를 식힙니다."
-        : "You focus postmortems sharply on one quick patch, yet past-PR attribution and all-or-nothing backlog pushes freeze cross-team ownership.",
+        ? "회고에서 '가장 급한 수정 1개 정하기'로 빠르게 몰아가요. 하지만 지난 코드 변경을 짚거나 제안을 통째로 미루면 동료들이 조용히 빠져요."
+        : "You drive outage reviews quickly toward one fix, yet bringing up old reviews or pushing whole asks to later cools teamwork.",
       strengths: [
         {
           text: ko
-            ? "18분 장애 회고에서 공방이 길어질 뻔한 흐름을 즉각 배포 가능한 재시도 가드 액션으로 수렴시켰어요."
-            : "Prevented open-ended finger-pointing from stalling urgent backoff mitigation.",
+            ? "18분 회고에서 공방이 길어질 뻔한 흐름을 바로 적용할 수 있는 재시도 수정으로 모았어요."
+            : "Kept finger-pointing from stalling the urgent retry fix.",
           evidenceMomentIds: ["moment-1"],
         },
       ],
       pressures: [
         {
           text: ko
-            ? "과거 PR 코멘트를 꺼낸 직후 논의가 '시스템 문제'에서 '누가 안 고쳤나'로 미끄러지며 방어전이 붙었어요."
-            : "Citing an unaddressed PR review shifted the room from shared system behavior to team defensiveness.",
+            ? "지난 코드 변경을 꺼내자마자 이야기가 '시스템 문제'에서 '누가 안 고쳤나'로 바뀌며 방어전이 붙었어요."
+            : "Bringing up an older code comment shifted the room from shared system behavior to team defense.",
           evidenceMomentIds: ["moment-1"],
         },
       ],
       blindSpots: [
         {
           text: ko
-            ? "인프라 담당자의 진입을 2초 만에 자르고 백엔드 알림까지 미루는 사이, 두 동료는 동의가 아니라 냉각·침묵으로 회의를 떠났어요."
-            : "Cutting off SRE (+2s) and pushing monitoring to backlog converted collaboration into terse silent exit.",
+            ? "서버 담당자의 말을 2초 만에 끊고 알림 제안까지 미루는 사이, 두 동료는 동의가 아니라 침묵으로 회의를 마쳤어요."
+            : "Cutting off the system check (+2s) and delaying alerts turned teamwork into quiet withdrawal.",
           evidenceMomentIds: ["moment-1", "moment-2", "moment-3"],
         },
       ],
       openQuestions: ko
-        ? ["긴급 핫픽스부터 잡자고 정리할 때도, '인프라 상한·알림은 놓치지 않고 같이 묻겠다'는 신호를 어떻게 남길 수 있을까요?"]
-        : ["When prioritizing a fast hotfix, how do you pause 10 seconds to save—rather than drop—SRE and monitoring inputs?"],
+        ? ["급한 수정부터 잡자고 정리할 때도, '연결 한도와 알림은 놓치지 않고 같이 묻겠다'는 신호를 어떻게 남길 수 있을까요?"]
+        : ["When prioritizing a fast fix, how can you pause 10 seconds to save—not drop—system and alert inputs?"],
     },
     triggers: [
       {
         id: "trigger-1",
         whenCue: ko
-          ? "회고 중 '지난번 PR에도 말씀드렸는데'처럼 과거 책임 지적이 입에 올라올 때"
-          : "When I feel the urge in a postmortem to cite who missed a past PR comment",
+          ? "회고 중 '지난번 코드 변경에도 말씀드렸는데'처럼 예전 책임 지적이 입에 올라올 때"
+          : "When I feel the urge in a review to mention who missed an older code comment",
         thenMove: ko
-          ? "누구 탓을 떠나서, 어제 DB 커넥션 풀이 차던 순간 전체 시스템 흐름을 인프라 쪽 시선으로도 1분만 먼저 보죠."
-          : "Setting past commits aside—let's hear what Infra saw at DB pool level right before latency spiked.",
+          ? "누구 탓을 떠나서, 어제 데이터베이스 연결이 차던 순간 전체 흐름을 서버 쪽 시선으로도 1분만 먼저 보죠."
+          : "Setting past commits aside—let's hear what the database side saw right before delays spiked.",
         motivatedByMomentIds: ["moment-1"],
         motivatedByPortraitBullet: "pressures",
         expectedShift: ko
-          ? "방어 공방 대신 사각지대였던 인프라·시스템 계층이 테이블에 올라옵니다."
-          : "Replaces defensive attribution with shared architectural visibility.",
+          ? "방어 공방 대신 놓치고 있던 시스템 전체의 사각지대가 테이블에 올라와요."
+          : "Replaces defensive blame with a clearer view of the whole system.",
       },
       {
         id: "trigger-2",
         whenCue: ko
-          ? "백엔드 수정안이 커서 다음 스프린트 백로그로 밀어야 할 때"
-          : "When heavy backend work genuinely must move to next sprint's backlog",
+          ? "백엔드 수정안이 커서 다음 주 할 일 목록으로 미뤄야 할 때"
+          : "When heavy backend work genuinely has to wait until next week",
         thenMove: ko
-          ? "쿼리 튜닝은 다음 스프린트로 미루되, 다은 님 말씀하신 8초 지연 알람 임계치만 오늘 핫픽스랑 같이 묶어서 걸겠습니다."
-          : "Query tuning moves to backlog, and let's pair one latency alert threshold this week right next to your backoff fix.",
+          ? "조회 튜닝은 다음으로 미루되, 다은 님 말씀하신 8초 지연 알림 기준만 오늘 수정이랑 같이 묶어서 걸게요."
+          : "Query tuning moves to next cycle, and let's add one delay alert rule this week alongside your retry fix.",
         motivatedByMomentIds: ["moment-2"],
         motivatedByPortraitBullet: "blindSpots",
         expectedShift: ko
-          ? "상대의 '알겠습니다' 체념 대신 상호 책임 균형이 살아납니다."
-          : "Protects mutual buy-in instead of one-sided deferral.",
+          ? "상대의 '알겠습니다' 체념 대신 함께 책임지는 균형이 살아나요."
+          : "Protects shared ownership instead of leaving a teammate frustrated.",
       },
     ],
     modelUsed: "mock",
@@ -2786,24 +2786,24 @@ function buildGenericTranscriptMock(
   const ko = lang === "ko";
   if (turns.length === 0) {
     return {
-      meetingTitle: ko ? "샘플 회의" : "Sample Meeting",
+      meetingTitle: ko ? "예시 회의" : "Sample Meeting",
       focusPerson,
       oneLineMirror: {
         tradeoffSummary: ko
-          ? "기록이 비어 있어 대화를 기반으로 한 거울을 만들 수 없어요."
-          : "No transcript turns were parsed yet.",
-        strengthSide: ko ? "화자 이름이 포함된 회의록을 붙여넣어 주세요." : "Paste a speaker-labeled transcript to analyze.",
-        costSide: ko ? "현재는 발화 데이터가 없습니다." : "No turn data available yet.",
+          ? "회의록이 비어 있어서 대화를 바탕으로 정리할 수 없어요."
+          : "No meeting remarks have been added yet.",
+        strengthSide: ko ? "말한 사람 이름이 적힌 회의록을 붙여 넣어 주세요." : "Paste a transcript with speaker names to review.",
+        costSide: ko ? "아직 대화 내용이 없어요." : "No conversation data yet.",
       },
       dissentClosedCount: 0,
       constrainedVoice: {
         speaker: focusPerson,
-        evidence: ko ? "비교할 발화 데이터가 충분하지 않아요." : "Not enough turns to identify a constrained voice.",
+        evidence: ko ? "비교할 대화 내용이 충분하지 않아요." : "Not enough remarks to spot a quiet voice.",
       },
       moments: [],
       collaboratorPortrait: {
-        headline: ko ? "분석할 발화가 아직 충분하지 않아요." : "Not enough turns yet to compose a portrait.",
-        signature: ko ? "회의록을 입력하면 증거 기반 자화상이 구성됩니다." : "Add a transcript to construct an evidence-linked portrait.",
+        headline: ko ? "살펴볼 대화가 아직 충분하지 않아요." : "Not enough remarks yet to see your meeting patterns.",
+        signature: ko ? "회의록을 넣으면 대화 근거를 바탕으로 이번 회의 속 나를 정리해 드려요." : "Add a transcript to see what stood out for you in this meeting.",
         strengths: [],
         pressures: [],
         blindSpots: [],
@@ -2891,30 +2891,30 @@ function buildGenericTranscriptMock(
       ...w,
       title: ko
         ? cand.signal === "cut-off-entry"
-          ? "발언 전환 중 흐름이 끊긴 구간"
+          ? "말이 넘어가는 사이 흐름이 끊긴 순간"
           : cand.signal === "quick-concession"
-            ? "짧은 동의로 논의가 닫힌 구간"
-            : "입장이 갈린 뒤 정리로 넘어간 구간"
+            ? "짧은 동의로 이야기가 닫힌 순간"
+            : "생각이 갈린 뒤 빠르게 정리된 순간"
         : cand.signal === "cut-off-entry"
-          ? "Abrupt transition between speakers"
+          ? "Abrupt switch between speakers"
           : cand.signal === "quick-concession"
-            ? "Fast wrap-up with minimal agreement"
-            : "Divergence resolved quickly",
+            ? "Fast wrap-up with a brief agreement"
+            : "Different views closed quickly",
       signalType: cand.signal,
       observation: ko
-        ? `${w.timestampStart}–${w.timestampEnd} 구간에서 ${firstTurn.speaker} 님의 발언 직후 ${lastTurn.speaker} 님 턴으로 이어지며 ${focusSpokeHere ? `${focusPerson} 님의 관여 속에서` : "주변 화자 간"} 논점이 빠르게 닫혔어요.`
-        : `Between ${w.timestampStart} and ${w.timestampEnd}, the exchange shifted from ${firstTurn.speaker} to ${lastTurn.speaker} and closed quickly.`,
+        ? `${w.timestampStart}–${w.timestampEnd} 무렵 ${firstTurn.speaker} 님 발언 뒤 바로 ${lastTurn.speaker} 님 말로 이어지며 ${focusSpokeHere ? `${focusPerson} 님과 함께` : "참석자들 사이에서"} 이야기가 빠르게 닫혔어요.`
+        : `Between ${w.timestampStart} and ${w.timestampEnd}, the conversation moved from ${firstTurn.speaker} to ${lastTurn.speaker} and closed quickly.`,
       otherSpeakerShift: ko
-        ? `${lastTurn.speaker} 님의 반응 이후 추가 탐색 질문 없이 다음 흐름으로 넘어갔어요.`
-        : `${lastTurn.speaker}'s turn marked the end of exploration on this thread.`,
+        ? `${lastTurn.speaker} 님의 말 이후 더 물어보지 않고 다음 이야기로 넘어갔어요.`
+        : `${lastTurn.speaker}'s reply marked the end of talking through this point.`,
       reflectionPrompt: ko
-        ? `${focusPerson} 님, 이 구간이 이렇게 정리될 때 실제로 의도했던 방향과 같았나요?`
-        : `${focusPerson}, did the way this moment closed match what you wanted in the room?`,
+        ? `${focusPerson} 님, 이 순간이 이렇게 마무리될 때 속으로 바라던 방향과 같았나요?`
+        : `${focusPerson}, did the way this moment wrapped up match what you meant in the room?`,
       starterIntents: ko
         ? [
-            "흐름을 끊지 않고 빨리 합의하는 게 우선이었다",
-            "사실 한 번 더 짚고 싶었지만 타이밍을 놓쳤다",
-            "상대가 충분히 납득했다고 판단했다",
+            "흐름을 끊지 않고 빨리 맞추는 게 우선이었어요",
+            "사실 한 번 더 짚고 싶었지만 타이밍을 놓쳤어요",
+            "상대가 충분히 동의했다고 봤어요",
           ]
         : [
             "Keeping the meeting moving mattered most there",
@@ -2935,60 +2935,60 @@ function buildGenericTranscriptMock(
   const firstMomentId = moments[0]?.id ?? "moment-1";
 
   return {
-    meetingTitle: ko ? "미팅 대화 거울 분석" : "Meeting Conversation Mirror",
+    meetingTitle: ko ? "회의 대화 돌아보기" : "Meeting Conversation Check",
     focusPerson,
     oneLineMirror: ko
       ? {
-          tradeoffSummary: `${focusPerson} 님 중심의 흐름에서는 합의를 빠르게 모으는 힘이 보이지만, 전환 직전 짧은 반응들이 더 탐색되지 못하고 닫혔을 가능성이 있어요.`,
-          strengthSide: "논의를 한 방향으로 모으고 종료 시점까지 흐트러짐 없이 끌고 갔어요.",
-          costSide: "발언이 겹치거나 짧은 '네/알겠습니다'로 넘어간 순간의 속내가 확인되지 않았어요.",
+          tradeoffSummary: `${focusPerson} 님 중심 흐름에서는 의견을 빠르게 모으는 힘이 보이지만, 넘어가기 전 짧은 답들이 더 풀리지 못하고 닫혔을 수 있어요.`,
+          strengthSide: "이야기를 한 방향으로 모으고 끝날 때까지 흐트러짐 없이 이끌었어요.",
+          costSide: "말이 겹치거나 짧은 '네/알겠습니다'로 넘어간 순간의 속마음이 확인되지 않았어요.",
         }
       : {
-          tradeoffSummary: `Around ${focusPerson}, the meeting kept crisp forward pace, yet several quick shifts closed before quieter reactions unpacked.`,
-          strengthSide: "Kept turns focused toward clear wrap-up points.",
-          costSide: "Brief acknowledgements and rapid transitions left underlying doubts untested.",
+          tradeoffSummary: `Around ${focusPerson}, the meeting kept a crisp pace, yet several quick shifts closed before quieter reactions came out.`,
+          strengthSide: "Kept remarks focused toward clear wrap-up points.",
+          costSide: "Short agreements and fast switches left hidden doubts untested.",
         },
     dissentClosedCount: moments.length,
     constrainedVoice: {
       speaker: quietCandidate,
       evidence: ko
-        ? `전체 기록에서 ${quietCandidate} 님의 발화 비중과 발언 길이가 가장 짧게 나타났어요.`
-        : `${quietCandidate} had the lowest turn share and briefest responses in this transcript.`,
+        ? `전체 대화에서 ${quietCandidate} 님의 발언 비중과 말이 가장 짧았어요.`
+        : `${quietCandidate} spoke the least and gave the shortest replies in this meeting.`,
     },
     moments,
     collaboratorPortrait: {
       headline: ko
-        ? `이번 회의에서 ${focusPerson} 님은 논의의 속도를 유지하는 대신 전환 구간의 짧은 신호를 지나쳤을 가능성이 있어요.`
-        : `In this meeting ${focusPerson} maintained pace while potentially passing over subtle transition signals.`,
+        ? `${focusPerson} 님은 대화 속도를 유지하는 대신, 주제가 바뀔 때의 짧은 신호를 그냥 지나치는 편이었어요.`
+        : `When keeping the meeting moving, ${focusPerson} tended to pass over short signals between topics.`,
       signature: ko
-        ? "핵심 쟁점을 빠르게 정리해 다음 단계로 넘기지만, 짧은 맞장구 뒤에 남은 이견을 확인하는 여백은 좁은 편이에요."
-        : "You move exchanges cleanly toward closure, leaving less pause after short agreements.",
+        ? "핵심 쟁점을 빠르게 정리해 다음으로 넘기지만, 짧은 맞장구 뒤에 남은 다른 생각을 확인하는 여백은 좁은 편이에요."
+        : "You move exchanges cleanly toward closing, leaving less pause after short agreements.",
       strengths: [
         {
           text: ko
-            ? "논의가 길어질 수 있는 구간에서 방향을 잃지 않고 진행했어요."
-            : "Kept exchanges focused without losing track of the topic.",
+            ? "이야기가 길어질 수 있는 대목에서 방향을 잃지 않고 진행했어요."
+            : "Kept remarks focused without losing track of the topic.",
           evidenceMomentIds: [firstMomentId],
         },
       ],
       pressures: [
         {
           text: ko
-            ? "전환 직전 짧은 동의가 나왔을 때 진짜 합의인지 확인하지 않고 넘어가는 경향이 보여요."
-            : "Treats quick compliance turns as settled agreement without double-checking.",
+            ? "주제가 넘어갈 때 짧은 동의가 나오면 진짜 동의인지 확인하지 않고 넘어가는 편이에요."
+            : "Treats quick agreement remarks as settled without double-checking.",
           evidenceMomentIds: [moments[moments.length - 1]?.id ?? firstMomentId],
         },
       ],
       blindSpots: [
         {
           text: ko
-            ? `${quietCandidate} 님처럼 발화가 짧은 참여자의 속내가 충분히 나오기 전에 다음 안건으로 넘어갔을 수 있어요.`
-            : `Quieter voices like ${quietCandidate} may not get a second beat before the topic shifts.`,
+            ? `${quietCandidate} 님처럼 말이 짧은 참여자의 속마음이 충분히 나오기 전에 다음 안건으로 넘어갔을 수 있어요.`
+            : `Quieter voices like ${quietCandidate} may not get a second beat before the topic moves on.`,
           evidenceMomentIds: [firstMomentId],
         },
       ],
       openQuestions: ko
-        ? ["표면상 동의가 나왔지만 실제로는 찜찜함이 남았을 것 같은 턴은 어디였나요?"]
+        ? ["겉으로는 동의가 나왔지만 실제로는 찝찝함이 남았을 것 같은 발언은 어디였나요?"]
         : ["Which brief agreement felt easiest to take at face value in the moment?"],
     },
     triggers: [
@@ -2998,12 +2998,12 @@ function buildGenericTranscriptMock(
           ? "누군가 짧은 '네/괜찮아요'로만 답하고 표정이나 맥락이 애매할 때"
           : "When a teammate gives only a brief agreement right before we move on",
         thenMove: ko
-          ? "넘어가기 전에 10초만, 혹시 걸리는 부분이 하나라도 있으면 지금 꺼내주세요."
+          ? "넘어가기 전에 10초만, 혹시 걸리는 부분이 하나라도 있으면 지금 꺼내 주세요."
           : "Before we lock this, is there even one small concern worth naming for 10 seconds?",
         motivatedByMomentIds: [firstMomentId],
         motivatedByPortraitBullet: "blindSpots",
         expectedShift: ko
-          ? "관성적인 동의를 진짜 합의와 구분해낼 수 있습니다."
+          ? "습관적인 맞장구를 진짜 동의와 구분해 낼 수 있어요."
           : "Separates polite sign-offs from genuine agreement.",
       },
     ],

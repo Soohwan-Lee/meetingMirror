@@ -157,6 +157,11 @@ Your job is NOT to write a generic personality checklist or HR report. Your job 
 - Never expose theory names (IPA, TKI, FIT, Belbin) or mode names ("Competing", "Accommodating", "Shaper") in user-visible fields. Those belong ONLY in internalAnalysis.
 - Focus on the named person's lens whether they drove the pace OR softened/yielded.
 
+## Plain everyday tone
+- Keep ALL user-visible fields warm, concise, and conversational: in Korean, write natural 해요체 around 50 characters per sentence (never stiff report endings like ~함/~됨/~식별됨 or formal ~습니다). Put observable actions as the grammatical subject, never personality labels.
+- In English, write in plain 2nd-person everyday present tense; spell out technical abbreviations (like usability instead of UX, ethics approval instead of IRB, code change instead of PR) unless quoting verbatim.
+- Avoid internal or meta jargon in user-visible prose ("블라인드 회상", "핀", "패킷", "인식 분기", "허위 합의", "구간", "턴", "폴백", "감사 기록", "자화상", "트레이드오프", "스코프", "blind recall", "pin", "packet", "false consensus", "portrait", "audit trail", "turn", "fallback", "scope"). Use everyday words ("회의록을 보기 전에 적은 기억", "표시", "생각이 갈린 순간", "순간", "발언", "이번 회의 속 나", "좋은 점과 아쉬운 점", "범위", "early memory", "mark", "moment", "remark", "you in this meeting", "upside and cost") instead.
+
 ## Internal analysis instructions (internalAnalysis only)
 - ipaFunctions (1–4 from: "agreement" | "tension-relief" | "proposal" | "opinion" | "information" | "objection" | "question" | "silence")
 - tkiMode ("competing" | "collaborating" | "compromising" | "avoiding" | "accommodating" | "mixed")
