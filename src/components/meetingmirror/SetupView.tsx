@@ -1,78 +1,269 @@
 "use client";
 
 import type { ChangeEvent, KeyboardEvent } from "react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import {
   useMeetingMirror,
   type StudyCondition,
 } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
-import {
-  computeCadencePhases,
-  computeSpeakerShares,
-  detectTranscriptFormat,
-  normalizeTranscript,
-  type TranscriptFormat,
-} from "@/lib/cadence";
+import { detectTranscriptFormat, normalizeTranscript } from "@/lib/cadence";
 import {
   parseTranscript,
   TRANSCRIPT_PRESETS,
-  type TranscriptTurn,
+  type ParsedSpeaker,
 } from "@/lib/transcript";
 import { TeamPacketPanel } from "./TeamPacketPanel";
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
   ChevronDownIcon,
-  CutoffIcon,
-  FileCodeIcon,
+  HeroBrandMark,
   LockIcon,
-  MessageIcon,
+  OnboardingCompareArt,
+  OnboardingPrepareArt,
+  OnboardingRecallArt,
+  RotateCcwIcon,
   SlidersIcon,
-  SplitIcon,
   UploadIcon,
 } from "./icons";
-import { getInitials, getSpeakerTone } from "./lib";
+import { PersonAvatar } from "./primitives";
 
-type StudioTab = "raw" | "preview";
+type StartTab = "examples" | "mine";
 
 function isSameName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-function formatDuration(turns: TranscriptTurn[]): string {
-  const withSec = turns.filter((tr) => tr.seconds !== null);
-  if (withSec.length === 0) return "—";
-  if (withSec.length === 1) return withSec[0].timestamp || "00:00";
-  const first = withSec[0].seconds ?? 0;
-  const last = withSec[withSec.length - 1].seconds ?? first;
-  const span = Math.max(0, last - first);
-  const hours = Math.floor(span / 3600);
-  const mins = Math.floor((span % 3600) / 60);
-  const secs = span % 60;
-  const pad2 = (n: number) => String(n).padStart(2, "0");
-  if (hours > 0) {
-    return `${pad2(hours)}:${pad2(mins)}:${pad2(secs)}`;
+const noopSubscribe = () => () => {};
+
+function readStartMine(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get("start") === "mine";
+  } catch {
+    return false;
   }
-  return `${pad2(mins)}:${pad2(secs)}`;
 }
 
-function formatBadgeClass(fmt: TranscriptFormat): string {
-  if (fmt === "standard") {
-    return "border-white/[0.12] bg-white/[0.04] text-zinc-300";
+function readUrlHasPid(): boolean {
+  try {
+    return Boolean(new URLSearchParams(window.location.search).get("pid")?.trim());
+  } catch {
+    return false;
   }
-  if (fmt === "unknown") {
-    return "border-amber-400/40 bg-amber-500/10 text-amber-200";
-  }
-  return "border-sky-400/35 bg-sky-500/10 text-sky-200";
 }
+
+/* ------------------------------------------------------------------ */
+/* "Which one is you?" — avatar picker shared by every entry path       */
+/* ------------------------------------------------------------------ */
+
+function PersonPicker({
+  speakers,
+  value,
+  onChange,
+  labelId,
+}: {
+  speakers: ParsedSpeaker[];
+  value: string;
+  onChange: (name: string) => void;
+  labelId: string;
+}) {
+  const { t } = useLang();
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [showCustom, setShowCustom] = useState(false);
+  const known = speakers.some((sp) => isSameName(sp.name, value));
+
+  function handleKey(event: KeyboardEvent<HTMLButtonElement>, idx: number) {
+    if (speakers.length <= 1) return;
+    let next: number | null = null;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      next = (idx + 1) % speakers.length;
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      next = (idx - 1 + speakers.length) % speakers.length;
+    }
+    if (next !== null) {
+      event.preventDefault();
+      onChange(speakers[next].name);
+      refs.current[next]?.focus();
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      {speakers.length > 0 ? (
+        <div
+          role="radiogroup"
+          aria-labelledby={labelId}
+          className="flex flex-wrap gap-2"
+        >
+          {speakers.map((sp, idx) => {
+            const selected = isSameName(sp.name, value);
+            return (
+              <button
+                key={sp.name}
+                ref={(el) => {
+                  refs.current[idx] = el;
+                }}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                tabIndex={selected || (!known && idx === 0) ? 0 : -1}
+                onClick={() => onChange(sp.name)}
+                onKeyDown={(e) => handleKey(e, idx)}
+                className={`mm-focus flex min-h-[64px] min-w-[88px] flex-col items-center justify-center gap-1.5 rounded-[14px] border px-3 py-2.5 transition-colors ${
+                  selected
+                    ? "border-[#F4F5F7]/70 bg-white/[0.06] text-[#F4F5F7]"
+                    : "border-white/[0.08] text-zinc-300 hover:border-white/20 hover:bg-white/[0.03]"
+                }`}
+              >
+                <PersonAvatar name={sp.name} index={idx} isMe={selected} />
+                <span className="max-w-[120px] truncate text-[13px] font-medium">
+                  {sp.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {speakers.length > 0 ? (
+        <button
+          type="button"
+          onClick={() => setShowCustom((v) => !v)}
+          className="mm-focus rounded-[6px] text-[13px] text-zinc-500 underline-offset-4 transition hover:text-zinc-300 hover:underline"
+        >
+          {t("setup.otherName")}
+        </button>
+      ) : null}
+
+      {speakers.length === 0 || showCustom ? (
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={t("setup.focusPlaceholder")}
+          aria-labelledby={labelId}
+          className="mm-focus h-11 w-full max-w-sm rounded-[12px] border border-white/[0.08] bg-[#0D1016] px-3.5 text-sm text-[#F4F5F7] placeholder:text-zinc-500 focus:border-white/30"
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Researcher settings (only in research mode)                          */
+/* ------------------------------------------------------------------ */
+
+function ResearcherSettings({ defaultOpen }: { defaultOpen: boolean }) {
+  const { t } = useLang();
+  const {
+    studyCondition,
+    setStudyCondition,
+    participantId,
+    setParticipantId,
+    facilitatorUnlocked,
+    setFacilitatorUnlocked,
+  } = useMeetingMirror();
+
+  const options: { value: StudyCondition; label: string; desc?: string }[] = [
+    { value: null, label: t("study.free") },
+    { value: "C0", label: t("study.c0"), desc: t("study.c0Desc") },
+    { value: "C1", label: t("study.c1"), desc: t("study.c1Desc") },
+    { value: "C2", label: t("study.c2"), desc: t("study.c2Desc") },
+  ];
+  const isBlindCondition = studyCondition === "C1" || studyCondition === "C2";
+
+  return (
+    <details
+      open={defaultOpen}
+      className="group mm-card [&_summary::-webkit-details-marker]:hidden"
+    >
+      <summary className="mm-focus flex cursor-pointer items-center justify-between gap-3 rounded-[16px] px-5 py-4 text-sm font-medium text-zinc-300 transition hover:text-[#F4F5F7]">
+        <span className="inline-flex items-center gap-2">
+          <SlidersIcon className="h-4 w-4 text-sky-300" />
+          {t("study.drawerTitle")}
+        </span>
+        <ChevronDownIcon className="h-4 w-4 text-zinc-500 transition-transform group-open:rotate-180" />
+      </summary>
+
+      <div className="space-y-5 border-t border-white/[0.06] px-5 py-5">
+        <div className="space-y-2">
+          <p className="mm-label">{t("study.conditionLabel")}</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {options.map((opt) => {
+              const active = studyCondition === opt.value;
+              return (
+                <button
+                  key={opt.value ?? "free"}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setStudyCondition(opt.value)}
+                  className={`mm-focus rounded-[12px] border px-3 py-2.5 text-left text-[13px] font-medium transition ${
+                    active
+                      ? "border-sky-400/70 bg-sky-500/10 text-[#F4F5F7]"
+                      : "border-white/[0.08] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          {studyCondition ? (
+            <p className="mm-help text-sky-200/80">
+              {options.find((o) => o.value === studyCondition)?.desc}
+            </p>
+          ) : null}
+        </div>
+
+        <label className="block max-w-xs space-y-1.5">
+          <span className="mm-label">{t("study.pidLabel")}</span>
+          <input
+            type="text"
+            value={participantId}
+            onChange={(e) => setParticipantId(e.target.value)}
+            placeholder={t("study.pidPlaceholder")}
+            className="mm-focus h-10 w-full rounded-[10px] border border-white/[0.08] bg-[#0D1016] px-3 font-mono text-sm text-[#F4F5F7] placeholder:text-zinc-500 focus:border-sky-400/60"
+          />
+        </label>
+
+        <TeamPacketPanel compact />
+
+        <div className="flex flex-wrap gap-2 border-t border-white/[0.06] pt-4">
+          {isBlindCondition && facilitatorUnlocked ? (
+            <button
+              type="button"
+              onClick={() => setFacilitatorUnlocked(false)}
+              className="mm-cta-ghost mm-focus !min-h-10 !text-[13px]"
+            >
+              <LockIcon className="h-3.5 w-3.5" />
+              {t("setup.blindShield.facilitatorLock")}
+            </button>
+          ) : null}
+          {studyCondition !== null ? (
+            <button
+              type="button"
+              onClick={() => setStudyCondition(null)}
+              className="mm-cta-ghost mm-focus !min-h-10 !text-[13px]"
+            >
+              {t("study.exitMode")}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </details>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Step 1 — Add meeting                                                 */
+/* ------------------------------------------------------------------ */
 
 export function SetupView() {
   const router = useRouter();
   const { lang, t } = useLang();
   const {
-    presetId,
     focusPerson,
     setFocusPerson,
     transcript,
@@ -88,1079 +279,647 @@ export function SetupView() {
     mirrorMode,
     setMirrorMode,
     studyCondition,
-    setStudyCondition,
+    isResearchMode,
     participantId,
     setParticipantId,
     facilitatorUnlocked,
     setFacilitatorUnlocked,
-    teamPackets,
-    loadPreset,
+    presetId,
     startSession,
+    startExample,
+    hasResumableSession,
+    resumeRoute,
+    resetSession,
   } = useMeetingMirror();
 
-  const [studioTab, setStudioTab] = useState<StudioTab>("raw");
-  const [showCustomFocusInput, setShowCustomFocusInput] = useState(false);
+  const startMine = useSyncExternalStore(noopSubscribe, readStartMine, () => false);
+  const urlHasPid = useSyncExternalStore(noopSubscribe, readUrlHasPid, () => false);
+  const [tabChoice, setTabChoice] = useState<StartTab | null>(null);
+  const tab: StartTab = tabChoice ?? (startMine ? "mine" : "examples");
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [pickedByPreset, setPickedByPreset] = useState<Record<string, string>>({});
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const rawTabRef = useRef<HTMLButtonElement>(null);
-  const previewTabRef = useRef<HTMLButtonElement>(null);
-  const lensButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const shieldLensButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const researchOn = isResearchMode || studyCondition !== null;
+  const isBlindCondition = studyCondition === "C1" || studyCondition === "C2";
+  const showParticipantEntry = isBlindCondition && !facilitatorUnlocked;
+  const nextRoute = studyCondition === "C0" ? "/mirror" : "/predict";
 
-  const isStudyBlindCondition =
-    studyCondition === "C1" || studyCondition === "C2";
-  const showBlindEntryShield = isStudyBlindCondition && !facilitatorUnlocked;
-
-  const canProceed =
-    parsedTranscript.turns.length > 0 && focusPerson.trim().length > 0;
-
-  const ctaBlockedReason = useMemo(() => {
-    if (parsedTranscript.turns.length === 0) {
-      return t("setup.ctaBlockedTranscript");
-    }
-    if (focusPerson.trim().length === 0) {
-      return t("setup.ctaBlockedSpeaker");
-    }
-    return null;
-  }, [parsedTranscript.turns.length, focusPerson, t]);
-
-  const scenarioMeta = useMemo(() => {
-    const map = new Map<string, { speakers: number; turns: number }>();
+  /* Per-preset metadata (speakers for the avatar row) */
+  const presetMeta = useMemo(() => {
+    const map = new Map<
+      string,
+      { speakers: ParsedSpeaker[]; turns: number; text: string; focus: string }
+    >();
     for (const preset of TRANSCRIPT_PRESETS) {
       const text = lang === "ko" ? preset.transcriptKo : preset.transcriptEn;
       const parsed = parseTranscript(text);
       map.set(preset.id, {
-        speakers: parsed.speakers.length,
+        speakers: parsed.speakers,
         turns: parsed.turns.length,
+        text,
+        focus: lang === "ko" ? preset.defaultFocusKo : preset.defaultFocusEn,
       });
     }
     return map;
   }, [lang]);
 
+  /** True when the editor still holds one of the sample transcripts. */
+  const holdsSampleText = useMemo(() => {
+    for (const preset of TRANSCRIPT_PRESETS) {
+      if (transcript === preset.transcriptKo || transcript === preset.transcriptEn) {
+        return true;
+      }
+    }
+    return false;
+  }, [transcript]);
+
+  const mineTranscript = holdsSampleText ? "" : transcript;
+  const mineSpeakers = holdsSampleText ? [] : parsedTranscript.speakers;
+  const mineTurns = holdsSampleText ? 0 : parsedTranscript.turns.length;
+
   const detectedFormat = useMemo(
-    () => detectTranscriptFormat(transcript),
-    [transcript],
+    () => detectTranscriptFormat(mineTranscript),
+    [mineTranscript],
   );
-
   const normalizedMeta = useMemo(() => {
-    if (detectedFormat === "standard" || detectedFormat === "unknown") {
-      return null;
+    if (detectedFormat === "standard" || detectedFormat === "unknown") return null;
+    return normalizeTranscript(mineTranscript, detectedFormat);
+  }, [mineTranscript, detectedFormat]);
+
+  const mineFocusValid = focusPerson.trim().length > 0;
+  const mineBlocked =
+    mineTurns === 0
+      ? t("home.mine.blockedTranscript")
+      : !mineFocusValid
+        ? t("home.mine.blockedMe")
+        : null;
+
+  const resumeTitle = useMemo(() => {
+    const preset = TRANSCRIPT_PRESETS.find((p) => p.id === presetId);
+    if (preset && holdsSampleText) {
+      return lang === "ko" ? preset.labelKo : preset.labelEn;
     }
-    return normalizeTranscript(transcript, detectedFormat);
-  }, [transcript, detectedFormat]);
+    return null;
+  }, [presetId, holdsSampleText, lang]);
 
-  const parsedMetrics = useMemo(() => {
-    const cutoffs = parsedTranscript.turns.filter(
-      (tr) => tr.isCutoffCandidate,
-    ).length;
-    const minimals = parsedTranscript.turns.filter(
-      (tr) => tr.isMinimalResponse,
-    ).length;
-    const duration = formatDuration(parsedTranscript.turns);
-    return { cutoffs, minimals, duration };
-  }, [parsedTranscript.turns]);
+  /* ---------- actions ---------- */
 
-  const cadencePhases = useMemo(
-    () => computeCadencePhases(parsedTranscript.turns),
-    [parsedTranscript.turns],
-  );
-
-  const phaseByStartIdx = useMemo(() => {
-    const map = new Map<number, (typeof cadencePhases)[number]>();
-    for (const phase of cadencePhases) {
-      map.set(phase.startIdx, phase);
-    }
-    return map;
-  }, [cadencePhases]);
-
-  const speakerShares = useMemo(
-    () => computeSpeakerShares(parsedTranscript.turns),
-    [parsedTranscript.turns],
-  );
-
-  const speakerIndexMap = useMemo(() => {
-    const map = new Map<string, number>();
-    parsedTranscript.speakers.forEach((sp, idx) => {
-      map.set(sp.name.trim().toLowerCase(), idx);
-    });
-    return map;
-  }, [parsedTranscript.speakers]);
+  function handleMineChange(next: string) {
+    if (holdsSampleText) setFocusPerson("");
+    setTranscript(next);
+  }
 
   async function handleFileUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
-    setTranscript(await file.text());
+    handleMineChange(await file.text());
     event.target.value = "";
   }
 
-  function handleStart() {
-    if (!canProceed) return;
+  function handleStartMine() {
+    if (mineBlocked) return;
     startSession();
-    router.push(studyCondition === "C0" ? "/mirror" : "/predict");
+    router.push(nextRoute);
   }
 
-  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      event.preventDefault();
-      const next: StudioTab = studioTab === "raw" ? "preview" : "raw";
-      setStudioTab(next);
-      if (next === "raw") {
-        rawTabRef.current?.focus();
-      } else {
-        previewTabRef.current?.focus();
-      }
-    }
+  function handleStartExample(id: string, name: string) {
+    startExample(id, name);
+    router.push(nextRoute);
   }
 
-  function handleLensKeyDown(
-    event: KeyboardEvent<HTMLButtonElement>,
-    idx: number,
-    refsArray: Array<HTMLButtonElement | null>,
-  ) {
-    const speakers = parsedTranscript.speakers;
-    if (speakers.length <= 1) return;
-    let targetIdx: number | null = null;
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-      targetIdx = (idx + 1) % speakers.length;
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      targetIdx = (idx - 1 + speakers.length) % speakers.length;
-    }
-    if (targetIdx !== null) {
-      event.preventDefault();
-      setFocusPerson(speakers[targetIdx].name);
-      refsArray[targetIdx]?.focus();
-    }
+  function handleParticipantStart() {
+    if (parsedTranscript.turns.length === 0 || !focusPerson.trim()) return;
+    startSession();
+    router.push(nextRoute);
   }
 
-  const studyOptions: { value: StudyCondition; label: string; desc?: string }[] = [
-    { value: null, label: t("study.free") },
-    { value: "C0", label: t("study.c0"), desc: t("study.c0Desc") },
-    { value: "C1", label: t("study.c1"), desc: t("study.c1Desc") },
-    { value: "C2", label: t("study.c2"), desc: t("study.c2Desc") },
-  ];
+  function handleTabKey(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    event.preventDefault();
+    const next: StartTab = tab === "examples" ? "mine" : "examples";
+    setTabChoice(next);
+    tabRefs.current[next === "examples" ? 0 : 1]?.focus();
+  }
 
-  // P0-3: Strict Study Participant Blind Entry Shield for C1/C2 when facilitator is locked.
-  // Never renders raw transcript textarea, Cadence Preview text, cutoff/minimal counts, or simulated peer packets.
-  if (showBlindEntryShield) {
-    const showShieldCustomInput =
-      parsedTranscript.speakers.length === 0 || showCustomFocusInput;
+  /* ---------- research participant entry (C1 / C2) ---------- */
 
+  if (showParticipantEntry) {
+    const ready = parsedTranscript.turns.length > 0 && focusPerson.trim().length > 0;
     return (
-      <div className="mx-auto max-w-2xl py-4 sm:py-8">
-        <section className="obsidian-panel relative space-y-6 rounded-[12px] p-6 sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-sky-400/35 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-                STUDY · {studyCondition}
-              </span>
-              <span className="mm-eyebrow text-sky-300">
-                {t("setup.blindShield.eyebrow")}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setFacilitatorUnlocked(true)}
-              className="mm-focus inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-white/[0.1] bg-[#0D1016] px-2.5 text-[11px] font-medium text-zinc-400 transition hover:border-white/25 hover:text-zinc-200"
-            >
-              <SlidersIcon className="h-3 w-3" />
-              <span>{t("setup.blindShield.facilitatorToggle")}</span>
-            </button>
-          </div>
-
-          <div className="space-y-2">
-            <h1 className="font-display text-[26px] leading-[1.12] font-bold tracking-[-0.03em] text-[#F4F5F7] sm:text-[34px]">
-              {t("setup.blindShield.title")}
+      <div className="mx-auto max-w-[640px] space-y-6 py-6 sm:py-12">
+        <section className="mm-card space-y-7 p-6 sm:p-9">
+          <div className="space-y-3">
+            <p className="mm-label text-sky-300">{t("setup.blindShield.eyebrow")}</p>
+            <h1 className="font-display text-[28px] font-semibold leading-[1.2] tracking-[-0.02em] text-[#F4F5F7] sm:text-[32px]">
+              {t("home.research.title")}
             </h1>
-            <p className="text-sm leading-6 text-[#8B92A2]">
+            <p className="text-[15px] leading-7 text-zinc-400">
               {t("setup.blindShield.desc")}
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-2 rounded-[8px] border border-white/[0.08] bg-[#0B0D12] px-3 py-2 font-mono text-[11px] tabular-nums text-zinc-300">
-            <LockIcon className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            <span>
-              {t("setup.blindShield.sessionMeta", {
-                hash: transcriptHash,
-                turns: parsedTranscript.turns.length,
-                speakers: parsedTranscript.speakers.length,
-              })}
-            </span>
-          </div>
+          <PersonPicker
+            speakers={parsedTranscript.speakers}
+            value={focusPerson}
+            onChange={setFocusPerson}
+            labelId="participant-who"
+          />
+          <span id="participant-who" className="sr-only">
+            {t("home.research.title")}
+          </span>
 
-          {/* Blind-safe Speaker Selection (Avatar + Name ONLY — zero word/stat leakage) */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <SplitIcon className="h-3.5 w-3.5 text-zinc-400" />
-                <span
-                  id="shield-lens-label"
-                  className="mm-eyebrow"
-                >
-                  {t("setup.lensTitle")}
-                </span>
-              </div>
-              {parsedTranscript.speakers.length > 0 ? (
-                <span className="font-mono text-[10px] tabular-nums text-zinc-400">
-                  {t("setup.lensActive", {
-                    n: parsedTranscript.speakers.length,
-                  })}
-                </span>
-              ) : null}
-            </div>
-
-            {parsedTranscript.speakers.length > 0 ? (
-              <div
-                role="radiogroup"
-                aria-labelledby="shield-lens-label"
-                className={
-                  parsedTranscript.speakers.length >= 5
-                    ? "score-scroll flex gap-1.5 overflow-x-auto pb-1"
-                    : "grid grid-cols-2 gap-2 sm:grid-cols-4"
-                }
-              >
-                {parsedTranscript.speakers.map((sp, idx) => {
-                  const selected = isSameName(sp.name, focusPerson);
-                  const tone = getSpeakerTone(idx, selected);
-                  return (
-                    <button
-                      key={sp.name}
-                      ref={(el) => {
-                        shieldLensButtonRefs.current[idx] = el;
-                      }}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setFocusPerson(sp.name)}
-                      onKeyDown={(e) =>
-                        handleLensKeyDown(e, idx, shieldLensButtonRefs.current)
-                      }
-                      className={`mm-focus studio-ease flex min-h-[64px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-[8px] border px-2 py-2.5 transition-colors duration-150 ${
-                        selected
-                          ? "border-white/50 bg-[#171B26] text-[#F4F5F7]"
-                          : "border-white/[0.07] bg-[#0D1016] text-zinc-300 hover:border-white/20"
-                      }`}
-                    >
-                      <span
-                        className={`inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-xs font-bold ${tone.avatar}`}
-                      >
-                        {getInitials(sp.name)}
-                      </span>
-                      <span className="max-w-full truncate text-[11px] font-semibold">
-                        {sp.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null}
-
-            {parsedTranscript.speakers.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => setShowCustomFocusInput((v) => !v)}
-                className="mm-focus rounded-[4px] text-[11px] font-medium text-zinc-400 underline-offset-2 transition hover:text-zinc-200 hover:underline"
-              >
-                {t("setup.otherName")}
-              </button>
-            ) : null}
-
-            {showShieldCustomInput ? (
+          {!urlHasPid ? (
+            <label className="block max-w-xs space-y-1.5">
+              <span className="mm-label">{t("study.pidLabel")}</span>
               <input
-                id="shield-focus-person-input"
                 type="text"
-                value={focusPerson}
-                onChange={(e) => setFocusPerson(e.target.value)}
-                placeholder={t("setup.focusPlaceholder")}
-                className="mm-focus h-9 w-full rounded-[8px] border border-white/[0.08] bg-[#0D1016] px-3 text-xs text-[#F4F5F7] placeholder:text-zinc-500 focus:border-white/40"
+                value={participantId}
+                onChange={(e) => setParticipantId(e.target.value)}
+                placeholder={t("study.pidPlaceholder")}
+                className="mm-focus h-10 w-full rounded-[10px] border border-white/[0.08] bg-[#0D1016] px-3 font-mono text-sm text-[#F4F5F7] placeholder:text-zinc-500 focus:border-sky-400/60"
               />
-            ) : null}
-          </div>
-
-          {/* Optional Participant ID */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="shield-pid-input"
-              className="mm-eyebrow block"
-            >
-              {t("study.pidLabel")}
             </label>
-            <input
-              id="shield-pid-input"
-              type="text"
-              value={participantId}
-              onChange={(e) => setParticipantId(e.target.value)}
-              placeholder={t("study.pidPlaceholder")}
-              className="mm-focus h-9 w-full max-w-xs rounded-[8px] border border-white/[0.08] bg-[#0D1016] px-3 font-mono text-xs text-[#F4F5F7] placeholder:text-zinc-500 focus:border-sky-400/60"
-            />
-          </div>
+          ) : null}
 
-          {/* Primary CTA */}
-          <div className="space-y-2 border-t border-white/[0.08] pt-5">
+          <div className="space-y-2">
             <button
               type="button"
-              disabled={!canProceed}
-              onClick={handleStart}
-              className="mm-focus studio-ease group inline-flex h-12 w-full items-center justify-between rounded-full bg-[#F4F5F7] pl-6 pr-2 text-sm font-semibold text-[#0A0B0D] transition-all duration-150 hover:bg-white active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-400"
+              disabled={!ready}
+              onClick={handleParticipantStart}
+              className="mm-cta mm-focus w-full"
             >
-              <span>{t("setup.cta")}</span>
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#0A0B0D] text-[#F4F5F7] transition-transform duration-150 group-hover:translate-x-0.5">
-                <ArrowRightIcon className="h-4 w-4" />
-              </span>
+              {t("setup.cta")}
+              <ArrowRightIcon className="h-4 w-4" />
             </button>
-            {ctaBlockedReason ? (
-              <p className="px-1 text-[11px] text-amber-200/90">
-                {ctaBlockedReason}
-              </p>
+            {!ready ? (
+              <p className="mm-help text-center">{t("home.mine.blockedMe")}</p>
             ) : null}
           </div>
         </section>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs text-zinc-500">
+          <span className="font-mono tabular-nums">
+            {t("setup.blindShield.sessionMeta", {
+              hash: transcriptHash,
+              turns: parsedTranscript.turns.length,
+              speakers: parsedTranscript.speakers.length,
+            })}
+          </span>
+          <button
+            type="button"
+            onClick={() => setFacilitatorUnlocked(true)}
+            className="mm-focus inline-flex items-center gap-1.5 rounded-[6px] underline-offset-4 transition hover:text-zinc-300 hover:underline"
+          >
+            <SlidersIcon className="h-3.5 w-3.5" />
+            {t("research.settingsLink")}
+          </button>
+        </div>
       </div>
     );
   }
 
-  const showAsideCustomInput =
-    parsedTranscript.speakers.length === 0 || showCustomFocusInput;
+  /* ---------- regular home ---------- */
 
   return (
-    <div className="space-y-6">
-      {/* Facilitator Unlocked Banner (C1/C2 only) */}
-      {isStudyBlindCondition && facilitatorUnlocked ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-sky-400/30 bg-sky-500/[0.07] px-4 py-2.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="rounded-[4px] border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-200">
-              STUDY · {studyCondition}
-            </span>
-            <span className="text-xs text-zinc-200">
-              {t("study.lockedHint", { cond: studyCondition })}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setFacilitatorUnlocked(false)}
-            className="mm-focus inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-sky-400/40 bg-[#0D1016] px-3 text-[11px] font-semibold text-sky-200 transition hover:border-sky-400/70 hover:text-white"
-          >
-            <LockIcon className="h-3 w-3" />
-            <span>{t("setup.blindShield.facilitatorLock")}</span>
-          </button>
+    <div className="mx-auto max-w-[960px] space-y-14 pb-20 pt-2 sm:pt-6">
+      {/* Resume banner */}
+      {hasResumableSession && resumeRoute ? (
+        <div className="mm-card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          {confirmReset ? (
+            <>
+              <p className="text-sm text-zinc-200">{t("home.resumeConfirm")}</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="mm-cta-ghost mm-focus !min-h-10 !text-sm"
+                >
+                  {t("home.resumeConfirmNo")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetSession();
+                    setConfirmReset(false);
+                  }}
+                  className="mm-focus inline-flex min-h-10 items-center rounded-[12px] border border-orange-400/40 bg-orange-500/10 px-4 text-sm font-medium text-orange-100 transition hover:bg-orange-500/20"
+                >
+                  {t("home.resumeConfirmYes")}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="flex items-center gap-2.5 text-sm text-zinc-200">
+                <RotateCcwIcon className="h-4 w-4 shrink-0 text-zinc-400" />
+                {resumeTitle
+                  ? t("home.resumeTitle", { title: resumeTitle })
+                  : t("home.resumeTitleGeneric")}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  className="mm-cta-ghost mm-focus !min-h-10 !text-sm"
+                >
+                  {t("home.resumeNew")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => router.push(resumeRoute)}
+                  className="mm-cta mm-focus !min-h-10 !text-sm"
+                >
+                  {t("home.resumeContinue")}
+                  <ArrowRightIcon className="h-4 w-4" />
+                </button>
+              </div>
+            </>
+          )}
         </div>
       ) : null}
 
-      {/* Hero Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
-        <div className="max-w-2xl space-y-2">
-          <h1 className="font-display text-[26px] leading-[1.12] font-bold tracking-[-0.03em] text-[#F4F5F7] sm:text-[34px]">
-            {t("setup.title")}
+      {researchOn ? (
+        <ResearcherSettings defaultOpen={studyCondition !== null} />
+      ) : null}
+
+      {/* Hero */}
+      {!researchOn ? (
+        <section className="mm-hero-glow pt-6 text-center sm:pt-10">
+          <HeroBrandMark className="mx-auto h-[72px] w-[72px]" />
+          <h1 className="mx-auto mt-7 max-w-[720px] font-display text-[32px] font-semibold leading-[1.2] tracking-[-0.025em] text-[#F4F5F7] sm:text-[40px]">
+            {t("home.heroTitle")}
           </h1>
-          <p className="text-sm leading-6 text-[#8B92A2]">{t("setup.desc")}</p>
-        </div>
-        <div className="inline-flex items-center gap-2 rounded-[6px] border border-white/[0.08] bg-[#11141B] px-3 py-1.5 font-mono text-[11px] text-zinc-400">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          <span>{t("setup.localReady")}</span>
-        </div>
-      </div>
+          <p className="mx-auto mt-4 max-w-[560px] text-base leading-7 text-zinc-300">
+            {t("home.heroDesc")}
+          </p>
 
-      {/* Main Asymmetric Split Workspace */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)]">
-        {/* Left Column */}
-        <div className="min-w-0 space-y-4">
-          {/* Scenario Rail (4-up on xl, 2x2 below) */}
-          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-            {TRANSCRIPT_PRESETS.map((preset, idx) => {
-              const isActive = presetId === preset.id;
-              const numLabel = String(idx + 1).padStart(2, "0");
-              const meta = scenarioMeta.get(preset.id) ?? {
-                speakers: 0,
-                turns: 0,
-              };
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => loadPreset(preset.id)}
-                  className={`mm-focus studio-ease group relative overflow-hidden rounded-[10px] border p-3.5 text-left transition-all duration-150 active:scale-[0.99] ${
-                    isActive
-                      ? "border-white/60 bg-[#151822] shadow-[inset_2px_0_0_#F97316]"
-                      : "border-white/[0.08] bg-[#101218] hover:border-white/25 hover:bg-[#13161E]"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span
-                      className={`tabular-nums font-mono text-xl font-medium tracking-tight ${
-                        isActive ? "text-[#F4F5F7]" : "text-zinc-400"
-                      }`}
-                    >
-                      {numLabel}
+          <ol className="mt-12 grid gap-4 text-left sm:grid-cols-3">
+            {(
+              [
+                [OnboardingRecallArt, "home.step1Title", "home.step1Desc"],
+                [OnboardingCompareArt, "home.step2Title", "home.step2Desc"],
+                [OnboardingPrepareArt, "home.step3Title", "home.step3Desc"],
+              ] as const
+            ).map(([Art, titleKey, descKey], idx) => (
+              <li
+                key={titleKey}
+                className="mm-card flex items-center gap-4 p-5 sm:flex-col sm:items-start sm:p-6"
+              >
+                <Art className="h-16 w-24 shrink-0 sm:h-[104px] sm:w-[148px]" />
+                <div className="space-y-1.5">
+                  <p className="flex items-center gap-2 text-[15px] font-semibold text-[#F4F5F7]">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/[0.08] text-[11px] tabular-nums text-zinc-300">
+                      {idx + 1}
                     </span>
-                    {isActive ? (
-                      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-200">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#F4F5F7]" />
-                        {t("setup.activeScenario")}
-                      </span>
-                    ) : (
-                      <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-                        {lang === "ko" ? preset.categoryKo : preset.categoryEn}
-                      </span>
-                    )}
-                  </div>
+                    {t(titleKey)}
+                  </p>
+                  <p className="text-sm leading-6 text-zinc-400">{t(descKey)}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
 
-                  <p
-                    className={`mt-2.5 text-sm font-semibold ${
-                      isActive ? "text-[#F4F5F7]" : "text-zinc-200"
-                    }`}
-                  >
-                    {lang === "ko" ? preset.labelKo : preset.labelEn}
-                  </p>
-                  <p className="mt-1 line-clamp-1 text-xs text-[#8B92A2]">
-                    {lang === "ko" ? preset.descKo : preset.descEn}
-                  </p>
-                  <p className="mt-2 font-mono text-[10px] tabular-nums text-zinc-400">
-                    {meta.speakers}P · {meta.turns}T
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Discourse Studio Panel */}
-          <section className="overflow-hidden rounded-[10px] border border-white/[0.08] bg-[#0D1016]">
-            {/* Studio Header */}
-            <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.07] bg-[#10131A] px-3 py-2">
-              <div
-                role="tablist"
-                aria-label={t("setup.transcript")}
-                className="mm-seg"
+      {/* Start area */}
+      <section className="space-y-6">
+        <div
+          role="tablist"
+          aria-label={t("setup.presets")}
+          className="grid grid-cols-2 gap-1 rounded-[14px] border border-white/[0.06] bg-[#0D1016] p-1"
+        >
+          {(
+            [
+              ["examples", t("home.tabExamples"), t("home.tabExamplesHint")],
+              ["mine", t("home.tabMine"), null],
+            ] as const
+          ).map(([key, label, hint], idx) => {
+            const active = tab === key;
+            return (
+              <button
+                key={key}
+                ref={(el) => {
+                  tabRefs.current[idx] = el;
+                }}
+                id={`start-tab-${key}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={`start-panel-${key}`}
+                tabIndex={active ? 0 : -1}
+                onClick={() => setTabChoice(key)}
+                onKeyDown={handleTabKey}
+                className={`mm-focus flex min-h-11 flex-wrap items-center justify-center gap-x-2 rounded-[10px] px-3 py-2 text-[15px] font-medium transition ${
+                  active
+                    ? "bg-[#1D2230] text-[#F4F5F7]"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
               >
-                <button
-                  ref={rawTabRef}
-                  id="setup-tab-raw"
-                  type="button"
-                  role="tab"
-                  aria-selected={studioTab === "raw"}
-                  aria-controls="setup-panel-raw"
-                  tabIndex={studioTab === "raw" ? 0 : -1}
-                  onClick={() => setStudioTab("raw")}
-                  onKeyDown={handleTabKeyDown}
-                  className="mm-focus"
-                >
-                  {t("setup.tabRaw")}
-                </button>
-                <button
-                  ref={previewTabRef}
-                  id="setup-tab-preview"
-                  type="button"
-                  role="tab"
-                  aria-selected={studioTab === "preview"}
-                  aria-controls="setup-panel-preview"
-                  tabIndex={studioTab === "preview" ? 0 : -1}
-                  onClick={() => setStudioTab("preview")}
-                  onKeyDown={handleTabKeyDown}
-                  className="mm-focus"
-                >
-                  {t("setup.tabPreview")}
-                </button>
-              </div>
-
-              {/* Format Badge */}
-              <span
-                className={`ml-1 inline-flex h-6 items-center gap-1.5 rounded-[4px] border px-2 font-mono text-[10px] font-semibold ${formatBadgeClass(detectedFormat)}`}
-              >
-                {detectedFormat === "unknown" ? (
-                  <AlertTriangleIcon className="h-3 w-3 shrink-0" />
-                ) : detectedFormat !== "standard" ? (
-                  <FileCodeIcon className="h-3 w-3 shrink-0" />
+                {label}
+                {hint ? (
+                  <span className="text-xs font-normal text-orange-300/90">{hint}</span>
                 ) : null}
-                <span>{t(`setup.format.${detectedFormat}`)}</span>
-              </span>
+              </button>
+            );
+          })}
+        </div>
 
-              {normalizedMeta && normalizedMeta.cueCount > 0 ? (
-                <span className="font-mono text-[10px] tabular-nums text-zinc-400">
-                  ·{" "}
-                  {t("setup.normalized", {
-                    cues: normalizedMeta.cueCount,
-                    turns: parsedTranscript.turns.length,
-                  })}
-                </span>
-              ) : null}
-
-              {/* Multi-Format Upload Button */}
-              <label className="mm-focus ml-auto inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] border border-white/[0.1] bg-[#161A23] px-2.5 text-[11px] font-medium text-zinc-300 transition hover:border-white/25 hover:text-[#F4F5F7] max-md:h-9">
-                <UploadIcon className="h-3 w-3 text-zinc-400" />
-                <span>+ {t("setup.uploadMulti")}</span>
-                <input
-                  type="file"
-                  accept=".txt,.vtt,.srt,text/plain,text/vtt"
-                  className="hidden"
-                  onChange={handleFileUpload}
-                />
-              </label>
-            </div>
-
-            {/* Studio Body */}
-            {studioTab === "raw" ? (
-              <div
-                id="setup-panel-raw"
-                role="tabpanel"
-                aria-labelledby="setup-tab-raw"
-              >
-                <label htmlFor="transcript-input" className="sr-only">
-                  {t("setup.transcript")}
-                </label>
-                <textarea
-                  id="transcript-input"
-                  value={transcript}
-                  onChange={(e) => setTranscript(e.target.value)}
-                  placeholder={
-                    "[04:10] Speaker: Line one...\nWEBVTT / <v Speaker>Line two</v>\nSpeaker 04:12 + Clova multiline"
-                  }
-                  className="score-scroll h-[300px] w-full resize-y bg-transparent p-4 font-mono text-xs leading-6 text-zinc-300 outline-none placeholder:text-zinc-500 focus:text-[#F4F5F7]"
-                />
-              </div>
-            ) : (
-              <div
-                id="setup-panel-preview"
-                role="tabpanel"
-                aria-labelledby="setup-tab-preview"
-                className="score-scroll h-[300px] overflow-y-auto"
-              >
-                {parsedTranscript.turns.length === 0 ? (
-                  <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-xs text-zinc-400">
-                    <MessageIcon className="h-4 w-4 text-zinc-400" />
-                    <span>{t("setup.noTurns")}</span>
+        {tab === "examples" ? (
+          <div
+            id="start-panel-examples"
+            role="tabpanel"
+            aria-labelledby="start-tab-examples"
+            className="grid gap-4 md:grid-cols-2"
+          >
+            {TRANSCRIPT_PRESETS.map((preset) => {
+              const meta = presetMeta.get(preset.id);
+              if (!meta) return null;
+              const picked = pickedByPreset[preset.id] ?? meta.focus;
+              return (
+                <article
+                  key={preset.id}
+                  className="mm-card mm-card-interactive flex flex-col gap-4 p-6"
+                >
+                  <div className="space-y-2">
+                    <p className="text-[13px] text-zinc-400">
+                      {lang === "ko" ? preset.categoryKo : preset.categoryEn}
+                    </p>
+                    <h3 className="text-lg font-semibold leading-snug text-[#F4F5F7]">
+                      {lang === "ko" ? preset.labelKo : preset.labelEn}
+                    </h3>
+                    <p className="text-sm leading-6 text-zinc-400">
+                      {lang === "ko" ? preset.descKo : preset.descEn}
+                    </p>
                   </div>
-                ) : (
-                  <div>
-                    {/* Mini Cadence Strip */}
-                    <div className="border-b border-white/[0.06] bg-[#0B0D12] px-4 pb-2.5 pt-3">
-                      <div className="flex h-8 items-end gap-[2px]">
-                        {parsedTranscript.turns.map((turn, idx) => {
-                          const phaseStart = phaseByStartIdx.get(idx);
-                          const spIdx =
-                            speakerIndexMap.get(
-                              turn.speaker.trim().toLowerCase(),
-                            ) ?? 0;
-                          const isFocus = isSameName(turn.speaker, focusPerson);
-                          const tone = getSpeakerTone(spIdx, isFocus);
-                          const barH = Math.max(
-                            4,
-                            Math.min(
-                              24,
-                              Math.round(4 + (turn.charCount / 160) * 20),
-                            ),
-                          );
-                          return (
-                            <div
-                              key={turn.id}
-                              className="relative flex flex-1 items-end justify-center self-stretch"
-                            >
-                              {phaseStart && idx > 0 ? (
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute inset-y-0 left-0 w-px bg-white/25"
-                                />
-                              ) : null}
-                              {phaseStart ? (
-                                <span className="mm-eyebrow absolute left-0.5 top-0 leading-none">
-                                  {phaseStart.code}
-                                </span>
-                              ) : null}
-                              <span
-                                className={`w-full max-w-[8px] rounded-t-[1.5px] ${tone.bar}`}
-                                style={{ height: `${barH}px` }}
-                                title={`${turn.timestamp} ${turn.speaker}`}
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
 
-                    {/* Turn List with Neutral Phase Dividers */}
-                    <div className="divide-y divide-white/[0.05]">
-                      {parsedTranscript.turns.map((turn, idx) => {
-                        const phaseStart = phaseByStartIdx.get(idx);
-                        const spIdx =
-                          speakerIndexMap.get(
-                            turn.speaker.trim().toLowerCase(),
-                          ) ?? 0;
-                        const isFocus = isSameName(turn.speaker, focusPerson);
-                        const tone = getSpeakerTone(spIdx, isFocus);
-
+                  <div className="space-y-2">
+                    <p className="text-xs text-zinc-500">{t("home.examplePickOther")}</p>
+                    <div
+                      role="radiogroup"
+                      aria-label={t("home.examplePickOther")}
+                      className="flex flex-wrap gap-1.5"
+                    >
+                      {meta.speakers.map((sp, idx) => {
+                        const selected = isSameName(sp.name, picked);
+                        const suggested = isSameName(sp.name, meta.focus);
                         return (
-                          <div key={turn.id}>
-                            {phaseStart ? (
-                              <div className="mm-eyebrow border-b border-white/[0.05] bg-[#0C0E13] px-4 py-1">
-                                {phaseStart.code} · {phaseStart.startTs}–
-                                {phaseStart.endTs}
-                              </div>
+                          <button
+                            key={sp.name}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            onClick={() =>
+                              setPickedByPreset((cur) => ({
+                                ...cur,
+                                [preset.id]: sp.name,
+                              }))
+                            }
+                            className={`mm-focus inline-flex h-9 items-center gap-1.5 rounded-full border pl-1 pr-3 text-[13px] transition ${
+                              selected
+                                ? "border-[#F4F5F7]/70 bg-white/[0.06] text-[#F4F5F7]"
+                                : "border-white/[0.08] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
+                            }`}
+                          >
+                            <PersonAvatar
+                              name={sp.name}
+                              index={idx}
+                              isMe={selected}
+                              size="sm"
+                            />
+                            {sp.name}
+                            {suggested ? (
+                              <span className="text-[11px] text-orange-300/90">
+                                {t("home.exampleRecommended")}
+                              </span>
                             ) : null}
-                            <div className="grid grid-cols-[56px_24px_minmax(0,1fr)_auto] items-center gap-2.5 px-4 py-1.5">
-                              <span className="font-mono text-[11px] tabular-nums text-zinc-400">
-                                {turn.timestamp}
-                              </span>
-                              <span
-                                title={turn.speaker}
-                                className={`inline-flex h-5 w-5 items-center justify-center rounded-[4px] text-[10px] font-bold ${tone.avatar}`}
-                              >
-                                {getInitials(turn.speaker)}
-                              </span>
-                              <p className="truncate text-xs text-zinc-300">
-                                <span className="mr-1.5 font-semibold text-zinc-200">
-                                  {turn.speaker}
-                                </span>
-                                {turn.text}
-                              </p>
-                              <div className="flex items-center gap-1">
-                                {turn.isCutoffCandidate ? (
-                                  <span className="inline-flex items-center gap-1 rounded-[4px] border border-orange-400/35 bg-orange-500/10 px-1.5 py-0.5 font-mono text-[10px] text-orange-300">
-                                    <CutoffIcon className="h-2.5 w-2.5" />
-                                    <span>
-                                      {turn.gapFromPrevSec !== null
-                                        ? `+${turn.gapFromPrevSec}s`
-                                        : t("timeline.cutoffTag")}
-                                    </span>
-                                  </span>
-                                ) : null}
-                                {turn.isMinimalResponse ? (
-                                  <span className="inline-flex items-center rounded-[4px] border border-white/[0.10] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
-                                    {t("timeline.minimalTag")}
-                                  </span>
-                                ) : null}
-                              </div>
-                            </div>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
                   </div>
+
+                  <div className="mt-auto space-y-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleStartExample(preset.id, picked)}
+                      className="mm-cta mm-focus w-full !rounded-full"
+                    >
+                      {t("home.exampleStartAs", { name: picked })}
+                      <ArrowRightIcon className="h-4 w-4" />
+                    </button>
+                    <p className="text-center text-xs text-zinc-500">
+                      {t("home.exampleMeta", {
+                        speakers: meta.speakers.length,
+                        turns: meta.turns,
+                      })}
+                      {studyCondition !== "C1" && studyCondition !== "C0"
+                        ? ` · ${t("home.exampleTeamNote")}`
+                        : ""}
+                    </p>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div
+            id="start-panel-mine"
+            role="tabpanel"
+            aria-labelledby="start-tab-mine"
+            className="mm-card divide-y divide-white/[0.06]"
+          >
+            {/* 1. Paste */}
+            <div className="space-y-3 p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="flex items-center gap-2.5 text-[17px] font-semibold text-[#F4F5F7]">
+                  <StepNumber n={1} />
+                  <label htmlFor="mine-transcript">{t("home.mine.pasteTitle")}</label>
+                </h3>
+                <label className="mm-cta-ghost mm-focus !min-h-10 cursor-pointer !text-[13px]">
+                  <UploadIcon className="h-3.5 w-3.5" />
+                  {t("setup.upload")}
+                  <input
+                    type="file"
+                    accept=".txt,.vtt,.srt,text/plain,text/vtt"
+                    className="sr-only"
+                    onChange={handleFileUpload}
+                  />
+                </label>
+              </div>
+              <textarea
+                id="mine-transcript"
+                value={mineTranscript}
+                onChange={(e) => handleMineChange(e.target.value)}
+                placeholder={t("home.mine.placeholder")}
+                className="mm-focus score-scroll h-56 w-full resize-y rounded-[12px] border border-white/[0.06] bg-[#0D1016] p-4 text-sm leading-7 text-zinc-200 placeholder:text-zinc-600 focus:border-white/25"
+              />
+              <div className="min-h-5 text-[13px]">
+                {mineTranscript.trim().length === 0 ? (
+                  <p className="text-zinc-500">{t("home.mine.pasteHint")}</p>
+                ) : mineTurns > 0 ? (
+                  <p className="text-emerald-300/90">
+                    {t("home.mine.found", {
+                      speakers: mineSpeakers.length,
+                      turns: mineTurns,
+                    })}
+                    {normalizedMeta && normalizedMeta.cueCount > 0 ? (
+                      <span className="text-zinc-500">
+                        {" · "}
+                        {t(`setup.format.${detectedFormat}`)}
+                      </span>
+                    ) : null}
+                  </p>
+                ) : (
+                  <p className="flex items-center gap-1.5 text-amber-200">
+                    <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" />
+                    {t("home.mine.unreadable")}
+                  </p>
                 )}
               </div>
-            )}
-
-            {/* 5-Column Footer Metrics Strip */}
-            <div className="grid grid-cols-2 divide-y divide-white/[0.06] border-t border-white/[0.07] bg-[#0B0D12] sm:grid-cols-5 sm:divide-x sm:divide-y-0">
-              <div className="px-3 py-2">
-                <p className="mm-eyebrow">{t("setup.metric.turns")}</p>
-                <p className="mt-0.5 font-mono text-sm tabular-nums text-[#F4F5F7]">
-                  {parsedTranscript.turns.length}
-                </p>
-              </div>
-              <div className="px-3 py-2">
-                <p className="mm-eyebrow">{t("setup.metric.speakers")}</p>
-                <p className="mt-0.5 font-mono text-sm tabular-nums text-[#F4F5F7]">
-                  {parsedTranscript.speakers.length}
-                </p>
-              </div>
-              <div className="px-3 py-2">
-                <p className="mm-eyebrow">{t("setup.metric.duration")}</p>
-                <p className="mt-0.5 font-mono text-sm tabular-nums text-[#F4F5F7]">
-                  {parsedMetrics.duration}
-                </p>
-              </div>
-              <div className="px-3 py-2">
-                <p className="mm-eyebrow">{t("setup.metric.cutoffs")}</p>
-                <p
-                  className={`mt-0.5 font-mono text-sm tabular-nums ${
-                    parsedMetrics.cutoffs > 0
-                      ? "text-orange-300"
-                      : "text-[#F4F5F7]"
-                  }`}
-                >
-                  {parsedMetrics.cutoffs}
-                </p>
-              </div>
-              <div className="col-span-2 px-3 py-2 sm:col-span-1">
-                <p className="mm-eyebrow">{t("setup.metric.brief")}</p>
-                <p className="mt-0.5 font-mono text-sm tabular-nums text-[#F4F5F7]">
-                  {parsedMetrics.minimals}
-                </p>
-              </div>
             </div>
-          </section>
 
-          {/* Collapsible Multi-Party Team Packets & Study Mode */}
-          <details
-            open={teamPackets.length > 0 || studyCondition !== null}
-            className="group obsidian-panel rounded-[10px] [&_summary::-webkit-details-marker]:hidden"
-          >
-            <summary className="mm-focus flex cursor-pointer items-center justify-between gap-3 rounded-[10px] px-4 py-3 text-xs font-semibold text-zinc-300 transition hover:text-[#F4F5F7]">
-              <span className="inline-flex items-center gap-2">
-                <SlidersIcon className="h-3.5 w-3.5 text-zinc-400" />
-                <span>{t("study.drawerTitle")}</span>
-                {teamPackets.length > 0 ? (
-                  <span className="rounded-[4px] border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
-                    {teamPackets.length}P
-                  </span>
-                ) : null}
-                {studyCondition ? (
-                  <span className="rounded-[4px] border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
-                    {studyCondition}
-                  </span>
-                ) : null}
-              </span>
-              <ChevronDownIcon className="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200 group-open:rotate-180" />
-            </summary>
-
-            <div className="space-y-4 rounded-b-[10px] border-t border-white/[0.08] bg-[#0B0D12] p-4">
-              <TeamPacketPanel compact />
-
-              {/* Researcher Study Condition Controls */}
-              <div className="space-y-3 rounded-[8px] border border-white/[0.08] bg-[#0C0E14] p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="mm-eyebrow">
-                    {t("study.conditionLabel")}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <label
-                      htmlFor="study-pid-input"
-                      className="mm-eyebrow"
-                    >
-                      {t("study.pidLabel")}
-                    </label>
-                    <input
-                      id="study-pid-input"
-                      type="text"
-                      value={participantId}
-                      onChange={(e) => setParticipantId(e.target.value)}
-                      placeholder={t("study.pidPlaceholder")}
-                      className="mm-focus h-7 w-24 rounded-[6px] border border-white/[0.1] bg-[#090B0F] px-2 font-mono text-[11px] text-[#F4F5F7] placeholder:text-zinc-500 focus:border-sky-400/60"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                  {studyOptions.map((opt) => {
-                    const active = studyCondition === opt.value;
-                    return (
-                      <button
-                        key={opt.value ?? "free"}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setStudyCondition(opt.value)}
-                        className={`mm-focus rounded-[6px] border px-2.5 py-1.5 text-left text-[11px] font-semibold transition ${
-                          active
-                            ? "border-sky-400 bg-sky-500/15 text-[#F4F5F7]"
-                            : "border-white/[0.08] bg-[#12151E] text-zinc-400 hover:border-white/25 hover:text-zinc-200"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {studyCondition ? (
-                  <p className="font-mono text-[11px] leading-5 text-sky-300/90">
-                    {studyOptions.find((o) => o.value === studyCondition)?.desc}
-                  </p>
-                ) : null}
-              </div>
-            </div>
-          </details>
-        </div>
-
-        {/* Right Column: Sticky Instrument Panel */}
-        <aside className="obsidian-panel flex flex-col justify-between gap-5 rounded-[12px] p-5 lg:sticky lg:top-[72px] lg:self-start">
-          <div className="space-y-5">
-            {/* Focus Speaker Lens Switcher */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-3">
-                <div className="flex items-center gap-2">
-                  <SplitIcon className="h-3.5 w-3.5 text-zinc-400" />
-                  <span id="aside-lens-label" className="mm-eyebrow">
-                    {t("setup.lensTitle")}
-                  </span>
-                </div>
-                <span className="tabular-nums font-mono text-[10px] text-zinc-400">
-                  {t("setup.lensActive", {
-                    n: parsedTranscript.speakers.length,
-                  })}
-                </span>
-              </div>
-
-              {parsedTranscript.speakers.length > 0 ? (
-                <div
-                  role="radiogroup"
-                  aria-labelledby="aside-lens-label"
-                  className={
-                    parsedTranscript.speakers.length >= 5
-                      ? "score-scroll flex gap-1.5 overflow-x-auto pb-1"
-                      : "grid grid-cols-4 gap-1.5"
-                  }
-                >
-                  {parsedTranscript.speakers.map((sp, idx) => {
-                    const selected = isSameName(sp.name, focusPerson);
-                    const tone = getSpeakerTone(idx, selected);
-                    return (
-                      <button
-                        key={sp.name}
-                        ref={(el) => {
-                          lensButtonRefs.current[idx] = el;
-                        }}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setFocusPerson(sp.name)}
-                        onKeyDown={(e) =>
-                          handleLensKeyDown(e, idx, lensButtonRefs.current)
-                        }
-                        className={`mm-focus studio-ease flex min-h-[64px] shrink-0 flex-col items-center justify-center gap-1 rounded-[8px] border px-1.5 py-2 transition-colors duration-150 ${
-                          selected
-                            ? "border-white/50 bg-[#171B26] text-[#F4F5F7]"
-                            : "border-white/[0.07] bg-[#0D1016] text-zinc-300 hover:border-white/20"
-                        }`}
-                      >
-                        <span
-                          className={`inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-xs font-bold ${tone.avatar}`}
-                        >
-                          {getInitials(sp.name)}
-                        </span>
-                        <span className="max-w-full truncate text-[11px] font-semibold">
-                          {sp.name}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : null}
-
-              {focusPerson.trim() ? (
-                <p
-                  key={focusPerson.trim()}
-                  className="text-[11px] text-zinc-400 transition-opacity duration-150"
-                >
-                  {t("setup.lensPreview", { name: focusPerson.trim() })}
-                </p>
-              ) : null}
-
-              {parsedTranscript.speakers.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setShowCustomFocusInput((v) => !v)}
-                  className="mm-focus rounded-[4px] text-[11px] font-medium text-zinc-400 underline-offset-2 transition hover:text-zinc-200 hover:underline"
-                >
-                  {t("setup.otherName")}
-                </button>
-              ) : null}
-
-              {showAsideCustomInput ? (
-                <input
-                  id="focus-person-input"
-                  type="text"
+            {/* 2. Who */}
+            <div className="space-y-4 p-6">
+              <h3
+                id="mine-who"
+                className="flex items-center gap-2.5 text-[17px] font-semibold text-[#F4F5F7]"
+              >
+                <StepNumber n={2} />
+                {t("home.mine.whoTitle")}
+              </h3>
+              {mineTurns > 0 ? (
+                <PersonPicker
+                  speakers={mineSpeakers}
                   value={focusPerson}
-                  onChange={(e) => setFocusPerson(e.target.value)}
-                  placeholder={t("setup.focusPlaceholder")}
-                  className="mm-focus h-9 w-full rounded-[8px] border border-white/[0.08] bg-[#0D1016] px-3 text-xs text-[#F4F5F7] placeholder:text-zinc-500 focus:border-white/40"
+                  onChange={setFocusPerson}
+                  labelId="mine-who"
                 />
-              ) : null}
+              ) : (
+                <p className="mm-help">{t("home.mine.blockedTranscript")}</p>
+              )}
             </div>
 
-            {/* Speaker Share & Rhythm Bars */}
-            {speakerShares.length > 0 ? (
-              <div className="space-y-2 border-t border-white/[0.07] pt-4">
-                <div className="flex items-center justify-between">
-                  <span className="mm-eyebrow">{t("setup.focusLabel")}</span>
-                </div>
-                <div className="space-y-2">
-                  {speakerShares.map((sp) => {
-                    const spIdx =
-                      speakerIndexMap.get(sp.name.trim().toLowerCase()) ?? 0;
-                    const selected = isSameName(sp.name, focusPerson);
-                    const tone = getSpeakerTone(spIdx, selected);
-                    const talkPct = Math.round(sp.charShare * 100);
-                    const turnPct = Math.round(sp.turnShare * 100);
-
-                    return (
-                      <div
-                        key={sp.name}
-                        className={`rounded-[8px] border px-3 py-2.5 ${
-                          selected
-                            ? "border-white/25 bg-[#131722]"
-                            : "border-white/[0.07] bg-[#0D1016]"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span
-                              className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] text-[10px] font-bold ${tone.avatar}`}
-                            >
-                              {getInitials(sp.name)}
-                            </span>
-                            <span
-                              className={`truncate text-xs font-semibold ${
-                                selected ? "text-[#F4F5F7]" : "text-zinc-300"
-                              }`}
-                            >
-                              {sp.name}
-                            </span>
-                          </div>
-                          <span className="tabular-nums font-mono text-[11px] text-zinc-400">
-                            {t("setup.turnsCount", { n: sp.turnCount })} ·{" "}
-                            {talkPct}%
-                          </span>
-                        </div>
-
-                        <div className="mt-2 space-y-1.5">
-                          <div className="flex items-center gap-2">
-                            <span className="mm-eyebrow w-11 shrink-0">
-                              {t("setup.share.talk")}
-                            </span>
-                            <div className="h-[2px] flex-1 overflow-hidden rounded-full bg-white/[0.08]">
-                              <div
-                                className={`h-full rounded-full transition-all duration-200 ${
-                                  selected ? "bg-[#F4F5F7]" : "bg-white/40"
-                                }`}
-                                style={{ width: `${Math.max(4, talkPct)}%` }}
-                              />
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="mm-eyebrow w-11 shrink-0">
-                              {t("setup.share.turns")}
-                            </span>
-                            <div className="h-[2px] flex-1 overflow-hidden rounded-full bg-white/[0.08]">
-                              <div
-                                className="h-full rounded-full bg-sky-400/60 transition-all duration-200"
-                                style={{ width: `${Math.max(4, turnPct)}%` }}
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        {sp.quickEntries > 0 ? (
-                          <div className="mt-2 inline-flex items-center gap-1.5 text-[10px] text-zinc-400">
-                            <CutoffIcon className="h-3 w-3 shrink-0 text-zinc-400" />
-                            <span>
-                              {t("setup.quickEntries", { n: sp.quickEntries })}
-                            </span>
-                          </div>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-
-            {/* Perspective Mode Card */}
-            <div className="space-y-2 border-t border-white/[0.07] pt-4">
-              <span className="mm-eyebrow block">
-                {t("setup.perspectiveMode")}
-              </span>
-              <div className="grid grid-cols-2 gap-1 rounded-[8px] border border-white/[0.08] bg-[#0B0D12] p-1">
+            {/* 3. Compare with */}
+            <div className="space-y-4 p-6">
+              <h3 className="flex items-center gap-2.5 text-[17px] font-semibold text-[#F4F5F7]">
+                <StepNumber n={3} />
+                {t("home.mine.compareTitle")}
+              </h3>
+              <div role="radiogroup" className="grid gap-3 sm:grid-cols-2">
                 {(
                   [
-                    ["rashomon", t("mode.rashomon")],
-                    ["solo", t("mode.solo")],
+                    ["solo", "home.mine.soloTitle", "home.mine.soloDesc"],
+                    ["rashomon", "home.mine.teamTitle", "home.mine.teamDesc"],
                   ] as const
-                ).map(([modeKey, label]) => {
+                ).map(([modeKey, titleKey, descKey]) => {
                   const active = mirrorMode === modeKey;
-                  const disabled = studyCondition !== null;
+                  const locked = studyCondition !== null;
                   return (
                     <button
                       key={modeKey}
                       type="button"
-                      disabled={disabled}
-                      aria-pressed={active}
+                      role="radio"
+                      aria-checked={active}
+                      disabled={locked}
                       onClick={() => setMirrorMode(modeKey)}
-                      className={`mm-focus rounded-[6px] px-2.5 py-2 text-xs font-semibold transition ${
-                        active
-                          ? "bg-[#1C212E] text-[#F4F5F7] ring-1 ring-white/15"
-                          : "text-zinc-400 hover:text-zinc-200"
-                      } ${disabled ? "cursor-not-allowed opacity-65" : ""}`}
+                      data-selected={active}
+                      className="mm-card mm-card-interactive mm-focus p-4 text-left disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {label}
+                      <span className="flex items-center gap-2 text-[15px] font-semibold text-[#F4F5F7]">
+                        <span
+                          aria-hidden="true"
+                          className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${
+                            active ? "border-orange-400" : "border-white/25"
+                          }`}
+                        >
+                          {active ? (
+                            <span className="h-2 w-2 rounded-full bg-orange-400" />
+                          ) : null}
+                        </span>
+                        {t(titleKey)}
+                      </span>
+                      <span className="mt-1 block pl-6 text-[13px] text-zinc-400">
+                        {t(descKey)}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-              {studyCondition ? (
-                <p className="font-mono text-[11px] leading-5 text-sky-300/90">
+              {studyCondition !== null ? (
+                <p className="mm-help text-sky-200/80">
                   {t("study.lockedHint", { cond: studyCondition })}
                 </p>
-              ) : (
-                <p className="text-[11px] leading-5 text-zinc-400">
-                  {mirrorMode === "rashomon"
-                    ? t("mode.rashomonHint")
-                    : t("mode.soloHint")}
-                </p>
-              )}
+              ) : null}
             </div>
 
-            {/* Collapsible Context */}
-            <details className="group border-t border-white/[0.07] pt-3.5 [&_summary::-webkit-details-marker]:hidden">
-              <summary className="mm-focus flex cursor-pointer items-center justify-between rounded-[6px] text-xs font-medium text-zinc-400 transition hover:text-zinc-200">
-                <span>{t("setup.contextToggle")}</span>
-                <ChevronDownIcon className="h-3.5 w-3.5 text-zinc-400 transition-transform duration-200 group-open:rotate-180" />
+            {/* 4. Optional context */}
+            <details className="group [&_summary::-webkit-details-marker]:hidden">
+              <summary className="mm-focus flex cursor-pointer items-center justify-between px-6 py-4 text-sm text-zinc-400 transition hover:text-zinc-200">
+                {t("home.mine.more")}
+                <ChevronDownIcon className="h-4 w-4 transition-transform group-open:rotate-180" />
               </summary>
-              <div className="mt-3 space-y-2.5">
-                <label className="block">
-                  <span className="text-[11px] text-zinc-400">
-                    {t("setup.goalLabel")}
-                  </span>
-                  <input
-                    type="text"
-                    value={meetingGoal}
-                    onChange={(e) => setMeetingGoal(e.target.value)}
-                    placeholder={t("setup.goalPlaceholder")}
-                    className="mm-focus mt-1 h-8 w-full rounded-[6px] border border-white/[0.08] bg-[#0D1016] px-2.5 text-xs text-[#F4F5F7] placeholder:text-zinc-500 focus:border-white/40"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-[11px] text-zinc-400">
-                    {t("setup.roleLabel")}
-                  </span>
-                  <input
-                    type="text"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                    placeholder={t("setup.rolePlaceholder")}
-                    className="mm-focus mt-1 h-8 w-full rounded-[6px] border border-white/[0.08] bg-[#0D1016] px-2.5 text-xs text-[#F4F5F7] placeholder:text-zinc-500 focus:border-white/40"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-[11px] text-zinc-400">
-                    {t("setup.hierarchyLabel")}
-                  </span>
-                  <input
-                    type="text"
-                    value={hierarchy}
-                    onChange={(e) => setHierarchy(e.target.value)}
-                    placeholder={t("setup.hierarchyPlaceholder")}
-                    className="mm-focus mt-1 h-8 w-full rounded-[6px] border border-white/[0.08] bg-[#0D1016] px-2.5 text-xs text-[#F4F5F7] placeholder:text-zinc-500 focus:border-white/40"
-                  />
-                </label>
+              <div className="grid gap-4 px-6 pb-6 sm:grid-cols-3">
+                {(
+                  [
+                    ["setup.goalLabel", "setup.goalPlaceholder", meetingGoal, setMeetingGoal],
+                    ["setup.roleLabel", "setup.rolePlaceholder", role, setRole],
+                    [
+                      "setup.hierarchyLabel",
+                      "setup.hierarchyPlaceholder",
+                      hierarchy,
+                      setHierarchy,
+                    ],
+                  ] as const
+                ).map(([labelKey, phKey, value, setter]) => (
+                  <label key={labelKey} className="block space-y-1.5">
+                    <span className="mm-label">{t(labelKey)}</span>
+                    <input
+                      type="text"
+                      value={value}
+                      onChange={(e) => setter(e.target.value)}
+                      placeholder={t(phKey)}
+                      className="mm-focus h-10 w-full rounded-[10px] border border-white/[0.08] bg-[#0D1016] px-3 text-sm text-[#F4F5F7] placeholder:text-zinc-600 focus:border-white/30"
+                    />
+                  </label>
+                ))}
               </div>
             </details>
-          </div>
 
-          {/* Primary CTA */}
-          <div className="space-y-2 border-t border-white/[0.07] pt-4">
-            <button
-              type="button"
-              disabled={!canProceed}
-              onClick={handleStart}
-              className="mm-focus studio-ease group inline-flex h-12 w-full items-center justify-between rounded-full bg-[#F4F5F7] pl-6 pr-2 text-sm font-semibold text-[#0A0B0D] transition-all duration-150 hover:bg-white active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-400"
-            >
-              <span>
-                {studyCondition === "C0" ? t("study.c0Cta") : t("setup.cta")}
-              </span>
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#0A0B0D] text-[#F4F5F7] transition-transform duration-150 group-hover:translate-x-0.5">
+            {/* CTA */}
+            <div className="space-y-2 p-6">
+              <button
+                type="button"
+                disabled={mineBlocked !== null}
+                onClick={handleStartMine}
+                className="mm-cta mm-focus w-full"
+              >
+                {studyCondition === "C0" ? t("study.c0Cta") : t("home.mine.cta")}
                 <ArrowRightIcon className="h-4 w-4" />
-              </span>
-            </button>
-            {ctaBlockedReason ? (
-              <p className="px-1 text-[11px] text-amber-200/90">
-                {ctaBlockedReason}
-              </p>
-            ) : null}
-            <p className="px-1 text-[11px] leading-4 text-zinc-400">
-              {t("setup.mockHint")}
-            </p>
+              </button>
+              {mineBlocked ? (
+                <p className="mm-help text-center">{mineBlocked}</p>
+              ) : null}
+            </div>
           </div>
-        </aside>
-      </div>
+        )}
+
+        <p className="flex items-center justify-center gap-1.5 text-xs text-zinc-500">
+          <LockIcon className="h-3.5 w-3.5" />
+          {t("home.privacy")}
+        </p>
+      </section>
     </div>
+  );
+}
+
+function StepNumber({ n }: { n: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/[0.08] text-xs font-semibold tabular-nums text-zinc-300"
+    >
+      {n}
+    </span>
   );
 }

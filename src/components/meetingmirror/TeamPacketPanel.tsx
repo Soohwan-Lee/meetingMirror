@@ -235,18 +235,17 @@ export function TeamPacketPanel({
 
   const hasLoadedPackets = teamPackets.length > 0;
   const hasValidPackets = validTeamPackets.length > 0;
-  const gaugeFilled = Math.min(4, validTeamPackets.length);
 
-  const statusBadgeClass =
+  const statusTone =
     packOrigin === "real-merged"
-      ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
+      ? "border-emerald-400/35 bg-emerald-500/10 text-emerald-200"
       : packOrigin === "simulated-merged"
-        ? "border-sky-400/35 bg-sky-500/15 text-sky-200"
+        ? "border-sky-400/35 bg-sky-500/10 text-sky-200"
         : packOrigin === "fallback"
-          ? "border-amber-400/35 bg-amber-500/15 text-amber-200"
-          : "border-white/[0.08] bg-white/[0.04] text-zinc-400";
+          ? "border-amber-400/35 bg-amber-500/10 text-amber-200"
+          : "border-white/[0.10] bg-white/[0.04] text-zinc-300";
 
-  const statusBadgeLabel =
+  const statusLabel =
     packOrigin === "real-merged"
       ? isProtectedView
         ? t("packet.sealedStatusActive")
@@ -255,93 +254,93 @@ export function TeamPacketPanel({
         ? t("packet.originSimulatedMerged")
         : packOrigin === "fallback"
           ? t("packet.originFallback")
-          : t("packet.originPreset");
+          : hasLoadedPackets
+            ? t("packet.originPreset")
+            : t("packet.noPeersStatus");
+
+  const smallBtn =
+    "mm-focus inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
-    <div
-      className={`space-y-3 rounded-[8px] border border-white/[0.08] bg-[#0C0E14] ${
-        compact ? "p-3.5" : "p-4"
-      }`}
-    >
-      {/* Top Status & Hash Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <UsersIcon className="h-3.5 w-3.5 text-zinc-400" />
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-200">
-            {t("packet.panelTitle")}
-          </span>
-          <span className="tabular-nums rounded-[4px] border border-white/[0.08] bg-[#141822] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
-            {t("packet.hashLabel")} · {transcriptHash}
-          </span>
-        </div>
+    <div className={compact ? "space-y-3" : "space-y-4"}>
+      {/* Title + status */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-[15px] font-semibold text-[#F4F5F7]">
+          <UsersIcon className="h-4 w-4 text-zinc-400" />
+          {t("packet.panelTitle")}
+        </p>
+        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusTone}`}>
+          {statusLabel}
+        </span>
+      </div>
 
-        <div className="flex items-center gap-2">
-          {!isProtectedView ? (
-            <div className="flex gap-1" aria-hidden="true">
-              {[0, 1, 2, 3].map((slot) => (
-                <span
-                  key={slot}
-                  className={`h-1.5 w-3.5 rounded-full ${
-                    slot < gaugeFilled
-                      ? packOrigin === "simulated-merged"
-                        ? "bg-sky-400"
-                        : "bg-emerald-400"
-                      : "bg-white/10"
-                  }`}
-                />
-              ))}
-            </div>
-          ) : null}
-          <span
-            className={`rounded-[4px] border px-2 py-0.5 font-mono text-[10px] font-semibold ${statusBadgeClass}`}
+      {/* Paste area */}
+      <div className="space-y-2">
+        <textarea
+          value={codeInput}
+          onChange={(e) => setCodeInput(e.target.value)}
+          placeholder={t("packet.bulkPlaceholder")}
+          aria-label={t("packet.panelTitle")}
+          rows={compact ? 2 : 3}
+          className="mm-focus w-full resize-y rounded-[12px] border border-white/[0.08] bg-[#0D1016] p-3 text-sm leading-6 text-zinc-200 placeholder:text-zinc-500 focus:border-white/35"
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex flex-wrap items-center gap-2 text-[13px]" aria-live="polite">
+            {codeInput.trim().length > 0 ? (
+              <>
+                <span className={detectedCodes.length > 0 || hasValidSingleJson ? "text-sky-200" : "text-zinc-500"}>
+                  {t("packet.detected", { n: detectedCodes.length > 0 ? detectedCodes.length : hasValidSingleJson ? 1 : 0 })}
+                </span>
+                {hasUnrecognizedText ? <span className="text-amber-300">{t("packet.ignoredText")}</span> : null}
+              </>
+            ) : null}
+          </p>
+          <button
+            type="button"
+            disabled={!codeInput.trim()}
+            onClick={handleImportCode}
+            className="mm-cta mm-focus !min-h-9 !px-4 !text-[13px] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {statusBadgeLabel}
-          </span>
+            {detectedCodes.length > 1 ? t("packet.importN", { n: detectedCodes.length }) : t("packet.importBtn")}
+          </button>
         </div>
       </div>
 
-      {/* Action Buttons Row */}
+      {/* Secondary actions */}
       <div className="flex flex-wrap items-center gap-2">
-        <label className="mm-focus inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-white/[0.12] bg-[#141822] px-2.5 text-[11px] font-medium text-zinc-200 transition hover:border-white/30 hover:text-white max-md:h-9">
-          <UploadIcon className="h-3 w-3 text-zinc-400" />
-          <span>{t("packet.uploadJson")}</span>
+        <label className={`${smallBtn} cursor-pointer border-white/[0.10] text-zinc-200 hover:border-white/30`}>
+          <UploadIcon className="h-3.5 w-3.5 text-zinc-400" />
+          {t("packet.uploadJson")}
           <input
             type="file"
             multiple
             accept=".json,application/json,.txt"
-            className="hidden"
+            className="sr-only"
             onChange={(e) => void handleJsonFiles(e)}
           />
         </label>
-
         <button
           type="button"
           onClick={() => {
             setBatchResults([]);
             loadDemoTeamPackets();
           }}
-          className="mm-focus inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-sky-400/35 bg-sky-500/10 px-2.5 text-[11px] font-semibold text-sky-200 transition hover:border-sky-400/60 max-md:h-9"
+          className={`${smallBtn} border-sky-400/30 text-sky-200 hover:border-sky-400/60`}
         >
-          <SparkIcon className="h-3 w-3" />
-          <span>{t("packet.simulateBtn")}</span>
+          <SparkIcon className="h-3.5 w-3.5" />
+          {t("packet.simulateBtn")}
         </button>
-
         {hasValidPackets ? (
           <button
             type="button"
             disabled={isMediating}
             onClick={() => void refreshMediation()}
-            className="mm-focus inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-emerald-400/35 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-200 transition hover:border-emerald-400/60 disabled:opacity-50 max-md:h-9"
+            className={`${smallBtn} border-emerald-400/30 text-emerald-200 hover:border-emerald-400/60`}
           >
-            <RefreshIcon
-              className={`h-3 w-3 ${isMediating ? "animate-spin" : ""}`}
-            />
-            <span>
-              {isMediating ? t("packet.mediating") : t("packet.resynthBtn")}
-            </span>
+            <RefreshIcon className={`h-3.5 w-3.5 ${isMediating ? "animate-spin" : ""}`} />
+            {isMediating ? t("packet.mediating") : t("packet.resynthBtn")}
           </button>
         ) : null}
-
         {hasLoadedPackets ? (
           <button
             type="button"
@@ -349,260 +348,159 @@ export function TeamPacketPanel({
               setBatchResults([]);
               clearTeamPackets();
             }}
-            className="mm-focus ml-auto inline-flex h-8 items-center gap-1 rounded-[6px] border border-white/[0.08] bg-[#141822] px-2.5 text-[11px] font-medium text-zinc-400 transition hover:border-white/25 hover:text-zinc-200 max-md:h-9"
+            className={`${smallBtn} ml-auto border-transparent text-zinc-400 hover:text-zinc-200`}
           >
-            <XIcon className="h-3 w-3" />
-            <span>{t("packet.clearBtn")}</span>
+            <XIcon className="h-3.5 w-3.5" />
+            {t("packet.clearBtn")}
           </button>
         ) : null}
       </div>
 
-      {/* Multi-line Batch MM1: / JSON Paste Area */}
-      <div className="space-y-2">
-        <textarea
-          value={codeInput}
-          onChange={(e) => setCodeInput(e.target.value)}
-          placeholder={t("packet.bulkPlaceholder")}
-          rows={3}
-          className="mm-focus score-scroll h-20 w-full resize-y rounded-[8px] border border-white/[0.08] bg-[#090B0F] p-2.5 font-mono text-[11px] leading-5 text-zinc-200 placeholder:text-zinc-500 focus:border-white/35"
-        />
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
-            {codeInput.trim().length > 0 ? (
-              <>
-                {detectedCodes.length > 0 ? (
-                  <span className="rounded-[4px] border border-sky-400/35 bg-sky-500/10 px-2 py-0.5 text-sky-200">
-                    {t("packet.detected", { n: detectedCodes.length })}
-                  </span>
-                ) : hasValidSingleJson ? (
-                  <span className="rounded-[4px] border border-sky-400/35 bg-sky-500/10 px-2 py-0.5 text-sky-200">
-                    JSON
-                  </span>
-                ) : (
-                  <span className="rounded-[4px] border border-white/[0.10] bg-white/[0.04] px-2 py-0.5 text-zinc-400">
-                    {t("packet.detected", { n: 0 })}
-                  </span>
-                )}
-                {hasUnrecognizedText ? (
-                  <span className="text-amber-300">
-                    {t("packet.ignoredText")}
-                  </span>
-                ) : null}
-              </>
-            ) : null}
-          </div>
-
-          <button
-            type="button"
-            disabled={!codeInput.trim()}
-            onClick={handleImportCode}
-            className="mm-focus h-8 shrink-0 rounded-[6px] bg-[#F4F5F7] px-3 text-[11px] font-semibold text-[#0A0B0D] transition hover:bg-white disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 max-md:h-9"
-          >
-            {detectedCodes.length > 0
-              ? t("packet.importN", { n: detectedCodes.length })
-              : t("packet.importBtn")}
-          </button>
-        </div>
-      </div>
-
-      {/* Latest Batch Import Result List — non-identifying in protected view */}
+      {/* Latest import results */}
       {!isProtectedView && batchResults.length > 0 ? (
-        <ul className="space-y-1.5 rounded-[8px] border border-white/[0.07] bg-[#090B0F] px-3 py-2">
+        <ul className="space-y-1.5 rounded-[12px] bg-[#0D1016] px-3.5 py-3 text-[13px]" aria-live="polite">
           {batchResults.map((item) => {
             if (item.status === "error") {
               return (
-                <li
-                  key={item.id}
-                  className="flex items-start gap-2 font-mono text-[11px] text-orange-300"
-                >
+                <li key={item.id} className="flex items-start gap-2 text-orange-300">
                   <XIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0 break-words leading-4">
-                    {item.label} · {item.error}
-                  </span>
+                  <span className="min-w-0 break-words">{t("packet.importFailed")}</span>
                 </li>
               );
             }
             if (item.status === "self-duplicate") {
               return (
-                <li
-                  key={item.id}
-                  className="flex items-start gap-2 font-mono text-[11px] text-amber-300"
-                >
+                <li key={item.id} className="flex items-start gap-2 text-amber-300">
                   <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0 break-words leading-4">
-                    {t("packet.rejectedSelfDuplicate", {
-                      speaker: item.speaker,
-                    })}
+                  <span className="min-w-0 break-words">
+                    {t("packet.rejectedSelfDuplicate", { speaker: item.speaker })}
                   </span>
                 </li>
               );
             }
             if (item.status === "mismatch") {
               return (
-                <li
-                  key={item.id}
-                  className="flex items-start gap-2 font-mono text-[11px] text-amber-300"
-                >
+                <li key={item.id} className="flex items-start gap-2 text-amber-300">
                   <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0 break-words leading-4">
-                    {t("packet.excludedMismatch", { speaker: item.speaker })} (
-                    {item.packetHash} ≠ {transcriptHash})
+                  <span className="min-w-0 break-words">
+                    {t("packet.excludedMismatch", { speaker: item.speaker })}
                   </span>
                 </li>
               );
             }
             return (
-              <li
-                key={item.id}
-                className="flex items-start gap-2 font-mono text-[11px] text-emerald-300"
-              >
+              <li key={item.id} className="flex items-start gap-2 text-emerald-300">
                 <CheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span className="min-w-0 break-words leading-4">
-                  {item.speaker} · {t("packet.pinsUnit", { n: item.pinCount })} ·{" "}
-                  {item.peeked
-                    ? t("packet.peekedTag")
-                    : t("packet.pureBlindTag")}
+                <span className="min-w-0 break-words">
+                  {t("packet.importedOk", { speaker: item.speaker })}
+                  <span className="text-zinc-500">
+                    {" "}· {t("packet.pinsUnit", { n: item.pinCount })} ·{" "}
+                    {item.peeked ? t("packet.peekedTag") : t("packet.pureBlindTag")}
+                  </span>
                 </span>
               </li>
             );
           })}
         </ul>
       ) : isProtectedView && batchResults.length > 0 ? (
-        <div className="space-y-1 rounded-[8px] border border-white/[0.07] bg-[#090B0F] px-3 py-2 font-mono text-[11px]">
+        <div className="space-y-1 rounded-[12px] bg-[#0D1016] px-3.5 py-3 text-[13px]" aria-live="polite">
           {batchResults.some((r) => r.status === "ok") ? (
             <p className="flex items-center gap-2 text-emerald-300">
               <CheckIcon className="h-3.5 w-3.5 shrink-0" />
-              <span>{t("packet.loadedNeutral")}</span>
+              {t("packet.loadedNeutral")}
             </p>
           ) : null}
-          {batchResults.some(
-            (r) =>
-              r.status === "mismatch" ||
-              r.status === "self-duplicate" ||
-              r.status === "error",
-          ) ? (
+          {batchResults.some((r) => r.status !== "ok") ? (
             <p className="flex items-center gap-2 text-amber-300">
               <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" />
-              <span>{t("packet.sealedNotice")}</span>
+              {t("packet.sealedNotice")}
             </p>
           ) : null}
         </div>
       ) : null}
 
-      {/* Loaded Peer Chips — completely hidden in protected view */}
+      {/* Who has been added — never listed while names are hidden */}
       {hasLoadedPackets ? (
         isProtectedView ? (
           <div
             data-mm="protected-packet-summary"
-            className="flex items-center gap-2 rounded-[8px] border border-emerald-400/25 bg-emerald-500/[0.06] px-3 py-2.5 text-xs text-emerald-100"
+            className="flex items-start gap-2 rounded-[12px] border border-emerald-400/20 bg-emerald-500/[0.06] px-3.5 py-3 text-[13px] leading-5 text-emerald-100"
           >
-            <LockIcon className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            <span>{t("packet.protectedListHidden")}</span>
+            <LockIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            {t("packet.protectedListHidden")}
           </div>
         ) : (
-        <div className="space-y-2">
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {teamPackets.map((pkt, idx) => {
-              const tone = getSpeakerTone(idx, false);
-              const hashMismatch = pkt.transcriptHash !== transcriptHash;
-              const isSelfDup =
-                !hashMismatch && !validPacketIdSet.has(pkt.packetId);
-              const isExcluded = hashMismatch || isSelfDup;
-              return (
-                <div
-                  key={pkt.packetId}
-                  className={`flex items-center justify-between gap-2 rounded-[8px] border px-2.5 py-2 ${
-                    isExcluded
-                      ? "border-amber-400/40 bg-amber-500/[0.06]"
-                      : "border-white/[0.08] bg-[#121620]"
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] text-[10px] font-bold ${tone.avatar}`}
-                    >
-                      {getInitials(pkt.speaker)}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-[#F4F5F7]">
-                        {pkt.speaker}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-1 font-mono text-[10px] text-zinc-400">
-                        <span className="tabular-nums">
-                          {t("packet.pinsUnit", {
-                            n: pkt.markedTurnIds.length,
-                          })}
-                        </span>
-                        <span className="text-zinc-500">·</span>
-                        <span
-                          className={
-                            pkt.peekedTranscript
-                              ? "text-amber-300"
-                              : "text-emerald-300"
-                          }
-                        >
-                          {pkt.peekedTranscript
-                            ? t("packet.peekedTag")
-                            : t("packet.pureBlindTag")}
-                        </span>
-                        {hashMismatch ? (
-                          <span className="rounded-[4px] bg-amber-500/20 px-1 text-[10px] text-amber-300">
-                            {t("packet.hashMismatchTag")}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => removeTeamPacket(pkt.packetId)}
-                    title={t("packet.removePeer")}
-                    aria-label={t("packet.removePeer")}
-                    className="mm-focus rounded-[4px] p-1 text-zinc-400 transition hover:bg-white/[0.06] hover:text-zinc-200"
-                  >
-                    <XIcon className="h-3 w-3" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          {unannouncedExcludedPackets.length > 0 ? (
-            <ul className="space-y-1 rounded-[8px] border border-amber-400/25 bg-amber-500/[0.05] px-3 py-2">
-              {unannouncedExcludedPackets.map((pkt) => {
+          <div className="space-y-2">
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {teamPackets.map((pkt, idx) => {
+                const tone = getSpeakerTone(idx + 1, false);
                 const hashMismatch = pkt.transcriptHash !== transcriptHash;
+                const isSelfDup = !hashMismatch && !validPacketIdSet.has(pkt.packetId);
+                const isExcluded = hashMismatch || isSelfDup;
                 return (
                   <li
-                    key={`excl-${pkt.packetId}`}
-                    className="flex items-start gap-2 font-mono text-[11px] text-amber-300"
+                    key={pkt.packetId}
+                    className={`flex items-center justify-between gap-2 rounded-[12px] border px-3 py-2.5 ${
+                      isExcluded ? "border-amber-400/35 bg-amber-500/[0.06]" : "border-white/[0.06] bg-[#0D1016]"
+                    }`}
                   >
-                    <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span className="min-w-0 break-words leading-4">
-                      {hashMismatch
-                        ? t("packet.excludedMismatch", { speaker: pkt.speaker })
-                        : t("packet.rejectedSelfDuplicate", {
-                            speaker: pkt.speaker,
-                          })}
-                    </span>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${tone.avatar}`}
+                      >
+                        {getInitials(pkt.speaker)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-[#F4F5F7]">{pkt.speaker}</p>
+                        <p className="flex flex-wrap items-center gap-1 text-xs text-zinc-500">
+                          {t("packet.pinsUnit", { n: pkt.markedTurnIds.length })}
+                          <span>·</span>
+                          <span className={pkt.peekedTranscript ? "text-amber-300" : "text-emerald-300"}>
+                            {pkt.peekedTranscript ? t("packet.peekedTag") : t("packet.pureBlindTag")}
+                          </span>
+                          {hashMismatch ? <span className="text-amber-300">· {t("packet.hashMismatchTag")}</span> : null}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeTeamPacket(pkt.packetId)}
+                      aria-label={`${t("packet.removePeer")} · ${pkt.speaker}`}
+                      title={t("packet.removePeer")}
+                      className="mm-focus rounded-[8px] p-1.5 text-zinc-500 transition hover:bg-white/[0.06] hover:text-zinc-200"
+                    >
+                      <XIcon className="h-3.5 w-3.5" />
+                    </button>
                   </li>
                 );
               })}
             </ul>
-          ) : null}
-        </div>
+            {unannouncedExcludedPackets.length > 0 ? (
+              <ul className="space-y-1 text-[13px] text-amber-300">
+                {unannouncedExcludedPackets.map((pkt) => (
+                  <li key={`excl-${pkt.packetId}`} className="flex items-start gap-2">
+                    <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span className="min-w-0 break-words">
+                      {pkt.transcriptHash !== transcriptHash
+                        ? t("packet.excludedMismatch", { speaker: pkt.speaker })
+                        : t("packet.rejectedSelfDuplicate", { speaker: pkt.speaker })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
         )
       ) : (
-        <p className="text-[11px] leading-5 text-zinc-400">
-          {t("packet.emptyState")}
-        </p>
+        <p className="mm-help">{t("packet.emptyState")}</p>
       )}
 
       {isProtectedView ? (
-        <div className="flex items-center gap-1.5 border-t border-white/[0.06] pt-2 text-[10px] text-zinc-400">
+        <p className="flex items-center gap-1.5 text-xs text-zinc-500">
           <LockIcon className="h-3 w-3 shrink-0 text-emerald-400" />
-          <span>{t("packet.sealedNotice")}</span>
-        </div>
+          {t("packet.sealedNotice")}
+        </p>
       ) : null}
     </div>
   );

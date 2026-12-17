@@ -1,44 +1,59 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import { encodePacketCode, type PinFeel } from "@/lib/rashomon";
-import { MeetingScoreTimeline } from "./MeetingScoreTimeline";
+import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
+import {
+  MeetingScoreTimeline,
+  phaseOfIndex,
+  type FlowRange,
+} from "./MeetingScoreTimeline";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
+  ChevronDownIcon,
   CopyIcon,
   DownloadIcon,
   EyeIcon,
   EyeOffIcon,
   LockIcon,
-  MessageIcon,
-  NoteIcon,
-  PinIcon,
+  RefreshIcon,
   XIcon,
 } from "./icons";
-import { getInitials, getSpeakerTone } from "./lib";
+import { PageIntro, PersonAvatar } from "./primitives";
 
-type ScoreKeyAction =
-  | { kind: "toggle-pin"; turnId: string }
-  | { kind: "set-feel"; turnId: string; feel: PinFeel }
-  | { kind: "open-jot"; turnId: string };
+type QuestionId = 1 | 2 | 3;
+
+function isSameName(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+const FEEL_ORDER: PinFeel[] = ["unresolved", "cutoff", "aligned"];
+
+const FEEL_SHAPE: Record<PinFeel, string> = {
+  unresolved: "h-2.5 w-2.5 rounded-full bg-sky-400",
+  cutoff: "h-2.5 w-2.5 rotate-45 rounded-[2px] bg-sky-400",
+  aligned: "h-2.5 w-2.5 rounded-full bg-sky-400/40 ring-1 ring-sky-300",
+};
 
 export function PredictView() {
   const router = useRouter();
-  const { lang, t } = useLang();
+  const { t } = useLang();
   const {
     parsedTranscript,
     focusPerson,
     hasStartedSession,
+    isHydrated,
     analysis,
     isAnalyzing,
     error,
     mirrorMode,
     studyCondition,
+    transcript,
     transcriptHash,
     exportMyPacket,
     pureBlindMode,
@@ -56,46 +71,27 @@ export function PredictView() {
     retryAnalyze,
   } = useMeetingMirror();
 
-  const [previewTurnId, setPreviewTurnId] = useState<string | null>(null);
-  const [focusedTurnId, setFocusedTurnId] = useState<string | null>(null);
-  const [activePinFeel, setActivePinFeel] = useState<PinFeel>("unresolved");
-  const [waitingToAdvance, setWaitingToAdvance] = useState(false);
-  const [showExportTray, setShowExportTray] = useState(false);
-  const [copiedCode, setCopiedCode] = useState(false);
+  const [openQ, setOpenQ] = useState<QuestionId | null | "auto">("auto");
+  const [range, setRange] = useState<FlowRange>("all");
+  const [popover, setPopover] = useState<{ turnId: string; left: number; top: number; above: boolean } | null>(null);
   const [showPeekConfirm, setShowPeekConfirm] = useState(false);
-  const [scoreFocused, setScoreFocused] = useState(false);
+  const [waitingToAdvance, setWaitingToAdvance] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const flowWrapRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
-  const [jotEditingTurnId, setJotEditingTurnId] = useState<string | null>(null);
-  const [jotDraft, setJotDraft] = useState("");
-  const skipBlurSaveRef = useRef(false);
-  const jotInputRef = useRef<HTMLInputElement>(null);
-
-  const q1SectionRef = useRef<HTMLDivElement>(null);
-  const q2SectionRef = useRef<HTMLDivElement>(null);
-  const q3SectionRef = useRef<HTMLDivElement>(null);
-  const scoreSectionRef = useRef<HTMLElement>(null);
-
-  // Guard: C0 skips Blind Recall directly to /mirror; otherwise require valid parsed transcript & active session
+  /* Guards */
   useEffect(() => {
+    if (!isHydrated) return;
     if (studyCondition === "C0") {
       router.replace("/mirror");
       return;
     }
-    if (
-      parsedTranscript.turns.length === 0 ||
-      (!hasStartedSession && !analysis)
-    ) {
+    if (parsedTranscript.turns.length === 0 || (!hasStartedSession && !analysis)) {
       router.replace("/");
     }
-  }, [
-    studyCondition,
-    parsedTranscript.turns.length,
-    hasStartedSession,
-    analysis,
-    router,
-  ]);
+  }, [isHydrated, studyCondition, parsedTranscript.turns.length, hasStartedSession, analysis, router]);
 
-  // Auto-advance once background analysis finishes if user already clicked proceed
   useEffect(() => {
     if (waitingToAdvance && analysis) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -104,110 +100,68 @@ export function PredictView() {
     }
   }, [waitingToAdvance, analysis, router]);
 
+  /* Close the popover on Escape / outside click */
   useEffect(() => {
-    if (jotEditingTurnId) {
-      jotInputRef.current?.focus();
-    }
-  }, [jotEditingTurnId]);
-
-  const previewTurn = useMemo(() => {
-    const targetId =
-      previewTurnId ??
-      prediction.markedTurnIds[prediction.markedTurnIds.length - 1] ??
-      null;
-    if (!targetId) return null;
-    return parsedTranscript.turns.find((tr) => tr.id === targetId) ?? null;
-  }, [previewTurnId, prediction.markedTurnIds, parsedTranscript.turns]);
-
-  const canShowPacketExport =
-    mirrorMode === "rashomon" || studyCondition === "C2";
-
-  const packetSnapshot = useMemo(() => {
-    if (!canShowPacketExport || !showExportTray || parsedTranscript.turns.length === 0) {
-      return null;
-    }
-    const packet = exportMyPacket();
-    const code = encodePacketCode(packet);
-    return { packet, code };
-  }, [canShowPacketExport, showExportTray, parsedTranscript.turns.length, exportMyPacket]);
-
-  const openJotEditor = useCallback(
-    (turnId: string, existingNote: string) => {
-      skipBlurSaveRef.current = false;
-      setJotDraft(existingNote.slice(0, 80));
-      setJotEditingTurnId(turnId);
-    },
-    [],
-  );
-
-  const commitJotEditor = useCallback(
-    (turnId: string) => {
-      if (skipBlurSaveRef.current) {
-        skipBlurSaveRef.current = false;
-        return;
-      }
-      setPinJot(turnId, jotDraft);
-      setJotEditingTurnId(null);
-    },
-    [jotDraft, setPinJot],
-  );
-
-  const returnFocusToScore = useCallback((turnId: string) => {
-    const container = scoreSectionRef.current;
-    if (!container) return;
-    const target =
-      container.querySelector<HTMLElement>(`[data-turn-id="${turnId}"]`) ??
-      container.querySelector<HTMLElement>('[role="group"][aria-roledescription="meeting score"]');
-    target?.focus();
-  }, []);
-
-  const handleScoreKeyAction = useCallback(
-    (action: ScoreKeyAction) => {
-      if (action.kind === "toggle-pin") {
-        const wasPinned = prediction.markedTurnIds.includes(action.turnId);
-        setFocusedTurnId(action.turnId);
-        setPreviewTurnId(action.turnId);
-        toggleMarkedTurn(action.turnId, activePinFeel);
-        if (wasPinned && jotEditingTurnId === action.turnId) {
-          setJotEditingTurnId(null);
+    if (!popover) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        const id = popover?.turnId;
+        setPopover(null);
+        if (id) {
+          flowWrapRef.current
+            ?.querySelector<HTMLElement>(`[data-turn-id="${id}"]`)
+            ?.focus();
         }
-        return;
       }
-      if (action.kind === "set-feel") {
-        setActivePinFeel(action.feel);
-        setFocusedTurnId(action.turnId);
-        setPreviewTurnId(action.turnId);
-        setPinFeel(action.turnId, action.feel);
-        return;
-      }
-      if (action.kind === "open-jot") {
-        setFocusedTurnId(action.turnId);
-        setPreviewTurnId(action.turnId);
-        if (!prediction.markedTurnIds.includes(action.turnId)) {
-          toggleMarkedTurn(action.turnId, activePinFeel);
-        }
-        openJotEditor(action.turnId, pinJots[action.turnId] ?? "");
-      }
-    },
-    [
-      activePinFeel,
-      jotEditingTurnId,
-      openJotEditor,
-      pinJots,
-      prediction.markedTurnIds,
-      setPinFeel,
-      toggleMarkedTurn,
-    ],
-  );
+    }
+    function onDown(e: MouseEvent) {
+      const target = e.target as Node;
+      if (popoverRef.current?.contains(target)) return;
+      if ((target as HTMLElement).closest?.("[data-turn-id]")) return;
+      setPopover(null);
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onDown);
+    };
+  }, [popover]);
 
-  if (parsedTranscript.turns.length === 0) return null;
+  const isExample = useMemo(
+    () =>
+      TRANSCRIPT_PRESETS.some(
+        (p) => transcript === p.transcriptKo || transcript === p.transcriptEn,
+      ),
+    [transcript],
+  );
+  const canShare =
+    (mirrorMode === "rashomon" && !isExample) || studyCondition === "C2";
+
+  const packetCode = useMemo(() => {
+    if (!canShare || parsedTranscript.turns.length === 0) return "";
+    return encodePacketCode(exportMyPacket());
+  }, [canShare, parsedTranscript.turns.length, exportMyPacket]);
+
+  if (!isHydrated || parsedTranscript.turns.length === 0) return null;
+
+  /* ---------- questions ---------- */
 
   const q1Done = prediction.predictedDissentClosed !== null;
   const q2Done = prediction.predictedQuietSpeaker.trim() !== "";
   const q3Done = prediction.intendedStance.trim() !== "";
-  const pinsDone = prediction.markedTurnIds.length >= 1;
-  const doneCount = [q1Done, q2Done, q3Done, pinsDone].filter(Boolean).length;
-  const unansweredCount = 4 - doneCount;
+  const answered = [q1Done, q2Done, q3Done].filter(Boolean).length;
+  const firstOpen: QuestionId | null = !q1Done ? 1 : !q2Done ? 2 : !q3Done ? 3 : null;
+  const currentOpen = openQ === "auto" ? firstOpen : openQ;
+  const unanswered = 3 - answered;
+
+  function advanceFrom(q: QuestionId, done: { q1: boolean; q2: boolean; q3: boolean }) {
+    const order: QuestionId[] = [1, 2, 3];
+    const next = order.find((id) => id > q && !done[`q${id}` as const]) ??
+      order.find((id) => !done[`q${id}` as const]) ??
+      null;
+    setOpenQ(next);
+  }
 
   const dissentOptions: { value: "0" | "1" | "2" | "3+"; label: string }[] = [
     { value: "0", label: t("predict.q1.0") },
@@ -215,91 +169,191 @@ export function PredictView() {
     { value: "2", label: t("predict.q1.2") },
     { value: "3+", label: t("predict.q1.3") },
   ];
-
   const stanceOptions = [
     t("predict.stance.pace"),
     t("predict.stance.listen"),
     t("predict.stance.harmony"),
     t("predict.stance.unsure"),
   ];
+  const noneLabel = t("predict.q2.none");
 
-  const feelOptions: {
-    value: PinFeel;
-    kbd: string;
-    label: string;
-    activeClass: string;
-    shapeClass: string;
-  }[] = [
-    {
-      value: "unresolved",
-      kbd: "1",
-      label: t("predict.feelUnresolved"),
-      activeClass: "border-sky-400/60 bg-sky-500/15 text-sky-200",
-      shapeClass: "h-2 w-2 rounded-full ring-[1.5px] ring-sky-400 bg-transparent",
-    },
-    {
-      value: "cutoff",
-      kbd: "2",
-      label: t("predict.feelCutoff"),
-      activeClass: "border-orange-400/60 bg-orange-500/15 text-orange-200",
-      shapeClass: "h-2 w-2 rotate-45 rounded-[1.5px] bg-orange-400",
-    },
-    {
-      value: "aligned",
-      kbd: "3",
-      label: t("predict.feelAligned"),
-      activeClass: "border-emerald-400/60 bg-emerald-500/15 text-emerald-200",
-      shapeClass: "h-2 w-2 rounded-full bg-emerald-400",
-    },
-  ];
+  const questionSummary: Record<QuestionId, string> = {
+    1:
+      dissentOptions.find((o) => o.value === prediction.predictedDissentClosed)?.label ??
+      "",
+    2: prediction.predictedQuietSpeaker,
+    3: prediction.intendedStance,
+  };
+  const questionTitle: Record<QuestionId, string> = {
+    1: t("predict.q1", { name: focusPerson }),
+    2: t("predict.q2"),
+    3: t("predict.q3"),
+  };
+  const doneMap: Record<QuestionId, boolean> = { 1: q1Done, 2: q2Done, 3: q3Done };
 
-  const checklistSteps = [
-    {
-      id: "q1",
-      num: "1",
-      label: t("predict.check.q1"),
-      done: q1Done,
-      targetRef: q1SectionRef,
-    },
-    {
-      id: "q2",
-      num: "2",
-      label: t("predict.check.q2"),
-      done: q2Done,
-      targetRef: q2SectionRef,
-    },
-    {
-      id: "q3",
-      num: "3",
-      label: t("predict.check.q3"),
-      done: q3Done,
-      targetRef: q3SectionRef,
-    },
-    {
-      id: "pins",
-      num: "4",
-      label:
-        prediction.markedTurnIds.length > 0
-          ? t("predict.pinnedCount", { n: prediction.markedTurnIds.length })
-          : t("predict.check.pins"),
-      done: pinsDone,
-      targetRef: scoreSectionRef,
-    },
-  ];
-
-  function scrollToChecklistStep(
-    targetRef: { current: HTMLElement | null },
-  ) {
-    const el = targetRef.current;
-    if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    const firstFocusable = el.querySelector<HTMLElement>(
-      'button:not([disabled]), [tabindex="0"], input',
-    );
-    firstFocusable?.focus({ preventScroll: true });
+  function optionClass(active: boolean) {
+    return `mm-focus-recall inline-flex min-h-11 items-center gap-2 rounded-[12px] border px-4 text-sm transition ${
+      active
+        ? "border-sky-400/80 bg-sky-500/15 font-medium text-[#F4F5F7]"
+        : "border-white/[0.08] text-zinc-300 hover:border-white/25 hover:bg-white/[0.03]"
+    }`;
   }
 
-  function handlePeekButtonClick() {
+  function renderQuestionBody(q: QuestionId) {
+    if (q === 1) {
+      return (
+        <div role="radiogroup" aria-labelledby="q-title-1" className="flex flex-wrap gap-2">
+          {dissentOptions.map((opt) => {
+            const active = prediction.predictedDissentClosed === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => {
+                  setPrediction({ predictedDissentClosed: opt.value });
+                  advanceFrom(1, { q1: true, q2: q2Done, q3: q3Done });
+                }}
+                className={optionClass(active)}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
+    if (q === 2) {
+      return (
+        <div role="radiogroup" aria-labelledby="q-title-2" className="flex flex-wrap gap-2">
+          {parsedTranscript.speakers.map((sp, idx) => {
+            const active = prediction.predictedQuietSpeaker === sp.name;
+            return (
+              <button
+                key={sp.name}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => {
+                  setPrediction({ predictedQuietSpeaker: sp.name });
+                  advanceFrom(2, { q1: q1Done, q2: true, q3: q3Done });
+                }}
+                className={`${optionClass(active)} !pl-1.5`}
+              >
+                <PersonAvatar
+                  name={sp.name}
+                  index={idx}
+                  isMe={isSameName(sp.name, focusPerson)}
+                  size="sm"
+                />
+                {sp.name}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={prediction.predictedQuietSpeaker === noneLabel}
+            onClick={() => {
+              setPrediction({ predictedQuietSpeaker: noneLabel });
+              advanceFrom(2, { q1: q1Done, q2: true, q3: q3Done });
+            }}
+            className={optionClass(prediction.predictedQuietSpeaker === noneLabel)}
+          >
+            {noneLabel}
+          </button>
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-3">
+        <div role="radiogroup" aria-labelledby="q-title-3" className="flex flex-wrap gap-2">
+          {stanceOptions.map((label) => {
+            const active = prediction.intendedStance === label;
+            return (
+              <button
+                key={label}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setPrediction({ intendedStance: label })}
+                className={optionClass(active)}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <input
+          type="text"
+          value={prediction.intendedNote}
+          onChange={(e) => setPrediction({ intendedNote: e.target.value })}
+          placeholder={t("predict.notePlaceholder")}
+          className="mm-focus-recall h-11 w-full rounded-[12px] border border-white/[0.08] bg-[#0D1016] px-3.5 text-sm text-[#F4F5F7] placeholder:text-zinc-500 focus:border-sky-400/60"
+        />
+        {q3Done ? (
+          <button
+            type="button"
+            onClick={() => advanceFrom(3, { q1: q1Done, q2: q2Done, q3: true })}
+            className="mm-cta-ghost mm-focus !min-h-10 !text-sm"
+          >
+            {t("recall.done")}
+          </button>
+        ) : null}
+      </div>
+    );
+  }
+
+  /* ---------- marks ---------- */
+
+  const popTurn = popover
+    ? parsedTranscript.turns.find((tr) => tr.id === popover.turnId) ?? null
+    : null;
+  const popMarked = popTurn ? prediction.markedTurnIds.includes(popTurn.id) : false;
+  const popFeel = popTurn ? prediction.pinFeels[popTurn.id] : undefined;
+
+  const feelLabel: Record<PinFeel, string> = {
+    unresolved: t("predict.feelUnresolved"),
+    cutoff: t("predict.feelCutoff"),
+    aligned: t("predict.feelAligned"),
+  };
+  const feelDesc: Record<PinFeel, string> = {
+    unresolved: t("recall.feelUneasyDesc"),
+    cutoff: t("recall.feelCutoffDesc"),
+    aligned: t("recall.feelAgreedDesc"),
+  };
+
+  function openPopoverFor(turnId: string, anchor: HTMLElement) {
+    const wrap = flowWrapRef.current;
+    if (!wrap) return;
+    const wr = wrap.getBoundingClientRect();
+    const ar = anchor.getBoundingClientRect();
+    const width = Math.min(340, wr.width - 16);
+    const centre = ar.left - wr.left + ar.width / 2;
+    const left = Math.max(8, Math.min(wr.width - width - 8, centre - width / 2));
+    // Flip above the bar when there isn't room below (sticky action bar sits at the bottom).
+    const above = window.innerHeight - ar.bottom < 420 && ar.top > 420;
+    setPopover({
+      turnId,
+      left,
+      top: above ? wr.bottom - ar.top + 10 : ar.bottom - wr.top + 10,
+      above,
+    });
+    if (!uiFlags.coachTimelineSeen) setUiFlag("coachTimelineSeen", true);
+  }
+
+  function chooseFeel(turnId: string, feel: PinFeel) {
+    if (prediction.markedTurnIds.includes(turnId)) setPinFeel(turnId, feel);
+    else toggleMarkedTurn(turnId, feel);
+  }
+
+  function removeMark(turnId: string) {
+    if (prediction.markedTurnIds.includes(turnId)) toggleMarkedTurn(turnId);
+    setPopover(null);
+  }
+
+  function handlePeek() {
     if (!pureBlindMode) {
       setShowPeekConfirm(false);
       setPureBlindMode(true);
@@ -312,7 +366,7 @@ export function PredictView() {
     setPureBlindMode(false);
   }
 
-  function handleConfirmPeek() {
+  function confirmPeek() {
     setUiFlag("peekConfirmSeen", true);
     setShowPeekConfirm(false);
     setPureBlindMode(false);
@@ -325,830 +379,507 @@ export function PredictView() {
       return;
     }
     setWaitingToAdvance(true);
-    if (!isAnalyzing && error) {
-      void retryAnalyze();
+    if (!isAnalyzing && error) void retryAnalyze();
+  }
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(encodePacketCode(exportMyPacket()));
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // clipboard may be unavailable
     }
   }
 
-  function handleDownloadPacketJson() {
+  function downloadCode() {
     const packet = exportMyPacket();
     const slug =
       packet.speaker
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9가-힣]+/g, "-")
-        .replace(/^-+|-+$/g, "") || "speaker";
+        .replace(/^-+|-+$/g, "") || "me";
     const blob = new Blob([JSON.stringify(packet, null, 2)], {
       type: "application/json",
     });
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `meetingmirror-pin-${slug}-${transcriptHash}.json`;
-    anchor.click();
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `meetingmirror-memory-${slug}-${transcriptHash}.json`;
+    a.click();
     URL.revokeObjectURL(url);
   }
 
-  async function handleCopyPacketCode() {
-    const code = encodePacketCode(exportMyPacket());
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopiedCode(true);
-      setTimeout(() => setCopiedCode(false), 2000);
-    } catch {
-      // ignore clipboard errors in restricted contexts
-    }
-  }
+  const markedTurns = prediction.markedTurnIds
+    .map((id) => parsedTranscript.turns.find((tr) => tr.id === id))
+    .filter((tr): tr is NonNullable<typeof tr> => Boolean(tr));
 
-  const isPreviewPinned = previewTurn
-    ? prediction.markedTurnIds.includes(previewTurn.id)
-    : false;
-  const currentJot = previewTurn ? pinJots[previewTurn.id] ?? "" : "";
-  const isEditingJot = previewTurn
-    ? jotEditingTurnId === previewTurn.id
-    : false;
+  const ranges: { key: FlowRange; label: string }[] = [
+    { key: "all", label: t("recall.phaseAll") },
+    { key: "early", label: t("recall.phaseEarly") },
+    { key: "middle", label: t("recall.phaseMiddle") },
+    { key: "late", label: t("recall.phaseLate") },
+  ];
+
+  const waiting = waitingToAdvance && isAnalyzing;
 
   return (
-    <div className="space-y-6">
-      {/* Header + Read-Only Lens Chip + Sealed Status */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
-        <div className="max-w-2xl space-y-1.5">
-          <p className="mm-eyebrow text-sky-400">{t("predict.eyebrow")}</p>
-          <h1 className="font-display text-[26px] leading-[1.12] font-bold tracking-[-0.03em] text-[#F4F5F7] sm:text-[34px]">
-            {t("predict.title")}
-          </h1>
-          <p className="text-sm leading-6 text-[#8B92A2]">{t("predict.desc")}</p>
-        </div>
+    <div className="mx-auto max-w-[960px] space-y-10 pb-28 pt-2 sm:pt-4">
+      <PageIntro
+        step={t("predict.eyebrow")}
+        title={t("predict.title")}
+        desc={t("predict.desc")}
+        aside={
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] py-1 pl-1 pr-3 text-[13px] text-zinc-200">
+              <PersonAvatar name={focusPerson} index={0} isMe size="sm" />
+              {t("lens.chip", { name: focusPerson })}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] px-3 py-1 text-[13px] text-zinc-400">
+              <LockIcon className="h-3.5 w-3.5" />
+              {analysis ? t("predict.readySealedBadge") : t("predict.sealedBadge")}
+            </span>
+          </div>
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-white/[0.12] bg-[#141822] px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-200">
-            {t("lens.chip", { name: focusPerson })}
-          </span>
-          {prediction.peekedTranscript ? (
-            <span className="rounded-[6px] border border-amber-400/30 bg-amber-500/10 px-2.5 py-1 font-mono text-[11px] text-amber-300">
-              {t("predict.peekedBadge")}
-            </span>
-          ) : null}
-          <span
-            className={`inline-flex items-center gap-2 rounded-[6px] border px-3 py-1.5 font-mono text-[11px] font-medium ${
-              analysis
-                ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-300"
-                : "border-sky-400/30 bg-sky-500/10 text-sky-300"
-            }`}
-          >
-            <LockIcon className="h-3.5 w-3.5" />
-            <span>
-              {analysis
-                ? t("predict.readySealedBadge")
-                : t("predict.sealedBadge")}
-            </span>
+      {/* 1. Questions */}
+      <section className="space-y-4" aria-labelledby="recall-questions">
+        <div className="flex items-end justify-between gap-3">
+          <h2 id="recall-questions" className="text-[17px] font-semibold text-[#F4F5F7]">
+            {t("recall.questionsTitle")}
+          </h2>
+          <span className="text-[13px] text-zinc-500">
+            {t("recall.answered", { n: answered })}
           </span>
         </div>
-      </div>
 
-      {/* Sticky Recall Checklist Rail */}
-      <nav
-        aria-label="Blind recall checklist"
-        className="obsidian-panel flex flex-wrap items-center gap-2 rounded-[10px] px-3 py-2 backdrop-blur supports-[backdrop-filter]:bg-[#11141B]/90 lg:sticky lg:top-[64px] lg:z-30"
-      >
-        <div className="flex flex-wrap items-center gap-1.5">
-          {checklistSteps.map((step) => (
-            <button
-              key={step.id}
-              type="button"
-              onClick={() => scrollToChecklistStep(step.targetRef)}
-              className={`mm-focus-recall inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition ${
-                step.done
-                  ? "border-sky-400/40 bg-sky-500/10 text-sky-100 hover:border-sky-400/70"
-                  : "border-white/[0.10] text-zinc-400 hover:border-white/25 hover:text-zinc-200"
-              }`}
-            >
-              <span
-                className={`inline-flex h-4 w-4 items-center justify-center rounded-full font-mono text-[10px] font-semibold ${
-                  step.done
-                    ? "bg-sky-400 text-[#0A0B0D]"
-                    : "border border-white/20 text-zinc-300"
-                }`}
-              >
-                {step.done ? <CheckIcon className="h-2.5 w-2.5" /> : step.num}
-              </span>
-              <span>{step.label}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="ml-auto flex items-center gap-2.5">
-          <div className="h-1 w-24 overflow-hidden rounded-full bg-white/[0.08] sm:w-28">
-            <div
-              className="h-full rounded-full bg-sky-400 transition-all duration-200"
-              style={{ width: `${(doneCount / 4) * 100}%` }}
-            />
-          </div>
-          <span className="font-mono text-[11px] tabular-nums text-zinc-300">
-            {doneCount}/4
-          </span>
-        </div>
-      </nav>
-
-      {/* Unified 3-Column Hairline Recall Strip */}
-      <section className="obsidian-panel grid divide-y divide-white/[0.08] overflow-hidden rounded-[10px] lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-        {/* Q1 */}
-        <div
-          ref={q1SectionRef}
-          className={`p-5 transition-shadow duration-200 ${
-            q1Done ? "shadow-[inset_0_2px_0_#38BDF8]" : ""
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] font-semibold text-sky-400">
-              01
-            </span>
-            {q1Done ? (
-              <CheckIcon className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-            ) : null}
-            <p
-              id="predict-q1-label"
-              className="text-sm font-semibold leading-5 text-[#F4F5F7]"
-            >
-              {t("predict.q1", { name: focusPerson })}
-            </p>
-          </div>
-          <div
-            role="radiogroup"
-            aria-labelledby="predict-q1-label"
-            className="mt-3.5 grid grid-cols-2 gap-2"
-          >
-            {dissentOptions.map((opt) => {
-              const active = prediction.predictedDissentClosed === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() =>
-                    setPrediction({ predictedDissentClosed: opt.value })
-                  }
-                  className={`mm-focus-recall studio-ease min-h-9 rounded-[8px] border px-3 py-2 text-xs font-semibold transition-all duration-150 ${
-                    active
-                      ? "border-sky-400 bg-sky-500/15 text-[#F4F5F7]"
-                      : "border-white/[0.08] bg-[#0D1016] text-zinc-300 hover:border-white/25"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Q2 */}
-        <div
-          ref={q2SectionRef}
-          className={`p-5 transition-shadow duration-200 ${
-            q2Done ? "shadow-[inset_0_2px_0_#38BDF8]" : ""
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] font-semibold text-sky-400">
-              02
-            </span>
-            {q2Done ? (
-              <CheckIcon className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-            ) : null}
-            <p
-              id="predict-q2-label"
-              className="text-sm font-semibold leading-5 text-[#F4F5F7]"
-            >
-              {t("predict.q2")}
-            </p>
-          </div>
-          <div
-            role="radiogroup"
-            aria-labelledby="predict-q2-label"
-            className="mt-3.5 flex flex-wrap gap-2"
-          >
-            {parsedTranscript.speakers.map((sp, idx) => {
-              const active = prediction.predictedQuietSpeaker === sp.name;
-              const isFocus =
-                sp.name.trim().toLowerCase() ===
-                focusPerson.trim().toLowerCase();
-              const tone = getSpeakerTone(idx, isFocus);
-              return (
-                <button
-                  key={sp.name}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() =>
-                    setPrediction({ predictedQuietSpeaker: sp.name })
-                  }
-                  className={`mm-focus-recall studio-ease inline-flex min-h-9 items-center gap-1.5 rounded-[8px] border px-2.5 py-1.5 text-xs font-semibold transition-all duration-150 ${
-                    active
-                      ? "border-sky-400 bg-sky-500/15 text-[#F4F5F7]"
-                      : "border-white/[0.08] bg-[#0D1016] text-zinc-300 hover:border-white/25"
-                  }`}
-                >
-                  <span
-                    className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] text-[10px] font-bold ${tone.avatar}`}
+        <ol className="space-y-3">
+          {([1, 2, 3] as const).map((q) => {
+            const open = currentOpen === q;
+            const done = doneMap[q];
+            return (
+              <li key={q} className="mm-card overflow-hidden">
+                {open ? (
+                  <div className="space-y-4 p-5 sm:p-6">
+                    <p
+                      id={`q-title-${q}`}
+                      className="flex items-start gap-3 text-base font-medium leading-7 text-[#F4F5F7]"
+                    >
+                      <QNumber n={q} done={done} />
+                      <span>{questionTitle[q]}</span>
+                    </p>
+                    <div className="sm:pl-9">{renderQuestionBody(q)}</div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setOpenQ(q)}
+                    aria-expanded={false}
+                    className="mm-focus-recall flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-white/[0.02] sm:px-6"
                   >
-                    {getInitials(sp.name)}
-                  </span>
-                  <span>{sp.name}</span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={
-                prediction.predictedQuietSpeaker === t("predict.q2.none")
-              }
-              onClick={() =>
-                setPrediction({ predictedQuietSpeaker: t("predict.q2.none") })
-              }
-              className={`mm-focus-recall studio-ease min-h-9 rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-all duration-150 ${
-                prediction.predictedQuietSpeaker === t("predict.q2.none")
-                  ? "border-sky-400 bg-sky-500/15 font-semibold text-[#F4F5F7]"
-                  : "border-white/[0.08] bg-[#0D1016] text-zinc-400 hover:border-white/25"
-              }`}
-            >
-              {t("predict.q2.none")}
-            </button>
-          </div>
-        </div>
-
-        {/* Q3 */}
-        <div
-          ref={q3SectionRef}
-          className={`p-5 transition-shadow duration-200 ${
-            q3Done ? "shadow-[inset_0_2px_0_#38BDF8]" : ""
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] font-semibold text-sky-400">
-              03
-            </span>
-            {q3Done ? (
-              <CheckIcon className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-            ) : null}
-            <p
-              id="predict-q3-label"
-              className="text-sm font-semibold leading-5 text-[#F4F5F7]"
-            >
-              {t("predict.q3")}
-            </p>
-          </div>
-          <div
-            role="radiogroup"
-            aria-labelledby="predict-q3-label"
-            className="mt-3.5 flex flex-wrap gap-1.5"
-          >
-            {stanceOptions.map((label) => {
-              const active = prediction.intendedStance === label;
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setPrediction({ intendedStance: label })}
-                  className={`mm-focus-recall studio-ease min-h-9 rounded-[8px] border px-2.5 py-1.5 text-xs font-semibold transition-all duration-150 ${
-                    active
-                      ? "border-sky-400 bg-sky-500/15 text-[#F4F5F7]"
-                      : "border-white/[0.08] bg-[#0D1016] text-zinc-300 hover:border-white/25"
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-          <input
-            type="text"
-            value={prediction.intendedNote}
-            onChange={(e) => setPrediction({ intendedNote: e.target.value })}
-            placeholder={t("predict.notePlaceholder")}
-            className="mm-focus-recall mt-2.5 h-9 w-full rounded-[8px] border border-white/[0.08] bg-[#0D1016] px-3 text-xs text-[#F4F5F7] placeholder:text-zinc-500 focus:border-sky-400/60"
-          />
-        </div>
+                    <QNumber n={q} done={done} />
+                    <span className="min-w-0 flex-1 truncate text-[15px] text-zinc-300">
+                      {questionTitle[q]}
+                    </span>
+                    {done ? (
+                      <span className="shrink-0 truncate text-sm font-medium text-sky-200">
+                        {questionSummary[q]}
+                      </span>
+                    ) : null}
+                    <ChevronDownIcon className="h-4 w-4 shrink-0 text-zinc-500" />
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ol>
       </section>
 
-      {/* Pure Blind Rhythm Score */}
-      <section
-        ref={scoreSectionRef}
-        className="obsidian-panel space-y-3 overflow-hidden rounded-[12px] p-4"
-      >
-        {/* Integrated Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3">
-          <div>
-            <h2 className="text-sm font-semibold text-[#F4F5F7]">
+      {/* 2. Marks */}
+      <section className="space-y-4" aria-labelledby="recall-marks">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h2 id="recall-marks" className="text-[17px] font-semibold text-[#F4F5F7]">
               {t("predict.scoreTitle")}
             </h2>
-            <p className="mt-0.5 text-xs text-[#8B92A2]">
-              {t("predict.scoreHint")}
-            </p>
+            <p className="mm-help">{t("predict.scoreHint")}</p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-1 text-[13px] font-medium text-sky-200">
+            <span className="h-2 w-2 rounded-full bg-sky-400" aria-hidden="true" />
+            {t("predict.pinnedCount", { n: prediction.markedTurnIds.length })}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="mm-seg" role="group" aria-label={t("compare.positionLabel")}>
+            {ranges.map((r) => (
+              <button
+                key={r.key}
+                type="button"
+                aria-pressed={range === r.key}
+                onClick={() => {
+                  setRange(r.key);
+                  setPopover(null);
+                }}
+                className="mm-focus !text-[13px]"
+              >
+                {r.label}
+              </button>
+            ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Integrated Feel Selector */}
-            <div
-              role="radiogroup"
-              aria-label={t("predict.pinFeelLabel")}
-              className="mm-seg"
-            >
-              {feelOptions.map((opt) => {
-                const active = activePinFeel === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setActivePinFeel(opt.value)}
-                    className="mm-focus-recall inline-flex items-center gap-1.5"
-                  >
-                    <kbd className="mm-kbd">{opt.kbd}</kbd>
-                    <span className={opt.shapeClass} aria-hidden="true" />
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Pure Blind Status Chip */}
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-1 font-mono text-[10px] font-medium ${
-                pureBlindMode
-                  ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-300"
-                  : "border-amber-400/35 bg-amber-500/10 text-amber-300"
-              }`}
-            >
-              {pureBlindMode ? (
-                <>
-                  <EyeOffIcon className="h-3 w-3" />
-                  <span>{t("predict.blindModeOn")}</span>
-                </>
-              ) : (
-                <>
-                  <EyeIcon className="h-3 w-3" />
-                  <span>{t("predict.peekedBadge")}</span>
-                </>
-              )}
-            </span>
-
-            {/* Peek Toggle */}
+          <div className="relative flex flex-wrap items-center gap-2">
+            {!pureBlindMode ? (
+              <span className="text-[13px] text-amber-200/90">{t("predict.peekedBadge")}</span>
+            ) : null}
             <button
               type="button"
-              onClick={handlePeekButtonClick}
-              className={`mm-focus-recall inline-flex h-8 items-center gap-1.5 rounded-[6px] border px-2.5 text-[11px] font-medium transition ${
-                pureBlindMode
-                  ? "border-white/20 bg-[#171B26] text-zinc-200 hover:border-white/40"
-                  : "border-amber-400/40 bg-amber-500/15 text-amber-200"
-              }`}
+              onClick={handlePeek}
+              aria-expanded={showPeekConfirm}
+              className="mm-cta-ghost mm-focus !min-h-9 !px-3 !text-[13px]"
             >
               {pureBlindMode ? (
                 <>
-                  <EyeOffIcon className="h-3.5 w-3.5 text-sky-400" />
-                  <span>{t("predict.peekWords")}</span>
+                  <EyeIcon className="h-3.5 w-3.5" />
+                  {t("predict.peekWords")}
                 </>
               ) : (
                 <>
-                  <EyeIcon className="h-3.5 w-3.5 text-amber-300" />
-                  <span>{t("predict.hideWords")}</span>
+                  <EyeOffIcon className="h-3.5 w-3.5" />
+                  {t("predict.hideWords")}
                 </>
               )}
             </button>
-
             {showPeekConfirm && pureBlindMode ? (
-              <div className="inline-flex flex-wrap items-center gap-1.5 rounded-[6px] border border-amber-400/40 bg-amber-500/10 px-2.5 py-1 text-[11px]">
-                <span className="text-amber-200">
-                  {t("predict.peekConfirm")}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleConfirmPeek}
-                  className="mm-focus rounded-[4px] bg-amber-400 px-2 py-0.5 font-semibold text-[#0A0B0D] transition hover:bg-amber-300"
-                >
-                  {t("predict.peekConfirmAction")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowPeekConfirm(false)}
-                  className="mm-focus rounded-[4px] border border-white/[0.14] px-2 py-0.5 text-zinc-300 transition hover:text-white"
-                >
-                  {t("predict.peekConfirmCancel")}
-                </button>
+              <div
+                role="dialog"
+                aria-label={t("predict.peekWords")}
+                className="mm-popover absolute right-0 top-11 z-30 w-[300px] space-y-3 p-4"
+              >
+                <p className="text-sm leading-6 text-zinc-200">{t("predict.peekConfirm")}</p>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowPeekConfirm(false)}
+                    className="mm-cta mm-focus !min-h-9 !px-3 !text-[13px]"
+                  >
+                    {t("predict.peekConfirmCancel")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmPeek}
+                    className="mm-cta-ghost mm-focus !min-h-9 !px-3 !text-[13px]"
+                  >
+                    {t("predict.peekConfirmAction")}
+                  </button>
+                </div>
               </div>
             ) : null}
-
-            {/* Pinned Counter */}
-            <span className="tabular-nums inline-flex items-center gap-1.5 rounded-[6px] border border-sky-400/30 bg-sky-500/15 px-3 py-1.5 font-mono text-xs font-semibold text-sky-300">
-              <PinIcon className="h-3.5 w-3.5" />
-              {t("predict.pinnedCount", {
-                n: prediction.markedTurnIds.length,
-              })}
-            </span>
           </div>
         </div>
 
-        {/* Timeline */}
-        <MeetingScoreTimeline
-          turns={parsedTranscript.turns}
-          focusPerson={focusPerson}
-          mode="predict"
-          mirrorMode={mirrorMode}
-          pureBlind={pureBlindMode}
-          markedTurnIds={prediction.markedTurnIds}
-          pinFeels={prediction.pinFeels}
-          pinJots={pinJots}
-          activeTurnId={previewTurn?.id ?? null}
-          focusedTurnId={focusedTurnId}
-          onFocusTurn={(turnId) => {
-            setFocusedTurnId(turnId);
-            setPreviewTurnId(turnId);
-          }}
-          onTurnClick={(turn) => {
-            const wasPinned = prediction.markedTurnIds.includes(turn.id);
-            setFocusedTurnId(turn.id);
-            setPreviewTurnId(turn.id);
-            toggleMarkedTurn(turn.id, activePinFeel);
-            if (wasPinned && jotEditingTurnId === turn.id) {
-              setJotEditingTurnId(null);
-            }
-          }}
-          onKeyAction={handleScoreKeyAction}
-          onKeyboardScrub={recordKeyboardScrubUsed}
-          onScoreFocusChange={setScoreFocused}
-        />
-
-        {/* Keyboard Hint Bar */}
-        {!uiFlags.keyHintDismissed ? (
-          <div
-            className={`hidden flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[8px] border bg-[#0B0D12] px-3 py-2 text-[11px] text-zinc-400 transition-colors duration-150 md:flex [@media(hover:none)]:hidden ${
-              scoreFocused
-                ? "border-sky-400/30 text-zinc-300"
-                : "border-white/[0.06]"
-            }`}
-          >
-            <span className="inline-flex items-center gap-1">
-              <kbd className="mm-kbd">←</kbd>
-              <kbd className="mm-kbd">→</kbd>
-              <span>{t("kbd.move")}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <kbd className="mm-kbd">↑</kbd>
-              <kbd className="mm-kbd">↓</kbd>
-              <span>{t("kbd.lane")}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <kbd className="mm-kbd">PgUp</kbd>
-              <kbd className="mm-kbd">PgDn</kbd>
-              <span>{t("kbd.phase")}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <kbd className="mm-kbd">Space</kbd>
-              <span>{t("kbd.pin")}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <kbd className="mm-kbd">1</kbd>
-              <kbd className="mm-kbd">2</kbd>
-              <kbd className="mm-kbd">3</kbd>
-              <span>{t("kbd.feel")}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <kbd className="mm-kbd">J</kbd>
-              <span>{t("kbd.jot")}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <kbd className="mm-kbd">Esc</kbd>
-              <span>{t("kbd.close")}</span>
-            </span>
+        {!uiFlags.coachTimelineSeen ? (
+          <div className="mm-coach flex items-center justify-between gap-3">
+            <span>{t("recall.coach")}</span>
             <button
               type="button"
-              onClick={() => setUiFlag("keyHintDismissed", true)}
-              aria-label={t("kbd.close")}
-              className="mm-focus ml-auto rounded-[4px] p-1 text-zinc-400 transition hover:bg-white/[0.06] hover:text-zinc-200"
+              onClick={() => setUiFlag("coachTimelineSeen", true)}
+              className="mm-focus shrink-0 rounded-[8px] px-2 py-1 text-[13px] font-medium text-sky-100 hover:bg-sky-400/10"
             >
-              <XIcon className="h-3 w-3" />
+              {t("recall.coachDismiss")}
             </button>
           </div>
         ) : null}
 
-        {/* Beat Inspector + Private Memory Jot */}
-        <div className="space-y-2.5 rounded-[8px] border border-white/[0.07] bg-[#0B0D12] px-4 py-3">
-          {previewTurn ? (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex min-w-0 flex-wrap items-baseline gap-2.5">
-                  <span className="tabular-nums rounded-[4px] border border-white/[0.1] bg-[#141821] px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-300">
-                    {previewTurn.timestamp}
-                  </span>
-                  <span className="text-xs font-bold text-[#F4F5F7]">
-                    {previewTurn.speaker}
-                  </span>
+        <div ref={flowWrapRef} className="relative">
+          <MeetingScoreTimeline
+            turns={parsedTranscript.turns}
+            focusPerson={focusPerson}
+            mode="predict"
+            pureBlind={pureBlindMode}
+            markedTurnIds={prediction.markedTurnIds}
+            pinFeels={prediction.pinFeels}
+            pinJots={pinJots}
+            range={range}
+            activeTurnId={popover?.turnId ?? null}
+            onTurnClick={(turn, anchor) => {
+              if (popover?.turnId === turn.id) {
+                setPopover(null);
+                return;
+              }
+              openPopoverFor(turn.id, anchor);
+            }}
+            onKeyboardScrub={recordKeyboardScrubUsed}
+          />
+
+          {popover && popTurn ? (
+            <div
+              ref={popoverRef}
+              role="dialog"
+              aria-label={t("recall.feelQuestion")}
+              className="mm-popover absolute z-30 space-y-3 p-4"
+              style={{
+                left: popover.left,
+                top: popover.above ? undefined : popover.top,
+                bottom: popover.above ? popover.top : undefined,
+                width: 340,
+                maxWidth: "calc(100% - 16px)",
+              }}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <p className="flex items-center gap-2 text-[13px] text-zinc-400">
+                    <span className="font-mono tabular-nums">{popTurn.timestamp}</span>
+                    {t("recall.speakerRemark", { speaker: popTurn.speaker })}
+                  </p>
                   {pureBlindMode ? (
-                    <p className="font-mono text-xs text-zinc-400">
-                      {t("predict.maskedBeatLabel", {
-                        n: previewTurn.charCount,
-                        speaker: previewTurn.speaker,
-                      })}
-                    </p>
+                    <div className="flex gap-1.5 pt-1" aria-hidden="true">
+                      <span className="mm-bubble-masked w-24" />
+                      <span className="mm-bubble-masked w-12" />
+                    </div>
                   ) : (
-                    <p className="font-display text-[15px] font-medium leading-6 text-zinc-200">
-                      “{previewTurn.text}”
-                    </p>
+                    <p className="text-sm leading-6 text-zinc-200">“{popTurn.text}”</p>
                   )}
                 </div>
-
-                {isPreviewPinned ? (
-                  <div
-                    role="radiogroup"
-                    aria-label={t("predict.pinFeelLabel")}
-                    className="flex flex-wrap items-center gap-1.5"
-                  >
-                    {feelOptions.map((opt) => {
-                      const isFeel =
-                        (prediction.pinFeels[previewTurn.id] ??
-                          "unresolved") === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          role="radio"
-                          aria-checked={isFeel}
-                          onClick={() => setPinFeel(previewTurn.id, opt.value)}
-                          className={`mm-focus-recall inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-0.5 text-[10px] font-medium transition ${
-                            isFeel
-                              ? opt.activeClass
-                              : "border-white/[0.08] text-zinc-400 hover:text-zinc-200"
-                          }`}
-                        >
-                          <span className={opt.shapeClass} aria-hidden="true" />
-                          <span>{opt.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setPopover(null)}
+                  aria-label={t("kbd.close")}
+                  className="mm-focus rounded-[8px] p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+                >
+                  <XIcon className="h-4 w-4" />
+                </button>
               </div>
 
-              {/* Private 1-line Memory Jot (pinned beats only; zero raw text leakage) */}
-              {isPreviewPinned ? (
-                <div className="space-y-1.5 border-t border-white/[0.06] pt-2.5">
-                  {isEditingJot ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        ref={jotInputRef}
-                        type="text"
-                        maxLength={80}
-                        value={jotDraft}
-                        onChange={(e) =>
-                          setJotDraft(e.target.value.slice(0, 80))
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            commitJotEditor(previewTurn.id);
-                          } else if (e.key === "Escape") {
-                            e.preventDefault();
-                            skipBlurSaveRef.current = true;
-                            setJotEditingTurnId(null);
-                            returnFocusToScore(previewTurn.id);
-                          }
-                        }}
-                        onBlur={() => commitJotEditor(previewTurn.id)}
-                        placeholder={t("predict.jotPlaceholder")}
-                        className="mm-focus-recall h-9 min-w-[200px] flex-1 rounded-[8px] border border-sky-400/40 bg-[#0D1016] px-3 text-xs text-[#F4F5F7] placeholder:text-zinc-500 focus:border-sky-400"
-                      />
-                      <span className="font-mono text-[10px] tabular-nums text-zinc-400">
-                        {jotDraft.length}/80
-                      </span>
-                    </div>
-                  ) : currentJot.trim() ? (
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <NoteIcon className="h-3.5 w-3.5 shrink-0 text-sky-300" />
-                      <span className="text-[11px] font-medium text-zinc-400">
-                        {t("predict.jotYourNote")}:
-                      </span>
-                      <span className="text-sky-100">{currentJot}</span>
-                      <button
-                        type="button"
-                        onClick={() => openJotEditor(previewTurn.id, currentJot)}
-                        className="mm-focus-recall ml-auto rounded-[4px] font-mono text-[10px] font-medium text-sky-300 underline-offset-2 hover:underline"
-                      >
-                        {t("predict.jotEdit")}
-                      </button>
-                    </div>
-                  ) : (
+              <p className="text-[15px] font-semibold text-[#F4F5F7]">{t("recall.feelQuestion")}</p>
+              <div role="radiogroup" aria-label={t("recall.feelQuestion")} className="space-y-1.5">
+                {FEEL_ORDER.map((feel) => {
+                  const active = popMarked && (popFeel ?? "unresolved") === feel;
+                  return (
                     <button
+                      key={feel}
                       type="button"
-                      onClick={() => openJotEditor(previewTurn.id, "")}
-                      className="mm-focus-recall inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-dashed border-white/[0.14] px-2.5 text-[11px] text-zinc-400 transition hover:border-sky-400/50 hover:text-sky-200"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => chooseFeel(popTurn.id, feel)}
+                      className={`mm-focus-recall flex w-full items-center gap-3 rounded-[10px] border px-3 py-2.5 text-left transition ${
+                        active
+                          ? "border-sky-400/70 bg-sky-500/15"
+                          : "border-white/[0.08] hover:border-white/20 hover:bg-white/[0.03]"
+                      }`}
                     >
-                      <NoteIcon className="h-3 w-3" />
-                      <span>{t("predict.jotAdd")}</span>
-                      <kbd className="mm-kbd ml-0.5">J</kbd>
+                      <span aria-hidden="true" className={`shrink-0 ${FEEL_SHAPE[feel]}`} />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-[#F4F5F7]">
+                          {feelLabel[feel]}
+                        </span>
+                        <span className="block text-xs text-zinc-500">{feelDesc[feel]}</span>
+                      </span>
+                      {active ? <CheckIcon className="ml-auto h-4 w-4 text-sky-300" /> : null}
                     </button>
-                  )}
+                  );
+                })}
+              </div>
 
-                  <p className="inline-flex items-center gap-1.5 text-[10px] text-zinc-400">
-                    <LockIcon className="h-3 w-3 shrink-0 text-zinc-400" />
-                    <span>{t("predict.jotPrivacy")}</span>
+              {popMarked ? (
+                <div className="space-y-1.5">
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={pinJots[popTurn.id] ?? ""}
+                    onChange={(e) => setPinJot(popTurn.id, e.target.value.slice(0, 80))}
+                    placeholder={t("recall.addNote")}
+                    aria-label={t("recall.addNote")}
+                    className="mm-focus-recall h-10 w-full rounded-[10px] border border-white/[0.08] bg-[#0D1016] px-3 text-sm text-[#F4F5F7] placeholder:text-zinc-500 focus:border-sky-400/60"
+                  />
+                  <p className="flex items-center gap-1.5 text-xs text-zinc-500">
+                    <LockIcon className="h-3 w-3" />
+                    {t("predict.jotPrivacy")}
                   </p>
                 </div>
               ) : null}
-            </>
-          ) : (
-            <p className="inline-flex items-center gap-2 text-xs text-zinc-400">
-              <MessageIcon className="h-3.5 w-3.5 text-zinc-400" />
-              <span>{t("predict.previewEmpty")}</span>
-            </p>
-          )}
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                {popMarked ? (
+                  <button
+                    type="button"
+                    onClick={() => removeMark(popTurn.id)}
+                    className="mm-focus rounded-[8px] px-2 py-1.5 text-[13px] text-zinc-400 underline-offset-4 hover:text-zinc-200 hover:underline"
+                  >
+                    {t("recall.removeMark")}
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPopover(null)}
+                  className="mm-cta mm-focus !min-h-9 !px-4 !text-[13px]"
+                >
+                  {t("recall.done")}
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
+
+        {markedTurns.length > 0 ? (
+          <ul className="flex flex-wrap gap-2" aria-label={t("recall.marksLabel")}>
+            {markedTurns.map((turn) => {
+              const feel = prediction.pinFeels[turn.id] ?? "unresolved";
+              return (
+                <li key={turn.id}>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      const phase = phaseOfIndex(
+                        parsedTranscript.turns.findIndex((tr) => tr.id === turn.id),
+                        parsedTranscript.turns.length,
+                      );
+                      if (range !== "all" && range !== phase) setRange("all");
+                      const bar = flowWrapRef.current?.querySelector<HTMLElement>(
+                        `[data-turn-id="${turn.id}"]`,
+                      );
+                      openPopoverFor(turn.id, bar ?? e.currentTarget);
+                    }}
+                    className="mm-focus-recall inline-flex h-9 items-center gap-2 rounded-full border border-white/[0.08] px-3 text-[13px] text-zinc-300 transition hover:border-sky-400/40"
+                  >
+                    <span aria-hidden="true" className={FEEL_SHAPE[feel]} />
+                    <span className="font-mono tabular-nums text-zinc-500">{turn.timestamp}</span>
+                    {turn.speaker}
+                    <span className="text-zinc-500">· {feelLabel[feel]}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="mm-help">{t("recall.noMarksYet")}</p>
+        )}
       </section>
 
-      {error && waitingToAdvance ? (
-        <div className="flex items-center justify-between rounded-[8px] border border-orange-500/40 bg-orange-500/10 px-4 py-3 text-xs text-orange-200">
+      {/* 3. Share with teammates (only when it is actually useful) */}
+      {canShare ? (
+        <details className="group mm-card [&_summary::-webkit-details-marker]:hidden">
+          <summary className="mm-focus flex cursor-pointer items-center justify-between gap-3 rounded-[16px] px-5 py-4 text-[15px] font-medium text-zinc-200 hover:text-[#F4F5F7]">
+            <span>{t("recall.shareTitle")}</span>
+            <ChevronDownIcon className="h-4 w-4 text-zinc-500 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="space-y-4 border-t border-white/[0.06] px-5 py-5">
+            <p className="text-sm leading-6 text-zinc-400">{t("recall.shareDesc")}</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <p className="mm-label text-emerald-300/90">{t("packet.contains")}</p>
+                <ul className="space-y-1.5 text-[13px] text-zinc-300">
+                  {(["packet.containsPins", "packet.containsQ", "packet.containsHash"] as const).map((k) => (
+                    <li key={k} className="flex items-center gap-2">
+                      <CheckIcon className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                      {t(k)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="space-y-2">
+                <p className="mm-label">{t("packet.neverContains")}</p>
+                <ul className="space-y-1.5 text-[13px] text-zinc-400">
+                  {(["packet.neverWords", "packet.neverJots", "packet.neverOtherNames"] as const).map((k) => (
+                    <li key={k} className="flex items-center gap-2">
+                      <XIcon className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                      {t(k)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            <p className="truncate rounded-[10px] border border-white/[0.06] bg-[#0D1016] px-3 py-2 font-mono text-xs text-zinc-400">
+              {packetCode.length > 48
+                ? `${packetCode.slice(0, 28)}…${packetCode.slice(-10)}`
+                : packetCode}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void copyCode()}
+                className="mm-cta mm-focus !min-h-10 !text-sm"
+              >
+                {copiedCode ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
+                {copiedCode ? t("packet.copied") : t("packet.copyCode")}
+              </button>
+              <button
+                type="button"
+                onClick={downloadCode}
+                className="mm-cta-ghost mm-focus !min-h-10 !text-sm"
+              >
+                <DownloadIcon className="h-4 w-4" />
+                {t("packet.downloadJson")}
+              </button>
+            </div>
+          </div>
+        </details>
+      ) : null}
+
+      {error && waitingToAdvance && !isAnalyzing ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-orange-400/30 bg-orange-500/10 px-4 py-3 text-sm text-orange-100">
           <span>{t("predict.error")}</span>
           <button
             type="button"
             onClick={() => void retryAnalyze()}
-            className="mm-focus rounded-[6px] border border-orange-400/50 bg-[#141821] px-3 py-1 font-semibold text-orange-200"
+            className="mm-cta-ghost mm-focus !min-h-9 !text-[13px]"
           >
-            Retry
+            <RefreshIcon className="h-3.5 w-3.5" />
+            {t("takeaway.followUpRun")}
           </button>
         </div>
       ) : null}
 
-      {/* Blind Pin Packet Share Card */}
-      {canShowPacketExport && showExportTray && packetSnapshot ? (
-        <section className="obsidian-panel grid gap-4 rounded-[10px] border-sky-400/30 p-4 md:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="min-w-0 space-y-3">
-            <p className="mm-eyebrow text-sky-300">
-              BLIND PIN PACKET · mm-packet-v1
-            </p>
-
-            <div className="grid grid-cols-3 gap-2">
-              <div className="rounded-[8px] border border-white/[0.08] bg-[#0B0D12] px-2.5 py-2">
-                <p className="mm-eyebrow">{t("packet.hashLabel")}</p>
-                <p className="mt-0.5 truncate font-mono text-xs tabular-nums text-[#F4F5F7]">
-                  {transcriptHash}
-                </p>
-              </div>
-              <div className="rounded-[8px] border border-white/[0.08] bg-[#0B0D12] px-2.5 py-2">
-                <p className="mm-eyebrow">PINS</p>
-                <p className="mt-0.5 font-mono text-xs tabular-nums text-[#F4F5F7]">
-                  {prediction.markedTurnIds.length}
-                </p>
-              </div>
-              <div className="rounded-[8px] border border-white/[0.08] bg-[#0B0D12] px-2.5 py-2">
-                <p className="mm-eyebrow">WORDS</p>
-                <p
-                  className={`mt-0.5 font-mono text-xs ${
-                    prediction.peekedTranscript
-                      ? "text-amber-300"
-                      : "text-emerald-300"
-                  }`}
-                >
-                  {lang === "ko"
-                    ? prediction.peekedTranscript
-                      ? "원문 열람"
-                      : "봉인됨"
-                    : prediction.peekedTranscript
-                      ? "Peeked"
-                      : "Sealed"}
-                </p>
-              </div>
-            </div>
-
-            <div className="grid gap-3 rounded-[8px] border border-white/[0.06] bg-[#0B0D12] p-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <p className="mm-eyebrow text-emerald-300">
-                  {t("packet.contains")}
-                </p>
-                <ul className="space-y-1 text-[11px] text-zinc-300">
-                  <li className="flex items-center gap-1.5">
-                    <CheckIcon className="h-3 w-3 shrink-0 text-emerald-400" />
-                    <span>{t("packet.containsPins")}</span>
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <CheckIcon className="h-3 w-3 shrink-0 text-emerald-400" />
-                    <span>{t("packet.containsQ")}</span>
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <CheckIcon className="h-3 w-3 shrink-0 text-emerald-400" />
-                    <span>{t("packet.containsHash")}</span>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="space-y-1.5">
-                <p className="mm-eyebrow text-zinc-400">
-                  {t("packet.neverContains")}
-                </p>
-                <ul className="space-y-1 text-[11px] text-zinc-400">
-                  <li className="flex items-center gap-1.5">
-                    <XIcon className="h-3 w-3 shrink-0 text-zinc-400" />
-                    <span>{t("packet.neverWords")}</span>
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <XIcon className="h-3 w-3 shrink-0 text-zinc-400" />
-                    <span>{t("packet.neverJots")}</span>
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <XIcon className="h-3 w-3 shrink-0 text-zinc-400" />
-                    <span>{t("packet.neverOtherNames")}</span>
-                  </li>
-                </ul>
-              </div>
-            </div>
-
-            <div className="truncate rounded-[6px] border border-white/[0.08] bg-[#090B0F] px-2.5 py-1.5 font-mono text-[11px] text-zinc-300">
-              {packetSnapshot.code.length > 36
-                ? `${packetSnapshot.code.slice(0, 20)}…${packetSnapshot.code.slice(-8)}`
-                : packetSnapshot.code}{" "}
-              · {packetSnapshot.code.length} chars
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-center gap-2 md:w-48">
-            <button
-              type="button"
-              onClick={() => void handleCopyPacketCode()}
-              className="mm-focus-recall inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] border border-sky-400/40 bg-sky-500/15 px-3 text-xs font-semibold text-sky-200 transition hover:border-sky-400/70"
-            >
-              {copiedCode ? (
-                <CheckIcon className="h-3.5 w-3.5 text-emerald-300" />
-              ) : (
-                <CopyIcon className="h-3.5 w-3.5" />
-              )}
-              <span>
-                {copiedCode ? t("packet.copied") : t("packet.copyCode")}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadPacketJson}
-              className="mm-focus-recall inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] border border-white/[0.12] bg-[#141822] px-3 text-xs font-medium text-zinc-200 transition hover:border-white/30"
-            >
-              <DownloadIcon className="h-3.5 w-3.5 text-zinc-400" />
-              <span>{t("packet.downloadJson")}</span>
-            </button>
-          </div>
-        </section>
-      ) : null}
-
-      {/* Bottom Step Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-5">
-        <button
-          type="button"
-          onClick={() => router.push("/")}
-          className="mm-focus inline-flex h-10 items-center gap-2 rounded-full border border-white/[0.12] bg-[#11141B] px-4 text-xs font-semibold text-zinc-200 transition hover:border-white/30"
-        >
-          <ArrowLeftIcon className="h-3.5 w-3.5" />
-          <span>{t("predict.back")}</span>
-        </button>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {unansweredCount > 0 ? (
-            <span className="text-[11px] text-zinc-400">
-              {t("predict.nudge", { n: unansweredCount })}
-            </span>
-          ) : null}
-
-          {canShowPacketExport ? (
-            <button
-              type="button"
-              onClick={() => setShowExportTray((v) => !v)}
-              className={`mm-focus-recall inline-flex h-10 items-center gap-2 rounded-full border px-4 text-xs font-semibold transition ${
-                showExportTray
-                  ? "border-sky-400/50 bg-sky-500/15 text-sky-200"
-                  : "border-white/[0.12] bg-[#11141B] text-zinc-200 hover:border-white/30"
-              }`}
-            >
-              <DownloadIcon className="h-3.5 w-3.5" />
-              <span>{t("packet.exportBtn")}</span>
-            </button>
-          ) : null}
-
+      {/* Sticky action bar */}
+      <div className="sticky bottom-0 z-20 -mx-4 border-t border-white/[0.06] bg-[#0A0B0D]/90 px-4 py-3 backdrop-blur-xl sm:-mx-8 sm:px-8">
+        <div className="mx-auto flex max-w-[960px] flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            disabled={waitingToAdvance && isAnalyzing}
-            onClick={handleProceed}
-            className="mm-focus studio-ease group inline-flex h-11 items-center gap-3 rounded-full bg-[#F4F5F7] pl-5 pr-2 text-sm font-semibold text-[#0A0B0D] transition-all duration-150 hover:bg-white active:scale-[0.98] disabled:bg-zinc-700 disabled:text-zinc-400"
+            onClick={() => router.push("/")}
+            className="mm-cta-ghost mm-focus !min-h-10 !text-sm"
           >
-            <span>
-              {waitingToAdvance && isAnalyzing
-                ? t("predict.waiting")
-                : t("predict.cta")}
-            </span>
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0A0B0D] text-[#F4F5F7] transition-transform duration-150 group-hover:translate-x-0.5">
-              <ArrowRightIcon className="h-3.5 w-3.5" />
-            </span>
+            <ArrowLeftIcon className="h-4 w-4" />
+            {t("predict.back")}
           </button>
+          <div className="flex flex-wrap items-center gap-3">
+            {unanswered > 0 ? (
+              <span className="hidden text-[13px] text-zinc-500 sm:inline">
+                {t("predict.nudge", { n: unanswered })}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              disabled={waiting}
+              onClick={handleProceed}
+              className="mm-cta mm-focus"
+            >
+              {waiting ? t("predict.waiting") : t("predict.cta")}
+              {waiting ? (
+                <RefreshIcon className="h-4 w-4 animate-spin" />
+              ) : (
+                <ArrowRightIcon className="h-4 w-4" />
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </div>
+  );
+}
+
+function QNumber({ n, done }: { n: number; done: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
+        done ? "bg-sky-400 text-[#0A0B0D]" : "bg-white/[0.08] text-zinc-300"
+      }`}
+    >
+      {done ? <CheckIcon className="h-3.5 w-3.5" /> : n}
+    </span>
   );
 }
