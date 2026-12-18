@@ -49,6 +49,8 @@ export type MeetingBrief = {
   title: string;
   categoryLabel: string;
   durationLabel: string;
+  shortDurationLabel: string;
+  hookLine: string;
   contextLine: string;
   goal: string;
   decisionNeeded: string;
@@ -109,6 +111,7 @@ export type DecisionLedgerRow = {
   topicId: string;
   order: number;
   topicTitle: string;
+  displayTitle: string;
   timestampRange: string;
   linkedMomentId: string | null;
   linkedHotspotId: string | null;
@@ -155,6 +158,8 @@ export type FollowUpDraftOptions = {
   channel: FollowUpChannel;
   includeContestedReason?: boolean;
   selectedCounterfactuals?: Record<string, string>;
+  attendeeNames?: string[];
+  parsedTranscript?: ParsedTranscript;
   lang: "en" | "ko";
 };
 
@@ -183,6 +188,7 @@ export type TopicActionOption = {
 export type CounterfactualOption = {
   id: string;
   conditionId: string;
+  posture: "gate" | "parallel";
   chipLabel: string;
   patchLine: string;
   followUpClause: string;
@@ -207,6 +213,7 @@ export type RowCollisionResult = {
   topicId: string;
   order: number;
   topicTitle: string;
+  displayTitle: string;
   recordedAs: string;
   kind: RowCollisionKind;
   dimension: CollisionDimension;
@@ -230,6 +237,97 @@ export type RowCollisionResult = {
   actionOptions: TopicActionOption[];
   selectedActionId: string | null;
   counterfactuals: CounterfactualOption[];
+};
+
+export type CustomConditionCategory =
+  | "schedule"
+  | "owner"
+  | "scope"
+  | "validation"
+  | "cutoff"
+  | "general";
+
+export type ProofQuoteRole =
+  | "closure"
+  | "concern"
+  | "cutoff"
+  | "question"
+  | "answer";
+
+export type ProofQuoteItem = {
+  turnId: string;
+  timestamp: string;
+  speaker: string;
+  roleTag?: string;
+  role: ProofQuoteRole;
+  roleLabel: string;
+  excerpt: string;
+  truncated: boolean;
+};
+
+export type PresetDemoXray = {
+  presetId: string;
+  hookLine: string;
+  rows: Array<{ order: number; title: string; aligned: boolean }>;
+  crack: {
+    rowOrder: number;
+    badgeLabel: string;
+    quotes: ProofQuoteItem[];
+    meTrack: { label: string; firstStep: string; secondStep?: string };
+    otherTrack: { label: string; firstStep: string; secondStep?: string };
+    conflictPinLabel: string;
+    counterfactuals: CounterfactualOption[];
+  };
+};
+
+export type MyPlanTrackStop = {
+  topicId: string;
+  order: number;
+  topicTitle: string;
+  optionId: string | null;
+  choiceLabel: string | null;
+  firstStep?: string;
+  secondStep?: string;
+  polarity?: "proceed" | "gate" | "defer" | "unsure";
+};
+
+export type ConditionPatchProvenance = {
+  conditionId: string;
+  selectedOption: CounterfactualOption;
+  timestamp: string | null;
+  turnId: string | null;
+};
+
+export type RowRepairEvaluation = {
+  rowId: string;
+  activePatches: ConditionPatchProvenance[];
+  composedTrack: { firstStep: string; secondStep?: string } | null;
+  effectBadges: string[];
+  sideCheckBadges: string[];
+  hasInternalOrderConflict: boolean;
+  conflictNotice: string | null;
+};
+
+export type FollowUpClauseItem = {
+  id: string;
+  rowId: string;
+  rowOrder: number;
+  conditionId: string | null;
+  cfId: string | null;
+  text: string;
+  sideCheckText?: string;
+  timestamps: string[];
+  turnIds: string[];
+  tone: "patch" | "open" | "contested";
+};
+
+export type RoleFollowUpClausesOutput = {
+  opener: string;
+  clauses: FollowUpClauseItem[];
+  closer: string;
+  plainText: string;
+  isAllResolved: boolean;
+  hasSelectedPatches: boolean;
 };
 
 const CITATION_TOKEN_RE = /\[(\d{1,2}:\d{2}(?::\d{2})?)\]/g;
@@ -1143,17 +1241,86 @@ function isSameSpeakerName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-function containsSpeakerName(text: string, speaker: string): boolean {
+const KO_HONORIFIC_PAT = "(?:교수님|선생님|팀장님|박사님|님|씨)";
+const KO_PARTICLE_PAT =
+  "(?:에게서|한테서|에게는|한테는|에게도|한테도|에게|한테|에서|이랑|랑|하고|과|와|께서|께|조차|마저|만은|만|도|은|는|이|가|을|를|의|로|으로)";
+
+function buildSpeakerMatchRegex(
+  speaker: string,
+  options: { consumeParticles: boolean; global: boolean },
+): RegExp | null {
   const sp = speaker.trim();
-  if (sp.length < 2) return false;
-  if (/[\uAC00-\uD7A3]/.test(sp)) {
-    return text.toLowerCase().includes(sp.toLowerCase());
-  }
+  if (!sp) return null;
   const escaped = escapeRegExp(sp);
-  const startBoundary = /^\w/.test(sp) ? "\\b" : "(?:^|\\s)";
-  const endBoundary = /\w$/.test(sp) ? "\\b" : "(?=$|\\s|[.,!?:;])";
-  const wordRe = new RegExp(`${startBoundary}${escaped}${endBoundary}`, "i");
-  return wordRe.test(text);
+
+  if (/[\uAC00-\uD7A3]/.test(sp)) {
+    const isCommonDemonstrative = sp === "이" || sp === "그" || sp === "저";
+    if (sp.length === 1 && isCommonDemonstrative) {
+      const demoParticles = "(?:에게는|한테는|에게도|한테도|에게|한테|께서|께|가|는|도|랑|와)";
+      const tail = options.consumeParticles
+        ? `(?:\\s*${KO_HONORIFIC_PAT}(?:${KO_PARTICLE_PAT})?|${demoParticles})`
+        : `(?:\\s*${KO_HONORIFIC_PAT}(?=(?:${KO_PARTICLE_PAT})?(?![\\uAC00-\\uD7A3]))|(?=${demoParticles}(?![\\uAC00-\\uD7A3])))`;
+      return new RegExp(
+        `(?<![\\uAC00-\\uD7A3])${escaped}${tail}(?![\\uAC00-\\uD7A3])`,
+        options.global ? "g" : "",
+      );
+    }
+    if (options.consumeParticles) {
+      const rightGuard = sp.length === 1 ? "(?![\\uAC00-\\uD7A3])" : "";
+      return new RegExp(
+        `(?<![\\uAC00-\\uD7A3])${escaped}(?:\\s*${KO_HONORIFIC_PAT})?(?:${KO_PARTICLE_PAT})?${rightGuard}`,
+        options.global ? "g" : "",
+      );
+    }
+    const rightGuard =
+      sp.length === 1
+        ? `(?=(?:${KO_PARTICLE_PAT})?(?![\\uAC00-\\uD7A3]))`
+        : "";
+    return new RegExp(
+      `(?<![\\uAC00-\\uD7A3])${escaped}(?:\\s*${KO_HONORIFIC_PAT})?${rightGuard}`,
+      options.global ? "g" : "",
+    );
+  }
+
+  const leftGuard =
+    sp.length === 1
+      ? "(?<!(?:Option|Plan|Track|Participant)\\s)(?<![A-Za-z0-9_])"
+      : /^\w/.test(sp)
+        ? "(?<![A-Za-z0-9_])"
+        : "(?:^|(?<=\\s|[(\"'“‘\\[,]))";
+  const rightTail = options.consumeParticles
+    ? "(?:(?:'s|’s)(?![A-Za-z0-9_])|(?:\\s*(?:님|씨))?(?:에게|한테|에서|이랑|랑|하고|과|와|이|가|은|는|을|를|의)?(?![A-Za-z0-9_\\uAC00-\\uD7A3]))"
+    : /\w$/.test(sp)
+      ? "(?:(?:'s|’s)(?![A-Za-z0-9_])|(?![A-Za-z0-9_]))"
+      : "(?=$|\\s|[.,!?:;)\\]\"'”’])";
+  const planKoGuard = sp.length === 1 ? "(?!\\s*안)" : "";
+
+  if (sp.length === 1 && /^a$/i.test(sp)) {
+    return new RegExp(
+      `${leftGuard}A${rightTail}${planKoGuard}`,
+      options.global ? "g" : "",
+    );
+  }
+  if (sp.length === 1 && /^i$/i.test(sp)) {
+    const iGuard =
+      "(?!\\s+(?:want|would|will|think|can|could|need|am|have|had|should|just|also)\\b|'(?:d|m|ll|ve)\\b|’(?!s\\b)(?:d|m|ll|ve)\\b)";
+    return new RegExp(
+      `${leftGuard}I${iGuard}${rightTail}${planKoGuard}`,
+      options.global ? "g" : "",
+    );
+  }
+  return new RegExp(
+    `${leftGuard}${escaped}${rightTail}${planKoGuard}`,
+    options.global ? "gi" : "i",
+  );
+}
+
+function containsSpeakerName(text: string, speaker: string): boolean {
+  const re = buildSpeakerMatchRegex(speaker, {
+    consumeParticles: false,
+    global: false,
+  });
+  return re ? re.test(text) : false;
 }
 
 function scrubUnsafeRepairText(
@@ -1166,16 +1333,16 @@ function scrubUnsafeRepairText(
   const placeholder = ko ? "담당자" : "the owner";
   const sortedSpeakers = [...allSpeakerNames]
     .map((s) => s.trim())
-    .filter((s) => s.length >= 2)
+    .filter((s) => s.length >= 1)
     .sort((a, b) => b.length - a.length);
 
   for (const sp of sortedSpeakers) {
-    if (/[\uAC00-\uD7A3]/.test(sp)) {
-      const honorificRe = new RegExp(`${escapeRegExp(sp)}\\s*(?:님|씨)?`, "g");
-      clean = clean.replace(honorificRe, placeholder);
-    } else {
-      const wordRe = new RegExp(`\\b${escapeRegExp(sp)}\\b`, "gi");
-      clean = clean.replace(wordRe, placeholder);
+    const re = buildSpeakerMatchRegex(sp, {
+      consumeParticles: false,
+      global: true,
+    });
+    if (re) {
+      clean = clean.replace(re, placeholder);
     }
   }
 
@@ -1233,6 +1400,57 @@ function resolveTurnTimestamps(
   return { evidenceTurnIds: validIds, timestamps };
 }
 
+const PRESET_SHORT_DURATION: Record<string, LocalizedText> = {
+  "pilot-direction": { ko: "약 25분", en: "~25m" },
+  "design-critique": { ko: "약 16분", en: "~16m" },
+  "advisor-scope": { ko: "약 18분", en: "~18m" },
+  "incident-retro": { ko: "약 16분", en: "~16m" },
+};
+
+const PRESET_HOOK_MAP: Record<string, LocalizedText> = {
+  "pilot-direction": {
+    ko: "리드는 A안 고정으로 닫았고, 실무자는 검증 기준을 걱정했다.",
+    en: "Lead closed on Option A; engineers worried no test bar was set.",
+  },
+  "design-critique": {
+    ko: "시안은 그대로 닫혔고, 디자이너는 알림·이탈 우려를 삼켰다.",
+    en: "Redesign shipped as-is; a designer held back drop-off concerns.",
+  },
+  "advisor-scope": {
+    ko: "교수는 실험 추가를 잡았고, 학생은 마감·심사 일정을 걱정했다.",
+    en: "Advisor added a baseline; the student worried about deadlines.",
+  },
+  "incident-retro": {
+    ko: "리드는 핫픽스로 닫았고, 인프라는 DB 한도 점검이 끊겼다.",
+    en: "Tech lead closed on a hotfix; infra's DB cap check got cut off.",
+  },
+};
+
+export function getPresetHook(presetId: string, lang: "en" | "ko"): string {
+  const matched = PRESET_HOOK_MAP[presetId];
+  if (matched) return matched[lang];
+  return lang === "ko"
+    ? "겉보기 요약 뒤에 남은 실행 조건을 원문 발언과 나란히 짚어요."
+    : "Compare surface minutes with open checks beside verbatim quotes.";
+}
+
+function deriveCustomShortDuration(
+  turns: TranscriptTurn[],
+  lang: "en" | "ko",
+): string {
+  const ko = lang === "ko";
+  if (turns.length === 0) return ko ? "새 회의" : "New";
+  const firstSec = turns[0]?.seconds ?? null;
+  const lastSec = turns[turns.length - 1]?.seconds ?? null;
+  if (firstSec !== null && lastSec !== null && lastSec >= firstSec) {
+    const mins = Math.round((lastSec - firstSec) / 60);
+    if (mins >= 1) {
+      return ko ? `약 ${mins}분` : `~${mins}m`;
+    }
+  }
+  return ko ? `${turns.length}개 발언` : `${turns.length} turns`;
+}
+
 export function buildMeetingBrief(params: {
   presetId: string;
   parsedTranscript: ParsedTranscript;
@@ -1253,6 +1471,9 @@ export function buildMeetingBrief(params: {
       title: spec.title[lang],
       categoryLabel: spec.categoryLabel[lang],
       durationLabel: spec.durationLabel[lang],
+      shortDurationLabel:
+        PRESET_SHORT_DURATION[spec.id]?.[lang] ?? spec.durationLabel[lang],
+      hookLine: getPresetHook(spec.id, lang),
       contextLine: spec.contextLine[lang],
       goal: meetingGoal?.trim() || defaultGoal,
       decisionNeeded: decisionNeeded?.trim() || spec.decisionNeeded[lang],
@@ -1285,6 +1506,8 @@ export function buildMeetingBrief(params: {
         : ko
           ? "대화 없음"
           : "No remarks yet",
+    shortDurationLabel: deriveCustomShortDuration(turns, lang),
+    hookLine: getPresetHook("custom", lang),
     contextLine:
       turns.length > 0
         ? ko
@@ -1768,27 +1991,84 @@ export function isAffirmativeDecisionUtterance(text: string): boolean {
   return DECISION_CUE_RE.test(trimmed);
 }
 
+const CHAPTER_DEFERRAL_WITHDRAWAL_RE =
+  /(?:결정\s*보류|보류(?:합시다|하죠|할게요|해요|하자|로|하기로|됐|했|하)|미루(?:죠|시죠|자|고|기|기로|겠)|미뤄(?:두|서|보|야)?|다시\s*논의|재논의|확정하지\s*않|결정하지\s*않|다음에\s*정하|잠깐\s*멈추|철회|\b(?:postpone|postponed|defer|deferred|hold\s+off|revisit|wait\s+until|not\s+decided|table\s+this|on\s+hold|let's\s+pause|put\s+(?:this|it|the\s+decision)\s+on\s+hold|walk\s+back|withdraw)\b)/i;
+
+function findChapterDecisionState(topicTurns: TranscriptTurn[]): {
+  decisionTurn: TranscriptTurn | null;
+  deferralTurn: TranscriptTurn | null;
+  hasExplicitDecision: boolean;
+} {
+  let lastDecisionIdx = -1;
+  for (let i = topicTurns.length - 1; i >= 0; i -= 1) {
+    const t = topicTurns[i];
+    if (!t.isMinimalResponse && isAffirmativeDecisionUtterance(t.text)) {
+      lastDecisionIdx = i;
+      break;
+    }
+  }
+  if (lastDecisionIdx < 0) {
+    return { decisionTurn: null, deferralTurn: null, hasExplicitDecision: false };
+  }
+
+  let deferralTurn: TranscriptTurn | null = null;
+  for (let j = lastDecisionIdx + 1; j < topicTurns.length; j += 1) {
+    const later = topicTurns[j];
+    if (CHAPTER_DEFERRAL_WITHDRAWAL_RE.test(later.text)) {
+      deferralTurn = later;
+    }
+  }
+
+  if (deferralTurn) {
+    return {
+      decisionTurn: topicTurns[lastDecisionIdx],
+      deferralTurn,
+      hasExplicitDecision: false,
+    };
+  }
+
+  return {
+    decisionTurn: topicTurns[lastDecisionIdx],
+    deferralTurn: null,
+    hasExplicitDecision: true,
+  };
+}
+
 function buildCustomRecordedAs(
   topic: TopicChapter,
   turnsById: Map<string, TranscriptTurn>,
   allSpeakers: string[],
   lang: "en" | "ko",
-): { recordedAs: string; hasExplicitDecision: boolean } {
+): {
+  recordedAs: string;
+  hasExplicitDecision: boolean;
+  deferralTurn: TranscriptTurn | null;
+} {
   const ko = lang === "ko";
   const topicTurns = topic.turnIds
     .map((tid) => turnsById.get(tid))
     .filter((t): t is TranscriptTurn => Boolean(t));
 
-  const decisionTurn = [...topicTurns]
-    .reverse()
-    .find((t) => !t.isMinimalResponse && isAffirmativeDecisionUtterance(t.text));
+  const { decisionTurn, deferralTurn, hasExplicitDecision } =
+    findChapterDecisionState(topicTurns);
 
-  if (!decisionTurn) {
+  if (deferralTurn) {
+    return {
+      recordedAs: ko
+        ? "결정 논의 뒤 보류·연기되어 다시 확인이 필요한 구간이에요"
+        : "An earlier decision was deferred and still needs confirmation",
+      hasExplicitDecision: false,
+      deferralTurn,
+    };
+  }
+
+  if (!decisionTurn || !hasExplicitDecision) {
     return {
       recordedAs: ko
         ? "명시적으로 정리된 결정 문장 없이 넘어간 구간이에요"
         : "Moved past this part without an explicit decision statement",
       hasExplicitDecision: false,
+      deferralTurn: null,
     };
   }
 
@@ -1803,6 +2083,425 @@ function buildCustomRecordedAs(
       ? `${topic.neutralTitle}: "${shortSnippet}" 방향으로 정리함`
       : `${topic.neutralTitle}: closed around "${shortSnippet}"`,
     hasExplicitDecision: true,
+    deferralTurn: null,
+  };
+}
+
+const CUSTOM_STOPWORDS_EN = new Set([
+  "the", "and", "for", "with", "that", "this", "from", "into", "about", "after",
+  "before", "when", "where", "what", "which", "who", "how", "why", "will", "would",
+  "could", "should", "shall", "can", "may", "might", "must", "have", "has", "had",
+  "are", "was", "were", "been", "being", "is", "am", "be", "do", "does", "did",
+  "let", "lets", "we", "our", "us", "you", "your", "they", "their", "them", "she",
+  "he", "it", "its", "not", "yes", "no", "ok", "okay", "great", "good", "fine",
+  "sure", "move", "next", "topic", "today", "tomorrow", "friday", "monday",
+  "tuesday", "wednesday", "thursday", "noon", "morning", "afternoon", "just",
+  "only", "then", "than", "also", "very", "more", "most", "some", "any", "all",
+  "agreed", "decided", "approved", "locked", "ship", "proceed", "start",
+]);
+
+const CUSTOM_STOPWORDS_KO = new Set([
+  "이번", "다음", "우선", "일단", "그냥", "우리", "오늘", "내일", "어제", "모두",
+  "다들", "지금", "나중에", "추후", "저기", "혹시", "정말", "조금", "많이", "부분",
+  "쪽은", "관련", "대해", "해서", "하고", "하는", "하면", "해서", "정도", "같은",
+  "있어요", "없어요", "합니다", "했어요", "할게요", "좋습니다", "알겠어요", "괜찮으시죠",
+  "미루시죠", "끝내죠", "보시죠", "합의", "결정", "확정", "승인", "진행",
+]);
+
+const DOMAIN_TERM_RULES: Array<{
+  re: RegExp;
+  ko: string;
+  en: string;
+}> = [
+  { re: /\bqa\b/i, ko: "QA", en: "QA" },
+  { re: /\be2e\b/i, ko: "E2E 테스트", en: "E2E tests" },
+  { re: /\b(?:deploy\w*|release|rollout)\b|배포|출시/i, ko: "배포", en: "deployment" },
+  { re: /\b(?:pric\w*|billing)\b|가격|요금/i, ko: "가격", en: "pricing" },
+  { re: /\b(?:schedul\w*|timeline|deadline|timing)\b|일정|시점|마감/i, ko: "일정", en: "schedule" },
+  { re: /\b(?:checkout|payment)\b|결제/i, ko: "결제", en: "checkout" },
+  { re: /\b(?:login|auth\w*)\b|로그인|인증/i, ko: "로그인", en: "login" },
+  { re: /\b(?:onboard\w*)\b|온보딩/i, ko: "온보딩", en: "onboarding" },
+  { re: /\b(?:api|backend|database|db|infra\w*)\b|인프라|백엔드/i, ko: "인프라", en: "infrastructure" },
+  { re: /\b(?:design|copy|ui|ux)\b|디자인|시안|카피/i, ko: "디자인", en: "design" },
+  { re: /\b(?:budget|cost)\b|예산|비용/i, ko: "예산", en: "budget" },
+  { re: /\b(?:security|privacy)\b|보안/i, ko: "보안", en: "security" },
+  { re: /\b(?:scope|backlog)\b|범위|백로그/i, ko: "범위", en: "scope" },
+  { re: /\b(?:owner\w*|assign\w*)\b|담당|오너/i, ko: "담당", en: "ownership" },
+  { re: /\b(?:test\w*|validat\w*|benchmark)\b|테스트|검증/i, ko: "검증", en: "validation" },
+  { re: /\b(?:pilot|experiment|study)\b|파일럿|실험/i, ko: "파일럿", en: "pilot" },
+  { re: /\b(?:sprint|ci|build)\b|스프린트|빌드/i, ko: "스프린트", en: "sprint" },
+];
+
+function extractConcreteCustomDisplayTitle(
+  topic: TopicChapter,
+  turnsById: Map<string, TranscriptTurn>,
+  allSpeakers: string[],
+  lang: "en" | "ko",
+): string {
+  const ko = lang === "ko";
+  const topicTurns = topic.turnIds
+    .map((tid) => turnsById.get(tid))
+    .filter((t): t is TranscriptTurn => Boolean(t));
+  if (topicTurns.length === 0) return topic.neutralTitle;
+
+  const combinedRaw = topicTurns.map((t) => t.text).join(" ");
+  const scrubbed = scrubUnsafeRepairText(combinedRaw, allSpeakers, lang);
+  const speakerKeys = new Set(allSpeakers.map((s) => s.trim().toLowerCase()));
+
+  const hits: string[] = [];
+  for (const rule of DOMAIN_TERM_RULES) {
+    if (rule.re.test(scrubbed)) {
+      const label = rule[lang];
+      if (!hits.includes(label)) {
+        hits.push(label);
+      }
+      if (hits.length >= 2) break;
+    }
+  }
+
+  if (hits.length === 0) {
+    const rawTokens = scrubbed
+      .replace(/[^\p{L}\p{N}\s-]/gu, " ")
+      .split(/\s+/)
+      .map((w) => w.trim())
+      .filter((w) => w.length >= 2 && !/^\d+$/.test(w));
+
+    const freq = new Map<string, { display: string; count: number }>();
+    for (const tok of rawTokens) {
+      const lower = tok.toLowerCase();
+      if (
+        speakerKeys.has(lower) ||
+        CUSTOM_STOPWORDS_EN.has(lower) ||
+        CUSTOM_STOPWORDS_KO.has(tok) ||
+        BANNED_TOPIC_OUTCOME_WORDS_RE.test(tok)
+      ) {
+        continue;
+      }
+      const prev = freq.get(lower);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        freq.set(lower, { display: tok, count: 1 });
+      }
+    }
+    const topTokens = Array.from(freq.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 2)
+      .map((item) => item.display);
+    hits.push(...topTokens);
+  }
+
+  if (hits.length === 0) return topic.neutralTitle;
+
+  const candidate = ko
+    ? hits.length >= 2
+      ? `${hits[0]}·${hits[1]} 논의`
+      : `${hits[0]} 논의`
+    : hits.length >= 2
+      ? `${hits[0]} & ${hits[1]}`
+      : `${hits[0]} discussion`;
+
+  const maxLen = ko ? 24 : 36;
+  const trimmed =
+    candidate.length > maxLen
+      ? `${candidate.slice(0, maxLen - 1).trimEnd()}…`
+      : candidate;
+  return trimmed || topic.neutralTitle;
+}
+
+const QUESTION_TURN_RE =
+  /(?:[?？]\s*$|\b(?:when|who|how|where|what\s+about|which|should\s+we|can\s+we|could\s+we|will\s+we)\b|(?:언제|누가|어디까지|어떻게|될까요|할까요|인가요|어떨까요|맞을까요))/i;
+
+const TOPIC_SHIFT_OR_DEFERRAL_RE =
+  /(?:\b(?:mov(?:e|ing)\s+on|next\s+topic|chang(?:e|ing)\s+gears|anyway,|on\s+another\s+note|later|backlog|skip|table\s+this|parking\s+lot|revisit\s+later|let's\s+talk\s+about|switch(?:ing)?\s+to)\b|(?:다음\s*안건|다음\s*스프린트|다음\s*주제로|넘어가서|넘어가죠|넘어가시죠|넘어가|다른\s*얘기로|그건\s*그렇고|나중에|미루|백로그|일단\s*넘기|추후))/i;
+
+const EXPLICIT_TOPIC_SHIFT_RE =
+  /(?:\b(?:mov(?:e|ing)\s+on|next\s+topic|chang(?:e|ing)\s+gears|anyway,|on\s+another\s+note|let's\s+talk\s+about|switch(?:ing)?\s+to)\b|(?:다음\s*안건|다음\s*주제로|넘어가서|넘어가죠|넘어가시죠|다른\s*얘기로|그건\s*그렇고))/i;
+
+const SCHEDULE_CATEGORY_RE =
+  /(?:\b(?:when|schedul\w*|timeline|deadline|date|timing|friday|monday|tuesday|wednesday|thursday|tomorrow|noon)\b|(?:언제|일정|마감|기한|시점|요일))/i;
+const OWNER_CATEGORY_RE =
+  /(?:\b(?:who|owner\w*|assign\w*|handle|responsible)\b|(?:누가|담당|맡|오너))/i;
+const SCOPE_CATEGORY_RE =
+  /(?:\b(?:scope|include|exclude|only|phase|backlog)\b|(?:어디까지|범위|포함|제외|백로그))/i;
+const VALIDATION_CATEGORY_RE =
+  /(?:\b(?:qa|test\w*|validat\w*|check|criteria|verify|benchmark)\b|(?:검증|테스트|기준|확인))/i;
+
+const SCHEDULE_ANSWER_RE =
+  /(?:\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|noon|morning|afternoon|evening|before\s+deploy\w*|after\s+\w+|at\s+\d|by\s+(?:monday|tuesday|wednesday|thursday|friday|tomorrow|today|noon|eod)|next\s+week|\d{1,2}\s*(?:am|pm))\b|(?:월요일|화요일|수요일|목요일|금요일|토요일|일요일|내일|오늘|오전|오후|정오|배포\s*전|다음\s*주|\d+\s*시))/i;
+const OWNER_ANSWER_RE =
+  /(?:\b(?:(?:i\s+will|i'll|i\s+can|i'm\s+going\s+to|i\s+am\s+going\s+to)\s+(?:own|take|handle|lead|run|manage|drive|cover|do|be\s+responsible\s+for)|i'm\s+(?:taking|owning|handling|leading)|is\s+(?:taking|owning|handling|leading)|will\s+(?:own|take|handle|lead)|takes?\s+ownership|own(?:s|ed|ing)?\s+(?:it|this|that|\w+)|assigned\s+to|responsible\s+for)\b|(?:제가\s*(?:맡|담당|챙기|리드|진행하)|담당(?:하겠|할게|할게요|합니다|해요|은\s*\S+)|맡(?:겠|을게|을게요|기로|습니다)|오너(?:는|로)))/i;
+const SCOPE_ANSWER_RE =
+  /(?:\b(?:only|just|includes?|excludes?|out\s+of\s+scope|in\s+scope|phase\s*\d|first\s+\d)\b|(?:만\s*포함|제외하|범위는|까지로|만\s*먼저))/i;
+const VALIDATION_ANSWER_RE =
+  /(?:\b(?:pass\s+criteria|checklist|before\s+deploy\w*|test\s+suite|benchmark|smoke\s+test|verify\s+with)\b|(?:통과\s*기준|체크리스트|테스트\s*후|검증\s*기준|배포\s*전\s*확인))/i;
+
+const QA_SUBJECT_STOPWORDS = new Set([
+  ...CUSTOM_STOPWORDS_EN,
+  ...CUSTOM_STOPWORDS_KO,
+  "review", "check", "does", "finish", "finishes", "finished", "end", "ends",
+  "own", "owns", "owned", "owning", "ownership", "take", "taking", "handle",
+  "lead", "manage", "run", "drive", "cover", "assigned", "responsible",
+  "scheduled", "schedule", "timing", "timeline", "deadline", "when", "who",
+  "what", "where", "how", "will", "going", "need", "needs", "want", "think",
+  "누가", "언제", "어디", "어떻게", "제가", "확인", "검토", "담당", "맡을게요",
+  "맡겠습니다", "끝나나요", "끝납니다", "일정", "시점",
+]);
+
+const ANAPHORA_RE =
+  /(?:\b(?:it|this|that|them|those)\b|(?:그건|그것은|그\s*부분|그거|여기|이건|이것은))/i;
+
+function extractSubjectDomains(text: string): string[] {
+  const hits: string[] = [];
+  for (const rule of DOMAIN_TERM_RULES) {
+    if (
+      rule.en === "schedule" ||
+      rule.en === "ownership" ||
+      rule.en === "scope" ||
+      rule.en === "validation"
+    ) {
+      continue;
+    }
+    if (rule.re.test(text)) {
+      hits.push(rule.en);
+    }
+  }
+  return hits;
+}
+
+function extractSubjectTokens(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
+    .split(/\s+/)
+    .map((tok) => tok.trim())
+    .filter((tok) => {
+      if (!tok || /^\d+$/.test(tok)) return false;
+      const isHangul = /[\uAC00-\uD7A3]/.test(tok);
+      if (isHangul ? tok.length < 2 : tok.length < 3) return false;
+      return !QA_SUBJECT_STOPWORDS.has(tok);
+    });
+}
+
+function hasSharedSubjectStem(qTokens: string[], rTokens: string[]): boolean {
+  for (const qt of qTokens) {
+    const qStem = qt.length >= 5 ? qt.slice(0, 5) : qt;
+    for (const rt of rTokens) {
+      if (qt === rt) return true;
+      const rStem = rt.length >= 5 ? rt.slice(0, 5) : rt;
+      if (qStem.length >= 4 && (rt.startsWith(qStem) || qt.startsWith(rStem))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function areQuestionAndReplySubjectCompatible(
+  qText: string,
+  replyText: string,
+  category: CustomConditionCategory,
+): boolean {
+  const qDomains = extractSubjectDomains(qText);
+  const rDomains = extractSubjectDomains(replyText);
+
+  const sharedDomain = qDomains.some((d) => rDomains.includes(d));
+  if (sharedDomain) return true;
+
+  const qTokens = extractSubjectTokens(qText);
+  const rTokens = extractSubjectTokens(replyText);
+  const sharedToken = hasSharedSubjectStem(qTokens, rTokens);
+  if (sharedToken) return true;
+
+  // Disjoint explicit domain nouns with zero shared stems -> incompatible topic!
+  if (qDomains.length > 0 && rDomains.length > 0) {
+    return false;
+  }
+
+  // Schedule questions are often answered concisely with just a time/day ("목요일에 끝납니다.", "Friday at noon.")
+  if (category === "schedule") {
+    return true;
+  }
+
+  // For owner/scope/validation/general questions with a concrete subject, allow anaphora ("it"/"that"/"제가 맡을게요")
+  // or short direct answer without introducing unrelated subject nouns
+  if (qDomains.length > 0 || qTokens.length > 0) {
+    if (ANAPHORA_RE.test(replyText)) return true;
+    if (rTokens.length === 0) return true;
+    return false;
+  }
+
+  return true;
+}
+
+function isCutoffLikeTurn(turn: TranscriptTurn): boolean {
+  return turn.isCutoffCandidate || /(\.\.\.|…|—|--)\s*$/.test(turn.text.trim());
+}
+
+function isQuestionTurn(turn: TranscriptTurn): boolean {
+  return QUESTION_TURN_RE.test(turn.text.trim());
+}
+
+function classifyCustomConditionCategory(
+  text: string,
+  isCutoff: boolean,
+): CustomConditionCategory {
+  if (isCutoff && !QUESTION_TURN_RE.test(text)) return "cutoff";
+  if (SCHEDULE_CATEGORY_RE.test(text)) return "schedule";
+  if (OWNER_CATEGORY_RE.test(text)) return "owner";
+  if (SCOPE_CATEGORY_RE.test(text)) return "scope";
+  if (VALIDATION_CATEGORY_RE.test(text)) return "validation";
+  if (isCutoff) return "cutoff";
+  return "general";
+}
+
+function extractCategorySubject(
+  text: string,
+  allSpeakers: string[],
+  lang: "en" | "ko",
+): string {
+  const scrubbed = scrubUnsafeRepairText(text, allSpeakers, lang);
+  for (const rule of DOMAIN_TERM_RULES) {
+    if (
+      rule.en === "schedule" ||
+      rule.en === "ownership" ||
+      rule.en === "scope" ||
+      rule.en === "validation"
+    ) {
+      continue;
+    }
+    if (rule.re.test(scrubbed)) {
+      return rule[lang];
+    }
+  }
+  return "";
+}
+
+export function matchQuestionAnswerInChapter(
+  topicTurns: TranscriptTurn[],
+  qIdx: number,
+  category: CustomConditionCategory,
+): { answered: boolean; answerTurnId: string | null; dismissalTurnId: string | null } {
+  const qTurn = topicTurns[qIdx];
+  if (!qTurn) {
+    return { answered: false, answerTurnId: null, dismissalTurnId: null };
+  }
+  let dismissalTurnId: string | null = null;
+  const limit = Math.min(topicTurns.length - 1, qIdx + 3);
+  for (let j = qIdx + 1; j <= limit; j += 1) {
+    const reply = topicTurns[j];
+    const replyText = reply.text.trim();
+    if (!replyText) continue;
+
+    // Immediately terminate scan on any explicit topic-shift cue
+    if (EXPLICIT_TOPIC_SHIFT_RE.test(replyText)) {
+      if (!dismissalTurnId) dismissalTurnId = reply.id;
+      break;
+    }
+
+    if (isSameSpeakerName(reply.speaker, qTurn.speaker)) continue;
+
+    if (TOPIC_SHIFT_OR_DEFERRAL_RE.test(replyText)) {
+      if (!dismissalTurnId) dismissalTurnId = reply.id;
+      continue;
+    }
+    if (
+      QUESTION_DECISION_REJECT_RE.test(replyText) ||
+      NEGATION_OR_DEFERRAL_REJECT_RE.test(replyText) ||
+      reply.isMinimalResponse
+    ) {
+      continue;
+    }
+
+    const matchesCategory =
+      category === "schedule"
+        ? SCHEDULE_ANSWER_RE.test(replyText)
+        : category === "owner"
+          ? OWNER_ANSWER_RE.test(replyText)
+          : category === "scope"
+            ? isAffirmativeDecisionUtterance(replyText) ||
+              SCOPE_ANSWER_RE.test(replyText)
+            : category === "validation"
+              ? isAffirmativeDecisionUtterance(replyText) ||
+                VALIDATION_ANSWER_RE.test(replyText)
+              : isAffirmativeDecisionUtterance(replyText) ||
+                replyText.length >= 18;
+
+    if (
+      matchesCategory &&
+      areQuestionAndReplySubjectCompatible(qTurn.text, replyText, category)
+    ) {
+      return { answered: true, answerTurnId: reply.id, dismissalTurnId: null };
+    }
+  }
+
+  return { answered: false, answerTurnId: null, dismissalTurnId };
+}
+
+function buildTypedConditionLabelAndWhy(params: {
+  category: CustomConditionCategory;
+  subject: string;
+  timestamp: string;
+  wasTopicShifted: boolean;
+  lang: "en" | "ko";
+}): { label: string; why: string } {
+  const { category, subject, timestamp, wasTopicShifted, lang } = params;
+  const ko = lang === "ko";
+  const prefix = subject ? `${subject} ` : "";
+
+  if (category === "schedule") {
+    return {
+      label: ko ? `${prefix}진행 시점 미확정` : `${prefix}timing left unanswered`,
+      why: ko
+        ? wasTopicShifted
+          ? `${timestamp} 무렵 제기된 일정 질문이 다른 안건으로 넘어가며 확정되지 않았어요.`
+          : `${timestamp} 무렵 제기된 일정·시점이 구체적으로 정해지지 않았어요.`
+        : wasTopicShifted
+          ? `The timing question around ${timestamp} was brushed past by a topic shift.`
+          : `Specific timing around ${timestamp} was left unsettled.`,
+    };
+  }
+  if (category === "owner") {
+    return {
+      label: ko ? `${prefix}담당자 미확정` : `${prefix}owner left unassigned`,
+      why: ko
+        ? `${timestamp} 무렵 나온 담당 확인 질문에 맡을 사람이 정해지지 않았어요.`
+        : `No concrete owner was assigned after the question around ${timestamp}.`,
+    };
+  }
+  if (category === "scope") {
+    return {
+      label: ko ? `${prefix}포함 범위 미확정` : `${prefix}scope boundary left open`,
+      why: ko
+        ? `${timestamp} 무렵 제기된 포함·제외 범위가 구체적으로 닫히지 않았어요.`
+        : `The scope boundary raised around ${timestamp} was never explicitly closed.`,
+    };
+  }
+  if (category === "validation") {
+    return {
+      label: ko ? `${prefix}검증 기준 미확정` : `${prefix}verification criteria left open`,
+      why: ko
+        ? `${timestamp} 무렵 언급된 검증·확인 기준이 정해지지 않았어요.`
+        : `Verification criteria raised around ${timestamp} stayed unspecified.`,
+    };
+  }
+  if (category === "cutoff") {
+    return {
+      label: ko
+        ? `${prefix}끊긴 우려·조건 재확인`
+        : `${prefix}concern cut short before closing`,
+      why: ko
+        ? `${timestamp} 무렵 발언이 끝맺지 못한 채 다음 흐름으로 넘어갔어요.`
+        : `A remark around ${timestamp} was cut short before its condition was settled.`,
+    };
+  }
+  return {
+    label: ko
+      ? `${prefix}답변 없이 넘어간 질문 확인`
+      : `${prefix}question left unanswered`,
+    why: ko
+      ? `${timestamp} 무렵 나온 질문에 명확한 답 없이 다음 논의로 넘어갔어요.`
+      : `The question raised around ${timestamp} moved on without a clear answer.`,
   };
 }
 
@@ -1813,6 +2512,7 @@ function buildCustomOpenConditions(
   turnsById: Map<string, TranscriptTurn>,
   allSpeakers: string[],
   hasExplicitDecision: boolean,
+  deferralTurn: TranscriptTurn | null,
   lang: "en" | "ko",
 ): OpenConditionItem[] {
   const ko = lang === "ko";
@@ -1820,10 +2520,111 @@ function buildCustomOpenConditions(
     .map((tid) => turnsById.get(tid))
     .filter((t): t is TranscriptTurn => Boolean(t));
 
-  if (
+  // 1. Deterministic Question-Response & Cutoff scan across chapter turns
+  const typedItems: OpenConditionItem[] = [];
+  const usedCategories = new Set<CustomConditionCategory>();
+  let answeredQuestionCount = 0;
+
+  if (deferralTurn) {
+    const defCat: CustomConditionCategory = SCHEDULE_CATEGORY_RE.test(
+      deferralTurn.text,
+    )
+      ? "schedule"
+      : "general";
+    usedCategories.add(defCat);
+    const subject = extractCategorySubject(deferralTurn.text, allSpeakers, lang);
+    const prefix = subject ? `${subject} ` : "";
+    const ts = deferralTurn.timestamp || topic.timestampEnd || topic.timestampStart;
+    typedItems.push({
+      id: `${topic.id}-cond-1-${defCat}`,
+      label: ko
+        ? `${prefix}보류된 결정 재확인`
+        : `Reconfirm deferred ${prefix}decision`.replace(/\s+/g, " ").trim(),
+      why: ko
+        ? `${ts} 무렵 앞선 결정이 보류·연기되어 다시 확정할 시점과 기준이 필요해요.`
+        : `An earlier decision was deferred around ${ts} and still needs final confirmation.`,
+      evidenceTurnIds: [deferralTurn.id],
+      timestamps: [ts].filter(Boolean),
+    });
+  }
+
+  for (let i = 0; i < topicTurns.length; i += 1) {
+    const turn = topicTurns[i];
+    const cutoff = isCutoffLikeTurn(turn);
+    const question = isQuestionTurn(turn);
+    if (!question && !cutoff) continue;
+
+    const category = classifyCustomConditionCategory(turn.text, cutoff);
+
+    if (question) {
+      const qa = matchQuestionAnswerInChapter(topicTurns, i, category);
+      if (qa.answered) {
+        answeredQuestionCount += 1;
+        continue;
+      }
+      if (usedCategories.has(category)) continue;
+      usedCategories.add(category);
+      const subject = extractCategorySubject(turn.text, allSpeakers, lang);
+      const evidenceIds = qa.dismissalTurnId
+        ? [turn.id, qa.dismissalTurnId]
+        : [turn.id];
+      const resolved = resolveTurnTimestamps(evidenceIds, turnsById);
+      const { label, why } = buildTypedConditionLabelAndWhy({
+        category,
+        subject,
+        timestamp: turn.timestamp || topic.timestampStart,
+        wasTopicShifted: Boolean(qa.dismissalTurnId),
+        lang,
+      });
+      typedItems.push({
+        id: `${topic.id}-cond-${typedItems.length + 1}-${category}`,
+        label,
+        why,
+        evidenceTurnIds:
+          resolved.evidenceTurnIds.length > 0 ? resolved.evidenceTurnIds : [turn.id],
+        timestamps:
+          resolved.timestamps.length > 0
+            ? resolved.timestamps
+            : [turn.timestamp || topic.timestampStart].filter(Boolean),
+      });
+    } else if (cutoff) {
+      if (usedCategories.has(category)) continue;
+      usedCategories.add(category);
+      const subject = extractCategorySubject(turn.text, allSpeakers, lang);
+      const { label, why } = buildTypedConditionLabelAndWhy({
+        category,
+        subject,
+        timestamp: turn.timestamp || topic.timestampStart,
+        wasTopicShifted: false,
+        lang,
+      });
+      typedItems.push({
+        id: `${topic.id}-cond-${typedItems.length + 1}-${category}`,
+        label,
+        why,
+        evidenceTurnIds: [turn.id],
+        timestamps: [turn.timestamp || topic.timestampStart].filter(Boolean),
+      });
+    }
+
+    if (typedItems.length >= 2) break;
+  }
+
+  if (typedItems.length > 0) {
+    return typedItems;
+  }
+
+  // 2. If a question in this chapter WAS explicitly answered and an affirmative decision was closed
+  //    (and no real peer split/revisit hotspot disputes it), do NOT fabricate a generic open condition!
+  const hasRealHotspotDispute = Boolean(
     linkedHotspot &&
-    (isHotspotSplit(linkedHotspot) || isHotspotRevisit(linkedHotspot))
-  ) {
+      (isHotspotSplit(linkedHotspot) || isHotspotRevisit(linkedHotspot)),
+  );
+  if (answeredQuestionCount > 0 && hasExplicitDecision && !hasRealHotspotDispute) {
+    return [];
+  }
+
+  if (hasRealHotspotDispute && linkedHotspot) {
     const resolved = resolveTurnTimestamps(
       linkedHotspot.turnIds.length > 0 ? linkedHotspot.turnIds : topic.turnIds,
       turnsById,
@@ -1844,7 +2645,7 @@ function buildCustomOpenConditions(
     );
     return [
       {
-        id: `${topic.id}-cond-1`,
+        id: `${topic.id}-cond-1-validation`,
         label: ko
           ? `${topic.neutralTitle} 실행 기준과 예외 확인`
           : `Specific check criteria and edge cases for ${topic.neutralTitle}`,
@@ -1874,7 +2675,7 @@ function buildCustomOpenConditions(
 
     return [
       {
-        id: `${topic.id}-cond-1`,
+        id: `${topic.id}-cond-1-general`,
         label: ko
           ? `${topic.neutralTitle} 후속 기준과 담당 확인`
           : `Follow-up criteria and owner check for ${topic.neutralTitle}`,
@@ -1887,33 +2688,11 @@ function buildCustomOpenConditions(
     ];
   }
 
-  const flaggedTurn = topicTurns.find(
-    (t) =>
-      t.isCutoffCandidate ||
-      t.isMinimalResponse ||
-      /[?？]$|(\.\.\.|…|—)$/.test(t.text.trim()),
-  );
-  if (flaggedTurn) {
-    return [
-      {
-        id: `${topic.id}-cond-1`,
-        label: ko
-          ? `${topic.neutralTitle} 세부 기준과 보류된 질문 확인`
-          : `Open details and unanswered questions for ${topic.neutralTitle}`,
-        why: ko
-          ? `${flaggedTurn.timestamp} 무렵 짧게 닫힌 대목에서 추가 확인 기준이 아직 비어 있어요.`
-          : `Details around ${flaggedTurn.timestamp} closed briefly and still aren't settled yet.`,
-        evidenceTurnIds: [flaggedTurn.id],
-        timestamps: flaggedTurn.timestamp ? [flaggedTurn.timestamp] : [topic.timestampStart],
-      },
-    ];
-  }
-
   if (!hasExplicitDecision) {
     const lastTurn = topicTurns[topicTurns.length - 1];
     return [
       {
-        id: `${topic.id}-cond-1`,
+        id: `${topic.id}-cond-1-owner`,
         label: ko
           ? "구체적인 결론·담당 확인"
           : "Confirm concrete conclusion and owner",
@@ -2129,6 +2908,7 @@ export function buildDecisionLedger(params: {
         topicId: topic.id,
         order: topic.order,
         topicTitle: topic.neutralTitle,
+        displayTitle: topic.neutralTitle,
         timestampRange: topic.timestampRange,
         linkedMomentId,
         linkedHotspotId,
@@ -2184,6 +2964,7 @@ export function buildDecisionLedger(params: {
           turnsById,
           allSpeakers,
           customRecorded?.hasExplicitDecision ?? false,
+          customRecorded?.deferralTurn ?? null,
           lang,
         );
 
@@ -2263,11 +3044,16 @@ export function buildDecisionLedger(params: {
       ledgerStatus = "needs-check";
     }
 
+    const displayTitle = presetTopicSpec
+      ? topic.neutralTitle
+      : extractConcreteCustomDisplayTitle(topic, turnsById, allSpeakers, lang);
+
     return {
       id: rowId,
       topicId: topic.id,
       order: topic.order,
       topicTitle: topic.neutralTitle,
+      displayTitle,
       timestampRange: topic.timestampRange,
       linkedMomentId,
       linkedHotspotId,
@@ -2548,7 +3334,108 @@ function joinConditionList(items: string[], lang: "en" | "ko"): string {
   return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
 }
 
-export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
+const PRESET_SPEAKER_VARIANTS: Record<string, string[]> = {
+  "pilot-direction": [
+    "태윤", "지수", "민준", "현아",
+    "Taeyun", "Taeyoon", "Jisu", "Jisoo", "Minjun", "Minjoon", "Hyunah", "Hyuna",
+  ],
+  "design-critique": [
+    "동현", "유나", "민서",
+    "Donghyun", "Donghyeon", "Yuna", "Yoona", "Minseo",
+  ],
+  "advisor-scope": [
+    "박교수", "성민", "서연",
+    "Prof. Park", "Park", "Sungmin", "Seongmin", "Seoyeon", "Suyeon",
+  ],
+  "incident-retro": [
+    "현석", "진우", "보람",
+    "Hyunseok", "Hyeonseok", "Jinwoo", "Jinu", "Boram",
+  ],
+};
+
+export function sanitizeContestedReasonForFollowUp(
+  rawReason: string,
+  speakerNames: string[],
+  lang: "en" | "ko",
+): string {
+  const ko = lang === "ko";
+  let clean = stripCitationTokensLocal(rawReason)
+    .replace(/\r?\n/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!clean) {
+    return ko
+      ? "실행 전 추가 확인이 필요한 맥락"
+      : "additional context worth confirming before starting";
+  }
+
+  const sortedSpeakers = Array.from(
+    new Set(
+      speakerNames
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 1),
+    ),
+  ).sort((a, b) => b.length - a.length);
+
+  for (const sp of sortedSpeakers) {
+    const re = buildSpeakerMatchRegex(sp, {
+      consumeParticles: true,
+      global: true,
+    });
+    if (re) {
+      clean = clean.replace(re, ko ? "회의 중" : "during the discussion");
+    }
+  }
+
+  // Neutralize blame-oriented wording into forward-looking neutral prose
+  if (ko) {
+    clean = clean
+      .replace(/일방적으로|독단적으로/g, "빠르게")
+      .replace(/무시(?:했|하고|하|된|돼)/g, "충분히 다루지 못해")
+      .replace(/강요(?:했|하고|하)|밀어붙(?:였|이)/g, "서둘러 진행해")
+      .replace(/잘못(?:했|하)|책임\s*회피|탓(?:을|이|으로)?/g, "기준이 덜 맞춰져")
+      .replace(/(?:회의 중\s*){2,}/g, "회의 중 ");
+  } else {
+    clean = clean
+      .replace(/\b(?:unilaterally|unilateral)\b/gi, "quickly")
+      .replace(/\b(?:ignored|dismissed|steamrolled|railroaded|cut\s+off)\b/gi, "moved past quickly")
+      .replace(/\b(?:forced|blamed|fault)\b/gi, "rushed")
+      .replace(/(?:during the discussion\s*){2,}/gi, "during the discussion ");
+  }
+
+  // Strip theory tokens, emojis, and accidental headcount leaks
+  clean = clean
+    .replace(new RegExp(THEORY_LEAK_RE.source, "g"), "")
+    .replace(new RegExp(EMOJI_LEAK_RE.source, "gu"), "");
+
+  const preservedTs: string[] = [];
+  clean = clean.replace(TIMESTAMP_PATTERN, (match) => {
+    const token = `__TS_${preservedTs.length}__`;
+    preservedTs.push(match);
+    return token;
+  });
+  clean = clean.replace(
+    new RegExp(HEADCOUNT_LEAK_RE.source, "gi"),
+    ko ? "일부" : "some",
+  );
+  clean = clean.replace(
+    /__TS_(\d+)__/g,
+    (_, idxStr) => preservedTs[Number(idxStr)] ?? "",
+  );
+
+  clean = clean.replace(/\s+/g, " ").trim();
+  if (clean.length < 3) {
+    return ko
+      ? "실행 전 추가 확인이 필요한 맥락"
+      : "additional context worth confirming before starting";
+  }
+  return clean;
+}
+
+export function buildRoleFollowUpClauses(
+  options: FollowUpDraftOptions,
+): RoleFollowUpClausesOutput {
   const {
     rows,
     brief,
@@ -2558,6 +3445,8 @@ export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
     channel,
     includeContestedReason = false,
     selectedCounterfactuals,
+    attendeeNames = [],
+    parsedTranscript,
     lang,
   } = options;
   const ko = lang === "ko";
@@ -2565,7 +3454,7 @@ export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
   const isGentle = tone === "gentle";
   const hasCounterfactualFilter = selectedCounterfactuals !== undefined;
 
-  const selectedClauses: string[] = [];
+  const selectedPatchClauses: FollowUpClauseItem[] = [];
   if (hasCounterfactualFilter) {
     const seenClauses = new Set<string>();
     for (const row of rows) {
@@ -2579,9 +3468,25 @@ export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
           chosenId,
           lang,
         );
-        if (opt && opt.followUpClause.trim() && !seenClauses.has(opt.followUpClause)) {
-          seenClauses.add(opt.followUpClause);
-          selectedClauses.push(opt.followUpClause.trim());
+        if (
+          opt &&
+          opt.followUpClause.trim() &&
+          !seenClauses.has(opt.followUpClause.trim())
+        ) {
+          const cleanClause = opt.followUpClause.trim();
+          seenClauses.add(cleanClause);
+          selectedPatchClauses.push({
+            id: `clause-${cond.id}-${opt.id}`,
+            rowId: row.id,
+            rowOrder: row.order,
+            conditionId: cond.id,
+            cfId: opt.id,
+            text: cleanClause,
+            ...(opt.sideCheckBadge ? { sideCheckText: opt.sideCheckBadge } : {}),
+            timestamps: [...cond.timestamps],
+            turnIds: [...cond.evidenceTurnIds],
+            tone: "patch",
+          });
         }
       }
     }
@@ -2595,29 +3500,24 @@ export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
         r.ledgerStatus === "contested"),
   );
   const allTrulyResolved = unresolvedOpenRows.length === 0;
-  const hasSelectedCounterfactuals =
-    hasCounterfactualFilter && selectedClauses.length > 0;
-
-  const pendingRows = hasSelectedCounterfactuals
-    ? rows.filter(
-        (r) =>
-          r.resolution.status !== "resolved" &&
-          r.openConditions.some((c) => Boolean(selectedCounterfactuals[c.id])),
-      )
-    : unresolvedOpenRows;
+  const hasSelectedPatches =
+    hasCounterfactualFilter && selectedPatchClauses.length > 0;
 
   if (allTrulyResolved) {
+    let opener = "";
+    let closer = "";
+    let plainText = "";
+
     if (channel === "spoken") {
-      if (ko) {
-        return isGentle
+      opener = ko
+        ? isGentle
           ? `오늘 "${brief.title}"에서 짚었던 실행 기준은 모두 정리돼서, 예정된 흐름대로 바로 진행하면 될 것 같아요.`
-          : `오늘 "${brief.title}"의 실행 기준이 모두 확인되어 예정된 일정대로 바로 진행하겠습니다.`;
-      }
-      return isGentle
-        ? `Everything from "${brief.title}" looks confirmed on my end, so I am ready to move ahead as planned.`
-        : `All execution conditions from "${brief.title}" are confirmed, so I will move ahead on the agreed schedule.`;
-    }
-    if (channel === "email") {
+          : `오늘 "${brief.title}"의 실행 기준이 모두 확인되어 예정된 일정대로 바로 진행하겠습니다.`
+        : isGentle
+          ? `Everything from "${brief.title}" looks confirmed on my end, so I am ready to move ahead as planned.`
+          : `All execution conditions from "${brief.title}" are confirmed, so I will move ahead on the agreed schedule.`;
+      plainText = opener;
+    } else if (channel === "email") {
       if (ko) {
         const subject = `제목: [${brief.title}] 실행 기준 확인 완료 공유`;
         const greeting =
@@ -2629,37 +3529,61 @@ export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
           : isGentle
             ? `오늘 "${brief.title}"에서 확인이 필요했던 기준들이 모두 정리되어 공유드립니다. 말씀 주신 방향대로 준비 시작할게요.`
             : `오늘 "${brief.title}" 후속 기준 확인이 완료되어 예정된 범위대로 작업을 시작하겠습니다.`;
-        return [subject, "", greeting, body, "", "감사합니다."].join("\n");
+        opener = body;
+        closer = "감사합니다.";
+        plainText = [subject, "", greeting, body, "", closer].join("\n");
+      } else {
+        const subject = `Subject: [${brief.title}] Execution criteria confirmed`;
+        const greeting = audience === "team-channel" ? "Hi everyone," : "Hi,";
+        const body = isLead
+          ? isGentle
+            ? `Quick note after "${brief.title}": all execution conditions are confirmed, so we are good to proceed as planned.`
+            : `All execution conditions from "${brief.title}" are confirmed. We will proceed on the planned schedule.`
+          : isGentle
+            ? `Quick update after "${brief.title}": all execution checks are confirmed, so I will get started as planned.`
+            : `All execution checks from "${brief.title}" are confirmed. I am moving ahead with the planned work.`;
+        opener = body;
+        closer = "Thanks,";
+        plainText = [subject, "", greeting, body, "", closer].join("\n");
       }
-      const subject = `Subject: [${brief.title}] Execution criteria confirmed`;
-      const greeting = audience === "team-channel" ? "Hi everyone," : "Hi,";
-      const body = isLead
-        ? isGentle
-          ? `Quick note after "${brief.title}": all execution conditions are confirmed, so we are good to proceed as planned.`
-          : `All execution conditions from "${brief.title}" are confirmed. We will proceed on the planned schedule.`
-        : isGentle
-          ? `Quick update after "${brief.title}": all execution checks are confirmed, so I will get started as planned.`
-          : `All execution checks from "${brief.title}" are confirmed. I am moving ahead with the planned work.`;
-      return [subject, "", greeting, body, "", "Thanks,"].join("\n");
+    } else {
+      opener = ko
+        ? isLead
+          ? isGentle
+            ? `오늘 "${brief.title}"에서 짚었던 실행 기준은 모두 확인됐어요. 정리된 방향대로 진행해 보겠습니다.`
+            : `오늘 "${brief.title}"의 실행 기준 확인이 완료되었습니다. 예정된 일정대로 진행하겠습니다.`
+          : isGentle
+            ? `오늘 "${brief.title}"에서 확인이 필요했던 기준들이 모두 정리됐어요. 예정된 방향대로 준비 시작할게요.`
+            : `오늘 "${brief.title}" 후속 기준이 모두 확인되어 예정된 범위대로 시작하겠습니다.`
+        : isLead
+          ? isGentle
+            ? `Quick update on "${brief.title}": all execution checks look confirmed, so we are ready to move ahead as planned.`
+            : `All execution checks from "${brief.title}" are confirmed. Moving ahead as planned.`
+          : isGentle
+            ? `Quick update on "${brief.title}": all execution checks are confirmed, so I am ready to start as planned.`
+            : `All execution checks from "${brief.title}" are confirmed. Starting the planned work now.`;
+      plainText = opener;
     }
-    if (ko) {
-      return isLead
-        ? isGentle
-          ? `오늘 "${brief.title}"에서 짚었던 실행 기준은 모두 확인됐어요. 정리된 방향대로 진행해 보겠습니다.`
-          : `오늘 "${brief.title}"의 실행 기준 확인이 완료되었습니다. 예정된 일정대로 진행하겠습니다.`
-        : isGentle
-          ? `오늘 "${brief.title}"에서 확인이 필요했던 기준들이 모두 정리됐어요. 예정된 방향대로 준비 시작할게요.`
-          : `오늘 "${brief.title}" 후속 기준이 모두 확인되어 예정된 범위대로 시작하겠습니다.`;
-    }
-    return isLead
-      ? isGentle
-        ? `Quick update on "${brief.title}": all execution checks look confirmed, so we are ready to move ahead as planned.`
-        : `All execution checks from "${brief.title}" are confirmed. Moving ahead as planned.`
-      : isGentle
-        ? `Quick update on "${brief.title}": all execution checks are confirmed, so I am ready to start as planned.`
-        : `All execution checks from "${brief.title}" are confirmed. Starting the planned work now.`;
+
+    return {
+      opener,
+      clauses: [],
+      closer,
+      plainText,
+      isAllResolved: true,
+      hasSelectedPatches: false,
+    };
   }
 
+  const pendingRows = hasSelectedPatches
+    ? rows.filter(
+        (r) =>
+          r.resolution.status !== "resolved" &&
+          r.openConditions.some((c) => Boolean(selectedCounterfactuals?.[c.id])),
+      )
+    : unresolvedOpenRows;
+
+  const openClauses: FollowUpClauseItem[] = [];
   const conditionLabels: string[] = [];
   const seenLabels = new Set<string>();
   for (const row of pendingRows) {
@@ -2668,6 +3592,17 @@ export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
       if (clean && !seenLabels.has(clean)) {
         seenLabels.add(clean);
         conditionLabels.push(clean);
+        openClauses.push({
+          id: `clause-open-${cond.id}`,
+          rowId: row.id,
+          rowOrder: row.order,
+          conditionId: cond.id,
+          cfId: null,
+          text: clean,
+          timestamps: [...cond.timestamps],
+          turnIds: [...cond.evidenceTurnIds],
+          tone: "open",
+        });
       }
       if (conditionLabels.length >= 3) break;
     }
@@ -2676,13 +3611,46 @@ export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
 
   const conditionsPhrase = joinConditionList(conditionLabels, lang);
 
+  const clauses: FollowUpClauseItem[] = hasSelectedPatches
+    ? [...selectedPatchClauses]
+    : [...openClauses];
+
+  if (clauses.length === 0 && pendingRows.length > 0) {
+    const firstPending = pendingRows[0];
+    clauses.push({
+      id: `clause-open-${firstPending.id}`,
+      rowId: firstPending.id,
+      rowOrder: firstPending.order,
+      conditionId: null,
+      cfId: null,
+      text: conditionsPhrase,
+      timestamps: [],
+      turnIds: [],
+      tone: "open",
+    });
+  }
+
   let contestedAddendum = "";
   if (includeContestedReason) {
     const contestedRow = pendingRows.find(
       (r) => r.ledgerStatus === "contested" && r.myCounterReason.trim().length > 0,
     );
     if (contestedRow) {
-      const reason = contestedRow.myCounterReason.trim();
+      const presetSpec = PRESET_META_MAP[brief.presetId];
+      const allKnownSpeakers: string[] = [
+        ...attendeeNames,
+        ...(parsedTranscript?.speakers.map((s) => s.name) ?? []),
+        focusProfile.name,
+        ...(presetSpec
+          ? presetSpec.attendees.flatMap((a) => [a.koName, a.enName])
+          : []),
+        ...(PRESET_SPEAKER_VARIANTS[brief.presetId] ?? []),
+      ];
+      const reason = sanitizeContestedReasonForFollowUp(
+        contestedRow.myCounterReason,
+        allKnownSpeakers,
+        lang,
+      );
       contestedAddendum = ko
         ? isGentle
           ? ` 참고로 제 입장에서는 "${reason}" 부분도 함께 짚고 넘어가면 마음이 편할 것 같아요.`
@@ -2690,6 +3658,18 @@ export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
         : isGentle
           ? ` For context from my side, it would also help to account for "${reason}".`
           : ` From my side, we should also factor in "${reason}".`;
+      const primaryCond = contestedRow.openConditions[0];
+      clauses.push({
+        id: `clause-contested-${contestedRow.id}`,
+        rowId: contestedRow.id,
+        rowOrder: contestedRow.order,
+        conditionId: null,
+        cfId: null,
+        text: contestedAddendum.trim(),
+        timestamps: primaryCond ? [...primaryCond.timestamps] : [],
+        turnIds: primaryCond ? [...primaryCond.evidenceTurnIds] : [],
+        tone: "contested",
+      });
     }
   }
 
@@ -2743,25 +3723,33 @@ export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
                 ? `As we coordinate next steps from "${brief.title}", could we quickly align on a couple of details so nothing slips between us?`
                 : `Before kicking off next steps from "${brief.title}", let's align on these specific checks and timing.`;
 
-  const askKo =
-    hasCounterfactualFilter && selectedClauses.length > 0
-      ? selectedClauses.join(" ")
-      : isGentle
-        ? `구체적으로는 ${conditionsPhrase} 부분을 언제 어떤 기준으로 확인할지 함께 정해 볼 수 있을까요?`
-        : `확인할 항목은 ${conditionsPhrase}입니다. 시작 전에 적용할 기준과 확인 시점을 정해 주세요.`;
+  const selectedTexts = selectedPatchClauses.map((c) => c.text);
 
-  const askEn =
-    hasCounterfactualFilter && selectedClauses.length > 0
-      ? selectedClauses.join(" ")
-      : isGentle
-        ? `Specifically, could we agree on criteria and timing for ${conditionsPhrase}?`
-        : `Specifically, let's lock clear criteria and timing for ${conditionsPhrase} before kickoff.`;
+  const askKo = hasSelectedPatches
+    ? selectedTexts.join(" ")
+    : isGentle
+      ? `구체적으로는 ${conditionsPhrase} 부분을 언제 어떤 기준으로 확인할지 함께 정해 볼 수 있을까요?`
+      : `확인할 항목은 ${conditionsPhrase}입니다. 시작 전에 적용할 기준과 확인 시점을 정해 주세요.`;
+
+  const askEn = hasSelectedPatches
+    ? selectedTexts.join(" ")
+    : isGentle
+      ? `Specifically, could we agree on criteria and timing for ${conditionsPhrase}?`
+      : `Specifically, let's lock clear criteria and timing for ${conditionsPhrase} before kickoff.`;
 
   if (channel === "spoken") {
-    if (ko) {
-      return `${openerKo} ${askKo}${contestedAddendum}`;
-    }
-    return `${openerEn} ${askEn}${contestedAddendum}`;
+    const opener = ko ? openerKo : openerEn;
+    const plainText = ko
+      ? `${openerKo} ${askKo}${contestedAddendum}`
+      : `${openerEn} ${askEn}${contestedAddendum}`;
+    return {
+      opener,
+      clauses,
+      closer: "",
+      plainText,
+      isAllResolved: false,
+      hasSelectedPatches,
+    };
   }
 
   if (channel === "email") {
@@ -2769,16 +3757,15 @@ export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
       const subject = `제목: [${brief.title}] 실행 전 확인이 필요한 기준 안내`;
       const greeting =
         audience === "team-channel" ? "안녕하세요, 팀 여러분." : "안녕하세요.";
-      const bullets =
-        hasCounterfactualFilter && selectedClauses.length > 0
-          ? selectedClauses.map((item) => `- ${item}`).join("\n")
-          : conditionLabels.length > 0
-            ? conditionLabels.map((item) => `- ${item}`).join("\n")
-            : `- ${conditionsPhrase}`;
+      const bullets = hasSelectedPatches
+        ? selectedTexts.map((item) => `- ${item}`).join("\n")
+        : conditionLabels.length > 0
+          ? conditionLabels.map((item) => `- ${item}`).join("\n")
+          : `- ${conditionsPhrase}`;
       const closingAsk = isGentle
         ? "바쁘시겠지만 시작 전에 위 항목의 기준과 확인 시점을 짧게 맞춰 볼 수 있으면 좋겠습니다."
         : "실행 일정이 어긋나지 않도록 위 항목의 기준과 시점을 오늘 중 확인 부탁드립니다.";
-      return [
+      const plainText = [
         subject,
         "",
         greeting,
@@ -2792,20 +3779,27 @@ export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
       ]
         .filter((line, idx, arr) => !(line === "" && arr[idx - 1] === ""))
         .join("\n");
+      return {
+        opener: openerKo,
+        clauses,
+        closer: closingAsk,
+        plainText,
+        isAllResolved: false,
+        hasSelectedPatches,
+      };
     }
 
     const subject = `Subject: [${brief.title}] Quick check on open execution criteria`;
     const greeting = audience === "team-channel" ? "Hi everyone," : "Hi,";
-    const bullets =
-      hasCounterfactualFilter && selectedClauses.length > 0
-        ? selectedClauses.map((item) => `- ${item}`).join("\n")
-        : conditionLabels.length > 0
-          ? conditionLabels.map((item) => `- ${item}`).join("\n")
-          : `- ${conditionsPhrase}`;
+    const bullets = hasSelectedPatches
+      ? selectedTexts.map((item) => `- ${item}`).join("\n")
+      : conditionLabels.length > 0
+        ? conditionLabels.map((item) => `- ${item}`).join("\n")
+        : `- ${conditionsPhrase}`;
     const closingAsk = isGentle
       ? "Could we confirm the check criteria and timing for the items above before starting?"
       : "Please let me know what criteria and timing we should lock for the items above before kickoff.";
-    return [
+    const plainText = [
       subject,
       "",
       greeting,
@@ -2819,20 +3813,27 @@ export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
     ]
       .filter((line, idx, arr) => !(line === "" && arr[idx - 1] === ""))
       .join("\n");
+    return {
+      opener: openerEn,
+      clauses,
+      closer: closingAsk,
+      plainText,
+      isAllResolved: false,
+      hasSelectedPatches,
+    };
   }
 
   // Default: slack
   if (ko) {
-    const bulletBlock =
-      hasCounterfactualFilter && selectedClauses.length > 0
-        ? selectedClauses.map((item) => `• ${item}`).join("\n")
-        : conditionLabels.length > 0
-          ? conditionLabels.map((item) => `• ${item}`).join("\n")
-          : `• ${conditionsPhrase}`;
+    const bulletBlock = hasSelectedPatches
+      ? selectedTexts.map((item) => `• ${item}`).join("\n")
+      : conditionLabels.length > 0
+        ? conditionLabels.map((item) => `• ${item}`).join("\n")
+        : `• ${conditionsPhrase}`;
     const tail = isGentle
       ? "시작 전에 위 기준과 시점만 짧게 맞춰 볼 수 있을까요?"
       : "실행 전에 위 항목 기준과 확인 시점만 확정하고 넘어가시죠.";
-    return [
+    const plainText = [
       openerKo,
       bulletBlock,
       contestedAddendum ? contestedAddendum.trim() : "",
@@ -2840,18 +3841,25 @@ export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
     ]
       .filter(Boolean)
       .join("\n");
+    return {
+      opener: openerKo,
+      clauses,
+      closer: tail,
+      plainText,
+      isAllResolved: false,
+      hasSelectedPatches,
+    };
   }
 
-  const bulletBlock =
-    hasCounterfactualFilter && selectedClauses.length > 0
-      ? selectedClauses.map((item) => `- ${item}`).join("\n")
-      : conditionLabels.length > 0
-        ? conditionLabels.map((item) => `- ${item}`).join("\n")
-        : `- ${conditionsPhrase}`;
+  const bulletBlock = hasSelectedPatches
+    ? selectedTexts.map((item) => `- ${item}`).join("\n")
+    : conditionLabels.length > 0
+      ? conditionLabels.map((item) => `- ${item}`).join("\n")
+      : `- ${conditionsPhrase}`;
   const tail = isGentle
     ? "Could we align briefly on the criteria and timing for these before we start?"
     : "Let's lock criteria and timing on these items before starting.";
-  return [
+  const plainText = [
     openerEn,
     bulletBlock,
     contestedAddendum ? contestedAddendum.trim() : "",
@@ -2859,6 +3867,18 @@ export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
   ]
     .filter(Boolean)
     .join("\n");
+  return {
+    opener: openerEn,
+    clauses,
+    closer: tail,
+    plainText,
+    isAllResolved: false,
+    hasSelectedPatches,
+  };
+}
+
+export function buildRoleFollowUpDraft(options: FollowUpDraftOptions): string {
+  return buildRoleFollowUpClauses(options).plainText;
 }
 
 export function validateRepairTextSafety(
@@ -2870,7 +3890,7 @@ export function validateRepairTextSafety(
 
   for (const rawName of otherSpeakerNames) {
     const name = rawName.trim();
-    if (name.length < 2) continue;
+    if (name.length < 1) continue;
     const key = name.toLowerCase();
     if (seenSpeakers.has(key)) continue;
     if (containsSpeakerName(text, name)) {
@@ -3223,6 +4243,7 @@ type PresetTopicExecutionSpec = {
 
 type LocalizedCounterfactualSpec = {
   id: string;
+  posture?: "gate" | "parallel";
   chipLabel: LocalizedText;
   patchLine: LocalizedText;
   followUpClause: LocalizedText;
@@ -4385,6 +5406,24 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   ],
 };
 
+function inferCustomCategoryFromCondition(
+  cond: OpenConditionItem,
+): CustomConditionCategory {
+  const idMatch = cond.id.match(
+    /-(schedule|owner|scope|validation|cutoff|general)$/,
+  );
+  if (idMatch) {
+    return idMatch[1] as CustomConditionCategory;
+  }
+  const text = `${cond.label} ${cond.why}`;
+  if (/끊긴|cut\s*short/i.test(text)) return "cutoff";
+  if (SCHEDULE_CATEGORY_RE.test(text)) return "schedule";
+  if (OWNER_CATEGORY_RE.test(text)) return "owner";
+  if (SCOPE_CATEGORY_RE.test(text)) return "scope";
+  if (VALIDATION_CATEGORY_RE.test(text)) return "validation";
+  return "general";
+}
+
 function buildCustomCounterfactualsForCondition(
   cond: OpenConditionItem,
   topicTitle: string,
@@ -4394,11 +5433,218 @@ function buildCustomCounterfactualsForCondition(
   const cleanLabel = scrubUnsafeRepairText(cond.label || topicTitle, [], lang);
   const shortLabel =
     cleanLabel.length > 36 ? `${cleanLabel.slice(0, 36).trim()}…` : cleanLabel;
+  const category = inferCustomCategoryFromCondition(cond);
+
+  if (category === "schedule") {
+    return [
+      {
+        id: `cf-${cond.id}-lock-timing`,
+        conditionId: cond.id,
+        posture: "gate",
+        chipLabel: ko ? "+ 착수 전 일정 확정" : "+ Lock timing first",
+        patchLine: ko
+          ? `제안: 실행 전 '${shortLabel}'의 구체적 날짜·마감 시점을 먼저 확정 (확인 필요)`
+          : `Proposal: lock the exact date and timing for '${shortLabel}' before kickoff (to confirm)`,
+        followUpClause: ko
+          ? `작업을 시작하기 전에 '${shortLabel}'의 정확한 진행 날짜와 마감 시점부터 확정할 수 있을까요?`
+          : `Before kicking off, could we lock the exact date and deadline for '${shortLabel}'?`,
+        resolvedTrack: {
+          firstStep: ko ? "일정 확정" : "Lock timing",
+          secondStep: ko ? "실행 착수" : "Start work",
+        },
+        effectBadge: ko ? "일정 충돌 해소 가능" : "Aligns schedule",
+        sideCheckBadge: ko ? "마감 여유 확인" : "Check buffer",
+      },
+      {
+        id: `cf-${cond.id}-checkpoint-date`,
+        conditionId: cond.id,
+        posture: "parallel",
+        chipLabel: ko ? "+ 중간 점검일 지정" : "+ Set checkpoint date",
+        patchLine: ko
+          ? `제안: 작업을 먼저 진행하되 '${shortLabel}'을 확인할 중간 점검일을 고정 (확인 필요)`
+          : `Proposal: start work now and pin a checkpoint date to confirm '${shortLabel}' (to confirm)`,
+        followUpClause: ko
+          ? `준비는 바로 진행하되 '${shortLabel}' 일정을 확정할 중간 점검 날짜만 먼저 지정해 둘까요?`
+          : `Can we move ahead now while pinning a checkpoint date to lock '${shortLabel}'?`,
+        resolvedTrack: {
+          firstStep: ko ? "작업 착수" : "Start work",
+          secondStep: ko ? "점검일 확인" : "Checkpoint",
+        },
+        effectBadge: ko ? "속도·일정 절충 가능" : "Balances timing",
+        sideCheckBadge: ko ? "점검 주체 확인" : "Confirm host",
+      },
+    ];
+  }
+
+  if (category === "owner") {
+    return [
+      {
+        id: `cf-${cond.id}-assign-owner`,
+        conditionId: cond.id,
+        posture: "gate",
+        chipLabel: ko ? "+ 담당 먼저 지정" : "+ Assign owner first",
+        patchLine: ko
+          ? `제안: 착수 전 '${shortLabel}'을 맡을 주 담당자와 확인 시점을 먼저 지정 (확인 필요)`
+          : `Proposal: assign a primary owner for '${shortLabel}' before work starts (to confirm)`,
+        followUpClause: ko
+          ? `시작 전에 '${shortLabel}'을 챙길 담당자와 확인 시점을 먼저 정해 두고 갈까요?`
+          : `Before starting, could we assign a clear owner for '${shortLabel}'?`,
+        resolvedTrack: {
+          firstStep: ko ? "담당 지정" : "Assign owner",
+          secondStep: ko ? "실행 착수" : "Start work",
+        },
+        effectBadge: ko ? "담당 공백 해소 가능" : "Clarifies owner",
+        sideCheckBadge: ko ? "업무 여력 확인" : "Check capacity",
+      },
+      {
+        id: `cf-${cond.id}-shared-check`,
+        conditionId: cond.id,
+        posture: "parallel",
+        chipLabel: ko ? "+ 공동 확인 창구" : "+ Shared check-in",
+        patchLine: ko
+          ? `제안: 각자 준비를 진행하되 '${shortLabel}' 확인용 짧은 공동 점검 창구를 지정 (확인 필요)`
+          : `Proposal: proceed in parallel and set a brief shared check-in for '${shortLabel}' (to confirm)`,
+        followUpClause: ko
+          ? `각자 맡은 준비를 시작하면서 '${shortLabel}'을 함께 확인할 짧은 체크인 창구를 잡아 둘까요?`
+          : `While we start preparing, could we schedule a brief shared check-in to cover '${shortLabel}'?`,
+        resolvedTrack: {
+          firstStep: ko ? "준비 병행" : "Start prep",
+          secondStep: ko ? "공동 점검" : "Shared check",
+        },
+        effectBadge: ko ? "누락 방지 가능" : "Prevents drop",
+        sideCheckBadge: ko ? "창구 시점 확인" : "Confirm slot",
+      },
+    ];
+  }
+
+  if (category === "scope") {
+    return [
+      {
+        id: `cf-${cond.id}-lock-scope`,
+        conditionId: cond.id,
+        posture: "gate",
+        chipLabel: ko ? "+ 포함 범위 확정" : "+ Lock scope first",
+        patchLine: ko
+          ? `제안: 착수 전 '${shortLabel}'의 포함·제외 항목을 한 줄로 먼저 확정 (확인 필요)`
+          : `Proposal: write down exact in-scope and out-of-scope bounds for '${shortLabel}' before starting (to confirm)`,
+        followUpClause: ko
+          ? `시작 전에 '${shortLabel}'에서 이번에 포함할 항목과 뺄 항목부터 한 줄로 맞춰 둘까요?`
+          : `Before starting, could we confirm what is in and out of scope for '${shortLabel}'?`,
+        resolvedTrack: {
+          firstStep: ko ? "범위 확정" : "Lock scope",
+          secondStep: ko ? "실행 착수" : "Start work",
+        },
+        effectBadge: ko ? "범위 어긋남 방지" : "Aligns scope",
+        sideCheckBadge: ko ? "제외 항목 기록" : "Log exclusions",
+      },
+      {
+        id: `cf-${cond.id}-phase-split`,
+        conditionId: cond.id,
+        posture: "parallel",
+        chipLabel: ko ? "+ 단계 분리 진행" : "+ Split phases",
+        patchLine: ko
+          ? `제안: 핵심 범위만 먼저 진행하고 '${shortLabel}' 나머지 항목은 후속 단계로 분리 (확인 필요)`
+          : `Proposal: start with the core slice now and move remaining items from '${shortLabel}' to a follow-up phase (to confirm)`,
+        followUpClause: ko
+          ? `핵심 범위만 먼저 진행하고 '${shortLabel}'의 나머지 항목은 다음 단계로 분리해 두는 편이 좋을까요?`
+          : `Should we start with the core slice now and place the rest of '${shortLabel}' in a follow-up phase?`,
+        resolvedTrack: {
+          firstStep: ko ? "핵심 먼저" : "Core first",
+          secondStep: ko ? "후속 분리" : "Next phase",
+        },
+        effectBadge: ko ? "일정 보호 가능" : "Protects pace",
+        sideCheckBadge: ko ? "후속 시점 기록" : "Log next date",
+      },
+    ];
+  }
+
+  if (category === "validation") {
+    return [
+      {
+        id: `cf-${cond.id}-criteria-first`,
+        conditionId: cond.id,
+        posture: "gate",
+        chipLabel: ko ? "+ 통과 기준 먼저" : "+ Set criteria first",
+        patchLine: ko
+          ? `제안: 실행 전 '${shortLabel}'의 최소 통과 기준과 확인 방식을 먼저 합의 (확인 필요)`
+          : `Proposal: confirm minimum pass criteria and verification method for '${shortLabel}' before kickoff (to confirm)`,
+        followUpClause: ko
+          ? `본격 진행 전에 '${shortLabel}'의 최소 통과 기준과 확인 방식부터 먼저 정해 볼 수 있을까요?`
+          : `Before diving in, could we align on the minimum pass criteria for '${shortLabel}'?`,
+        resolvedTrack: {
+          firstStep: ko ? "기준 확정" : "Set criteria",
+          secondStep: ko ? "실행 착수" : "Start work",
+        },
+        effectBadge: ko ? "검증 공백 해소 가능" : "Closes check gap",
+        sideCheckBadge: ko ? "검증 일정 확인" : "Check timing",
+      },
+      {
+        id: `cf-${cond.id}-parallel-qa`,
+        conditionId: cond.id,
+        posture: "parallel",
+        chipLabel: ko ? "+ 병행 검증 추가" : "+ Add parallel check",
+        patchLine: ko
+          ? `제안: 작업은 예정대로 진행하되 '${shortLabel}' 병행 검증 체크리스트를 추가 (확인 필요)`
+          : `Proposal: proceed as planned while attaching a parallel verification checklist for '${shortLabel}' (to confirm)`,
+        followUpClause: ko
+          ? `일정대로 진행하면서 '${shortLabel}'을 함께 점검할 병행 검증 체크리스트만 먼저 붙여 둘까요?`
+          : `While moving ahead on schedule, can we attach a parallel check list for '${shortLabel}'?`,
+        resolvedTrack: {
+          firstStep: ko ? "작업 병행" : "Start work",
+          secondStep: ko ? "병행 검증" : "Parallel check",
+        },
+        effectBadge: ko ? "속도·품질 절충 가능" : "Balances speed",
+        sideCheckBadge: ko ? "체크 담당 확인" : "Confirm owner",
+      },
+    ];
+  }
+
+  if (category === "cutoff") {
+    return [
+      {
+        id: `cf-${cond.id}-reopen-point`,
+        conditionId: cond.id,
+        posture: "gate",
+        chipLabel: ko ? "+ 끊긴 안건 재확인" : "+ Reopen cut point",
+        patchLine: ko
+          ? `제안: 실행 전 '${shortLabel}'에서 끝맺지 못한 조건을 짧게 다시 확인 (확인 필요)`
+          : `Proposal: briefly reopen the unfinished point from '${shortLabel}' before work starts (to confirm)`,
+        followUpClause: ko
+          ? `회의 중 끝맺지 못하고 넘어간 '${shortLabel}' 부분을 시작 전에 잠깐만 다시 확인해 볼 수 있을까요?`
+          : `Could we briefly revisit the point cut short around '${shortLabel}' before we start?`,
+        resolvedTrack: {
+          firstStep: ko ? "안건 재확인" : "Reopen point",
+          secondStep: ko ? "실행 착수" : "Start work",
+        },
+        effectBadge: ko ? "묻힌 우려 회수 가능" : "Recovers concern",
+        sideCheckBadge: ko ? "재확인 시점 지정" : "Pick check slot",
+      },
+      {
+        id: `cf-${cond.id}-async-note`,
+        conditionId: cond.id,
+        posture: "parallel",
+        chipLabel: ko ? "+ 비동기 메모 수집" : "+ Collect async note",
+        patchLine: ko
+          ? `제안: 작업을 유지하되 '${shortLabel}'의 남은 의견을 스레드 메모로 먼저 취합 (확인 필요)`
+          : `Proposal: keep momentum while collecting remaining concerns from '${shortLabel}' in a thread note (to confirm)`,
+        followUpClause: ko
+          ? `진행은 유지하면서 '${shortLabel}' 때 미처 다 나오지 못한 조건만 스레드 메모로 먼저 모아 볼까요?`
+          : `While keeping momentum, could we collect any unfinished notes on '${shortLabel}' in a quick thread?`,
+        resolvedTrack: {
+          firstStep: ko ? "작업 유지" : "Keep pace",
+          secondStep: ko ? "메모 취합" : "Async note",
+        },
+        effectBadge: ko ? "부담 없이 회수 가능" : "Low-friction sync",
+        sideCheckBadge: ko ? "마감 시간 공지" : "Set cutoff time",
+      },
+    ];
+  }
 
   return [
     {
       id: `cf-${cond.id}-gate`,
       conditionId: cond.id,
+      posture: "gate",
       chipLabel: ko ? "+ 시작 전 확인" : "+ Check first",
       patchLine: ko
         ? `제안: 실행 착수 전 '${shortLabel}' 기준과 담당을 먼저 확인 (확인 필요)`
@@ -4416,6 +5662,7 @@ function buildCustomCounterfactualsForCondition(
     {
       id: `cf-${cond.id}-parallel`,
       conditionId: cond.id,
+      posture: "parallel",
       chipLabel: ko ? "+ 병행·기준만" : "+ Guard in parallel",
       patchLine: ko
         ? `제안: 예정된 작업은 진행하되 '${shortLabel}' 중간 점검 시점을 병행 지정 (확인 필요)`
@@ -4441,11 +5688,13 @@ function resolveSelectedCounterfactualOption(
 ): CounterfactualOption | null {
   const presetPair = PRESET_COUNTERFACTUALS_MAP[cond.id];
   if (presetPair) {
-    const found = presetPair.find((item) => item.id === selectedOptionId);
-    if (found) {
+    const foundIdx = presetPair.findIndex((item) => item.id === selectedOptionId);
+    if (foundIdx >= 0) {
+      const found = presetPair[foundIdx];
       return {
         id: found.id,
         conditionId: cond.id,
+        posture: found.posture ?? (foundIdx === 0 ? "gate" : "parallel"),
         chipLabel: found.chipLabel[lang],
         patchLine: found.patchLine[lang],
         followUpClause: found.followUpClause[lang],
@@ -4567,10 +5816,11 @@ export function getRowCounterfactuals(params: {
     const presetPair =
       effectivePresetId !== "custom" ? PRESET_COUNTERFACTUALS_MAP[cond.id] : undefined;
     if (presetPair) {
-      for (const spec of presetPair) {
+      presetPair.forEach((spec, idx) => {
         out.push({
           id: spec.id,
           conditionId: cond.id,
+          posture: spec.posture ?? (idx === 0 ? "gate" : "parallel"),
           chipLabel: spec.chipLabel[lang],
           patchLine: spec.patchLine[lang],
           followUpClause: spec.followUpClause[lang],
@@ -4585,7 +5835,7 @@ export function getRowCounterfactuals(params: {
             ? { sideCheckBadge: spec.sideCheckBadge[lang] }
             : {}),
         });
-      }
+      });
     } else {
       const [optA, optB] = buildCustomCounterfactualsForCondition(
         cond,
@@ -4984,6 +6234,7 @@ export function computeRowCollisions(params: {
       topicId: row.topicId,
       order: row.order,
       topicTitle: row.topicTitle,
+      displayTitle: row.displayTitle,
       recordedAs: row.recordedAs,
       kind,
       dimension: execSpec.dimension,
@@ -5004,4 +6255,906 @@ export function computeRowCollisions(params: {
       counterfactuals,
     };
   });
+}
+
+/* ============================================================================
+ * R5 Overhaul: Verbatim Proof Engine, Scenario Demo X-Ray, Blind Plan Track
+ * & Multi-Counterfactual Composition Evaluator
+ * ========================================================================== */
+
+function proofRoleLabel(role: ProofQuoteRole, lang: "en" | "ko"): string {
+  const ko = lang === "ko";
+  if (role === "closure") return ko ? "닫은 말" : "Closed with";
+  if (role === "cutoff") return ko ? "끊긴 말" : "Cut short";
+  if (role === "question") return ko ? "남은 질문" : "Asked";
+  if (role === "answer") return ko ? "답변" : "Answered";
+  return ko ? "묻힌 말" : "Raised";
+}
+
+function extractVerbatimPrefix(
+  rawText: string,
+  lang: "en" | "ko",
+): { excerpt: string; truncated: boolean } {
+  const full = rawText.trim();
+  const maxLen = lang === "ko" ? 52 : 84;
+  if (full.length <= maxLen) {
+    return { excerpt: full, truncated: false };
+  }
+  let cut = full.slice(0, maxLen);
+  const lastSpace = cut.lastIndexOf(" ");
+  if (lastSpace >= Math.floor(maxLen * 0.55)) {
+    cut = cut.slice(0, lastSpace);
+  }
+  cut = cut.trimEnd();
+  if (!cut) {
+    cut = full.slice(0, maxLen);
+  }
+  return {
+    excerpt: cut,
+    truncated: cut.length < full.length,
+  };
+}
+
+const CONCERN_LEXICON_RE =
+  /(?:걱정|우려|부담|걸리|무리|위험|리스크|애매|부족|빠지|놓치|이탈|지연|기준\s*없|먼저\s*확인|근데|다만|하지만|\b(?:worry|worried|concern|risk|tight|missing|unclear|without|drop-?off|before\s+we|wait|actually|but|however|tight\s+timeline|not\s+sure)\b)/i;
+
+const POLITE_SIGNOFF_OR_GREETING_RE =
+  /^(?:(?:thanks|thank\s+you|bye|goodbye|see\s+you|take\s+care|have\s+a\s+(?:good|great)\s+(?:day|one|weekend)|sounds\s+good|all\s+good|got\s+it|hi|hello|good\s+morning|good\s+afternoon)(?:\s+(?:everyone|all|folks|team|everybody))?[.!~]*|(?:감사합니다|고맙습니다|수고하셨습니다|고생하셨습니다|수고하세요|고생하세요|이만\s*마칩니다|이만\s*마무리하겠습니다|안녕하세요|좋은\s*하루\s*되세요|네\s*알겠습니다|알겠습니다|좋습니다)[.!~]*)$/i;
+
+function isPoliteSignOff(text: string): boolean {
+  return POLITE_SIGNOFF_OR_GREETING_RE.test(text.trim());
+}
+
+function hasSubstantiveConcernContent(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || isPoliteSignOff(trimmed)) return false;
+  return (
+    CONCERN_LEXICON_RE.test(trimmed) ||
+    CHAPTER_DEFERRAL_WITHDRAWAL_RE.test(trimmed) ||
+    NEGATION_OR_DEFERRAL_REJECT_RE.test(trimmed) ||
+    TOPIC_SHIFT_OR_DEFERRAL_RE.test(trimmed) ||
+    SCHEDULE_CATEGORY_RE.test(trimmed) ||
+    OWNER_CATEGORY_RE.test(trimmed) ||
+    SCOPE_CATEGORY_RE.test(trimmed) ||
+    VALIDATION_CATEGORY_RE.test(trimmed)
+  );
+}
+
+function indexToAliasLetter(index: number): string {
+  let n = index;
+  let out = "";
+  while (n >= 0) {
+    out = String.fromCharCode(65 + (n % 26)) + out;
+    n = Math.floor(n / 26) - 1;
+  }
+  return out;
+}
+
+export function buildLockedSpeakerAliasMap(
+  speakers: string[],
+  lang: "en" | "ko",
+): Record<string, string> {
+  const prefix = lang === "ko" ? "참석자" : "Participant";
+  const map: Record<string, string> = {};
+  let nextIdx = 0;
+  for (const raw of speakers) {
+    const key = raw.trim().toLowerCase();
+    if (!key || key in map) continue;
+    map[key] = `${prefix} ${indexToAliasLetter(nextIdx)}`;
+    nextIdx += 1;
+  }
+  return map;
+}
+
+export function maskLockedSpeakerNamesInText(
+  text: string,
+  speakers: string[],
+  lang: "en" | "ko",
+  aliasMapOverride?: Record<string, string>,
+): string {
+  if (!text) return text;
+  const aliasMap = aliasMapOverride ?? buildLockedSpeakerAliasMap(speakers, lang);
+  type VariantRule = {
+    variant: string;
+    alias: string;
+    source: string;
+    caseSensitiveUpperOnly: boolean;
+  };
+  const rules: VariantRule[] = [];
+  const seenVariants = new Set<string>();
+
+  const pushVariant = (rawVariant: string, alias: string) => {
+    const v = rawVariant.trim();
+    if (!v) return;
+    const vKey = v.toLowerCase();
+    if (seenVariants.has(vKey)) return;
+    seenVariants.add(vKey);
+    const esc = escapeRegExp(v);
+
+    if (/[\uAC00-\uD7A3]/.test(v)) {
+      if (v.length === 1 && (v === "이" || v === "그" || v === "저")) {
+        const demoParticles = "(?:에게는|한테는|에게도|한테도|에게|한테|께서|께|가|는|도|랑|와)";
+        rules.push({
+          variant: v,
+          alias,
+          source: `(?<![\\uAC00-\\uD7A3])${esc}(?:\\s*${KO_HONORIFIC_PAT}(?=(?:${KO_PARTICLE_PAT})?(?![\\uAC00-\\uD7A3]))|(?=${demoParticles}(?![\\uAC00-\\uD7A3])))`,
+          caseSensitiveUpperOnly: false,
+        });
+        return;
+      }
+      const honorificOrVocative = `(?:\\s*${KO_HONORIFIC_PAT}|[아]|이(?=(?:가|랑|는|도|\\s|[.,!?])))?`;
+      const rightGuard =
+        v.length === 1
+          ? `(?=(?:${KO_PARTICLE_PAT})?(?![\\uAC00-\\uD7A3]))`
+          : "";
+      rules.push({
+        variant: v,
+        alias,
+        source: `(?<![\\uAC00-\\uD7A3])${esc}${honorificOrVocative}${rightGuard}`,
+        caseSensitiveUpperOnly: false,
+      });
+      return;
+    }
+
+    if (v.length === 1) {
+      const iGuard = /^i$/i.test(v)
+        ? "(?!\\s+(?:want|would|will|think|can|could|need|am|have|had|should|just|also|was)\\b|'(?:d|m|ll|ve)\\b|’(?!s\\b)(?:d|m|ll|ve)\\b)"
+        : "";
+      rules.push({
+        variant: v,
+        alias,
+        source: `(?<!(?:Option|Plan|Track|Participant)\\s)(?<![A-Za-z0-9_])${esc}${iGuard}(?![A-Za-z0-9_])(?!\\s*안)`,
+        caseSensitiveUpperOnly: /^[ai]$/i.test(v),
+      });
+      return;
+    }
+
+    const leftGuard = /^\w/.test(v) ? "(?<![A-Za-z0-9_])" : "";
+    const rightGuard = /\w$/.test(v) ? "(?![A-Za-z0-9_])" : "";
+    rules.push({
+      variant: v,
+      alias,
+      source: `${leftGuard}${esc}${rightGuard}`,
+      caseSensitiveUpperOnly: false,
+    });
+  };
+
+  for (const rawSpeaker of speakers) {
+    const sp = rawSpeaker.trim();
+    if (!sp) continue;
+    const alias = aliasMap[sp.toLowerCase()];
+    if (!alias) continue;
+    pushVariant(sp, alias);
+
+    const koTitleMatch = sp.match(/^([\uAC00-\uD7A3]{1,4})(교수|팀장|리드|원장|박사)$/);
+    if (koTitleMatch) {
+      pushVariant(`${koTitleMatch[1]} ${koTitleMatch[2]}`, alias);
+      if (koTitleMatch[1].length >= 2) {
+        pushVariant(koTitleMatch[1], alias);
+      }
+    }
+
+    const enTitleMatch = sp.match(
+      /^(?:Prof\.?|Professor|Dr\.?|Mr\.?|Ms\.?|Mrs\.?)\s+([A-Za-z][\w-]*)$/i,
+    );
+    if (enTitleMatch) {
+      const surname = enTitleMatch[1];
+      pushVariant(`Professor ${surname}`, alias);
+      pushVariant(`Prof. ${surname}`, alias);
+      pushVariant(`Prof ${surname}`, alias);
+      if (surname.length >= 2) {
+        pushVariant(surname, alias);
+      }
+    }
+  }
+
+  if (rules.length === 0) return text;
+  rules.sort((a, b) => b.variant.length - a.variant.length);
+
+  const combined = new RegExp(
+    rules.map((r, idx) => `(?<g${idx}>${r.source})`).join("|"),
+    "gi",
+  );
+
+  return text.replace(combined, (matched, ...args) => {
+    const groups = args[args.length - 1] as Record<string, string | undefined>;
+    for (let i = 0; i < rules.length; i += 1) {
+      if (groups[`g${i}`] !== undefined) {
+        const rule = rules[i];
+        if (rule.caseSensitiveUpperOnly && matched !== rule.variant.toUpperCase()) {
+          return matched;
+        }
+        return rule.alias;
+      }
+    }
+    return matched;
+  });
+}
+
+function resolveChapterTurnsForProof(params: {
+  row?: DecisionLedgerRow;
+  collision: RowCollisionResult;
+  turns: TranscriptTurn[];
+  topics?: TopicChapter[];
+  topicTurnIds?: string[];
+}): TranscriptTurn[] | null {
+  const { row, collision, turns, topics, topicTurnIds } = params;
+  const turnsById = new Map(turns.map((t) => [t.id, t]));
+
+  if (topicTurnIds && topicTurnIds.length > 0) {
+    const explicit = topicTurnIds
+      .map((tid) => turnsById.get(tid))
+      .filter((t): t is TranscriptTurn => Boolean(t))
+      .sort((a, b) => a.index - b.index);
+    if (explicit.length > 0) return explicit;
+  }
+
+  const targetTopicId = row?.topicId ?? collision.topicId;
+  const targetOrder = row?.order ?? collision.order;
+
+  if (topics && topics.length > 0) {
+    const matched =
+      topics.find((t) => t.id === targetTopicId) ??
+      topics.find((t) => t.order === targetOrder);
+    if (matched) {
+      const chTurns = matched.turnIds
+        .map((tid) => turnsById.get(tid))
+        .filter((t): t is TranscriptTurn => Boolean(t))
+        .sort((a, b) => a.index - b.index);
+      if (chTurns.length > 0) return chTurns;
+    }
+  }
+
+  // Reconstruct chapter deterministically when caller omitted `topics`
+  const exactPresetId = matchExactPresetId(turns);
+  if (exactPresetId && PRESET_META_MAP[exactPresetId]) {
+    const presetSpec = PRESET_META_MAP[exactPresetId];
+    const tSpec =
+      presetSpec.topics.find((t) => t.id === targetTopicId) ??
+      presetSpec.topics.find((t) => t.order === targetOrder);
+    if (tSpec) {
+      const chTurns = tSpec.turnIds
+        .map((tid) => turnsById.get(tid))
+        .filter((t): t is TranscriptTurn => Boolean(t))
+        .sort((a, b) => a.index - b.index);
+      if (chTurns.length > 0) return chTurns;
+    }
+  }
+
+  const ranges = splitTurnsDeterministically(turns);
+  if (ranges.length > 0) {
+    const rangeIdx =
+      targetOrder >= 1 && targetOrder <= ranges.length ? targetOrder - 1 : -1;
+    if (rangeIdx >= 0) {
+      const seg = ranges[rangeIdx];
+      return turns.slice(seg.startIdx, seg.endIdx + 1);
+    }
+  }
+
+  return null;
+}
+
+export function getRowProofQuotes(params: {
+  row?: DecisionLedgerRow;
+  collision: RowCollisionResult;
+  turns: TranscriptTurn[];
+  topics?: TopicChapter[];
+  topicTurnIds?: string[];
+  attendeeProfiles?: AttendeeProfile[];
+  protectSpeakerNames?: boolean;
+  lang: "en" | "ko";
+}): { items: ProofQuoteItem[] } {
+  const {
+    row,
+    collision,
+    turns,
+    topics,
+    topicTurnIds,
+    attendeeProfiles = [],
+    protectSpeakerNames = false,
+    lang,
+  } = params;
+
+  if (turns.length === 0) return { items: [] };
+
+  const turnsById = new Map(turns.map((t) => [t.id, t]));
+  const profileBySpeaker = new Map<string, AttendeeProfile>();
+  for (const profile of attendeeProfiles) {
+    profileBySpeaker.set(profile.name.trim().toLowerCase(), profile);
+  }
+  const lockedAliasMap = protectSpeakerNames
+    ? buildLockedSpeakerAliasMap(
+        turns.map((t) => t.speaker),
+        lang,
+      )
+    : {};
+
+  const chapterTurns = resolveChapterTurnsForProof({
+    row,
+    collision,
+    turns,
+    topics,
+    topicTurnIds,
+  });
+  const chapterTurnIdSet = chapterTurns
+    ? new Set(chapterTurns.map((t) => t.id))
+    : null;
+
+  const evidenceIds: string[] = [];
+  const seenEv = new Set<string>();
+  const addEv = (tid: string) => {
+    if (!tid || seenEv.has(tid) || !turnsById.has(tid)) return;
+    if (chapterTurnIdSet && !chapterTurnIdSet.has(tid)) return;
+    seenEv.add(tid);
+    evidenceIds.push(tid);
+  };
+  for (const tid of collision.evidenceTurnIds) addEv(tid);
+  if (row) {
+    for (const cond of row.openConditions) {
+      for (const tid of cond.evidenceTurnIds) addEv(tid);
+    }
+  }
+
+  const evidenceTurns = evidenceIds
+    .map((tid) => turnsById.get(tid))
+    .filter((t): t is TranscriptTurn => Boolean(t))
+    .sort((a, b) => a.index - b.index);
+
+  // Strictly clamp windowTurns to the row's own chapter whenever chapter boundaries exist
+  let windowTurns: TranscriptTurn[] = [];
+  if (chapterTurns && chapterTurns.length > 0) {
+    windowTurns = chapterTurns;
+  } else if (evidenceTurns.length > 0) {
+    const minIdx = evidenceTurns[0].index;
+    const maxIdx = evidenceTurns[evidenceTurns.length - 1].index;
+    const startIdx = Math.max(0, minIdx - 2);
+    const endIdx = Math.min(turns.length - 1, maxIdx + 2);
+    windowTurns = turns.slice(startIdx, endIdx + 1);
+  } else {
+    windowTurns = turns.slice(0, Math.min(4, turns.length));
+  }
+
+  // Detect any Q->A pairs inside the chapter window
+  const answeredTurnIds = new Map<string, string>();
+  for (let i = 0; i < windowTurns.length; i += 1) {
+    const t = windowTurns[i];
+    if (!isQuestionTurn(t)) continue;
+    const cat = classifyCustomConditionCategory(t.text, isCutoffLikeTurn(t));
+    const qa = matchQuestionAnswerInChapter(windowTurns, i, cat);
+    if (qa.answered && qa.answerTurnId) {
+      answeredTurnIds.set(t.id, qa.answerTurnId);
+    }
+  }
+
+  const picked = new Map<string, { turn: TranscriptTurn; role: ProofQuoteRole }>();
+
+  const pickTurn = (turn: TranscriptTurn | undefined, role: ProofQuoteRole) => {
+    if (!turn || picked.has(turn.id) || picked.size >= 3) return;
+    if (!turn.text.trim()) return;
+    picked.set(turn.id, { turn, role });
+  };
+
+  // 1. Highest-priority cutoff turn in evidence/window
+  const cutoffCandidate =
+    evidenceTurns.find((t) => isCutoffLikeTurn(t)) ??
+    windowTurns.find((t) => isCutoffLikeTurn(t));
+  if (cutoffCandidate) {
+    pickTurn(cutoffCandidate, "cutoff");
+  }
+
+  // 2. Unanswered or explicit question turn in evidence/window
+  const questionCandidate =
+    evidenceTurns.find((t) => !picked.has(t.id) && isQuestionTurn(t)) ??
+    windowTurns.find((t) => !picked.has(t.id) && isQuestionTurn(t));
+  if (questionCandidate) {
+    pickTurn(questionCandidate, "question");
+    const ansId = answeredTurnIds.get(questionCandidate.id);
+    if (ansId) {
+      pickTurn(turnsById.get(ansId), "answer");
+    }
+  }
+
+  // 3. Closure / affirmative decision turn strictly inside this chapter window
+  const existingSpeakers = new Set(
+    Array.from(picked.values()).map((p) => p.turn.speaker.trim().toLowerCase()),
+  );
+  const closureCandidates = [...windowTurns]
+    .reverse()
+    .filter(
+      (t) =>
+        !picked.has(t.id) &&
+        !t.isMinimalResponse &&
+        !isPoliteSignOff(t.text) &&
+        isAffirmativeDecisionUtterance(t.text),
+    );
+  const closureTurn =
+    closureCandidates.find(
+      (t) => !existingSpeakers.has(t.speaker.trim().toLowerCase()),
+    ) ?? closureCandidates[0];
+  if (closureTurn) {
+    pickTurn(closureTurn, "closure");
+  }
+
+  // 4. Concern / evidence turns from evidenceTurns (never mislabeling polite sign-offs as concern)
+  for (const evTurn of evidenceTurns) {
+    if (picked.size >= 3) break;
+    if (picked.has(evTurn.id) || evTurn.isMinimalResponse || isPoliteSignOff(evTurn.text)) {
+      continue;
+    }
+    const role: ProofQuoteRole = isCutoffLikeTurn(evTurn)
+      ? "cutoff"
+      : isQuestionTurn(evTurn)
+        ? "question"
+        : isAffirmativeDecisionUtterance(evTurn.text)
+          ? "closure"
+          : "concern";
+    pickTurn(evTurn, role);
+  }
+
+  if (picked.size < 2) {
+    const concernFallback = windowTurns.find(
+      (t) =>
+        !picked.has(t.id) &&
+        !t.isMinimalResponse &&
+        !isPoliteSignOff(t.text) &&
+        hasSubstantiveConcernContent(t.text),
+    );
+    if (concernFallback) {
+      pickTurn(concernFallback, "concern");
+    }
+  }
+
+  // Fallback contrasting turn: ONLY pick turns with genuine closure/cutoff/question/concern content;
+  // NEVER mislabel polite sign-offs ("Thanks everyone." / "수고하셨습니다.") as "concern"!
+  if (picked.size < 2) {
+    const currentSpeakers = new Set(
+      Array.from(picked.values()).map((p) => p.turn.speaker.trim().toLowerCase()),
+    );
+    const classifyVerifiedRole = (t: TranscriptTurn): ProofQuoteRole | null => {
+      if (isPoliteSignOff(t.text)) return null;
+      if (isAffirmativeDecisionUtterance(t.text)) return "closure";
+      if (isCutoffLikeTurn(t)) return "cutoff";
+      if (isQuestionTurn(t)) return "question";
+      if (hasSubstantiveConcernContent(t.text)) return "concern";
+      return null;
+    };
+    const contrasting =
+      windowTurns.find(
+        (t) =>
+          !picked.has(t.id) &&
+          !t.isMinimalResponse &&
+          !currentSpeakers.has(t.speaker.trim().toLowerCase()) &&
+          classifyVerifiedRole(t) !== null,
+      ) ??
+      windowTurns.find(
+        (t) =>
+          !picked.has(t.id) &&
+          !t.isMinimalResponse &&
+          classifyVerifiedRole(t) !== null,
+      );
+    if (contrasting) {
+      const role = classifyVerifiedRole(contrasting);
+      if (role) {
+        pickTurn(contrasting, role);
+      }
+    }
+  }
+
+  // Last-resort guarantee: if 0 turns were picked in a valid chapter, pick the first non-signoff turn
+  if (picked.size === 0) {
+    const firstValid =
+      windowTurns.find((t) => t.text.trim() && !isPoliteSignOff(t.text)) ??
+      windowTurns.find((t) => t.text.trim());
+    if (firstValid) {
+      const role: ProofQuoteRole = isAffirmativeDecisionUtterance(firstValid.text)
+        ? "closure"
+        : isCutoffLikeTurn(firstValid)
+          ? "cutoff"
+          : isQuestionTurn(firstValid)
+            ? "question"
+            : "concern";
+      pickTurn(firstValid, role);
+    }
+  }
+
+  const ordered = Array.from(picked.values()).sort(
+    (a, b) => a.turn.index - b.turn.index,
+  );
+
+  const allTranscriptSpeakers = turns.map((t) => t.speaker);
+  const items: ProofQuoteItem[] = ordered.map(({ turn, role }) => {
+    const { excerpt: rawExcerpt, truncated } = extractVerbatimPrefix(turn.text, lang);
+    const excerpt = protectSpeakerNames
+      ? maskLockedSpeakerNamesInText(rawExcerpt, allTranscriptSpeakers, lang, lockedAliasMap)
+      : rawExcerpt;
+    const speakerKey = turn.speaker.trim().toLowerCase();
+    const profile = profileBySpeaker.get(speakerKey);
+    const protectedAlias =
+      lockedAliasMap[speakerKey] ?? (lang === "ko" ? "참석자 A" : "Participant A");
+    return {
+      turnId: turn.id,
+      timestamp: turn.timestamp,
+      speaker: protectSpeakerNames ? protectedAlias : turn.speaker,
+      ...(protectSpeakerNames
+        ? {}
+        : profile?.roleTag
+          ? { roleTag: profile.roleTag }
+          : {}),
+      role,
+      roleLabel: proofRoleLabel(role, lang),
+      excerpt,
+      truncated,
+    };
+  });
+
+  return { items };
+}
+
+export function getPresetDemoXray(
+  presetId: string,
+  lang: "en" | "ko",
+  focusSpeaker?: string,
+): PresetDemoXray {
+  const ko = lang === "ko";
+  const resolvedId = PRESET_META_MAP[presetId]
+    ? presetId
+    : TRANSCRIPT_PRESETS[0].id;
+  const presetObj =
+    TRANSCRIPT_PRESETS.find((p) => p.id === resolvedId) ?? TRANSCRIPT_PRESETS[0];
+  const rawTranscript = ko ? presetObj.transcriptKo : presetObj.transcriptEn;
+  const parsed = parseTranscript(rawTranscript);
+  const attendees = getAttendeeProfiles({
+    presetId: resolvedId,
+    parsedTranscript: parsed,
+    lang,
+  });
+  const topics = extractNeutralTopics({
+    presetId: resolvedId,
+    parsedTranscript: parsed,
+    lang,
+  });
+
+  const effectiveFocus =
+    focusSpeaker?.trim() ||
+    (ko ? presetObj.defaultFocusKo : presetObj.defaultFocusEn);
+  const focusAttendee =
+    attendees.find((a) => isSameSpeakerName(a.name, effectiveFocus)) ??
+    attendees[0];
+  const isLeadSeat = focusAttendee?.roleType === "lead";
+
+  const emptyPred: UserPrediction = {
+    predictedDissentClosed: null,
+    predictedQuietSpeaker: "",
+    intendedStance: "",
+    intendedNote: "",
+    markedTurnIds: [],
+    pinFeels: {},
+    peekedTranscript: false,
+  };
+
+  const ledgerRows = buildDecisionLedger({
+    presetId: resolvedId,
+    topics,
+    parsedTranscript: parsed,
+    analysis: null,
+    rashomonPack: null,
+    mirrorMode: "rashomon",
+    focusPerson: focusAttendee?.name ?? effectiveFocus,
+    prediction: emptyPred,
+    topicFeels: {},
+    nextActionPlan: "unset",
+    nextActionNote: "",
+    reflections: {},
+    decisionResolutions: {},
+    revealComparison: true,
+    lang,
+  });
+
+  const crackTopic = topics[0];
+  const crackRow = ledgerRows[0];
+  const execSpec = getTopicExecutionSpec({
+    presetId: resolvedId,
+    parsedTranscript: parsed,
+    topic: crackTopic,
+    lang,
+  });
+
+  const proceedOpt =
+    execSpec.actionOptions.find((o) => o.polarity === "proceed") ??
+    execSpec.actionOptions[0];
+  const gateOpt =
+    execSpec.actionOptions.find((o) => o.polarity === "gate") ??
+    execSpec.actionOptions[1] ??
+    execSpec.actionOptions[0];
+
+  const chosenSelfOption = isLeadSeat ? proceedOpt : gateOpt;
+  const opposingOption = isLeadSeat ? gateOpt : proceedOpt;
+
+  const collisions = computeRowCollisions({
+    presetId: resolvedId,
+    rows: ledgerRows,
+    topics,
+    topicActionChoices: crackTopic
+      ? { [crackTopic.id]: chosenSelfOption.id }
+      : {},
+    peerPackets: createSamplePeerPackets(
+      parsed.turns,
+      resolvedId,
+      focusAttendee?.name ?? effectiveFocus,
+      null,
+      lang,
+    ),
+    parsedTranscript: parsed,
+    prediction: emptyPred,
+    mirrorMode: "rashomon",
+    studyCondition: null,
+    focusPerson: focusAttendee?.name ?? effectiveFocus,
+    analysis: null,
+    rashomonPack: null,
+    lang,
+  });
+
+  const crackCollision = collisions[0];
+  const { items: quotes } = getRowProofQuotes({
+    row: crackRow,
+    collision: crackCollision,
+    turns: parsed.turns,
+    attendeeProfiles: attendees,
+    protectSpeakerNames: false,
+    lang,
+  });
+
+  const firstCondition = crackRow?.openConditions[0];
+  const allCfs = crackRow
+    ? getRowCounterfactuals({
+        presetId: resolvedId,
+        parsedTranscript: parsed,
+        row: crackRow,
+        lang,
+      })
+    : [];
+  const demoCounterfactuals = firstCondition
+    ? allCfs.filter((cf) => cf.conditionId === firstCondition.id).slice(0, 2)
+    : allCfs.slice(0, 2);
+
+  const otherAttendee =
+    attendees.find(
+      (a) =>
+        !isSameSpeakerName(a.name, focusAttendee?.name ?? effectiveFocus) &&
+        a.roleType !== focusAttendee?.roleType,
+    ) ??
+    attendees.find(
+      (a) => !isSameSpeakerName(a.name, focusAttendee?.name ?? effectiveFocus),
+    );
+
+  const meTrack = {
+    label: focusAttendee?.name ?? (ko ? "나" : "Me"),
+    firstStep: chosenSelfOption.trackVisual.firstStep,
+    ...(chosenSelfOption.trackVisual.secondStep
+      ? { secondStep: chosenSelfOption.trackVisual.secondStep }
+      : {}),
+  };
+
+  const otherTrack = {
+    label: otherAttendee?.name ?? (ko ? "다른 관점" : "Other view"),
+    firstStep: opposingOption.trackVisual.firstStep,
+    ...(opposingOption.trackVisual.secondStep
+      ? { secondStep: opposingOption.trackVisual.secondStep }
+      : {}),
+  };
+
+  return {
+    presetId: resolvedId,
+    hookLine: getPresetHook(resolvedId, lang),
+    rows: ledgerRows.map((r) => ({
+      order: r.order,
+      title: r.recordedAs || r.displayTitle,
+      aligned: r.order !== crackRow.order && r.openConditions.length === 0,
+    })),
+    crack: {
+      rowOrder: crackRow?.order ?? 1,
+      badgeLabel: isLeadSeat
+        ? badgeLabelForKind("hidden-gap", lang)
+        : badgeLabelForKind("plan-split", lang),
+      quotes,
+      meTrack,
+      otherTrack,
+      conflictPinLabel: crackCollision.conflictPinLabel,
+      counterfactuals: demoCounterfactuals,
+    },
+  };
+}
+
+export function getMyPlanTrack(params: {
+  topics: TopicChapter[];
+  specs:
+    | Map<string, { actionOptions: TopicActionOption[] }>
+    | Record<string, { actionOptions: TopicActionOption[] }>;
+  topicActionChoices: Record<string, string>;
+}): MyPlanTrackStop[] {
+  const { topics, specs, topicActionChoices } = params;
+  const sorted = [...topics].sort((a, b) => a.order - b.order);
+
+  return sorted.map((topic) => {
+    const spec =
+      specs instanceof Map ? specs.get(topic.id) : specs[topic.id];
+    const chosenId = topicActionChoices[topic.id] ?? null;
+    const option =
+      chosenId && spec
+        ? spec.actionOptions.find((o) => o.id === chosenId) ?? null
+        : null;
+
+    return {
+      topicId: topic.id,
+      order: topic.order,
+      topicTitle: topic.neutralTitle,
+      optionId: option?.id ?? null,
+      choiceLabel: option?.label ?? null,
+      ...(option
+        ? {
+            firstStep: option.trackVisual.firstStep,
+            ...(option.trackVisual.secondStep
+              ? { secondStep: option.trackVisual.secondStep }
+              : {}),
+            polarity: option.polarity,
+          }
+        : {}),
+    };
+  });
+}
+
+const GATE_POSTURE_ID_RE =
+  /(?:precheck|gate|lock-timing|assign-owner|lock-scope|criteria-first|reopen-point|before|hold|verify|confirm|first|split-test|align|freeze|pre-?check|cap-?first|owner-?first|halfday|tag|screen|async|light|threshold|split|trade|cap|cutoff|joint|alert|ticket)/i;
+const PARALLEL_POSTURE_ID_RE =
+  /(?:parallel|checkpoint|keep-pace|proceed|ship|as-is|async-note|phase-split|review|next-week|backlog|keep-?as-?is|go-?ahead|later|micro|phase2|audit|walk|skip|ab|optional|tier|prep|follow|dash)/i;
+
+function classifyCounterfactualPosture(
+  opt: CounterfactualOption,
+): "gate" | "parallel" | "neutral" {
+  // Language-independent explicit posture first; ID-only fallback (NEVER localized display text!)
+  if (opt.posture === "gate" || opt.posture === "parallel") {
+    return opt.posture;
+  }
+  if (GATE_POSTURE_ID_RE.test(opt.id)) return "gate";
+  if (PARALLEL_POSTURE_ID_RE.test(opt.id)) return "parallel";
+  return "neutral";
+}
+
+export function evaluateRowRepairState(params: {
+  row: DecisionLedgerRow | undefined;
+  collision: RowCollisionResult;
+  selectedCounterfactuals: Record<string, string>;
+  lang: "en" | "ko";
+}): RowRepairEvaluation {
+  const { row, collision, selectedCounterfactuals, lang } = params;
+  const ko = lang === "ko";
+
+  const activePatches: ConditionPatchProvenance[] = [];
+  const effectBadges: string[] = [];
+  const sideCheckBadges: string[] = [];
+  const seenEffects = new Set<string>();
+  const seenSideChecks = new Set<string>();
+
+  const conditions = row?.openConditions ?? [];
+  const seenConditionIds = new Set<string>();
+
+  const pushPatch = (
+    conditionId: string,
+    selectedOption: CounterfactualOption,
+    timestamp: string | null,
+    turnId: string | null,
+  ) => {
+    activePatches.push({
+      conditionId,
+      selectedOption,
+      timestamp,
+      turnId,
+    });
+    if (
+      selectedOption.effectBadge &&
+      !seenEffects.has(selectedOption.effectBadge)
+    ) {
+      seenEffects.add(selectedOption.effectBadge);
+      effectBadges.push(selectedOption.effectBadge);
+    }
+    if (
+      selectedOption.sideCheckBadge &&
+      !seenSideChecks.has(selectedOption.sideCheckBadge)
+    ) {
+      seenSideChecks.add(selectedOption.sideCheckBadge);
+      sideCheckBadges.push(selectedOption.sideCheckBadge);
+    }
+  };
+
+  for (const cond of conditions) {
+    seenConditionIds.add(cond.id);
+    const chosenId = selectedCounterfactuals[cond.id];
+    if (!chosenId) continue;
+    const matched = collision.counterfactuals.find(
+      (cf) => cf.conditionId === cond.id && cf.id === chosenId,
+    );
+    if (!matched) continue;
+    pushPatch(
+      cond.id,
+      matched,
+      cond.timestamps[0] ?? null,
+      cond.evidenceTurnIds[0] ?? null,
+    );
+  }
+
+  // Fallback when row is undefined or collision has extra condition counterfactuals
+  for (const cf of collision.counterfactuals) {
+    if (seenConditionIds.has(cf.conditionId)) continue;
+    const chosenId = selectedCounterfactuals[cf.conditionId];
+    if (!chosenId || chosenId !== cf.id) continue;
+    seenConditionIds.add(cf.conditionId);
+    pushPatch(
+      cf.conditionId,
+      cf,
+      collision.timestamps[0] ?? null,
+      collision.evidenceTurnIds[0] ?? null,
+    );
+  }
+
+  let hasGate = false;
+  let hasParallel = false;
+  let firstGatePatch: ConditionPatchProvenance | null = null;
+  let firstParallelPatch: ConditionPatchProvenance | null = null;
+
+  for (const patch of activePatches) {
+    const posture = classifyCounterfactualPosture(patch.selectedOption);
+    if (posture === "gate") {
+      hasGate = true;
+      if (!firstGatePatch) firstGatePatch = patch;
+    } else if (posture === "parallel") {
+      hasParallel = true;
+      if (!firstParallelPatch) firstParallelPatch = patch;
+    }
+  }
+
+  const hasInternalOrderConflict =
+    activePatches.length >= 2 && hasGate && hasParallel;
+  const conflictNotice = hasInternalOrderConflict
+    ? ko
+      ? "선택한 제안 중 선행 확인과 병행 착수가 섞여 있어요. 순서를 하나로 맞추면 더 명확해요."
+      : "Selected proposals mix pre-start gating and parallel launch—aligning the order avoids friction."
+    : null;
+
+  let composedTrack: { firstStep: string; secondStep?: string } | null = null;
+  if (activePatches.length === 1) {
+    const single = activePatches[0].selectedOption.resolvedTrack;
+    composedTrack = {
+      firstStep: single.firstStep,
+      ...(single.secondStep ? { secondStep: single.secondStep } : {}),
+    };
+  } else if (activePatches.length >= 2) {
+    const leadPatch = firstGatePatch ?? activePatches[0];
+    const followPatch =
+      (firstParallelPatch && firstParallelPatch !== leadPatch
+        ? firstParallelPatch
+        : activePatches.find((p) => p !== leadPatch)) ?? activePatches[1];
+    const firstStep = leadPatch.selectedOption.resolvedTrack.firstStep;
+    const secondCandidate =
+      followPatch.selectedOption.resolvedTrack.secondStep ??
+      followPatch.selectedOption.resolvedTrack.firstStep ??
+      leadPatch.selectedOption.resolvedTrack.secondStep;
+    composedTrack = {
+      firstStep,
+      ...(secondCandidate && secondCandidate !== firstStep
+        ? { secondStep: secondCandidate }
+        : leadPatch.selectedOption.resolvedTrack.secondStep
+          ? { secondStep: leadPatch.selectedOption.resolvedTrack.secondStep }
+          : {}),
+    };
+  }
+
+  return {
+    rowId: row?.id ?? collision.rowId,
+    activePatches,
+    composedTrack,
+    effectBadges,
+    sideCheckBadges,
+    hasInternalOrderConflict,
+    conflictNotice,
+  };
 }

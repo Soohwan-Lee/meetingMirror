@@ -519,7 +519,7 @@ type MeetingMirrorContextValue = {
     patch: Partial<DecisionResolutionRecord>,
   ) => void;
   followUpDraftOverrides: Record<string, string>;
-  setFollowUpDraftOverride: (key: string, text: string) => void;
+  setFollowUpDraftOverride: (key: string, text: string | null) => void;
   activeMomentId: string | null;
   setActiveMomentId: (id: string | null) => void;
   activeMoment: Moment | null;
@@ -2135,13 +2135,24 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const setFollowUpDraftOverride = useCallback((key: string, text: string) => {
-    if (!key) return;
-    setFollowUpDraftOverrides((cur) => ({
-      ...cur,
-      [key]: text,
-    }));
-  }, []);
+  const setFollowUpDraftOverride = useCallback(
+    (key: string, text: string | null) => {
+      if (!key) return;
+      setFollowUpDraftOverrides((cur) => {
+        if (text === null) {
+          if (!(key in cur)) return cur;
+          const next = { ...cur };
+          delete next[key];
+          return next;
+        }
+        return {
+          ...cur,
+          [key]: text,
+        };
+      });
+    },
+    [],
+  );
 
   const setPinJot = useCallback((turnId: string, note: string) => {
     const clamped = note.slice(0, 80);
