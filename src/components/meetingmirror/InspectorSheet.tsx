@@ -18,14 +18,16 @@ import {
   type DecisionLedgerRow,
   type RowCollisionResult,
 } from "@/lib/ledger";
-import { CheckIcon, LockTinyIcon, XIcon } from "./icons";
-import { InteractionDynamicsPanel, LikertScale, MoreRow, RoleTag } from "./primitives";
-import { isSameName, MIN_REASON, STANCE_KEY } from "./lib";
+import { aliasInitial } from "./SummaryDocument";
+import { CheckIcon, LockTinyIcon } from "./icons";
+import { Bubble, Button, Chip, DocLine, Fold, InteractionDynamicsPanel, LikertScale, Sheet } from "./primitives";
+import { isSameName, MIN_REASON, STANCE_KEY, whoTone } from "./lib";
 
 /*
- * Inspector — evidence and "my stance" for one row. Side sheet ≥1280px,
- * bottom sheet below. Opens only on an explicit row / timestamp / evidence
- * request. Per-person reactions render only when names are shown.
+ * Inspector — evidence and "my stance" for one notes line, as a Clear
+ * Glass slide-over (bottom sheet on phones). Opens only on an explicit
+ * card / timestamp / evidence request. Per-person reactions render only
+ * when names are shown; names inside remarks are masked when locked.
  */
 
 function escapeRegExp(str: string): string {
@@ -69,6 +71,7 @@ export function InspectorSheet({
     parsedTranscript,
     topics,
     attendeeProfiles,
+    focusPerson,
     rashomonPack,
     mediationMode,
     setMediationMode,
@@ -94,20 +97,7 @@ export function InspectorSheet({
   const [askNames, setAskNames] = useState(false);
   const [flash, setFlash] = useState(false);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
-
-  useEffect(() => {
-    closeRef.current?.focus();
-  }, [row.id]);
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const turns = parsedTranscript.turns;
   const topic = topics.find((tp) => tp.id === row.topicId);
@@ -116,6 +106,7 @@ export function InspectorSheet({
     [row.linkedMomentId, hotspot?.linkedMomentId].find((id) => id && analysis?.moments.some((m) => m.id === id)) ??
     null;
   const moment = momentId ? analysis?.moments.find((m) => m.id === momentId) ?? null : null;
+  const me = analysis?.focusPerson || focusPerson;
 
   const namesLocked = (studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked;
   const isProtected = mediationMode === "mediated" || namesLocked;
@@ -127,10 +118,12 @@ export function InspectorSheet({
   }, [attendeeProfiles]);
 
   const speakerList = useMemo(() => turns.map((turn) => turn.speaker), [turns]);
-  const aliasOf = useMemo(
-    () => buildLockedSpeakerAliasMap(speakerList, lang),
-    [speakerList, lang],
-  );
+  const aliasOf = useMemo(() => buildLockedSpeakerAliasMap(speakerList, lang), [speakerList, lang]);
+  const roster = useMemo(() => {
+    const order: string[] = [];
+    for (const s of speakerList) if (!isSameName(s, me) && !order.some((n) => isSameName(n, s))) order.push(s);
+    return order;
+  }, [speakerList, me]);
 
   /* 3–5 verbatim remarks around the focus turn, else the evidence, else the topic start. */
   const excerpt: TranscriptTurn[] = useMemo(() => {
@@ -149,17 +142,17 @@ export function InspectorSheet({
 
   const shownTurns = showAll ? turns : excerpt;
 
-  /* Remarks already quoted inline in the note — marked, not repeated. */
+  /* Remarks already quoted on the card — marked, not repeated. */
   const quotedIds = useMemo(() => {
     if (!collision) return new Set<string>();
-    const items = getRowProofQuotes({ row, collision, turns, attendeeProfiles, lang }).items;
+    const items = getRowProofQuotes({ row, collision, turns, topics, attendeeProfiles, lang }).items;
     return new Set(items.map((q) => q.turnId));
-  }, [row, collision, turns, attendeeProfiles, lang]);
+  }, [row, collision, turns, topics, attendeeProfiles, lang]);
 
   useEffect(() => {
     if (!showAll || !turnId) return;
     const el = listRef.current?.querySelector<HTMLElement>(`[data-chat-turn="${turnId}"]`);
-    if (el && listRef.current) listRef.current.scrollTop = Math.max(0, el.offsetTop - 80);
+    el?.scrollIntoView({ block: "center" });
   }, [showAll, turnId]);
 
   /* ---------- my stance ---------- */
@@ -170,6 +163,7 @@ export function InspectorSheet({
   const substantive = reflection ? stripCitationTokens(reflection.context).length : 0;
   const lowEffort = Boolean(reflection) && substantive >= MIN_REASON && isLowEffortRationale(reflection!.context);
   const saving = momentId ? isRefining[momentId] ?? false : false;
+  const canCite = Boolean(reflection && reflection.stance !== "unset" && reflection.stance !== "confirmed");
   const canSave = Boolean(
     reflection &&
       (reflection.stance === "confirmed" ||
@@ -234,73 +228,75 @@ export function InspectorSheet({
   const rating = withinModeProbe[mediationMode];
 
   const stances: Exclude<MomentStance, "unset">[] = ["confirmed", "intent-gap", "contested"];
+  const minutesLine = row.recordedAs || row.displayTitle || row.topicTitle;
 
   return (
-    <aside className="mm-inspector-sheet" aria-labelledby="inspector-title" role="complementary">
-      <div className="mm-inspector-head">
-        <h2 id="inspector-title" className="flex min-w-0 items-baseline gap-2 text-[15px] font-semibold text-ink">
-          <span className="tabular-nums text-stone">{row.order}</span>
-          <span className="truncate">{row.recordedAs || row.displayTitle || row.topicTitle}</span>
-        </h2>
-        <button
-          ref={closeRef}
-          type="button"
-          onClick={onClose}
-          aria-label={t("common.close")}
-          className="rounded-[6px] p-2 text-graphite hover:bg-wash hover:text-ink"
-        >
-          <XIcon className="h-4 w-4" />
-        </button>
-      </div>
+    <Sheet
+      onClose={onClose}
+      title={
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="mm-num shrink-0">{t("gap.topicN", { n: row.order })}</span>
+          <span className="truncate">{t("inspector.title")}</span>
+        </span>
+      }
+    >
+      <div className="space-y-6">
+        <DocLine>
+          <span className="text-[15px] font-medium leading-6 text-ink">{minutesLine}</span>
+        </DocLine>
 
-      <div className="mm-inspector-body score-scroll space-y-6">
         {/* Evidence */}
-        <section className="space-y-2">
+        <section className="space-y-3" aria-labelledby="insp-said">
           <div className="flex items-center justify-between gap-2">
-            <p className="mm-label">{t("inspector.said")}</p>
-            <button type="button" onClick={() => setShowAll((v) => !v)} className="mm-link text-[13px]">
+            <h3 id="insp-said" className="mm-gap-label !mb-0">
+              {t("inspector.said")}
+            </h3>
+            <button type="button" onClick={() => setShowAll((v) => !v)} className="mm-textlink text-[13px]">
               {showAll ? t("inspector.less") : t("inspector.all")}
             </button>
           </div>
-          <ol ref={listRef} className={`space-y-1 ${showAll ? "score-scroll max-h-[44dvh] overflow-y-auto pr-1" : ""}`}>
+          {canCite ? <p className="mm-help">{t("inspector.citeHint")}</p> : null}
+          <ol ref={listRef} className="mm-thread">
             {shownTurns.map((turn) => {
-              const isMe = analysis ? isSameName(turn.speaker, analysis.focusPerson) : false;
+              const isMe = isSameName(turn.speaker, me);
               const speakerKey = turn.speaker.trim().toLowerCase();
-              const speakerLabel = namesLocked
-                ? aliasOf[speakerKey] ?? t("quote.speakerHidden", { n: 1 })
-                : turn.speaker;
+              const speakerLabel = namesLocked ? aliasOf[speakerKey] ?? t("quote.speakerHidden", { n: 1 }) : turn.speaker;
               const role = namesLocked ? undefined : roleOf.get(speakerKey);
               const isFocus = turn.id === turnId;
               const isCited = cited.has(turn.timestamp);
+              const quoted = quotedIds.has(turn.id);
               return (
-                <li key={turn.id} data-chat-turn={turn.id}>
-                  <button
-                    type="button"
-                    onClick={() => cite(turn)}
-                    aria-pressed={isCited}
-                    className={`grid w-full grid-cols-[40px_minmax(0,1fr)] gap-2 rounded-[6px] px-2 py-1.5 text-left transition-colors hover:bg-wash ${
-                      isFocus ? "bg-wash" : ""
-                    } ${isCited ? "shadow-[inset_2px_0_0_var(--pencil)]" : ""}`}
+                <li key={turn.id} data-chat-turn={turn.id} data-focus={isFocus ? "true" : undefined} className="mm-insp-turn">
+                  <Bubble
+                    name={speakerLabel}
+                    who={whoTone(speakerLabel, namesLocked ? roster.map((r) => aliasOf[r.trim().toLowerCase()] ?? r) : roster, isMe)}
+                    avatarLabel={namesLocked ? aliasInitial(speakerLabel) : undefined}
+                    role={role}
+                    time={turn.timestamp}
+                    onTime={() => cite(turn)}
+                    timeLabel={canCite ? `${turn.timestamp} · ${t("inspector.cite")}` : turn.timestamp}
+                    timePressed={canCite ? isCited : undefined}
+                    variant={turn.isCutoffCandidate ? "cut" : isMe ? "me" : "normal"}
+                    lit={isFocus || isCited}
+                    tag={
+                      quoted || turn.isCutoffCandidate ? (
+                        <>
+                          {turn.isCutoffCandidate ? (
+                            <span className="mm-msg-tag" data-tone="cut">
+                              {t("bubble.cut")}
+                            </span>
+                          ) : null}
+                          {quoted ? (
+                            <span className="mm-msg-tag" data-tone="accent">
+                              {t("inspector.quoted")}
+                            </span>
+                          ) : null}
+                        </>
+                      ) : null
+                    }
                   >
-                    <span className="mm-t-ts pt-0.5">{turn.timestamp}</span>
-                    <span className="space-y-0.5">
-                      <span className="flex flex-wrap items-center gap-1.5 text-[13px] font-medium">
-                        <span className={isMe ? "text-pencil" : "text-ink"}>{speakerLabel}</span>
-                        <RoleTag tag={role} />
-                        {turn.isCutoffCandidate ? <span className="text-[12px] text-brick">{t("inspector.cut")}</span> : null}
-                        {quotedIds.has(turn.id) ? (
-                          <span className="mm-mark" data-tone="pencil">
-                            {t("inspector.quoted")}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="block text-[14px] leading-6 text-ink-2">
-                        {namesLocked
-                          ? maskLockedSpeakerNamesInText(turn.text, speakerList, lang, aliasOf)
-                          : turn.text}
-                      </span>
-                    </span>
-                  </button>
+                    {namesLocked ? maskLockedSpeakerNamesInText(turn.text, speakerList, lang, aliasOf) : turn.text}
+                  </Bubble>
                 </li>
               );
             })}
@@ -309,46 +305,46 @@ export function InspectorSheet({
 
         {/* Team read */}
         {showTeam && hotspot ? (
-          <section className="space-y-2 border-t border-line pt-5">
-            <p className="mm-label">{t("inspector.team")}</p>
+          <section className="mm-insp-sec space-y-2">
+            <h3 className="mm-gap-label">{t("inspector.team")}</h3>
             {isProtected ? (
               <>
                 <p className="text-[14px] leading-6 text-ink">{hotspot.mediatedSummary}</p>
                 {namesLocked ? (
-                  <p className="flex items-center gap-1.5 text-[12px] text-stone">
+                  <p className="flex items-center gap-1.5 text-[12px] text-muted">
                     <LockTinyIcon />
                     {t("inspector.namesLocked")}
                   </p>
                 ) : askNames ? (
-                  <div className="space-y-2 rounded-[8px] border border-ochre-line bg-ochre-tint p-3 text-[13px] text-ochre">
+                  <div className="space-y-3 rounded-[14px] bg-gap-tint p-3.5 text-[13px] text-gap">
                     <p>{t("inspector.namesWarn")}</p>
                     <div className="flex gap-2">
-                      <button type="button" onClick={() => setAskNames(false)} className="mm-cta-ghost !min-h-8 !px-3 !text-[13px]">
+                      <Button variant="secondary" size="sm" onClick={() => setAskNames(false)}>
                         {t("common.cancel")}
-                      </button>
-                      <button type="button" onClick={confirmNames} className="mm-cta !min-h-8 !px-3 !text-[13px]">
+                      </Button>
+                      <Button size="sm" onClick={confirmNames}>
                         {t("inspector.namesShow")}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ) : (
-                  <button type="button" onClick={showNames} className="mm-link text-[13px]">
+                  <button type="button" onClick={showNames} className="mm-textlink text-[13px]">
                     {t("inspector.namesShow")}
                   </button>
                 )}
               </>
             ) : (
               <>
-                <ul className="space-y-1.5">
+                <ul className="space-y-2">
                   {hotspot.reactions.map((r) => (
                     <li key={r.speaker} className="text-[14px] leading-6">
                       <span className="font-medium text-ink">{r.speaker}</span>
-                      <span className="text-graphite"> · {t(REACTION_KEY[r.feel])}</span>
+                      <span className="text-ink-3"> · {t(REACTION_KEY[r.feel])}</span>
                       {r.privateRead ? <span className="block text-ink-2">{r.privateRead}</span> : null}
                     </li>
                   ))}
                 </ul>
-                <button type="button" onClick={() => setMediationMode("mediated")} className="mm-link text-[13px]">
+                <button type="button" onClick={() => setMediationMode("mediated")} className="mm-textlink text-[13px]">
                   {t("inspector.namesHide")}
                 </button>
               </>
@@ -358,11 +354,11 @@ export function InspectorSheet({
 
         {/* My stance */}
         {moment && reflection ? (
-          <section className="space-y-3 border-t border-line pt-5">
-            <p id="stance-label" className="mm-label">
+          <section className="mm-insp-sec space-y-3">
+            <h3 id="stance-label" className="mm-gap-label">
               {t("inspector.stance")}
-            </p>
-            <div role="radiogroup" aria-labelledby="stance-label" className="mm-choice-seg w-full">
+            </h3>
+            <div role="radiogroup" aria-labelledby="stance-label" className="mm-segmented flex w-full">
               {stances.map((s) => (
                 <button
                   key={s}
@@ -370,7 +366,7 @@ export function InspectorSheet({
                   role="radio"
                   aria-checked={reflection.stance === s}
                   onClick={() => setStance(s)}
-                  className="flex-1 justify-center"
+                  className="flex-1"
                 >
                   {t(STANCE_KEY[s])}
                 </button>
@@ -381,15 +377,18 @@ export function InspectorSheet({
               <div className="flex flex-wrap gap-1.5">
                 {moment.starterIntents.map((intent) => {
                   const on = reflection.intent === intent;
+                  const displayIntent = namesLocked
+                    ? maskLockedSpeakerNamesInText(intent, speakerList, lang, aliasOf)
+                    : intent;
                   return (
                     <button
                       key={intent}
                       type="button"
                       aria-pressed={on}
                       onClick={() => updateReflection(moment.id, { intent: on ? "" : intent, refined: false })}
-                      className="mm-cf-chip !min-h-8 !whitespace-normal !text-left"
+                      className="mm-cf !h-auto !min-h-8 !whitespace-normal py-1.5 text-left"
                     >
-                      {intent}
+                      {displayIntent}
                     </button>
                   );
                 })}
@@ -398,10 +397,10 @@ export function InspectorSheet({
 
             {reflection.stance !== "unset" && reflection.stance !== "confirmed" ? (
               <label className="block space-y-1.5">
-                <span className="flex items-center justify-between text-[13px] text-graphite">
+                <span className="flex items-center justify-between text-[13px] text-ink-3">
                   {reflection.stance === "contested" ? t("inspector.why") : t("inspector.context")}
                   {reflection.stance === "contested" ? (
-                    <span className={`tabular-nums ${substantive >= MIN_REASON ? "text-forest" : "text-stone"}`}>
+                    <span className={`mm-num ${substantive >= MIN_REASON ? "!text-added" : ""}`}>
                       {Math.min(substantive, MIN_REASON)}/{MIN_REASON}
                     </span>
                   ) : null}
@@ -415,23 +414,23 @@ export function InspectorSheet({
                     updateReflection(moment.id, { context: e.target.value, refined: false });
                   }}
                   placeholder={t("inspector.whyPh")}
-                  className={`mm-field resize-y !text-[14px] leading-6 ${flash ? "!border-brick mm-flash" : ""}`}
+                  aria-invalid={flash || undefined}
+                  className={`mm-field resize-y !text-[14px] leading-6 ${flash ? "mm-flash !shadow-[inset_0_0_0_1.5px_var(--cut)]" : ""}`}
                 />
-                {flash ? <span className="block text-[12px] text-brick">{t("inspector.whyMin", { n: MIN_REASON })}</span> : null}
-                {lowEffort ? <span className="block text-[12px] text-ochre">{t("inspector.lowEffort")}</span> : null}
+                {flash ? <span className="block text-[12px] text-cut">{t("inspector.whyMin", { n: MIN_REASON })}</span> : null}
+                {lowEffort ? <span className="block text-[12px] text-gap">{t("inspector.lowEffort")}</span> : null}
               </label>
             ) : null}
 
             {reflection.stance !== "unset" ? (
               <div className="flex items-center gap-3">
-                <button type="button" onClick={handleSave} disabled={!canSave || saving} className="mm-cta !min-h-9 !text-[14px]">
+                <Button size="sm" onClick={handleSave} disabled={!canSave || saving}>
                   {saving ? t("common.saving") : t("common.save")}
-                </button>
+                </Button>
                 {reflection.refined ? (
-                  <span className="inline-flex items-center gap-1 text-[13px] text-forest">
-                    <CheckIcon className="h-3.5 w-3.5" />
+                  <Chip tone="added" icon={<CheckIcon className="h-3 w-3" />}>
                     {t("common.saved")}
-                  </span>
+                  </Chip>
                 ) : null}
               </div>
             ) : null}
@@ -440,30 +439,30 @@ export function InspectorSheet({
 
         {/* Carry a first question */}
         {bridgeText ? (
-          <section className="space-y-2 border-t border-line pt-5">
-            <p className="mm-label">{t("inspector.bridge")}</p>
+          <section className="mm-insp-sec space-y-3">
+            <h3 className="mm-gap-label">{t("inspector.bridge")}</h3>
             <p className="text-[14px] leading-6 text-ink">{bridgeText}</p>
-            <button
-              type="button"
+            <Button
+              variant={carried ? "secondary" : "primary"}
+              size="sm"
               aria-pressed={carried}
               disabled={carryFull}
+              leading={carried ? <CheckIcon className="h-4 w-4" /> : undefined}
               onClick={() => toggleCarriedBridge(bridgeKey, bridgeText)}
-              className={`${carried ? "mm-cta-ghost" : "mm-cta"} !min-h-9 !text-[14px]`}
             >
-              {carried ? <CheckIcon className="h-4 w-4" /> : null}
               {carried ? t("inspector.carried") : t("inspector.carry")}
-            </button>
-            {carryFull ? <p className="text-[12px] text-stone">{t("inspector.carryFull")}</p> : null}
+            </Button>
+            {carryFull ? <p className="text-[12px] text-muted">{t("inspector.carryFull")}</p> : null}
           </section>
         ) : null}
 
         {/* Research only */}
         {isResearchMode ? (
-          <section className="border-t border-line">
+          <section className="space-y-2">
             {hotspot && showTeam ? (
-              <MoreRow title={t("probe.title")} defaultOpen={studyCondition === "C2"}>
+              <Fold inset title={t("probe.title")} defaultOpen={studyCondition === "C2"}>
                 <div className="space-y-4">
-                  {probeLocked ? <p className="mm-help text-ochre">{t("probe.locked")}</p> : null}
+                  {probeLocked ? <p className="mm-help !text-gap">{t("probe.locked")}</p> : null}
                   {(["W1", "W2", "W3"] as const).map((key) => (
                     <div key={key} className="space-y-2">
                       <p id={`probe-${key}`} className="text-[14px] leading-6 text-ink">
@@ -478,16 +477,16 @@ export function InspectorSheet({
                     </div>
                   ))}
                 </div>
-              </MoreRow>
+              </Fold>
             ) : null}
             {moment ? (
-              <MoreRow title={t("dynamics.title")}>
+              <Fold inset title={t("dynamics.title")}>
                 <InteractionDynamicsPanel moment={moment} />
-              </MoreRow>
+              </Fold>
             ) : null}
           </section>
         ) : null}
       </div>
-    </aside>
+    </Sheet>
   );
 }

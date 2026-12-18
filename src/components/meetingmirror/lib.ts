@@ -5,11 +5,13 @@ export type StepDef = {
   n: number;
   labelKey: MessageKey;
   route: string;
+  /** Optional steps can be skipped in the public flow (never in research C1/C2). */
+  optional?: boolean;
 };
 
 export const STEPS: StepDef[] = [
   { n: 1, labelKey: "nav.setup", route: "/" },
-  { n: 2, labelKey: "nav.predict", route: "/predict" },
+  { n: 2, labelKey: "nav.predict", route: "/predict", optional: true },
   { n: 3, labelKey: "nav.mirror", route: "/mirror" },
   { n: 4, labelKey: "nav.takeaway", route: "/takeaway" },
 ];
@@ -140,4 +142,25 @@ export function fnv32Hex(input: string): string {
     h = Math.imul(h, 0x01000193);
   }
   return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+/* ------------------------------------------------------------------ */
+/* Clear Glass · people colours                                         */
+/* ------------------------------------------------------------------ */
+
+export type WhoTone = "me" | "anon" | "1" | "2" | "3" | "4";
+
+/**
+ * Stable avatar tone for a speaker. "Me" is always the accent; everyone
+ * else gets one of four low-chroma tints, by roster order when known
+ * (so the same meeting always paints the same person the same way).
+ */
+export function whoTone(name: string, roster: string[] = [], isMe = false): WhoTone {
+  if (isMe) return "me";
+  if (!name || !name.trim()) return "anon";
+  const idx = roster.findIndex((r) => isSameName(r, name));
+  if (idx >= 0) return String((idx % 4) + 1) as WhoTone;
+  let h = 0;
+  for (const ch of name.trim()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return String((h % 4) + 1) as WhoTone;
 }

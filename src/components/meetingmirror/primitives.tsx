@@ -1,45 +1,179 @@
 "use client";
 
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ButtonHTMLAttributes,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import type { Moment } from "@/lib/meetingmirror";
 import type { LikertValue } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
-import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, CopyIcon, XIcon } from "./icons";
-import { getInitials, TKI_AXES } from "./lib";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  DocLineIcon,
+  PlusLineIcon,
+  XIcon,
+} from "./icons";
+import { getInitials, TKI_AXES, type WhoTone } from "./lib";
 
-/* ------------------------------------------------------------------ */
-/* Paper & Ink primitives. One sheet surface, hairlines, ink controls. */
-/* ------------------------------------------------------------------ */
+/* ================================================================== */
+/* Clear Glass kit                                                     */
+/* ================================================================== */
 
-/** Round initials avatar. "Me" is the blue pencil; everyone else is ink on wash. */
+/* ---------------- Button ---------------- */
+
+type ButtonVariant = "primary" | "secondary" | "quiet" | "dark";
+type ButtonSize = "sm" | "md" | "lg";
+
+/**
+ * Pill button. `orb` nests the trailing arrow in its own circle
+ * (button-in-button); pass a node to use a different trailing glyph.
+ */
+export function Button({
+  variant = "primary",
+  size = "md",
+  orb,
+  leading,
+  className = "",
+  children,
+  type = "button",
+  ...rest
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  orb?: boolean | ReactNode;
+  leading?: ReactNode;
+  children: ReactNode;
+}) {
+  const orbNode = orb === true ? <ArrowRightIcon className="h-4 w-4" /> : orb || null;
+  return (
+    <button
+      type={type}
+      className={`mm-btn ${className}`}
+      data-variant={variant}
+      data-size={size}
+      data-orb={orbNode ? "true" : undefined}
+      {...rest}
+    >
+      {leading}
+      <span>{children}</span>
+      {orbNode ? (
+        <span className="mm-btn-orb" aria-hidden="true">
+          {orbNode}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+/* ---------------- Chip & eyebrow ---------------- */
+
+export type ChipTone = "neutral" | "gap" | "cut" | "added" | "accent" | "outline";
+
+export function Chip({
+  tone = "neutral",
+  dot = false,
+  icon,
+  className = "",
+  children,
+  title,
+}: {
+  tone?: ChipTone;
+  dot?: boolean;
+  icon?: ReactNode;
+  className?: string;
+  children: ReactNode;
+  title?: string;
+}) {
+  return (
+    <span className={`mm-chip ${className}`} data-tone={tone} data-dot={dot ? "true" : undefined} title={title}>
+      {icon}
+      {children}
+    </span>
+  );
+}
+
+export function Eyebrow({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <span className={`mm-eyebrow ${className}`}>{children}</span>;
+}
+
+/* ---------------- Avatars ---------------- */
+
+export function Avatar({
+  name,
+  who = "1",
+  size = "md",
+  label,
+  className = "",
+}: {
+  name: string;
+  who?: WhoTone;
+  size?: "sm" | "md" | "lg";
+  /** Override the initials (e.g. "A" for anonymised speakers). */
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <span aria-hidden="true" className={`mm-avatar ${className}`} data-who={who} data-size={size}>
+      {label ?? getInitials(name)}
+    </span>
+  );
+}
+
+export function AvatarStack({
+  people,
+  max = 4,
+  size = "sm",
+  className = "",
+}: {
+  people: { name: string; who?: WhoTone; label?: string }[];
+  max?: number;
+  size?: "sm" | "md";
+  className?: string;
+}) {
+  const shown = people.slice(0, max);
+  const extra = people.length - shown.length;
+  return (
+    <span className={`mm-avatar-stack ${className}`}>
+      {shown.map((p, i) => (
+        <Avatar key={`${p.name}-${i}`} name={p.name} who={p.who ?? "1"} label={p.label} size={size} />
+      ))}
+      {extra > 0 ? (
+        <span className="mm-avatar" data-who="anon" data-size={size} aria-hidden="true">
+          +{extra}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** Back-compat avatar used by the current views. "Me" is cobalt. */
 export function PersonAvatar({
   name,
   isMe = false,
   size = "md",
+  who,
   className = "",
 }: {
   name: string;
   isMe?: boolean;
   size?: "sm" | "md";
+  who?: WhoTone;
   className?: string;
 }) {
-  const dims = size === "sm" ? "h-6 w-6 text-[11px]" : "h-8 w-8 text-xs";
-  const tone = isMe
-    ? "bg-pencil text-white"
-    : "bg-wash text-ink-2 shadow-[inset_0_0_0_1px_var(--line)]";
-  return (
-    <span
-      aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${dims} ${tone} ${className}`}
-    >
-      {getInitials(name)}
-    </span>
-  );
+  return <Avatar name={name} who={isMe ? "me" : (who ?? "anon")} size={size} className={className} />;
 }
 
 /**
  * Public role tag ("PM", "ML engineer"). Public speaker contexts only:
- * seat chips, map tracks, transcript lines. Never inside anonymized team
+ * seat chips, map tracks, transcript lines. Never inside anonymised team
  * summaries, notes patches, or follow-up messages.
  */
 export function RoleTag({ tag, className = "" }: { tag?: string | null; className?: string }) {
@@ -47,7 +181,9 @@ export function RoleTag({ tag, className = "" }: { tag?: string | null; classNam
   return <span className={`mm-role-tag ${className}`}>{tag}</span>;
 }
 
-/** Segmented control (radio semantics). */
+/* ---------------- Segmented ---------------- */
+
+/** Segmented control (radio semantics, arrow keys move). */
 export function Segmented<T extends string>({
   value,
   options,
@@ -64,7 +200,10 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
-  const idx = Math.max(0, options.findIndex((o) => o.value === value));
+  const idx = Math.max(
+    0,
+    options.findIndex((o) => o.value === value),
+  );
   function onKey(e: KeyboardEvent<HTMLButtonElement>, i: number) {
     let next: number | null = null;
     if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (i + 1) % options.length;
@@ -75,7 +214,7 @@ export function Segmented<T extends string>({
     refs.current[next]?.focus();
   }
   return (
-    <div role="radiogroup" aria-label={label} className={`mm-seg ${className}`}>
+    <div role="radiogroup" aria-label={label} className={`mm-segmented ${className}`} data-size={size}>
       {options.map((opt, i) => (
         <button
           key={opt.value}
@@ -89,7 +228,6 @@ export function Segmented<T extends string>({
           title={opt.title}
           onClick={() => onChange(opt.value)}
           onKeyDown={(e) => onKey(e, i)}
-          className={size === "sm" ? "!min-h-7 !px-2 !text-xs" : ""}
         >
           {opt.label}
         </button>
@@ -98,35 +236,275 @@ export function Segmented<T extends string>({
   );
 }
 
-/** Quiet one-line disclosure row (Step 4 "more", Step 2 optional extras). */
-export function MoreRow({
+/* ---------------- Option card ---------------- */
+
+/** Tactile choice card. Use inside a `role="radiogroup"` (or alone as a toggle). */
+export function OptionCard({
+  checked,
+  onSelect,
   title,
-  meta,
-  defaultOpen = false,
-  children,
-  id,
+  desc,
+  foot,
+  disabled = false,
+  mode = "radio",
+  className = "",
+  ...anchor
 }: {
-  title: string;
-  meta?: ReactNode;
-  defaultOpen?: boolean;
-  children: ReactNode;
-  id?: string;
+  checked: boolean;
+  onSelect: () => void;
+  title: ReactNode;
+  desc?: ReactNode;
+  foot?: ReactNode;
+  disabled?: boolean;
+  mode?: "radio" | "toggle";
+  className?: string;
+  "data-anchor"?: string;
+  "data-lit"?: "true";
+  onMouseEnter?: () => void;
+  onMouseLeave?: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
 }) {
+  const a11y =
+    mode === "radio" ? { role: "radio" as const, "aria-checked": checked } : { "aria-pressed": checked };
   return (
-    <details open={defaultOpen} className="group [&_summary::-webkit-details-marker]:hidden" id={id}>
-      <summary className="mm-more-row cursor-pointer list-none select-none hover:text-ink">
-        <span className="font-medium">{title}</span>
-        <span className="flex items-center gap-3 text-[13px] text-graphite">
-          {meta}
-          <ChevronDownIcon className="h-4 w-4 transition-transform group-open:rotate-180" />
-        </span>
-      </summary>
-      <div className="pb-6 pt-2">{children}</div>
-    </details>
+    <button
+      type="button"
+      className={`mm-option ${className}`}
+      disabled={disabled}
+      onClick={onSelect}
+      {...a11y}
+      {...anchor}
+    >
+      <span className="mm-option-radio" aria-hidden="true">
+        {checked ? <CheckIcon className="h-3 w-3" /> : null}
+      </span>
+      <span className="mm-option-title">{title}</span>
+      {desc ? <span className="mm-option-desc">{desc}</span> : null}
+      {foot ? <span className="mm-option-foot">{foot}</span> : null}
+    </button>
   );
 }
 
-/** Sticky action bar — the screen's single primary action lives here. */
+/* ---------------- Bubble (what was said) ---------------- */
+
+export type BubbleVariant = "normal" | "cut" | "question" | "me";
+
+export function Bubble({
+  name,
+  who = "1",
+  avatarLabel,
+  role,
+  time,
+  onTime,
+  timeLabel,
+  timePressed,
+  variant = "normal",
+  tag,
+  lit = false,
+  as = "div",
+  children,
+  anchor,
+  onMouseEnter,
+  onMouseLeave,
+  onFocus,
+  onBlur,
+}: {
+  name: string;
+  who?: WhoTone;
+  avatarLabel?: string;
+  role?: string | null;
+  time?: string | null;
+  onTime?: () => void;
+  /** Accessible name for the time button (defaults to the time). */
+  timeLabel?: string;
+  /** Pressed state for the time button (e.g. "cited"). */
+  timePressed?: boolean;
+  variant?: BubbleVariant;
+  /** Overrides the default tag for cut/question bubbles; pass null to hide it. */
+  tag?: ReactNode | null;
+  lit?: boolean;
+  as?: "div" | "li";
+  children: ReactNode;
+  anchor?: string;
+  onMouseEnter?: () => void;
+  onMouseLeave?: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+}) {
+  const { t } = useLang();
+  const Tag = as;
+  const defaultTag =
+    variant === "cut" ? (
+      <span className="mm-msg-tag" data-tone="cut">
+        {t("bubble.cut")}
+      </span>
+    ) : variant === "question" ? (
+      <span className="mm-msg-tag" data-tone="gap">
+        {t("bubble.noAnswer")}
+      </span>
+    ) : null;
+  const tagNode = tag === undefined ? defaultTag : tag;
+  return (
+    <Tag
+      className="mm-msg"
+      data-variant={variant}
+      data-anchor={anchor}
+      data-lit={lit ? "true" : undefined}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+      onFocus={onFocus}
+      onBlur={onBlur}
+    >
+      <Avatar name={name} who={who} label={avatarLabel} />
+      <div className="min-w-0">
+        <div className="mm-msg-meta">
+          <span className="mm-msg-name">{name}</span>
+          {role ? <RoleTag tag={role} /> : null}
+          {time ? (
+            onTime ? (
+              <button
+                type="button"
+                className="mm-ts-chip"
+                onClick={onTime}
+                aria-label={timeLabel}
+                aria-pressed={timePressed}
+              >
+                {time}
+              </button>
+            ) : (
+              <span className="mm-t-ts">{time}</span>
+            )
+          ) : null}
+          {tagNode}
+        </div>
+        <div className="mm-msg-body">{children}</div>
+      </div>
+    </Tag>
+  );
+}
+
+/* ---------------- Doc line (the notes) ---------------- */
+
+export function DocLine({
+  children,
+  added,
+  state,
+  className = "",
+}: {
+  children: ReactNode;
+  /** Lines added to this note line (emerald, wiped in). */
+  added?: ReactNode[];
+  state?: "disputed";
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <div className="mm-docline" data-state={state}>
+        <DocLineIcon className="h-4 w-4" />
+        <div className="min-w-0">{children}</div>
+      </div>
+      {added?.map((line, i) => (
+        <div key={i} className="mm-docline-add" style={{ animationDelay: `${i * 80}ms` }}>
+          <PlusLineIcon className="h-4 w-4" />
+          <div className="min-w-0">{line}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------- Flow lane (tomorrow morning) ---------------- */
+
+export type FlowTone = "me" | "cut" | "same" | "ghost" | "neutral";
+export type FlowStep = { text: string; tone?: FlowTone };
+
+export function FlowLane({
+  name,
+  who = "1",
+  avatarLabel,
+  role,
+  steps,
+  className = "",
+}: {
+  name: string;
+  who?: WhoTone;
+  avatarLabel?: string;
+  role?: string | null;
+  steps: FlowStep[];
+  className?: string;
+}) {
+  const [first, second] = steps;
+  return (
+    <div className={`mm-flowlane ${className}`}>
+      <span className="mm-flowlane-who">
+        <Avatar name={name} who={who} label={avatarLabel} size="sm" />
+        <span className="min-w-0 truncate">
+          {name}
+          {role ? <small> · {role}</small> : null}
+        </span>
+      </span>
+      <span className="mm-flowlane-track" data-single={second ? undefined : "true"}>
+        {first ? (
+          <span className="mm-flow-node" data-tone={first.tone ?? "neutral"} data-step="1" title={first.text}>
+            <span className="mm-flow-node-num" aria-hidden="true">
+              1
+            </span>
+            <span>{first.text}</span>
+          </span>
+        ) : null}
+        {second ? (
+          <>
+            <svg className="mm-flow-link" viewBox="0 0 32 12" fill="none" aria-hidden="true">
+              <path
+                d="M2 6h24"
+                pathLength={1}
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+              <path d="m23 2.5 4 3.5-4 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="mm-flow-node" data-tone={second.tone ?? "ghost"} data-step="2" title={second.text}>
+              <span className="mm-flow-node-num" aria-hidden="true">
+                2
+              </span>
+              <span>{second.text}</span>
+            </span>
+          </>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
+/* ---------------- Glass bar ---------------- */
+
+export function GlassBar({
+  left,
+  right,
+  top,
+  width = "max-w-[760px]",
+}: {
+  left?: ReactNode;
+  right?: ReactNode;
+  top?: ReactNode;
+  width?: string;
+}) {
+  return (
+    <div className="mm-glassbar-wrap">
+      <div className={`mm-glassbar ${width}`}>
+        {top ? <div className="mm-glassbar-top">{top}</div> : null}
+        <div className="mm-glassbar-row">
+          <div className="flex min-w-0 items-center gap-3">{left}</div>
+          <div className="flex shrink-0 items-center gap-2">{right}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Back-compat sticky action bar, now a floating glass bar. */
 export function BottomBar({
   back,
   middle,
@@ -142,27 +520,209 @@ export function BottomBar({
   width?: string;
 }) {
   return (
-    <div className="sticky bottom-0 z-20 -mx-4 mt-12 border-t border-line-strong bg-paper/95 px-4 py-3 shadow-[0_-4px_16px_rgba(20,20,19,0.04)] backdrop-blur-sm sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10">
-      {top ? <div className={`mx-auto mb-2.5 ${width}`}>{top}</div> : null}
-      <div className={`mx-auto flex items-center justify-between gap-3 ${width}`}>
-        {back ? (
-          <button type="button" onClick={back.onClick} className="mm-cta-ghost !min-h-10 !px-3 !text-sm">
-            <ArrowLeftIcon className="h-4 w-4" />
-            <span className="sr-only sm:not-sr-only">{back.label}</span>
-          </button>
-        ) : (
-          <span />
-        )}
-        <div className="flex min-w-0 items-center gap-3">
-          {middle ? <span className="truncate text-[13px] tabular-nums text-graphite">{middle}</span> : null}
-          {action}
+    <GlassBar
+      width={width}
+      top={top}
+      left={
+        <>
+          {back ? (
+            <button type="button" onClick={back.onClick} className="mm-btn" data-variant="quiet" data-size="sm">
+              <ArrowLeftIcon className="h-4 w-4" />
+              <span className="sr-only sm:not-sr-only">{back.label}</span>
+            </button>
+          ) : null}
+          {middle ? <span className="truncate text-[13px] tabular-nums text-ink-3">{middle}</span> : null}
+        </>
+      }
+      right={action}
+    />
+  );
+}
+
+/* ---------------- Sheet / dialog ---------------- */
+
+/**
+ * Slide-over (right on desktop), bottom sheet on phones, or a centred
+ * dialog. Escape and scrim close it; focus returns to the opener.
+ */
+export function Sheet({
+  title,
+  labelledBy,
+  onClose,
+  side = "right",
+  children,
+  footer,
+  headerExtra,
+}: {
+  title: ReactNode;
+  labelledBy?: string;
+  onClose: () => void;
+  side?: "right" | "bottom" | "center";
+  children: ReactNode;
+  footer?: ReactNode;
+  headerExtra?: ReactNode;
+}) {
+  const { t } = useLang();
+  const autoId = useId();
+  const titleId = labelledBy ?? `sheet-${autoId}`;
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    function onKey(e: globalThis.KeyboardEvent) {
+      if (e.key === "Escape") onCloseRef.current();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      prev?.focus?.();
+    };
+  }, []);
+  return (
+    <>
+      <div className="mm-scrim" aria-hidden="true" onMouseDown={() => onClose()} />
+      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="mm-sheet" data-side={side}>
+        <div className="mm-sheet-head">
+          <h2 id={titleId} className="min-w-0 truncate text-[16px] font-semibold tracking-[-0.01em] text-ink">
+            {title}
+          </h2>
+          <div className="flex shrink-0 items-center gap-1">
+            {headerExtra}
+            <button ref={closeRef} type="button" onClick={onClose} aria-label={t("common.close")} className="mm-icon-btn">
+              <XIcon className="h-4 w-4" />
+            </button>
+          </div>
         </div>
+        <div className="mm-sheet-body score-scroll">{children}</div>
+        {footer ? <div className="mm-sheet-foot">{footer}</div> : null}
       </div>
+    </>
+  );
+}
+
+/** Back-compat modal dialog (centred sheet). */
+export function Dialog({
+  title,
+  labelledBy,
+  onClose,
+  children,
+  footer,
+}: {
+  title: string;
+  labelledBy: string;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <Sheet title={title} labelledBy={labelledBy} onClose={onClose} side="center" footer={footer}>
+      {children}
+    </Sheet>
+  );
+}
+
+/* ---------------- Disclosure, copy, likert ---------------- */
+
+/**
+ * Disclosure card. Default: its own quiet surface. `inset`: a divider-
+ * topped fold inside another surface (sheets, note footers).
+ */
+export function Fold({
+  title,
+  meta,
+  icon,
+  defaultOpen = false,
+  inset = false,
+  id,
+  className = "",
+  children,
+}: {
+  title: ReactNode;
+  meta?: ReactNode;
+  icon?: ReactNode;
+  defaultOpen?: boolean;
+  inset?: boolean;
+  id?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <details open={defaultOpen} id={id} className={`mm-fold ${className}`} data-inset={inset ? "true" : undefined}>
+      <summary className="mm-fold-sum">
+        <span className="mm-fold-title">
+          {icon ? (
+            <span className="mm-fold-icon" aria-hidden="true">
+              {icon}
+            </span>
+          ) : null}
+          <span className="min-w-0 truncate">{title}</span>
+        </span>
+        <span className="mm-fold-meta">
+          {meta}
+          <ChevronDownIcon className="mm-fold-chev h-4 w-4" />
+        </span>
+      </summary>
+      <div className="mm-fold-body">{children}</div>
+    </details>
+  );
+}
+
+/** Pill choice group (radio semantics). */
+export function Pills<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  labelledBy,
+  className = "",
+}: {
+  value: T | null;
+  options: { value: T; label: ReactNode; title?: string }[];
+  onChange: (value: T) => void;
+  label?: string;
+  labelledBy?: string;
+  className?: string;
+}) {
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const idx = options.findIndex((o) => o.value === value);
+  function onKey(e: KeyboardEvent<HTMLButtonElement>, i: number) {
+    let next: number | null = null;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (i + 1) % options.length;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (i - 1 + options.length) % options.length;
+    if (next === null) return;
+    e.preventDefault();
+    onChange(options[next].value);
+    refs.current[next]?.focus();
+  }
+  return (
+    <div role="radiogroup" aria-label={label} aria-labelledby={labelledBy} className={`mm-pills ${className}`}>
+      {options.map((opt, i) => (
+        <button
+          key={opt.value}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+          type="button"
+          role="radio"
+          aria-checked={opt.value === value}
+          tabIndex={i === idx || (idx < 0 && i === 0) ? 0 : -1}
+          title={opt.title}
+          onClick={() => onChange(opt.value)}
+          onKeyDown={(e) => onKey(e, i)}
+        >
+          {opt.value === value ? <CheckIcon className="h-3.5 w-3.5" /> : null}
+          {opt.label}
+        </button>
+      ))}
     </div>
   );
 }
 
-/** Copy button with a two-second "copied" state, owned by the caller. */
+/** Copy button with a "copied" state owned by the caller. */
 export function CopyButton({
   label,
   copiedLabel,
@@ -183,7 +743,9 @@ export function CopyButton({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`${variant === "primary" ? "mm-cta" : "mm-cta-ghost"} !min-h-10 !text-sm`}
+      className="mm-btn"
+      data-variant={variant === "primary" ? "primary" : "secondary"}
+      data-size="sm"
     >
       {copied ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
       <span aria-live="polite">{copied ? copiedLabel : label}</span>
@@ -207,8 +769,8 @@ export function LikertScale({
   const values: LikertValue[] = [1, 2, 3, 4, 5, 6, 7];
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   return (
-    <div className="space-y-1.5">
-      <div role="radiogroup" aria-labelledby={labelId} className="grid grid-cols-7 gap-1">
+    <div className="space-y-2">
+      <div role="radiogroup" aria-labelledby={labelId} className="grid grid-cols-7 gap-1.5">
         {values.map((v, i) => (
           <button
             key={v}
@@ -230,85 +792,19 @@ export function LikertScale({
               onChange(values[next]);
               refs.current[next]?.focus();
             }}
-            className={`h-9 rounded-[6px] border text-sm tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`h-10 rounded-[10px] font-mono text-sm tabular-nums transition-[background-color,box-shadow,transform] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 ${
               value === v
-                ? "border-ink bg-ink font-semibold text-white"
-                : "border-line-strong bg-sheet text-ink-2 hover:border-ink"
+                ? "bg-accent font-semibold text-white shadow-[0_1px_2px_rgba(29,63,156,0.2)]"
+                : "bg-surface text-ink-2 shadow-[0_0_0_1px_var(--hair-2)] hover:shadow-[0_0_0_1px_var(--hair-3)]"
             }`}
           >
             {v}
           </button>
         ))}
       </div>
-      <div className="flex justify-between text-xs text-stone">
+      <div className="flex justify-between text-xs text-muted">
         <span>{t("probe.low")}</span>
         <span>{t("probe.high")}</span>
-      </div>
-    </div>
-  );
-}
-
-/** Modal dialog on a light scrim; Escape closes and focus returns. */
-export function Dialog({
-  title,
-  labelledBy,
-  onClose,
-  children,
-  footer,
-}: {
-  title: string;
-  labelledBy: string;
-  onClose: () => void;
-  children: ReactNode;
-  footer?: ReactNode;
-}) {
-  const { t } = useLang();
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-  useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
-    function onKey(e: globalThis.KeyboardEvent) {
-      if (e.key === "Escape") onCloseRef.current();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      prev?.focus?.();
-    };
-  }, []);
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/30 sm:items-center sm:p-6"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={labelledBy}
-        className="mm-popover flex max-h-[88dvh] w-full max-w-[560px] flex-col overflow-hidden !rounded-b-none sm:!rounded-[10px]"
-      >
-        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-          <h2 id={labelledBy} className="text-[15px] font-semibold text-ink">
-            {title}
-          </h2>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            aria-label={t("common.close")}
-            className="rounded-[6px] p-1.5 text-graphite hover:bg-wash hover:text-ink"
-          >
-            <XIcon className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="score-scroll flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer ? <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3.5">{footer}</div> : null}
       </div>
     </div>
   );
@@ -323,22 +819,20 @@ export function InteractionDynamicsPanel({ moment }: { moment: Moment }) {
   const { t } = useLang();
   const axes = TKI_AXES[tkiMode] ?? TKI_AXES.mixed;
   return (
-    <details className="group border-t border-line [&_summary::-webkit-details-marker]:hidden">
-      <summary className="flex cursor-pointer list-none items-center justify-between py-3 text-[13px] text-graphite hover:text-ink">
+    <details className="group border-t border-hair [&_summary::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between py-3 text-[13px] text-muted hover:text-ink">
         {t("dynamics.summary")}
         <ChevronDownIcon className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
       </summary>
       <div className="space-y-4 pb-4 text-[13px] text-ink-2">
         <div className="flex flex-wrap gap-1.5">
           {ipaFunctions.map((fn) => (
-            <span key={fn} className="mm-mark">
-              {fn}
-            </span>
+            <Chip key={fn}>{fn}</Chip>
           ))}
         </div>
         <div className="space-y-2">
           <p className="font-medium text-ink">
-            {t("dynamics.conflict")} <span className="font-mono text-xs text-stone">({tkiMode})</span>
+            {t("dynamics.conflict")} <span className="font-mono text-xs text-muted">({tkiMode})</span>
           </p>
           {(
             [
@@ -347,89 +841,21 @@ export function InteractionDynamicsPanel({ moment }: { moment: Moment }) {
             ] as const
           ).map(([label, v]) => (
             <div key={label}>
-              <div className="mb-1 flex justify-between text-xs text-graphite">
+              <div className="mb-1 flex justify-between text-xs text-muted">
                 <span>{label}</span>
                 <span className="font-mono tabular-nums">{Math.round(v * 100)}%</span>
               </div>
-              <div className="h-1 w-full rounded-[2px] bg-wash-2">
-                <div className="h-full rounded-[2px] bg-ink" style={{ width: `${Math.round(v * 100)}%` }} />
+              <div className="h-1.5 w-full rounded-full bg-sunken-2">
+                <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(v * 100)}%` }} />
               </div>
             </div>
           ))}
         </div>
         <p className="leading-6">{tkiDyadPattern}</p>
-        <p className="text-graphite">
+        <p className="text-muted">
           {t("dynamics.confidence")} · <span className="font-mono">{confidence}</span>
         </p>
       </div>
     </details>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* 2-track strip — "my plan" vs "the other premise", one pin where     */
-/* they collide. When a counterfactual is chosen the other lane snaps   */
-/* to forest and the pin disappears.                                    */
-/* ------------------------------------------------------------------ */
-
-export type TrackSteps = { firstStep: string; secondStep?: string };
-
-function TrackLane({ steps, tone, pin }: { steps: TrackSteps; tone: string; pin: boolean }) {
-  return (
-    <div className="mm-track-lane">
-      <span className="mm-track-bar" data-tone={tone} style={{ flex: "1 1 50%" }} title={steps.firstStep}>
-        {steps.firstStep}
-      </span>
-      {steps.secondStep ? <span className="mm-track-arrow" aria-hidden="true">→</span> : null}
-      {steps.secondStep ? (
-        <span
-          className="mm-track-bar"
-          data-tone={tone === "me" ? "ghost" : tone}
-          style={{ flex: "1 1 50%" }}
-          title={steps.secondStep}
-        >
-          {steps.secondStep}
-        </span>
-      ) : null}
-      {pin ? <span aria-hidden="true" className="mm-track-pin" style={{ left: "50%" }} /> : null}
-    </div>
-  );
-}
-
-export function TrackPair({
-  meLabel,
-  me,
-  otherLabel,
-  other,
-  snapped = false,
-  stepsLabel,
-  className = "",
-}: {
-  meLabel: string;
-  me: TrackSteps;
-  otherLabel: string;
-  other: TrackSteps;
-  snapped?: boolean;
-  /** Optional "Step 1 → Step 2" column hint shown above the lanes. */
-  stepsLabel?: string;
-  className?: string;
-}) {
-  return (
-    <div className={`mm-track-pair ${className}`} data-snapped={snapped ? "true" : "false"}>
-      {stepsLabel ? (
-        <>
-          <span aria-hidden="true" />
-          <span className="mm-track-steps" aria-hidden="true">
-            {stepsLabel}
-          </span>
-        </>
-      ) : null}
-      <span className="mm-track-label" data-track="me">
-        {meLabel}
-      </span>
-      <TrackLane steps={me} tone="me" pin />
-      <span className="mm-track-label">{otherLabel}</span>
-      <TrackLane steps={other} tone={snapped ? "aligned" : "other"} pin />
-    </div>
   );
 }

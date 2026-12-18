@@ -15,7 +15,7 @@ import {
   UsersIcon,
   XIcon,
 } from "./icons";
-import { PersonAvatar } from "./primitives";
+import { Button, Chip, PersonAvatar, type ChipTone } from "./primitives";
 
 type BatchImportResult =
   | {
@@ -236,14 +236,14 @@ export function TeamPacketPanel({
   const hasLoadedPackets = teamPackets.length > 0;
   const hasValidPackets = validTeamPackets.length > 0;
 
-  const statusTone =
+  const statusTone: ChipTone =
     packOrigin === "real-merged"
-      ? "forest"
+      ? "added"
       : packOrigin === "simulated-merged"
-        ? "pencil"
+        ? "accent"
         : packOrigin === "fallback"
-          ? "ochre"
-          : undefined;
+          ? "gap"
+          : "neutral";
 
   const statusLabel =
     packOrigin === "real-merged"
@@ -258,20 +258,18 @@ export function TeamPacketPanel({
             ? t("packet.originPreset")
             : t("packet.noPeersStatus");
 
-  const smallBtn =
-    "inline-flex min-h-8 items-center gap-1.5 rounded-[6px] border border-line-strong bg-sheet px-3 text-[13px] font-medium text-ink transition-colors hover:bg-wash disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
     <div className={compact ? "space-y-3" : "space-y-4"}>
       {/* Title + status */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-[14px] font-semibold text-ink">
-          <UsersIcon className="h-4 w-4 text-graphite" />
+          <UsersIcon className="h-4 w-4 text-ink-3" />
           {t("packet.panelTitle")}
         </p>
-        <span className="mm-mark" data-tone={statusTone}>
+        <Chip tone={statusTone} dot>
           {statusLabel}
-        </span>
+        </Chip>
       </div>
 
       {/* Paste area */}
@@ -288,29 +286,24 @@ export function TeamPacketPanel({
           <p className="flex flex-wrap items-center gap-2 text-[13px]" aria-live="polite">
             {codeInput.trim().length > 0 ? (
               <>
-                <span className={detectedCodes.length > 0 || hasValidSingleJson ? "text-pencil" : "text-stone"}>
+                <span className={detectedCodes.length > 0 || hasValidSingleJson ? "text-accent" : "text-muted"}>
                   {t("packet.detected", { n: detectedCodes.length > 0 ? detectedCodes.length : hasValidSingleJson ? 1 : 0 })}
                 </span>
-                {hasUnrecognizedText ? <span className="text-ochre">{t("packet.ignoredText")}</span> : null}
+                {hasUnrecognizedText ? <span className="text-gap">{t("packet.ignoredText")}</span> : null}
               </>
             ) : null}
           </p>
-          <button
-            type="button"
-            disabled={!codeInput.trim()}
-            onClick={handleImportCode}
-            className="mm-cta !min-h-8 !px-3 !text-[13px]"
-          >
+          <Button size="sm" disabled={!codeInput.trim()} onClick={handleImportCode}>
             {detectedCodes.length > 1 ? t("packet.importN", { n: detectedCodes.length }) : t("packet.importBtn")}
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Secondary actions */}
       <div className="flex flex-wrap items-center gap-2">
-        <label className={`${smallBtn} cursor-pointer`}>
-          <UploadIcon className="h-3.5 w-3.5 text-graphite" />
-          {t("packet.uploadJson")}
+        <label className="mm-btn cursor-pointer" data-variant="secondary" data-size="sm">
+          <UploadIcon className="h-3.5 w-3.5" />
+          <span>{t("packet.uploadJson")}</span>
           <input
             type="file"
             multiple
@@ -319,50 +312,51 @@ export function TeamPacketPanel({
             onChange={(e) => void handleJsonFiles(e)}
           />
         </label>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
+          leading={<SparkIcon className="h-3.5 w-3.5" />}
           onClick={() => {
             setBatchResults([]);
             loadDemoTeamPackets();
           }}
-          className={smallBtn}
         >
-          <SparkIcon className="h-3.5 w-3.5" />
           {t("packet.simulateBtn")}
-        </button>
+        </Button>
         {hasValidPackets ? (
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             disabled={isMediating}
+            leading={<RefreshIcon className={`h-3.5 w-3.5 ${isMediating ? "animate-spin" : ""}`} />}
             onClick={() => void refreshMediation()}
-            className={smallBtn}
           >
-            <RefreshIcon className={`h-3.5 w-3.5 ${isMediating ? "animate-spin" : ""}`} />
             {isMediating ? t("packet.mediating") : t("packet.resynthBtn")}
-          </button>
+          </Button>
         ) : null}
         {hasLoadedPackets ? (
-          <button
-            type="button"
+          <Button
+            variant="quiet"
+            size="sm"
+            className="ml-auto"
+            leading={<XIcon className="h-3.5 w-3.5" />}
             onClick={() => {
               setBatchResults([]);
               clearTeamPackets();
             }}
-            className="ml-auto inline-flex min-h-8 items-center gap-1.5 rounded-[6px] px-2 text-[13px] text-graphite hover:text-ink"
           >
-            <XIcon className="h-3.5 w-3.5" />
             {t("packet.clearBtn")}
-          </button>
+          </Button>
         ) : null}
       </div>
 
       {/* Latest import results */}
       {!isProtectedView && batchResults.length > 0 ? (
-        <ul className="space-y-1.5 rounded-[8px] bg-wash px-3 py-2.5 text-[13px]" aria-live="polite">
+        <ul className="space-y-1.5 rounded-[14px] bg-sunken px-3 py-2.5 text-[13px]" aria-live="polite">
           {batchResults.map((item) => {
             if (item.status === "error") {
               return (
-                <li key={item.id} className="flex items-start gap-2 text-brick">
+                <li key={item.id} className="flex items-start gap-2 text-cut">
                   <XIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span className="min-w-0 break-words">{t("packet.importFailed")}</span>
                 </li>
@@ -370,7 +364,7 @@ export function TeamPacketPanel({
             }
             if (item.status === "self-duplicate") {
               return (
-                <li key={item.id} className="flex items-start gap-2 text-ochre">
+                <li key={item.id} className="flex items-start gap-2 text-gap">
                   <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span className="min-w-0 break-words">
                     {t("packet.rejectedSelfDuplicate", { speaker: item.speaker })}
@@ -380,7 +374,7 @@ export function TeamPacketPanel({
             }
             if (item.status === "mismatch") {
               return (
-                <li key={item.id} className="flex items-start gap-2 text-ochre">
+                <li key={item.id} className="flex items-start gap-2 text-gap">
                   <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span className="min-w-0 break-words">
                     {t("packet.excludedMismatch", { speaker: item.speaker })}
@@ -389,11 +383,11 @@ export function TeamPacketPanel({
               );
             }
             return (
-              <li key={item.id} className="flex items-start gap-2 text-forest">
+              <li key={item.id} className="flex items-start gap-2 text-added">
                 <CheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span className="min-w-0 break-words">
                   {t("packet.importedOk", { speaker: item.speaker })}
-                  <span className="text-graphite">
+                  <span className="text-ink-3">
                     {" "}· {t("packet.pinsUnit", { n: item.pinCount })} ·{" "}
                     {item.peeked ? t("packet.peekedTag") : t("packet.pureBlindTag")}
                   </span>
@@ -403,15 +397,15 @@ export function TeamPacketPanel({
           })}
         </ul>
       ) : isProtectedView && batchResults.length > 0 ? (
-        <div className="space-y-1 rounded-[8px] bg-wash px-3 py-2.5 text-[13px]" aria-live="polite">
+        <div className="space-y-1 rounded-[14px] bg-sunken px-3 py-2.5 text-[13px]" aria-live="polite">
           {batchResults.some((r) => r.status === "ok") ? (
-            <p className="flex items-center gap-2 text-forest">
+            <p className="flex items-center gap-2 text-added">
               <CheckIcon className="h-3.5 w-3.5 shrink-0" />
               {t("packet.loadedNeutral")}
             </p>
           ) : null}
           {batchResults.some((r) => r.status !== "ok") ? (
-            <p className="flex items-center gap-2 text-ochre">
+            <p className="flex items-center gap-2 text-gap">
               <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" />
               {t("packet.sealedNotice")}
             </p>
@@ -424,9 +418,9 @@ export function TeamPacketPanel({
         isProtectedView ? (
           <div
             data-mm="protected-packet-summary"
-            className="flex items-start gap-2 rounded-[8px] border border-line bg-wash px-3 py-2.5 text-[13px] leading-5 text-ink-2"
+            className="flex items-start gap-2 rounded-[14px] bg-sunken px-3 py-2.5 text-[13px] leading-5 text-ink-2"
           >
-            <LockIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-graphite" />
+            <LockIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-3" />
             {t("packet.protectedListHidden")}
           </div>
         ) : (
@@ -439,21 +433,21 @@ export function TeamPacketPanel({
                 return (
                   <li
                     key={pkt.packetId}
-                    className={`flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2 ${
-                      isExcluded ? "border-ochre-line bg-ochre-tint" : "border-line bg-sheet"
+                    className={`flex items-center justify-between gap-2 rounded-[14px] px-3 py-2 ${
+                      isExcluded ? "bg-gap-tint shadow-[inset_0_0_0_1px_var(--gap-ring)]" : "bg-surface shadow-[0_0_0_1px_var(--hair-2)]"
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <PersonAvatar name={pkt.speaker} size="sm" />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-ink">{pkt.speaker}</p>
-                        <p className="flex flex-wrap items-center gap-1 text-xs text-graphite">
+                        <p className="flex flex-wrap items-center gap-1 text-xs text-ink-3">
                           {t("packet.pinsUnit", { n: pkt.markedTurnIds.length })}
                           <span>·</span>
-                          <span className={pkt.peekedTranscript ? "text-ochre" : "text-forest"}>
+                          <span className={pkt.peekedTranscript ? "text-gap" : "text-added"}>
                             {pkt.peekedTranscript ? t("packet.peekedTag") : t("packet.pureBlindTag")}
                           </span>
-                          {hashMismatch ? <span className="text-ochre">· {t("packet.hashMismatchTag")}</span> : null}
+                          {hashMismatch ? <span className="text-gap">· {t("packet.hashMismatchTag")}</span> : null}
                         </p>
                       </div>
                     </div>
@@ -462,7 +456,7 @@ export function TeamPacketPanel({
                       onClick={() => removeTeamPacket(pkt.packetId)}
                       aria-label={`${t("packet.removePeer")} · ${pkt.speaker}`}
                       title={t("packet.removePeer")}
-                      className="rounded-[6px] p-1.5 text-stone transition-colors hover:bg-wash hover:text-ink"
+                      className="mm-icon-btn !h-8 !w-8"
                     >
                       <XIcon className="h-3.5 w-3.5" />
                     </button>
@@ -471,7 +465,7 @@ export function TeamPacketPanel({
               })}
             </ul>
             {unannouncedExcludedPackets.length > 0 ? (
-              <ul className="space-y-1 text-[13px] text-ochre">
+              <ul className="space-y-1 text-[13px] text-gap">
                 {unannouncedExcludedPackets.map((pkt) => (
                   <li key={`excl-${pkt.packetId}`} className="flex items-start gap-2">
                     <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -491,7 +485,7 @@ export function TeamPacketPanel({
       )}
 
       {isProtectedView ? (
-        <p className="flex items-center gap-1.5 text-xs text-graphite">
+        <p className="flex items-center gap-1.5 text-xs text-ink-3">
           <LockIcon className="h-3 w-3 shrink-0" />
           {t("packet.sealedNotice")}
         </p>

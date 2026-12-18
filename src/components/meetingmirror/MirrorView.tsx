@@ -1,26 +1,41 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
+import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
+import {
+  buildLockedSpeakerAliasMap,
+  evaluateRowRepairState,
+  getDivergenceHero,
+  getRowExecutionAudit,
+  getRowProofQuotes,
+  getTopicExecutionSpec,
+  maskLockedSpeakerNamesInText,
+  type ProofQuoteItem,
+} from "@/lib/ledger";
 import { MeetingScoreTimeline, type FlowMarker, type FlowReaction } from "./MeetingScoreTimeline";
 import { InspectorSheet } from "./InspectorSheet";
-import { XrayNote } from "./SummaryDocument";
 import { TeamPacketPanel } from "./TeamPacketPanel";
-import { ArrowLeftIcon, ArrowRightIcon, EyeIcon, RefreshIcon, ScissorsIcon } from "./icons";
-import { BottomBar, MoreRow } from "./primitives";
-import type { ProvAnchor } from "./lib";
+import { DivergenceHero, GapCard, makePeopleDisplay, type DisplayQuote, type InlineChoice } from "./GapCard";
+import { conditionViews, quoteText } from "./SummaryDocument";
+import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, EyeIcon, RefreshIcon, UsersIcon } from "./icons";
+import { Avatar, Button, DocLine, Fold, GlassBar, RoleTag } from "./primitives";
+import { isSameName, whoTone, type ProvAnchor } from "./lib";
 
 /*
- * Step 3 — Compare. A thin conversation map on top, the meeting note in
- * X-ray mode in the centre (strongest collision first), and an inspector
- * that opens only when asked.
+ * Step 3 — Find gaps.
+ *   Title + seat switcher, then the divergence hero ("same line, different
+ *   tomorrows"), the conversation strip, and one gap card per notes line,
+ *   strongest first. Evidence opens in a slide-over only when asked.
  */
 export function MirrorView() {
   const router = useRouter();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const {
+    presetId,
+    transcript,
     analysis,
     calibration,
     isAnalyzing,
@@ -35,6 +50,9 @@ export function MirrorView() {
     decisionLedger,
     rowCollisions,
     activePatchCount,
+    selectedCounterfactuals,
+    topicActionChoices,
+    setTopicActionChoice,
     inspectorSelection,
     setInspectorSelection,
     rashomonPack,
@@ -48,6 +66,7 @@ export function MirrorView() {
     expectedPeerCount,
     reflections,
     updateReflection,
+    startDirectAudit,
   } = useMeetingMirror();
 
   const [expandedOverride, setExpandedOverride] = useState<Record<string, boolean>>({});
@@ -70,12 +89,150 @@ export function MirrorView() {
     if (hasStartedSession && !analysis && !isAnalyzing && !error) void retryAnalyze();
   }, [isHydrated, analysis, isAnalyzing, hasStartedSession, error, retryAnalyze, router]);
 
+  /* ---------- derived ---------- */
+  const turns = parsedTranscript.turns;
+  const namesLocked = (studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked;
+  const isProtected = mediationMode === "mediated" || namesLocked;
+  const showTeam = mirrorMode === "rashomon" && studyCondition !== "C1";
+  const generalMode = !isResearchMode && studyCondition === null;
+  const me = analysis?.focusPerson || focusPerson;
+
   const rowsById = useMemo(() => new Map(decisionLedger.map((r) => [r.id, r])), [decisionLedger]);
+  const turnById = useMemo(() => new Map(turns.map((tr) => [tr.id, tr])), [turns]);
+  const speakers = useMemo(() => {
+    const order: string[] = [];
+    for (const tr of turns) if (!order.some((n) => isSameName(n, tr.speaker))) order.push(tr.speaker);
+    return order;
+  }, [turns]);
+  const aliasMap = useMemo(() => buildLockedSpeakerAliasMap(turns.map((tr) => tr.speaker), lang), [turns, lang]);
   const roleTags = useMemo(() => {
     const map: Record<string, string> = {};
     for (const a of attendeeProfiles) if (a.roleTag?.trim()) map[a.name] = a.roleTag;
     return map;
   }, [attendeeProfiles]);
+
+  const people = useMemo(
+    () =>
+      makePeopleDisplay({
+        speakers,
+        focusPerson: me,
+        masked: namesLocked,
+        nameOf: (raw) => (namesLocked ? aliasMap[raw.trim().toLowerCase()] ?? raw : raw),
+      }),
+    [speakers, me, namesLocked, aliasMap],
+  );
+
+  const toDisplayQuote = useMemo(
+    () =>
+      (q: ProofQuoteItem, n: number): DisplayQuote => {
+        const raw = turnById.get(q.turnId)?.speaker ?? q.speaker;
+        const name = (raw ? people.nameOf(raw) : "") || t("quote.speakerHidden", { n });
+        const text = namesLocked ? maskLockedSpeakerNamesInText(quoteText(q), speakers, lang, aliasMap) : quoteText(q);
+        return {
+          q,
+          name,
+          who: people.toneOf(name, Boolean(raw) && isSameName(raw, me)),
+          avatarLabel: people.labelOf(name),
+          role: namesLocked ? undefined : q.roleTag,
+          text,
+        };
+      },
+    [turnById, people, namesLocked, speakers, lang, aliasMap, me, t],
+  );
+
+  const cards = useMemo(
+    () =>
+      rowCollisions.map((c) => {
+        const row = rowsById.get(c.rowId);
+        const audit = getRowExecutionAudit({
+          presetId,
+          row,
+          collision: c,
+          turns,
+          topics,
+          attendeeProfiles,
+          topicActionChoices,
+          selectedCounterfactuals,
+          peerPackets: validTeamPackets,
+          focusPerson: me,
+          allowTeamReadings: showTeam && !isProtected,
+          protectSpeakerNames: namesLocked,
+          lang,
+        });
+        const quotes = getRowProofQuotes({
+          row,
+          collision: c,
+          turns,
+          topics,
+          attendeeProfiles,
+          protectSpeakerNames: namesLocked,
+          lang,
+        }).items.map((q, i) => toDisplayQuote(q, i + 1));
+        const evaluation = evaluateRowRepairState({ row, collision: c, selectedCounterfactuals, lang });
+        const views = conditionViews(row, c, selectedCounterfactuals);
+        return { c, row, audit, quotes, evaluation, views };
+      }),
+    [
+      rowCollisions,
+      rowsById,
+      presetId,
+      turns,
+      topics,
+      attendeeProfiles,
+      topicActionChoices,
+      selectedCounterfactuals,
+      validTeamPackets,
+      me,
+      showTeam,
+      isProtected,
+      namesLocked,
+      lang,
+      toDisplayQuote,
+    ],
+  );
+
+  const hero = useMemo(
+    () =>
+      getDivergenceHero({
+        presetId,
+        rows: decisionLedger,
+        collisions: rowCollisions,
+        turns,
+        topics,
+        attendeeProfiles,
+        topicActionChoices,
+        selectedCounterfactuals,
+        peerPackets: validTeamPackets,
+        focusPerson: me,
+        allowTeamReadings: showTeam && !isProtected,
+        protectSpeakerNames: namesLocked,
+        lang,
+      }),
+    [
+      presetId,
+      decisionLedger,
+      rowCollisions,
+      turns,
+      topics,
+      attendeeProfiles,
+      topicActionChoices,
+      selectedCounterfactuals,
+      validTeamPackets,
+      me,
+      showTeam,
+      isProtected,
+      namesLocked,
+      lang,
+    ],
+  );
+
+  const specs = useMemo(
+    () =>
+      new Map(
+        topics.map((topic) => [topic.id, getTopicExecutionSpec({ presetId, parsedTranscript, topic, lang })]),
+      ),
+    [topics, presetId, parsedTranscript, lang],
+  );
 
   if (!isHydrated) return null;
 
@@ -88,81 +245,99 @@ export function MirrorView() {
           <>
             <p className="mm-t-body">{t("mirror.error")}</p>
             <div className="flex gap-2">
-              <button type="button" onClick={() => router.push("/")} className="mm-cta-ghost !min-h-10 !text-sm">
-                <ArrowLeftIcon className="h-4 w-4" />
+              <Button variant="secondary" size="sm" leading={<ArrowLeftIcon className="h-4 w-4" />} onClick={() => router.push("/")}>
                 {t("common.back")}
-              </button>
-              <button type="button" onClick={() => void retryAnalyze()} className="mm-cta !min-h-10 !text-sm">
-                <RefreshIcon className="h-4 w-4" />
+              </Button>
+              <Button size="sm" leading={<RefreshIcon className="h-4 w-4" />} onClick={() => void retryAnalyze()}>
                 {t("common.retry")}
-              </button>
+              </Button>
             </div>
           </>
         ) : (
           <>
-            <RefreshIcon className="h-5 w-5 animate-spin text-stone" />
-            <p className="mm-t-body">{t("mirror.loading")}</p>
+            <span className="mm-skeleton h-1.5 w-40" aria-hidden="true" />
+            <p className="mm-t-body" role="status">
+              {t("mirror.loading")}
+            </p>
           </>
         )}
       </div>
     );
   }
 
-  /* ---------- gates ---------- */
+  /* ---------- C2 readiness gate ---------- */
   const packOrigin = rashomonPack.origin ?? "preset";
-  const namesLocked = (studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked;
-  const isProtected = mediationMode === "mediated" || namesLocked;
   const c2Satisfied = packOrigin === "real-merged" && validTeamPackets.length >= expectedPeerCount;
   const needsC2Gate =
     isResearchMode && studyCondition === "C2" && !c2Satisfied && !(facilitatorUnlocked && c2PreviewBypass);
 
   if (needsC2Gate) {
     return (
-      <div className="mx-auto max-w-[640px] pb-8">
-        <section className="mm-card space-y-5 p-6 sm:p-8" aria-labelledby="c2-gate-title">
-          <div className="space-y-2">
-            <h1 id="c2-gate-title" className="mm-t-display !text-[24px]">
-              {t("mirror.c2Title")}
-            </h1>
-            <p className="mm-t-body">{t("mirror.c2Desc")}</p>
-          </div>
-          {facilitatorUnlocked ? (
-            <div className="space-y-4 border-t border-line pt-5">
-              <TeamPacketPanel />
-              <button type="button" onClick={() => setC2PreviewBypass(true)} className="mm-cta-ghost !min-h-9 !text-[13px]">
-                <EyeIcon className="h-4 w-4" />
-                {t("mirror.c2Preview")}
-              </button>
+      <div className="mx-auto max-w-[640px] pb-8 pt-6">
+        <section className="mm-shell" aria-labelledby="c2-gate-title">
+          <div className="mm-core space-y-5 p-6 sm:p-8">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-[30%] bg-accent-tint text-accent">
+              <UsersIcon className="h-5 w-5" />
+            </span>
+            <div className="space-y-2">
+              <h1 id="c2-gate-title" className="mm-t-h1">
+                {t("mirror.c2Title")}
+              </h1>
+              <p className="mm-t-body">{t("mirror.c2Desc")}</p>
             </div>
-          ) : null}
+            {facilitatorUnlocked ? (
+              <div className="space-y-4 border-t border-hair pt-5">
+                <TeamPacketPanel />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leading={<EyeIcon className="h-4 w-4" />}
+                  onClick={() => setC2PreviewBypass(true)}
+                >
+                  {t("mirror.c2Preview")}
+                </Button>
+              </div>
+            ) : null}
+          </div>
         </section>
-        <BottomBar back={{ label: t("common.back"), onClick: () => router.push("/predict") }} />
+        <GlassBar
+          left={
+            <Button variant="quiet" size="sm" leading={<ArrowLeftIcon className="h-4 w-4" />} onClick={() => router.push("/predict")}>
+              {t("common.back")}
+            </Button>
+          }
+        />
       </div>
     );
   }
 
-  /* ---------- C0: plain summary baseline (no X-ray) ---------- */
+  /* ---------- C0: plain summary baseline (no gaps, no hero) ---------- */
   if (studyCondition === "C0") {
     return (
-      <div className="mx-auto max-w-[760px] space-y-6 pb-8">
-        <section className="mm-note-sheet" aria-labelledby="c0-title">
-          <div className="mm-note-head">
-            <h1 id="c0-title" className="text-[15px] font-semibold text-ink">
+      <div className="mx-auto max-w-[760px] space-y-6 pb-8 pt-4">
+        <section className="mm-shell" aria-labelledby="c0-title">
+          <div className="mm-core space-y-5 p-6 sm:p-8">
+            <h1 id="c0-title" className="mm-t-h2">
               {t("mirror.c0Title")}
             </h1>
+            <ol className="space-y-3">
+              {decisionLedger.map((row) => (
+                <li key={row.id}>
+                  <DocLine>
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <span>{row.recordedAs || row.topicTitle}</span>
+                      <span className="mm-t-ts">{row.timestampRange}</span>
+                    </span>
+                  </DocLine>
+                </li>
+              ))}
+            </ol>
+            <p className="mm-t-body border-t border-hair pt-4">{analysis.oneLineMirror.tradeoffSummary}</p>
           </div>
-          {decisionLedger.map((row) => (
-            <div key={row.id} className="mm-note-row">
-              <span className="mm-note-num">{row.order}</span>
-              <span className="mm-note-text text-[15px] text-ink">{row.recordedAs || row.topicTitle}</span>
-              <span className="mm-t-ts">{row.timestampRange}</span>
-            </div>
-          ))}
         </section>
-        <p className="mm-t-body px-1">{analysis.oneLineMirror.tradeoffSummary}</p>
-        <div className="border-t border-line">
+        <div className="space-y-3">
           {analysis.moments.map((m) => (
-            <MoreRow key={m.id} title={m.title} meta={<span className="mm-t-ts">{m.timestampStart}</span>}>
+            <Fold key={m.id} title={m.title} meta={<span className="mm-t-ts">{m.timestampStart}</span>}>
               <div className="space-y-3">
                 <p className="mm-t-body">{m.observation}</p>
                 <textarea
@@ -180,32 +355,31 @@ export function MirrorView() {
                   className="mm-field resize-y !text-[14px]"
                 />
               </div>
-            </MoreRow>
+            </Fold>
           ))}
         </div>
-        <BottomBar
-          back={{ label: t("common.back"), onClick: () => router.push("/") }}
-          action={
-            <button type="button" onClick={() => router.push("/takeaway")} className="mm-cta">
+        <GlassBar
+          left={
+            <Button variant="quiet" size="sm" leading={<ArrowLeftIcon className="h-4 w-4" />} onClick={() => router.push("/")}>
+              {t("common.back")}
+            </Button>
+          }
+          right={
+            <Button orb onClick={() => router.push("/takeaway")}>
               {t("common.next")}
-              <ArrowRightIcon className="h-4 w-4" />
-            </button>
+            </Button>
           }
         />
       </div>
     );
   }
 
-  /* ---------- main: map + X-ray note ---------- */
-  const showTeam = mirrorMode === "rashomon" && studyCondition !== "C1";
-  const collided = rowCollisions.filter((c) => c.kind !== "aligned");
+  /* ---------- main ---------- */
+  const collided = cards
+    .filter(({ c, audit }) => c.kind !== "aligned" && !(audit.verdict === "executable" && c.kind !== "plan-split"))
+    .map(({ c }) => c);
   const defaultOpenId = collided[0]?.rowId ?? null;
-  const expanded = new Set(
-    rowCollisions
-      .filter((c) => c.kind !== "aligned")
-      .filter((c) => expandedOverride[c.rowId] ?? c.rowId === defaultOpenId)
-      .map((c) => c.rowId),
-  );
+  const isOpen = (rowId: string) => expandedOverride[rowId] ?? rowId === defaultOpenId;
   const topicById = new Map(topics.map((tp) => [tp.id, tp]));
 
   const markers: FlowMarker[] = collided
@@ -225,8 +399,8 @@ export function MirrorView() {
       : [];
 
   function toggleRow(rowId: string) {
-    const isOpen = expanded.has(rowId);
-    setExpandedOverride((cur) => ({ ...cur, [rowId]: !isOpen }));
+    const open = isOpen(rowId);
+    setExpandedOverride((cur) => ({ ...cur, [rowId]: !open }));
   }
 
   function inspect(rowId: string, turnId?: string | null) {
@@ -234,48 +408,67 @@ export function MirrorView() {
     setInspectorSelection({ rowId, turnId: turnId ?? null });
   }
 
-  function focusRowFromMap(rowId: string, turnId?: string | null) {
-    inspect(rowId, turnId);
+  function revealRow(rowId: string) {
+    setExpandedOverride((cur) => ({ ...cur, [rowId]: true }));
     requestAnimationFrame(() =>
       document.getElementById(`row-${rowId}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
     );
   }
 
+  function switchSeat(name: string) {
+    if (!generalMode || namesLocked || isSameName(name, me)) return;
+    const isPreset = TRANSCRIPT_PRESETS.some((p) => transcript === p.transcriptKo || transcript === p.transcriptEn);
+    setExpandedOverride({});
+    startDirectAudit(isPreset ? presetId : undefined, name);
+  }
+
+  const heroCard = hero ? cards.find((x) => x.c.rowId === hero.rowId) ?? null : null;
+  const heroCause = hero?.causeQuote ? toDisplayQuote(hero.causeQuote, 1) : null;
+
   const inspRow = inspectorSelection ? rowsById.get(inspectorSelection.rowId) ?? null : null;
   const inspCollision = inspRow ? rowCollisions.find((c) => c.rowId === inspRow.id) ?? null : null;
 
   return (
-    <div className={inspRow ? "mm-has-inspector" : ""}>
-      <div className="mx-auto max-w-[880px] space-y-5 pb-8">
-        <section aria-labelledby="map-title">
-          <div className="mm-map-head">
-            <div className="min-w-0 space-y-0.5">
-              <h2 id="map-title" className="text-[14px] font-semibold text-ink">
-                {t("map.title")}
-              </h2>
-              <p className="text-[13px] leading-5 text-graphite">{t("map.help")}</p>
-            </div>
-            <span className="mm-map-legend" aria-hidden="true">
-              <span>
-                <span className="inline-block h-2 w-4 rounded-[2px] bg-pencil" />
-                {t("map.legendMe")}
-              </span>
-              <span>
-                <ScissorsIcon className="h-3 w-3 text-brick" />
-                {t("map.legendCut")}
-              </span>
-              <span>
-                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-brick shadow-[inset_0_0_0_1.5px_var(--brick)]">
-                  1
-                </span>
-                {t("map.legendPin")}
-              </span>
-            </span>
-          </div>
+    <div className="mx-auto max-w-[960px] pb-8">
+      <header className="mm-gap-head">
+        <div className="min-w-0 space-y-2">
+          <h1 className="mm-t-h1">{t("gap.title")}</h1>
+          <p className="mm-t-body mm-prose">
+            {collided.length > 0
+              ? t("gap.sub", { total: rowCollisions.length, gaps: collided.length })
+              : t("gap.subNone")}
+          </p>
+        </div>
+        {generalMode && !namesLocked && attendeeProfiles.length > 0 ? (
+          <SeatSwitcher
+            current={me}
+            seats={attendeeProfiles.map((a) => ({ name: a.name, roleTag: a.roleTag }))}
+            onPick={switchSeat}
+          />
+        ) : null}
+      </header>
+
+      {hero && heroCard ? (
+        <DivergenceHero
+          hero={hero}
+          composed={heroCard.evaluation.composedTrack}
+          people={people}
+          causeQuote={heroCause}
+          onSeeTalk={() => revealRow(hero.rowId)}
+        />
+      ) : null}
+
+      <section className="mm-gap-strip" aria-labelledby="strip-title">
+        <div className="mm-sec-head">
+          <h2 id="strip-title" className="mm-t-h3">
+            {t("gap.stripTitle")}
+          </h2>
+          <p className="mm-help">{t("gap.stripHelp")}</p>
+        </div>
         <MeetingScoreTimeline
           density="thin"
-          turns={parsedTranscript.turns}
-          focusPerson={analysis.focusPerson || focusPerson}
+          turns={turns}
+          focusPerson={me}
           topics={topics}
           roleTags={namesLocked ? undefined : roleTags}
           maskSpeakerNames={namesLocked}
@@ -285,52 +478,82 @@ export function MirrorView() {
           litTurnIds={anchor?.turnIds}
           onTurnHover={(turnId) => setAnchor(turnId ? { turnIds: [turnId] } : null)}
           activeTurnId={inspectorSelection?.turnId ?? null}
-          onMarkerClick={(id) => {
-            const c = collided.find((x) => x.rowId === id);
-            focusRowFromMap(id, c?.evidenceTurnIds[0] ?? null);
-          }}
+          onMarkerClick={(id) => revealRow(id)}
           onTurnClick={(turn) => {
             const c = rowCollisions.find((x) => topicById.get(x.topicId)?.turnIds.includes(turn.id));
-            if (c) focusRowFromMap(c.rowId, turn.id);
+            if (c) inspect(c.rowId, turn.id);
           }}
         />
-        </section>
+      </section>
 
-        <XrayNote
-          collisions={rowCollisions}
-          rowsById={rowsById}
-          expanded={expanded}
-          selectedRowId={inspectorSelection?.rowId ?? null}
-          showTeam={showTeam}
-          turns={parsedTranscript.turns}
-          attendeeProfiles={attendeeProfiles}
-          protectNames={namesLocked}
-          anchor={anchor}
-          onAnchor={setAnchor}
-          onToggle={toggleRow}
-          onInspect={inspect}
-        />
+      <section className="mm-gap-list" aria-labelledby="cards-title">
+        <div className="mm-sec-head">
+          <h2 id="cards-title" className="mm-t-h3">
+            {t("gap.cardsTitle")}
+          </h2>
+          <span className="mm-t-ts">{t("gap.cardsMeta", { n: collided.length, total: rowCollisions.length })}</span>
+        </div>
+        <div className="space-y-3">
+          {cards.map(({ c, row, audit, quotes, evaluation, views }) => {
+            const spec = specs.get(c.topicId);
+            const choice: InlineChoice | null =
+              generalMode && !namesLocked && spec
+                ? {
+                    options: spec.actionOptions,
+                    value: topicActionChoices[c.topicId] ?? null,
+                    onChange: (id) => setTopicActionChoice(c.topicId, id),
+                  }
+                : null;
+            return (
+              <GapCard
+                key={c.rowId}
+                collision={c}
+                row={row}
+                audit={audit}
+                quotes={quotes}
+                views={views}
+                evaluation={evaluation}
+                open={isOpen(c.rowId)}
+                selected={inspectorSelection?.rowId === c.rowId}
+                people={people}
+                choice={choice}
+                showTeam={showTeam}
+                onToggle={() => toggleRow(c.rowId)}
+                onInspect={inspect}
+                anchor={anchor}
+                onAnchor={setAnchor}
+              />
+            );
+          })}
+        </div>
+      </section>
 
-        {mirrorMode === "rashomon" && !namesLocked ? (
-          <div className="border-t border-line">
-            <MoreRow title={t("mirror.teamCodes")}>
-              <TeamPacketPanel />
-            </MoreRow>
-          </div>
-        ) : null}
+      {mirrorMode === "rashomon" && !namesLocked ? (
+        <div className="mt-6">
+          <Fold title={t("mirror.teamCodes")} icon={<UsersIcon className="h-4 w-4" />}>
+            <TeamPacketPanel />
+          </Fold>
+        </div>
+      ) : null}
 
-        <BottomBar
-          width="max-w-[880px]"
-          back={{ label: t("common.back"), onClick: () => router.push("/predict") }}
-          middle={t("mirror.count", { n: collided.length, m: activePatchCount })}
-          action={
-            <button type="button" onClick={() => router.push("/takeaway")} className="mm-cta">
-              {t("mirror.cta")}
-              <ArrowRightIcon className="h-4 w-4" />
-            </button>
-          }
-        />
-      </div>
+      <GlassBar
+        width="max-w-[960px]"
+        left={
+          <>
+            <Button variant="quiet" size="sm" leading={<ArrowLeftIcon className="h-4 w-4" />} onClick={() => router.push(generalMode ? "/" : "/predict")}>
+              <span className="sr-only sm:not-sr-only">{t("common.back")}</span>
+            </Button>
+            <span className="truncate text-[13px] tabular-nums text-ink-3">
+              {t("gap.bar", { n: collided.length, m: activePatchCount })}
+            </span>
+          </>
+        }
+        right={
+          <Button orb onClick={() => router.push("/takeaway")}>
+            {t("gap.cta")}
+          </Button>
+        }
+      />
 
       {inspRow ? (
         <InspectorSheet
@@ -341,6 +564,91 @@ export function MirrorView() {
           showTeam={showTeam}
           onClose={() => setInspectorSelection(null)}
         />
+      ) : null}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* "Viewing as" seat switcher                                           */
+/* ------------------------------------------------------------------ */
+
+function SeatSwitcher({
+  current,
+  seats,
+  onPick,
+}: {
+  current: string;
+  seats: { name: string; roleTag?: string }[];
+  onPick: (name: string) => void;
+}) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const roster = seats.map((s) => s.name).filter((n) => !isSameName(n, current));
+  const currentSeat = seats.find((s) => isSameName(s.name, current));
+
+  useEffect(() => {
+    if (!open) return;
+    function onDown(e: MouseEvent) {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        btnRef.current?.focus();
+      }
+    }
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={wrapRef} className="relative shrink-0">
+      <button
+        ref={btnRef}
+        type="button"
+        className="mm-seat-btn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="text-muted">{t("gap.viewAs")}</span>
+        <Avatar name={current} who="me" size="sm" />
+        <span className="max-w-[120px] truncate font-semibold text-ink">{current}</span>
+        {currentSeat?.roleTag ? <RoleTag tag={currentSeat.roleTag} className="hidden sm:inline-flex" /> : null}
+        <ChevronDownIcon className={`h-4 w-4 text-muted transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open ? (
+        <div role="menu" aria-label={t("gap.viewAs")} className="mm-popover absolute right-0 top-[calc(100%+8px)] z-30 w-[min(300px,calc(100vw-32px))] p-1.5">
+          <p className="px-2.5 pb-1.5 pt-2 text-[12px] font-medium text-muted">{t("gap.seatHelp")}</p>
+          {seats.map((s) => {
+            const on = isSameName(s.name, current);
+            return (
+              <button
+                key={s.name}
+                type="button"
+                role="menuitemradio"
+                aria-checked={on}
+                className="mm-seat-item"
+                onClick={() => {
+                  setOpen(false);
+                  onPick(s.name);
+                }}
+              >
+                <Avatar name={s.name} who={on ? "me" : whoTone(s.name, roster)} size="sm" />
+                <span className="min-w-0 flex-1 truncate text-left">{s.name}</span>
+                {s.roleTag ? <RoleTag tag={s.roleTag} /> : null}
+                {on ? <CheckIcon className="h-3.5 w-3.5 text-accent" /> : null}
+              </button>
+            );
+          })}
+        </div>
       ) : null}
     </div>
   );

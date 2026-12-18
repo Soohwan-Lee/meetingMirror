@@ -24,11 +24,11 @@ const ibmPlexSansKr = IBM_Plex_Sans_KR({
 export const metadata: Metadata = {
   title: "MeetingMirror — 회의 끝, 정말 다 같은 생각이었을까요?",
   description:
-    "회의록을 보기 전에 각자의 기억을 먼저 적고 실제 대화와 비교해, 미처 말하지 못한 생각을 찾고 다음 회의를 준비하세요.",
+    "회의록은 맞는데, 내일 할 일은 다를 수 있어요. 실제 대화에서 회의록이 빠뜨린 조건을 찾아 한 줄 보태고, 팀에 보낼 확인 메시지까지 만들어 드려요.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F7F6F3",
+  themeColor: "#F5F7FA",
   colorScheme: "light",
 };
 
@@ -42,7 +42,7 @@ export default function RootLayout({
       lang="ko"
       className={`${geistSans.variable} ${geistMono.variable} ${ibmPlexSansKr.variable} h-full antialiased`}
     >
-      <body className="flex min-h-[100dvh] flex-col bg-paper text-ink">
+      <body className="relative flex min-h-[100dvh] flex-col text-ink">
         <LanguageProvider>
           <MeetingMirrorProvider>
             <HeaderNav />

@@ -8,14 +8,35 @@ import { encodePacketCode, type PinFeel } from "@/lib/rashomon";
 import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
 import { getMyPlanTrack, getTopicExecutionSpec, type MyPlanTrackStop } from "@/lib/ledger";
 import { MeetingScoreTimeline, type FlowRange } from "./MeetingScoreTimeline";
-import { ArrowRightIcon, ChevronDownIcon, DownloadIcon, EyeToggleIcon, RefreshIcon } from "./icons";
-import { BottomBar, CopyButton, Dialog, MoreRow, PersonAvatar, RoleTag, Segmented } from "./primitives";
+import { ArrowLeftIcon, ArrowRightIcon, ChevronDownIcon, DownloadIcon, EyeToggleIcon, RefreshIcon } from "./icons";
+import {
+  Button,
+  CopyButton,
+  Dialog,
+  DocLine,
+  Eyebrow,
+  FlowLane,
+  Fold,
+  GlassBar,
+  OptionCard,
+  PersonAvatar,
+  Pills,
+  RoleTag,
+  Segmented,
+} from "./primitives";
 import { isSameName, shortMeetingMeta, writeClipboard } from "./lib";
 
 /*
- * Step 2 — Recall. One centred sheet: the meeting's topics as plain
- * lines, one tap each for "what I'm doing next". Nothing about what was
- * recorded, what is open, or who disagreed is shown here (strict blind).
+ * Step 2 — My read (optional).
+ *
+ * General mode: "with only this line, what would you do first tomorrow?"
+ * One notes line per card, tactile option cards, one card in focus at a
+ * time, a mini lane once chosen. No transcript, no peek dialog.
+ *
+ * Research mode (?mode=research, C1, C2): strict pure-blind recall. Only
+ * neutral topic titles (never the recorded line), masked conversation
+ * lanes with zero cut-off cues while words are hidden, peek telemetry,
+ * and no skip under C1 / C2.
  */
 
 const FEELS: PinFeel[] = ["unresolved", "cutoff", "aligned"];
@@ -31,6 +52,7 @@ export function PredictView() {
     meetingBrief,
     attendeeProfiles,
     topics,
+    decisionLedger,
     hasStartedSession,
     isHydrated,
     analysis,
@@ -62,12 +84,16 @@ export function PredictView() {
   const [pinsOpen, setPinsOpen] = useState(false);
   const [range, setRange] = useState<FlowRange>("all");
   const [litTopic, setLitTopic] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [popover, setPopover] = useState<{ turnId: string; left: number; top: number } | null>(null);
   const [waitingToAdvance, setWaitingToAdvance] = useState(false);
   const [copied, setCopied] = useState(false);
   const flowWrapRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const briefRef = useRef<HTMLDivElement>(null);
+
+  const blindProtocol = studyCondition === "C1" || studyCondition === "C2";
+  const researchRecall = isResearchMode || blindProtocol;
 
   /* Guards */
   useEffect(() => {
@@ -135,55 +161,26 @@ export function PredictView() {
   const doneCount = topics.filter((tp) => Boolean(topicActionChoices[tp.id])).length;
   const plan = getMyPlanTrack({ topics, specs, topicActionChoices });
   const planByTopic = new Map(plan.map((stop) => [stop.topicId, stop]));
+  const waiting = waitingToAdvance && isAnalyzing;
+  const me = focusProfile.name || focusPerson;
 
   function goToRow(topicId: string) {
     const el = document.getElementById(`recall-${topicId}`);
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
     el?.querySelector<HTMLButtonElement>('[role="radio"][aria-checked="true"], [role="radio"]')?.focus({ preventScroll: true });
   }
-  const waiting = waitingToAdvance && isAnalyzing;
-  const showQuestions = isResearchMode || studyCondition !== null;
-  const questionsOpen = isResearchMode && (studyCondition === "C1" || studyCondition === "C2");
-
-  /* ---------- pins on the map ---------- */
-
-  const popTurn = popover ? parsedTranscript.turns.find((tr) => tr.id === popover.turnId) ?? null : null;
-  const popMarked = popTurn ? prediction.markedTurnIds.includes(popTurn.id) : false;
-  const popFeel = popTurn ? prediction.pinFeels[popTurn.id] : undefined;
-  const feelLabel: Record<PinFeel, string> = {
-    unresolved: t("pin.unresolved"),
-    cutoff: t("pin.cutoff"),
-    aligned: t("pin.aligned"),
-  };
-
-  function openPopoverFor(turnId: string, anchor: HTMLElement) {
-    const wrap = flowWrapRef.current;
-    if (!wrap) return;
-    const wr = wrap.getBoundingClientRect();
-    const ar = anchor.getBoundingClientRect();
-    const width = Math.min(320, wr.width - 16);
-    const centre = ar.left - wr.left + ar.width / 2;
-    setPopover({
-      turnId,
-      left: Math.max(8, Math.min(wr.width - width - 8, centre - width / 2)),
-      top: ar.bottom - wr.top + 10,
-    });
-  }
-
-  function chooseFeel(turnId: string, feel: PinFeel) {
-    if (prediction.markedTurnIds.includes(turnId)) setPinFeel(turnId, feel);
-    else toggleMarkedTurn(turnId, feel);
-  }
-
-  /* ---------- actions ---------- */
-
-  function handleEye() {
-    if (pureBlindMode) setPeekAsk(true);
-    else setPureBlindMode(true);
-  }
 
   function handleProceed() {
     recordBlindRecallCompleted();
+    if (analysis) {
+      router.push("/mirror");
+      return;
+    }
+    setWaitingToAdvance(true);
+    if (!isAnalyzing && error) void retryAnalyze();
+  }
+
+  function handleSkip() {
     if (analysis) {
       router.push("/mirror");
       return;
@@ -216,6 +213,221 @@ export function PredictView() {
     URL.revokeObjectURL(url);
   }
 
+  const shareFold = canShare ? (
+    <Fold title={t("code.title")}>
+      <div className="space-y-3">
+        <p className="mm-help">{t("code.help")}</p>
+        <textarea
+          readOnly
+          value={packetCode}
+          aria-label={t("code.title")}
+          rows={2}
+          onFocus={(e) => e.currentTarget.select()}
+          className="mm-field resize-none break-all font-mono !text-[12px]"
+        />
+        <div className="flex flex-wrap gap-2">
+          <CopyButton label={t("common.copy")} copiedLabel={t("common.copied")} copied={copied} onClick={() => void copyCode()} />
+          <Button variant="secondary" size="sm" leading={<DownloadIcon className="h-3.5 w-3.5" />} onClick={downloadCode}>
+            JSON
+          </Button>
+        </div>
+      </div>
+    </Fold>
+  ) : null;
+
+  const proceedButton = (
+    <Button orb={!waiting} onClick={handleProceed} disabled={waiting} leading={waiting ? <RefreshIcon className="h-4 w-4 animate-spin" /> : undefined}>
+      {waiting ? t("common.loading") : t("predict.cta")}
+    </Button>
+  );
+
+  /* ================================================================ */
+  /* General mode — 30-second read check                               */
+  /* ================================================================ */
+  if (!researchRecall) {
+    const recordedByTopic = new Map(decisionLedger.map((r) => [r.topicId, r.recordedAs]));
+    const firstOpen = topics.find((tp) => !topicActionChoices[tp.id])?.id ?? null;
+    const currentId = activeId === "none" ? null : activeId ?? firstOpen;
+
+    const choose = (topicId: string, optionId: string) => {
+      setTopicActionChoice(topicId, optionId);
+      const idx = topics.findIndex((tp) => tp.id === topicId);
+      const next =
+        topics.slice(idx + 1).find((tp) => !topicActionChoices[tp.id]) ??
+        topics.slice(0, idx).find((tp) => !topicActionChoices[tp.id]);
+      setActiveId(next ? next.id : "none");
+    };
+
+    const order = plan
+      .filter((s) => s.optionId)
+      .map((s) => (s.polarity === "unsure" || !s.firstStep ? "?" : s.firstStep));
+
+    return (
+      <div className="mx-auto max-w-[760px] pb-8">
+        <div className="mm-read-top">
+          <Eyebrow>{t("read.eyebrow")}</Eyebrow>
+          <button type="button" className="mm-textlink text-[14px]" onClick={handleSkip}>
+            {t("read.skip")}
+            <ArrowRightIcon className="h-3.5 w-3.5" />
+          </button>
+        </div>
+        <header className="mm-read-head">
+          <h1 className="mm-t-h1">{t("read.title")}</h1>
+          <p className="mm-t-body mm-prose">{t("read.sub")}</p>
+        </header>
+
+        <ol className="mm-read-list">
+          {topics.map((topic, i) => {
+            const spec = specs.get(topic.id);
+            const chosen = topicActionChoices[topic.id] ?? null;
+            const state = topic.id === currentId ? "active" : chosen ? "done" : "todo";
+            const line = recordedByTopic.get(topic.id) || topic.neutralTitle;
+            const stop = planByTopic.get(topic.id);
+            const main = spec?.actionOptions.filter((o) => o.polarity !== "unsure") ?? [];
+            const unsure = spec?.actionOptions.find((o) => o.polarity === "unsure") ?? null;
+            return (
+              <li
+                key={topic.id}
+                id={`recall-${topic.id}`}
+                className="mm-read-card scroll-mt-24"
+                data-state={state}
+                style={{ ["--i" as string]: i }}
+              >
+                <div className="mm-read-card-head">
+                  <span className="mm-read-num" aria-hidden="true">
+                    {topic.order}
+                  </span>
+                  <span className="mm-t-xs">{t("read.topicOf", { n: topic.order, total: topics.length })}</span>
+                  {state !== "active" ? (
+                    <button type="button" className="mm-textlink ml-auto text-[13px]" onClick={() => setActiveId(topic.id)}>
+                      {chosen ? t("read.edit") : t("read.pick")}
+                    </button>
+                  ) : null}
+                </div>
+                <DocLine>
+                  <span className="mm-read-line">{line}</span>
+                </DocLine>
+
+                {state === "active" && spec ? (
+                  <div className="mm-read-body">
+                    <p id={`q-${topic.id}`} className="mm-help">
+                      {spec.questionPrompt}
+                    </p>
+                    <div role="radiogroup" aria-labelledby={`q-${topic.id}`} className="space-y-3">
+                      <div className="mm-read-options">
+                        {main.map((opt) => (
+                          <OptionCard
+                            key={opt.id}
+                            checked={chosen === opt.id}
+                            onSelect={() => choose(topic.id, opt.id)}
+                            title={opt.label}
+                            desc={
+                              opt.trackVisual.secondStep
+                                ? `${opt.trackVisual.firstStep} → ${opt.trackVisual.secondStep}`
+                                : opt.trackVisual.firstStep
+                            }
+                          />
+                        ))}
+                      </div>
+                      {unsure ? (
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={chosen === unsure.id}
+                          className="mm-read-unsure"
+                          onClick={() => choose(topic.id, unsure.id)}
+                        >
+                          {t("read.unsure")}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+
+                {state !== "active" && stop?.optionId ? (
+                  <div className="mm-read-mini">
+                    {stop.polarity === "unsure" || !stop.firstStep ? (
+                      <p className="mm-help">{t("read.fuzzy")}</p>
+                    ) : (
+                      <FlowLane
+                        key={stop.optionId}
+                        name={me}
+                        who="me"
+                        steps={[
+                          { text: stop.firstStep, tone: "me" },
+                          ...(stop.secondStep ? [{ text: stop.secondStep, tone: "ghost" as const }] : []),
+                        ]}
+                      />
+                    )}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+
+        {shareFold ? <div className="mt-6">{shareFold}</div> : null}
+
+        <GlassBar
+          left={
+            <>
+              <span className="mm-read-dots" aria-hidden="true">
+                {topics.map((tp) => (
+                  <span key={tp.id} data-on={topicActionChoices[tp.id] ? "true" : undefined} />
+                ))}
+              </span>
+              <span className="mm-num shrink-0">{t("read.progress", { n: doneCount, total: topics.length })}</span>
+              {order.length > 0 ? (
+                <span className="hidden min-w-0 truncate text-[13px] text-ink-3 md:inline">
+                  <span className="font-medium text-ink">{t("read.yourTomorrow")}</span> {order.join(" → ")}
+                </span>
+              ) : null}
+            </>
+          }
+          right={proceedButton}
+        />
+      </div>
+    );
+  }
+
+  /* ================================================================ */
+  /* Research mode — strict pure-blind recall                          */
+  /* ================================================================ */
+
+  const popTurn = popover ? parsedTranscript.turns.find((tr) => tr.id === popover.turnId) ?? null : null;
+  const popMarked = popTurn ? prediction.markedTurnIds.includes(popTurn.id) : false;
+  const popFeel = popTurn ? prediction.pinFeels[popTurn.id] : undefined;
+  const feelLabel: Record<PinFeel, string> = {
+    unresolved: t("pin.unresolved"),
+    cutoff: t("pin.cutoff"),
+    aligned: t("pin.aligned"),
+  };
+
+  function openPopoverFor(turnId: string, anchor: HTMLElement) {
+    const wrap = flowWrapRef.current;
+    if (!wrap) return;
+    const wr = wrap.getBoundingClientRect();
+    const ar = anchor.getBoundingClientRect();
+    const width = Math.min(320, wr.width - 16);
+    const centre = ar.left - wr.left + ar.width / 2;
+    setPopover({
+      turnId,
+      left: Math.max(8, Math.min(wr.width - width - 8, centre - width / 2)),
+      top: ar.bottom - wr.top + 10,
+    });
+  }
+
+  function chooseFeel(turnId: string, feel: PinFeel) {
+    if (prediction.markedTurnIds.includes(turnId)) setPinFeel(turnId, feel);
+    else toggleMarkedTurn(turnId, feel);
+  }
+
+  function handleEye() {
+    if (pureBlindMode) setPeekAsk(true);
+    else setPureBlindMode(true);
+  }
+
+  const questionsOpen = isResearchMode && blindProtocol;
   const dissentOptions = [
     { value: "0" as const, label: "0" },
     { value: "1" as const, label: "1" },
@@ -224,38 +436,39 @@ export function PredictView() {
   ];
   const stanceOptions = [t("q.stancePace"), t("q.stanceListen"), t("q.stanceHarmony"), t("q.stanceUnsure")];
   const noneLabel = t("q.none");
+  const popSpeaker = popTurn ? popTurn.speaker : "";
 
   return (
     <div className="mx-auto max-w-[760px] pb-8">
-      {/* 1-line header */}
-      <div className="relative mb-4 flex min-h-12 items-center justify-between gap-3" ref={briefRef}>
+      {/* Who · which meeting · transcript visibility */}
+      <div className="relative mb-2 flex min-h-12 items-center justify-between gap-3 pt-2" ref={briefRef}>
         <button
           type="button"
           aria-expanded={briefOpen}
           onClick={() => setBriefOpen((v) => !v)}
-          className="flex min-w-0 items-center gap-2 rounded-[6px] py-1 pr-2 text-left text-[14px] hover:bg-wash"
+          className="mm-brief-btn"
         >
-          <PersonAvatar name={focusProfile.name || focusPerson} isMe size="sm" />
-          <span className="shrink-0 font-medium text-ink">{focusProfile.name || focusPerson}</span>
+          <PersonAvatar name={me} isMe size="sm" />
+          <span className="shrink-0 font-semibold text-ink">{me}</span>
           <RoleTag tag={focusProfile.roleTag} className="hidden sm:inline-flex" />
-          <span aria-hidden="true" className="text-line-strong">
-            |
+          <span aria-hidden="true" className="text-faint">
+            ·
           </span>
-          <span className="truncate text-graphite">
+          <span className="truncate text-ink-3">
             {meetingBrief.title} · {shortMeetingMeta(meetingBrief).split(" · ").pop()}
           </span>
-          <ChevronDownIcon className={`h-3.5 w-3.5 shrink-0 text-stone transition-transform ${briefOpen ? "rotate-180" : ""}`} />
+          <ChevronDownIcon className={`h-3.5 w-3.5 shrink-0 text-muted transition-transform ${briefOpen ? "rotate-180" : ""}`} />
         </button>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={handleEye}
           aria-pressed={!pureBlindMode}
           title={pureBlindMode ? t("predict.peek") : t("predict.hide")}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[6px] border border-line-strong bg-sheet px-2.5 text-[13px] text-ink hover:bg-wash"
+          leading={<EyeToggleIcon open={!pureBlindMode} className="h-4 w-4" />}
         >
-          <EyeToggleIcon open={!pureBlindMode} className="h-4 w-4" />
           <span className="hidden sm:inline">{pureBlindMode ? t("predict.peek") : t("predict.hide")}</span>
-        </button>
+        </Button>
 
         {briefOpen ? (
           <div className="mm-popover absolute left-0 top-full z-30 mt-1 w-[min(420px,100%)] space-y-3 p-4">
@@ -269,7 +482,7 @@ export function PredictView() {
                 <dd className="text-ink">{meetingBrief.decisionNeeded}</dd>
               </div>
             </dl>
-            <ul className="flex flex-wrap gap-1.5 border-t border-line pt-3">
+            <ul className="flex flex-wrap gap-1.5 border-t border-hair pt-3">
               {attendeeProfiles.map((a) => (
                 <li key={a.name} className="inline-flex items-center gap-1.5 text-[13px] text-ink-2">
                   {a.name}
@@ -281,80 +494,87 @@ export function PredictView() {
         ) : null}
       </div>
 
-      {/* Orientation */}
-      <div className="mm-page-lead mb-5">
-        <h1>{t("predict.lead")}</h1>
-        <p>{t("predict.help")}</p>
+      <header className="mm-read-head">
+        <h1 className="mm-t-h1">{t("predict.lead")}</h1>
+        <p className="mm-t-body mm-prose">{t("predict.help")}</p>
         {isExample && pureBlindMode ? (
-          <button type="button" onClick={handleEye} className="mm-link self-start text-[14px]">
+          <button type="button" onClick={handleEye} className="mm-textlink self-start text-[14px]">
             {t("predict.exampleHelp")}
           </button>
         ) : null}
-      </div>
+      </header>
 
-      {/* The Note in recall mode */}
-      <section className="mm-note-sheet" aria-labelledby="recall-title">
-        <div className="mm-note-head">
-          <h2 id="recall-title" className="text-[15px] font-semibold text-ink">
-            {t("predict.title")}
-          </h2>
-          <span className="mm-t-meta tabular-nums">
-            {doneCount}/{topics.length}
-          </span>
-        </div>
-        {topics.map((topic) => {
-          const spec = specs.get(topic.id);
-          const chosen = topicActionChoices[topic.id] ?? null;
-          return (
-            <div
-              key={topic.id}
-              id={`recall-${topic.id}`}
-              className="mm-note-row !items-start scroll-mt-24"
-              data-selected={chosen ? "true" : undefined}
-            >
-              <span
-                className="mm-note-num pt-0.5"
-                data-anchor={`row:${topic.id}`}
-                data-lit={litTopic === topic.id ? "true" : undefined}
-              >
-                {topic.order}
-              </span>
-              <div className="min-w-0 space-y-2.5">
-                <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                  <span className="text-[16px] font-medium text-ink">{topic.neutralTitle}</span>
-                  <span className="mm-t-ts">{topic.timestampStart}</span>
-                </p>
-                {spec ? (
-                  <>
-                    <p id={`q-${topic.id}`} className="mm-t-meta">
-                      {spec.questionPrompt}
+      {/* Recall sheet: neutral topic titles only */}
+      <section className="mm-shell" aria-labelledby="recall-title">
+        <div className="mm-core">
+          <div className="mm-recall-head">
+            <h2 id="recall-title" className="mm-t-h3">
+              {t("predict.title")}
+            </h2>
+            <span className="mm-num">
+              {doneCount}/{topics.length}
+            </span>
+          </div>
+          <ol className="mm-recall-rows">
+            {topics.map((topic) => {
+              const spec = specs.get(topic.id);
+              const chosen = topicActionChoices[topic.id] ?? null;
+              const stop = planByTopic.get(topic.id);
+              return (
+                <li
+                  key={topic.id}
+                  id={`recall-${topic.id}`}
+                  className="mm-recall-row scroll-mt-24"
+                  data-selected={chosen ? "true" : undefined}
+                >
+                  <span className="mm-read-num" data-anchor={`row:${topic.id}`} data-lit={litTopic === topic.id ? "true" : undefined}>
+                    {topic.order}
+                  </span>
+                  <div className="min-w-0 space-y-3">
+                    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <span className="text-[16px] font-semibold text-ink">{topic.neutralTitle}</span>
+                      <span className="mm-t-ts">{topic.timestampStart}</span>
                     </p>
-                    <div role="radiogroup" aria-labelledby={`q-${topic.id}`} className="mm-choice-seg">
-                      {spec.actionOptions.map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={chosen === opt.id}
-                          onClick={() => setTopicActionChoice(topic.id, opt.id)}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                    <MiniTrack stop={planByTopic.get(topic.id)} />
-                  </>
-                ) : null}
-              </div>
-              <span />
-            </div>
-          );
-        })}
+                    {spec ? (
+                      <>
+                        <p id={`q-${topic.id}`} className="mm-help">
+                          {spec.questionPrompt}
+                        </p>
+                        <Pills
+                          labelledBy={`q-${topic.id}`}
+                          value={chosen}
+                          onChange={(id) => setTopicActionChoice(topic.id, id)}
+                          options={spec.actionOptions.map((opt) => ({ value: opt.id, label: opt.label }))}
+                        />
+                        {stop?.optionId ? (
+                          stop.polarity === "unsure" || !stop.firstStep ? (
+                            <p className="mm-help">{t("predict.fuzzy")}</p>
+                          ) : (
+                            <FlowLane
+                              key={stop.optionId}
+                              name={t("predict.myOrder")}
+                              who="me"
+                              avatarLabel={t("common.me")}
+                              steps={[
+                                { text: stop.firstStep, tone: "me" },
+                                ...(stop.secondStep ? [{ text: stop.secondStep, tone: "ghost" as const }] : []),
+                              ]}
+                            />
+                          )
+                        ) : null}
+                      </>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
       </section>
 
-      {/* Optional: pin specific remarks */}
+      {/* Optional: pin specific remarks on the masked lanes */}
       <div className="mt-6 space-y-3">
-        <button type="button" aria-expanded={pinsOpen} onClick={() => setPinsOpen((v) => !v)} className="mm-link text-[14px]">
+        <button type="button" aria-expanded={pinsOpen} onClick={() => setPinsOpen((v) => !v)} className="mm-textlink text-[14px]">
           {pinsOpen ? t("predict.pinsClose") : t("predict.pinsOpen")}
         </button>
         {pinsOpen ? (
@@ -372,7 +592,7 @@ export function PredictView() {
                   { value: "late", label: t("map.late") },
                 ]}
               />
-              <span className="mm-t-meta tabular-nums">{t("predict.pinCount", { n: prediction.markedTurnIds.length })}</span>
+              <span className="mm-num">{t("predict.pinCount", { n: prediction.markedTurnIds.length })}</span>
             </div>
             <div ref={flowWrapRef} className="relative">
               <MeetingScoreTimeline
@@ -393,16 +613,16 @@ export function PredictView() {
                 <div
                   ref={popoverRef}
                   role="dialog"
-                  aria-label={`${popTurn.timestamp} ${popTurn.speaker}`}
+                  aria-label={`${popTurn.timestamp} ${popSpeaker}`}
                   className="mm-popover absolute z-30 w-[min(320px,calc(100%-16px))] space-y-3 p-3"
                   style={{ left: popover.left, top: popover.top }}
                 >
-                  <p className="flex items-center gap-2 text-[13px] text-graphite">
+                  <p className="flex items-center gap-2 text-[13px] text-ink-3">
                     <span className="mm-t-ts">{popTurn.timestamp}</span>
-                    <span className="font-medium text-ink">{popTurn.speaker}</span>
+                    <span className="font-medium text-ink">{popSpeaker}</span>
                   </p>
                   {pureBlindMode ? null : <p className="line-clamp-3 text-[14px] leading-6 text-ink-2">{popTurn.text}</p>}
-                  <div role="radiogroup" aria-label={t("pin.feel")} className="mm-choice-seg w-full">
+                  <div role="radiogroup" aria-label={t("pin.feel")} className="mm-segmented flex w-full">
                     {FEELS.map((feel) => (
                       <button
                         key={feel}
@@ -410,7 +630,7 @@ export function PredictView() {
                         role="radio"
                         aria-checked={popMarked && popFeel === feel}
                         onClick={() => chooseFeel(popTurn.id, feel)}
-                        className="flex-1 justify-center"
+                        className="flex-1"
                       >
                         {feelLabel[feel]}
                       </button>
@@ -426,16 +646,16 @@ export function PredictView() {
                         placeholder={t("pin.jot")}
                         className="mm-field !min-h-9 !text-[14px]"
                       />
-                      <button
-                        type="button"
+                      <Button
+                        variant="quiet"
+                        size="sm"
                         onClick={() => {
                           toggleMarkedTurn(popTurn.id);
                           setPopover(null);
                         }}
-                        className="shrink-0 text-[13px] text-graphite hover:text-brick"
                       >
                         {t("common.remove")}
-                      </button>
+                      </Button>
                     </div>
                   ) : null}
                 </div>
@@ -445,111 +665,71 @@ export function PredictView() {
         ) : null}
       </div>
 
-      {(showQuestions || canShare) && (
-        <div className="mt-8">
-          {showQuestions ? (
-            <MoreRow title={t("q.title")} defaultOpen={questionsOpen}>
-              <div className="space-y-5 pb-5">
-                <fieldset className="space-y-2">
-                  <legend className="mm-label">{t("q.q1", { name: focusPerson })}</legend>
-                  <Segmented
-                    label={t("q.q1", { name: focusPerson })}
-                    value={prediction.predictedDissentClosed ?? ("" as "0")}
-                    onChange={(v) => setPrediction({ predictedDissentClosed: v })}
-                    options={dissentOptions}
-                  />
-                </fieldset>
-                <fieldset className="space-y-2">
-                  <legend className="mm-label">{t("q.q2")}</legend>
-                  <div role="radiogroup" aria-label={t("q.q2")} className="mm-choice-seg">
-                    {[...parsedTranscript.speakers.map((s) => s.name), noneLabel].map((name) => (
-                      <button
-                        key={name}
-                        type="button"
-                        role="radio"
-                        aria-checked={prediction.predictedQuietSpeaker === name}
-                        onClick={() => setPrediction({ predictedQuietSpeaker: name })}
-                      >
-                        {name}
-                        {isSameName(name, focusPerson) ? <span className="text-stone"> · {t("common.me")}</span> : null}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-                <fieldset className="space-y-2">
-                  <legend className="mm-label">{t("q.q3")}</legend>
-                  <div role="radiogroup" aria-label={t("q.q3")} className="mm-choice-seg">
-                    {stanceOptions.map((label) => (
-                      <button
-                        key={label}
-                        type="button"
-                        role="radio"
-                        aria-checked={prediction.intendedStance === label}
-                        onClick={() => setPrediction({ intendedStance: label })}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    type="text"
-                    value={prediction.intendedNote}
-                    onChange={(e) => setPrediction({ intendedNote: e.target.value })}
-                    placeholder={t("q.note")}
-                    aria-label={t("q.note")}
-                    className="mm-field"
-                  />
-                </fieldset>
-              </div>
-            </MoreRow>
-          ) : null}
-          {canShare ? (
-            <MoreRow title={t("code.title")}>
-              <div className="space-y-3 pb-5">
-                <p className="mm-help">{t("code.help")}</p>
-                <textarea
-                  readOnly
-                  value={packetCode}
-                  aria-label={t("code.title")}
-                  rows={2}
-                  onFocus={(e) => e.currentTarget.select()}
-                  className="mm-field resize-none break-all font-mono !text-[12px]"
+      <div className="mt-8 space-y-3">
+        <Fold title={t("q.title")} defaultOpen={questionsOpen}>
+            <div className="space-y-5">
+              <fieldset className="space-y-2">
+                <legend className="mm-label mb-2">{t("q.q1", { name: focusPerson })}</legend>
+                <Segmented
+                  label={t("q.q1", { name: focusPerson })}
+                  value={prediction.predictedDissentClosed ?? ("" as "0")}
+                  onChange={(v) => setPrediction({ predictedDissentClosed: v })}
+                  options={dissentOptions}
                 />
-                <div className="flex flex-wrap gap-2">
-                  <CopyButton label={t("common.copy")} copiedLabel={t("common.copied")} copied={copied} onClick={() => void copyCode()} />
-                  <button type="button" onClick={downloadCode} className="mm-cta-ghost !min-h-9 !text-[13px]">
-                    <DownloadIcon className="h-3.5 w-3.5" />
-                    JSON
-                  </button>
-                </div>
-              </div>
-            </MoreRow>
-          ) : null}
-        </div>
-      )}
+              </fieldset>
+              <fieldset className="space-y-2">
+                <legend className="mm-label mb-2">{t("q.q2")}</legend>
+                <Pills
+                  label={t("q.q2")}
+                  value={prediction.predictedQuietSpeaker || null}
+                  onChange={(name) => setPrediction({ predictedQuietSpeaker: name })}
+                  options={[...parsedTranscript.speakers.map((s) => s.name), noneLabel].map((name) => ({
+                    value: name,
+                    label: isSameName(name, focusPerson) ? `${name} · ${t("common.me")}` : name,
+                  }))}
+                />
+              </fieldset>
+              <fieldset className="space-y-2">
+                <legend className="mm-label mb-2">{t("q.q3")}</legend>
+                <Pills
+                  label={t("q.q3")}
+                  value={prediction.intendedStance || null}
+                  onChange={(label) => setPrediction({ intendedStance: label })}
+                  options={stanceOptions.map((label) => ({ value: label, label }))}
+                />
+                <input
+                  type="text"
+                  value={prediction.intendedNote}
+                  onChange={(e) => setPrediction({ intendedNote: e.target.value })}
+                  placeholder={t("q.note")}
+                  aria-label={t("q.note")}
+                  className="mm-field mt-2"
+                />
+              </fieldset>
+            </div>
+        </Fold>
+        {shareFold}
+      </div>
 
-      <BottomBar
+      <GlassBar
         top={<PlanStrip plan={plan} onHover={setLitTopic} onGo={goToRow} />}
-        back={{ label: t("common.back"), onClick: () => router.push("/") }}
-        middle={
-          <span className="tabular-nums">
-            {t("predict.progress", { n: doneCount, total: topics.length })}
-          </span>
+        left={
+          <>
+            <Button variant="quiet" size="sm" leading={<ArrowLeftIcon className="h-4 w-4" />} onClick={() => router.push("/")}>
+              <span className="sr-only sm:not-sr-only">{t("common.back")}</span>
+            </Button>
+            <span className="mm-num truncate">{t("predict.progress", { n: doneCount, total: topics.length })}</span>
+          </>
         }
-        action={
-          <button type="button" onClick={handleProceed} disabled={waiting} className="mm-cta">
-            {waiting ? (
-              <>
-                <RefreshIcon className="h-4 w-4 animate-spin" />
-                {t("common.loading")}
-              </>
-            ) : (
-              <>
-                {t("predict.cta")}
-                <ArrowRightIcon className="h-4 w-4" />
-              </>
-            )}
-          </button>
+        right={
+          <>
+            {!blindProtocol ? (
+              <Button variant="quiet" size="sm" className="hidden sm:inline-flex" onClick={handleSkip}>
+                {t("read.skip")}
+              </Button>
+            ) : null}
+            {proceedButton}
+          </>
         }
       />
 
@@ -560,19 +740,18 @@ export function PredictView() {
           onClose={() => setPeekAsk(false)}
           footer={
             <>
-              <button type="button" onClick={() => setPeekAsk(false)} className="mm-cta-ghost">
+              <Button variant="secondary" size="sm" onClick={() => setPeekAsk(false)}>
                 {t("common.cancel")}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                size="sm"
                 onClick={() => {
                   setPeekAsk(false);
                   setPureBlindMode(false);
                 }}
-                className="mm-cta"
               >
                 {t("peek.confirm")}
-              </button>
+              </Button>
             </>
           }
         >
@@ -588,29 +767,6 @@ export function PredictView() {
 /* outcomes, no one else's track).                                     */
 /* ------------------------------------------------------------------ */
 
-function MiniTrack({ stop }: { stop?: MyPlanTrackStop }) {
-  const { t } = useLang();
-  if (!stop || !stop.optionId) return null;
-  const unsure = stop.polarity === "unsure" || !stop.firstStep;
-  if (unsure) {
-    return <p className="mm-mini-fuzzy">{t("predict.fuzzy")}</p>;
-  }
-  return (
-    <div className="mm-mini-track" key={stop.optionId}>
-      <span className="mm-mini-track-label">{t("predict.myOrder")}</span>
-      <span className="mm-mini-track-step">{stop.firstStep}</span>
-      {stop.secondStep ? (
-        <>
-          <span className="mm-mini-track-sep" aria-hidden="true">→</span>
-          <span className="mm-mini-track-step" data-step="second">
-            {stop.secondStep}
-          </span>
-        </>
-      ) : null}
-    </div>
-  );
-}
-
 function PlanStrip({
   plan,
   onHover,
@@ -623,16 +779,20 @@ function PlanStrip({
   const { t } = useLang();
   if (plan.length === 0) return null;
   return (
-    <div className="mm-plan-strip" role="group" aria-label={t("predict.planAria")}>
-      <span className="mm-plan-strip-label">{t("predict.myTomorrow")}</span>
-      <div className="mm-plan-strip-track score-scroll">
+    <div className="mm-plan" role="group" aria-label={t("predict.planAria")}>
+      <span className="mm-plan-label">{t("predict.myTomorrow")}</span>
+      <div className="mm-plan-track score-scroll">
         {plan.map((stop, idx) => {
           const chosen = Boolean(stop.optionId);
           const unsure = chosen && (stop.polarity === "unsure" || !stop.firstStep);
           const label = chosen ? (unsure ? stop.choiceLabel : stop.firstStep || stop.choiceLabel) || "" : "";
           return (
             <span key={stop.topicId} className="flex min-w-0 items-center gap-1">
-              {idx > 0 ? <span aria-hidden="true" className="mm-mini-track-sep">→</span> : null}
+              {idx > 0 ? (
+                <span aria-hidden="true" className="mm-plan-sep">
+                  →
+                </span>
+              ) : null}
               <button
                 type="button"
                 className="mm-plan-seg"

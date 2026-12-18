@@ -6,16 +6,29 @@ import { useMeetingMirror, type CheckInState, type PostProbeState } from "@/cont
 import { useLang } from "@/i18n/LanguageProvider";
 import { stripCitationTokens, type EvidenceBullet } from "@/lib/meetingmirror";
 import { buildMinutesPatch } from "@/lib/ledger";
-import { PatchedNote } from "./SummaryDocument";
+import { NoteSheet } from "./NoteSheet";
 import { MessageComposer } from "./MessageComposer";
 import type { ProvAnchor } from "./lib";
-import { DownloadIcon, RefreshIcon, RotateCcwIcon, XIcon } from "./icons";
-import { BottomBar, CopyButton, Dialog, LikertScale, MoreRow, Segmented } from "./primitives";
+import {
+  ArrowLeftIcon,
+  BubbleIcon,
+  ClockIcon,
+  DownloadIcon,
+  RefreshIcon,
+  RotateCcwIcon,
+  SlidersIcon,
+  SparkIcon,
+  XIcon,
+} from "./icons";
+import { Button, Chip, CopyButton, Dialog, Fold, GlassBar, LikertScale, Pills, Segmented } from "./primitives";
 import { markdownToPlain, MIN_REASON, writeClipboard } from "./lib";
 
 /*
- * Step 4 — Repair. Left: the patched minutes. Right: the message that
- * carries the patch. Everything else sits in four quiet rows below.
+ * Step 4 — Fix & send.
+ *   Left (7/12): the updated meeting notes as a clean document.
+ *   Right (5/12, sticky): the check-in message as a messenger card.
+ *   Below: quiet secondary cards (first question / if-then cue, habits,
+ *   30-second check-in, and the research-only probes + export).
  */
 
 const PROBE_KEYS: Array<keyof PostProbeState> = ["G1", "G2", "G3"];
@@ -80,13 +93,13 @@ export function TakeawayView() {
   const [copied, setCopied] = useState(false);
   const [exported, setExported] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
+  const [anchor, setAnchor] = useState<ProvAnchor>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (isHydrated && !analysis) router.replace("/");
   }, [isHydrated, analysis, router]);
 
-  const [anchor, setAnchor] = useState<ProvAnchor>(null);
   const rowsById = useMemo(() => new Map(decisionLedger.map((r) => [r.id, r])), [decisionLedger]);
 
   const patch = useMemo(
@@ -143,62 +156,94 @@ export function TakeawayView() {
     { value: "no-chance", label: t("checkin.noChance") },
   ];
 
+  const toolbar = (
+    <>
+      <Segmented<"md" | "text">
+        size="sm"
+        label={t("takeaway.format")}
+        value={format}
+        onChange={setFormat}
+        options={[
+          { value: "md", label: "Markdown" },
+          { value: "text", label: t("takeaway.text") },
+        ]}
+      />
+      <CopyButton
+        variant="ghost"
+        label={t("done.copyNotes")}
+        copiedLabel={t("common.copied")}
+        copied={copied}
+        onClick={() => void copyPatch()}
+      />
+    </>
+  );
+
+  const auditFold = (
+    <Fold
+      inset
+      id="audit"
+      title={t("done.setAside")}
+      meta={contestedItems.length > 0 ? <span className="mm-num">{contestedItems.length}</span> : null}
+    >
+      {contestedItems.length > 0 ? (
+        <ul className="space-y-3">
+          {contestedItems.map((it) => (
+            <li key={it.moment!.id} className="space-y-1.5">
+              <p className="flex items-baseline gap-2 text-[14px] font-medium text-ink">
+                <span className="mm-t-ts">{it.moment!.timestampStart}</span>
+                {it.moment!.title}
+              </p>
+              <p className="mm-margin-note">{it.reason}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mm-help">{t("more.auditEmpty")}</p>
+      )}
+    </Fold>
+  );
+
   return (
     <div className="mx-auto max-w-[1200px] pb-8">
-      <div className="mm-page-lead mb-6">
-        <h1>{t("takeaway.lead")}</h1>
-        <p>{t("takeaway.leadHelp")}</p>
-      </div>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
-        <PatchedNote
-          collisions={orderedRowCollisions}
-          rowsById={rowsById}
-          anchor={anchor}
-          onAnchor={setAnchor}
-          headerRight={
-            <span className="flex flex-wrap items-center gap-2">
-              <Segmented<"md" | "text">
-                size="sm"
-                label={t("takeaway.format")}
-                value={format}
-                onChange={setFormat}
-                options={[
-                  { value: "md", label: "Markdown" },
-                  { value: "text", label: t("takeaway.text") },
-                ]}
-              />
-              <CopyButton
-                variant="ghost"
-                label={t("takeaway.copyNote")}
-                copiedLabel={t("common.copied")}
-                copied={copied}
-                onClick={() => void copyPatch()}
-              />
-            </span>
-          }
-        />
-        <div className="lg:sticky lg:top-[72px]">
+      <header className="mm-done-head">
+        <h1 className="mm-t-h1">{t("done.title")}</h1>
+        <p className="mm-t-body mm-prose">{t("done.sub")}</p>
+      </header>
+
+      <div className="mm-done-grid">
+        <div className="min-w-0 lg:col-span-7">
+          <NoteSheet
+            collisions={orderedRowCollisions}
+            rowsById={rowsById}
+            anchor={anchor}
+            onAnchor={setAnchor}
+            toolbar={toolbar}
+            footer={<div className="mm-done-foot">{auditFold}</div>}
+          />
+        </div>
+        <div className="min-w-0 lg:sticky lg:top-[72px] lg:col-span-5">
           <MessageComposer anchor={anchor} onAnchor={setAnchor} />
         </div>
       </div>
 
-      <div className="mx-auto mt-10 max-w-[760px]">
-        <MoreRow
+      <section className="mm-done-more" aria-label={t("done.moreAria")}>
+        <Fold
           title={t("more.bridges")}
-          meta={carriedBridges.length > 0 ? <span className="tabular-nums">{carriedBridges.length}</span> : null}
+          icon={<SparkIcon className="h-4 w-4" />}
+          meta={carriedBridges.length > 0 ? <span className="mm-num">{carriedBridges.length}</span> : null}
         >
           <div className="space-y-5">
             {carriedBridges.length > 0 ? (
-              <ol className="space-y-1.5">
+              <ol className="space-y-2">
                 {carriedBridges.map((b, i) => (
                   <li key={b.hotspotId} className="flex items-start gap-3 text-[15px] leading-6 text-ink">
-                    <span className="w-4 shrink-0 tabular-nums text-stone">{i + 1}</span>
+                    <span className="mm-num w-4 shrink-0 pt-0.5">{i + 1}</span>
                     <span className="flex-1">{b.text}</span>
                     <button
                       type="button"
                       onClick={() => removeCarriedBridge(b.hotspotId)}
                       aria-label={t("common.remove")}
-                      className="rounded-[4px] p-1 text-stone hover:text-ink"
+                      className="mm-icon-btn !h-8 !w-8"
                     >
                       <XIcon className="h-3.5 w-3.5" />
                     </button>
@@ -211,7 +256,7 @@ export function TakeawayView() {
             {analysis.triggers.length > 0 ? (
               <div className="space-y-2">
                 <p className="mm-label">{t("more.cue")}</p>
-                <div role="radiogroup" aria-label={t("more.cue")} className="space-y-1">
+                <div role="radiogroup" aria-label={t("more.cue")} className="space-y-2">
                   {analysis.triggers.map((tr) => (
                     <button
                       key={tr.id}
@@ -219,11 +264,13 @@ export function TakeawayView() {
                       role="radio"
                       aria-checked={chosenTriggerId === tr.id}
                       onClick={() => selectTrigger(chosenTriggerId === tr.id ? null : tr.id)}
-                      className={`block w-full rounded-[6px] border px-3 py-2 text-left text-[14px] leading-6 ${
-                        chosenTriggerId === tr.id ? "border-ink text-ink" : "border-line text-ink-2 hover:border-line-strong"
-                      }`}
+                      className="mm-cue"
                     >
-                      {tr.whenCue} → {tr.thenMove}
+                      <span className="font-medium text-ink">{tr.whenCue}</span>
+                      <span aria-hidden="true" className="text-faint">
+                        →
+                      </span>
+                      <span>{tr.thenMove}</span>
                     </button>
                   ))}
                 </div>
@@ -240,31 +287,9 @@ export function TakeawayView() {
               </label>
             </div>
           </div>
-        </MoreRow>
+        </Fold>
 
-        <MoreRow
-          title={t("more.audit")}
-          meta={contestedItems.length > 0 ? <span className="tabular-nums">{contestedItems.length}</span> : null}
-          id="audit"
-        >
-          {contestedItems.length > 0 ? (
-            <ul className="space-y-3">
-              {contestedItems.map((it) => (
-                <li key={it.moment!.id} className="space-y-1">
-                  <p className="flex items-baseline gap-2 text-[14px] font-medium text-ink">
-                    <span className="mm-t-ts">{it.moment!.timestampStart}</span>
-                    {it.moment!.title}
-                  </p>
-                  <p className="mm-note-margin !ml-0">{it.reason}</p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mm-help">{t("more.auditEmpty")}</p>
-          )}
-        </MoreRow>
-
-        <MoreRow title={t("more.habits")}>
+        <Fold title={t("more.habits")} icon={<BubbleIcon className="h-4 w-4" />}>
           <div className="space-y-4">
             <p className="text-[15px] leading-7 text-ink">{portrait.headline}</p>
             <div className="grid gap-4 sm:grid-cols-3">
@@ -273,39 +298,32 @@ export function TakeawayView() {
               <BulletList title={t("more.blindSpots")} bullets={portrait.blindSpots} />
             </div>
             {touchedSinceCompose.size >= 1 ? (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={isRecomposing}
+                leading={<RotateCcwIcon className={`h-3.5 w-3.5 ${isRecomposing ? "animate-spin" : ""}`} />}
                 onClick={() => void recomposePortrait()}
-                className="mm-cta-ghost !min-h-9 !text-[13px]"
               >
-                <RotateCcwIcon className={`h-3.5 w-3.5 ${isRecomposing ? "animate-spin" : ""}`} />
                 {t("more.recompose")}
-              </button>
+              </Button>
             ) : null}
           </div>
-        </MoreRow>
+        </Fold>
 
-        <MoreRow title={t("more.checkin")}>
+        <Fold title={t("more.checkin")} icon={<ClockIcon className="h-4 w-4" />}>
           <div className="space-y-6">
             <div className="space-y-2">
               <p id="checkin-label" className="mm-label">
                 {t("checkin.q")}
               </p>
-              <div role="radiogroup" aria-labelledby="checkin-label" className="mm-choice-seg">
-                {outcomes.map((o) => (
-                  <button
-                    key={o.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={checkIn.outcome === o.value}
-                    onClick={() => setCheckIn({ outcome: o.value, saved: false })}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-              <div className="flex gap-2">
+              <Pills
+                labelledBy="checkin-label"
+                value={checkIn.outcome === "unset" ? null : checkIn.outcome}
+                onChange={(v) => setCheckIn({ outcome: v, saved: false })}
+                options={outcomes}
+              />
+              <div className="flex gap-2 pt-1">
                 <input
                   value={checkIn.note}
                   onChange={(e) => setCheckIn({ note: e.target.value, saved: false })}
@@ -313,17 +331,12 @@ export function TakeawayView() {
                   aria-label={t("checkin.notePh")}
                   className="mm-field !text-[14px]"
                 />
-                <button
-                  type="button"
-                  disabled={checkIn.outcome === "unset"}
-                  onClick={() => setCheckIn({ saved: true })}
-                  className="mm-cta !min-h-10 !text-[14px]"
-                >
+                <Button size="sm" className="!min-h-11" disabled={checkIn.outcome === "unset"} onClick={() => setCheckIn({ saved: true })}>
                   {checkIn.saved ? t("common.saved") : t("common.save")}
-                </button>
+                </Button>
               </div>
             </div>
-            <div className="space-y-2 border-t border-line pt-5">
+            <div className="space-y-2 border-t border-hair pt-5">
               <label htmlFor="followup-transcript" className="mm-label">
                 {t("followup.label")}
               </label>
@@ -335,22 +348,22 @@ export function TakeawayView() {
                 placeholder={t("followup.ph")}
                 className="mm-field resize-y font-mono !text-[13px]"
               />
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={!followUpTranscript.trim() || isCheckingFollowUp}
+                leading={isCheckingFollowUp ? <RefreshIcon className="h-3.5 w-3.5 animate-spin" /> : undefined}
                 onClick={() => void checkFollowUp()}
-                className="mm-cta-ghost !min-h-9 !text-[13px]"
               >
-                {isCheckingFollowUp ? <RefreshIcon className="h-3.5 w-3.5 animate-spin" /> : null}
                 {t("followup.check")}
-              </button>
+              </Button>
               {followUpReport ? (
                 <div className="space-y-2 pt-2">
-                  <span className="mm-mark" data-tone={followUpReport.appeared ? "forest" : "ochre"}>
+                  <Chip tone={followUpReport.appeared ? "added" : "gap"} dot>
                     {followUpReport.appeared ? t("followup.appeared") : t("followup.notYet")}
-                  </span>
+                  </Chip>
                   {followUpReport.evidenceQuotes.map((q, i) => (
-                    <p key={i} className="border-l-2 border-line-strong pl-3 text-[14px] leading-6 text-ink-2">
+                    <p key={i} className="border-l-[3px] border-hair-2 pl-3 text-[14px] leading-6 text-ink-2">
                       {q}
                     </p>
                   ))}
@@ -359,10 +372,10 @@ export function TakeawayView() {
               ) : null}
             </div>
           </div>
-        </MoreRow>
+        </Fold>
 
         {isResearchMode ? (
-          <MoreRow title={t("research.after")} defaultOpen={studyCondition !== null}>
+          <Fold title={t("research.after")} icon={<SlidersIcon className="h-4 w-4" />} defaultOpen={studyCondition !== null}>
             <div className="space-y-5">
               {PROBE_KEYS.map((k) => (
                 <div key={k} className="space-y-2">
@@ -372,22 +385,25 @@ export function TakeawayView() {
                   <LikertScale labelId={`probe-${k}`} value={postProbe[k]} onChange={(v) => setPostProbeItem(k, v)} />
                 </div>
               ))}
-              <button type="button" onClick={exportLog} className="mm-cta-ghost !min-h-9 !text-[13px]">
-                <DownloadIcon className="h-3.5 w-3.5" />
+              <Button variant="secondary" size="sm" leading={<DownloadIcon className="h-3.5 w-3.5" />} onClick={exportLog}>
                 {exported ? t("common.saved") : t("research.export")}
-              </button>
+              </Button>
             </div>
-          </MoreRow>
+          </Fold>
         ) : null}
-      </div>
+      </section>
 
-      <BottomBar
+      <GlassBar
         width="max-w-[1200px]"
-        back={{ label: t("common.back"), onClick: () => router.push("/mirror") }}
-        action={
-          <button type="button" onClick={() => setConfirmNew(true)} className="mm-cta-ghost">
+        left={
+          <Button variant="quiet" size="sm" leading={<ArrowLeftIcon className="h-4 w-4" />} onClick={() => router.push("/mirror")}>
+            <span className="sr-only sm:not-sr-only">{t("common.back")}</span>
+          </Button>
+        }
+        right={
+          <Button variant="secondary" size="sm" onClick={() => setConfirmNew(true)}>
             {t("takeaway.new")}
-          </button>
+          </Button>
         }
       />
 
@@ -398,19 +414,19 @@ export function TakeawayView() {
           onClose={() => setConfirmNew(false)}
           footer={
             <>
-              <button type="button" onClick={() => setConfirmNew(false)} className="mm-cta-ghost">
+              <Button variant="secondary" size="sm" onClick={() => setConfirmNew(false)}>
                 {t("common.cancel")}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="dark"
+                size="sm"
                 onClick={() => {
                   resetSession();
                   router.push("/");
                 }}
-                className="mm-cta"
               >
                 {t("takeaway.newYes")}
-              </button>
+              </Button>
             </>
           }
         >
