@@ -14,7 +14,7 @@ This file provides guidance to Claude Code (`claude.ai/code`) and other AI codin
 npm run dev      # start dev server (Turbopack) at http://localhost:3000
 npm run lint     # ESLint (ignores archive/)
 npm run build    # production build + strict TypeScript check
-npm run verify   # zero-key 13-scenario check against .next production build (requires build first)
+npm run verify   # zero-key 19-scenario check against .next production build (requires build first)
 ```
 
 On Windows PowerShell 5.1, chain commands with `; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }` rather than `&&`.
@@ -23,26 +23,27 @@ On Windows PowerShell 5.1, chain commands with `; if ($LASTEXITCODE -ne 0) { exi
 
 Copy `.env.example` to `.env.local` and add `OPENAI_API_KEY`. Without it, every route and scenario runs deterministically using local mock & Rashomon engines — no API key is required for local development or verification.
 
-## Architecture (Asymmetric Rashomon Mirror · Ver.12.0 — 4-Step Flow)
+## Architecture (Minutes Execution Audit & Clear Glass Agreement Repair · Ver.16.0)
 
-MeetingMirror addresses **Post-Meeting False Consensus & Silent Dissent** (*"Same Transcript, Different Meetings"*) using a four-step Next.js App Router workflow backed by `sessionStorage` state and deterministic/OpenAI APIs:
+MeetingMirror addresses **Underspecified Meeting Minutes & Next-Day Execution Splits** (*"The notes are right. Tomorrow can still go two ways."*) using a Next.js App Router workflow backed by `sessionStorage` (`meetingmirror:v5`) and deterministic zero-key / OpenAI APIs:
 
-- **`src/lib/transcript.ts`** — Deterministic speaker/timestamp parser (`parseTranscript()`, `getTurnsForMoment()`), `isCutoffCandidate` (`<= 5s` turn interruption), `isMinimalResponse`, and 4 bilingual presets (`TRANSCRIPT_PRESETS`: `pilot-direction`, `design-critique`, `advisor-scope`, `incident-retro`).
+- **`src/lib/transcript.ts` & `src/lib/cadence.ts`** — Deterministic multi-format parser (`parseTranscript()`, `matchExactPresetId()`, `getTurnsForMoment()`, `computeCadencePhases()`), `isCutoffCandidate` (`<= 5s` turn interruption), `isMinimalResponse`, and 4 bilingual presets (`TRANSCRIPT_PRESETS`: `pilot-direction`, `design-critique`, `advisor-scope`, `incident-retro`).
+- **`src/lib/ledger.ts`** — Execution-slot audit, utterance-grounded role readings, verbatim quote provenance, multi-patch counterfactual repair, and clause-linked dispatch (`getPresetCardSummary()`, `getRowExecutionAudit()`, `getDivergenceHero()`, `getRowProofQuotes()`, `matchQuestionAnswerInChapter()`, `computeRowCollisions()`, `evaluateRowRepairState()`, `buildDecisionLedger()`, `buildMinutesPatch()`, `buildRoleFollowUpClauses()`, `validateRepairTextSafety()`, `sanitizeStudyExportFields()`).
 - **`src/lib/rashomon.ts`** — Multi-party divergence model (`getRashomonPack()`, `computeRashomonSummary()`) and `mm-packet-v1` team merge protocol (`computeTranscriptHash()`, `createBlindPinPacket()`, UTF-8-safe `encodePacketCode()`/`decodeBlindPinPacket()`, `createSamplePeerPackets()`, timestamp-aware `buildMergedRashomonPack()`).
 - **`src/lib/meetingmirror.ts`** — Domain layer (`AnalysisResult`, `Moment`, `OneLineMirror`, `CollaboratorPortrait`, `NextMoveTrigger`, `UserPrediction`, `FollowUpReport`), `computeCalibrationGap()`, strict OpenAI JSON schemas (`strict: true`, `additionalProperties: false`), and perspective-aware `createMockAnalysis()`.
 - **`src/app/api/*`** (`analyze`, `mediate`, `refine`, `follow-up`) — Call OpenAI Responses API (`gpt-5.4-mini`) with `strict: true` JSON schemas and graceful zero-key deterministic fallbacks (preserving `en`/`ko` and stripping speaker names in `/api/mediate`).
-- **`src/context/MeetingMirrorProvider.tsx`** — Client context managing pure-blind masking (`pureBlindMode`, `peekedTranscript`), merged `teamPackets`, `?condition=C0|C1|C2&pid=...` URL study mode, `mm-study-v1` telemetry export, and `sessionStorage` persistence (`meetingmirror:v3`; never `localStorage`).
+- **`src/context/MeetingMirrorProvider.tsx`** — Client context managing `startDirectAudit()`, per-topic `topicActionChoices`, `selectedCounterfactuals`, pure-blind masking (`pureBlindMode`, `peekedTranscript`), `?mode=research` / `?condition=C0|C1|C2&pid=...` study mode, allowlisted `mm-study-v1` telemetry export, and `sessionStorage` persistence (`meetingmirror:v5`; never `localStorage`).
 - **Routes & Views (`src/components/meetingmirror/`):**
-  - `/` (`SetupView` + `TeamPacketPanel`) — Scenarios/upload, focus speaker picker, team packet import/simulation, study condition selector.
-  - `/predict` (`PredictView`) — Pre-reveal self-recall + masked **Pure Blind Rhythm Score** + transcript-free `MM1:`/`.json` packet export (skipped automatically in `C0` baseline).
-  - `/mirror` (`MirrorView`) — Telemetry strip, **Divergence Rays** timeline (`MeetingScoreTimeline`), `Anonymized Mediation` vs `Raw Perspectives` switch, `TeamPacketPanel` toggle, **Anti-Collusion** counter-read guard (or `C0` Single AI Summary Baseline).
-  - `/takeaway` (`TakeawayView`) — Reconstructed dossier, `"Disputed & Set Aside"` audit trail, editable If–Then cue, 30s check-in, follow-up transcript drawer, and `mm-study-v1` telemetry JSON export.
+  - `/` (`SetupView`, `ShowcaseWindow`, `ScenarioBento`) — Editorial Split hero, 3-scene showcase, 2×2 scenario bento cards (`startDirectAudit` → `/mirror`), and custom `.txt/.vtt/.srt` upload.
+  - `/predict` (`PredictView`) — Optional 30-second first-step read check in general mode; mandatory Pure Blind Recall under `?mode=research` `C1`/`C2` (skipped in `C0`).
+  - `/mirror` (`MirrorView`, `GapCard`, `MeetingScoreTimeline`, `InspectorSheet`) — Divergence Hero, speaker-colored Conversation Strip, per-topic `GapCard`s (execution slots, torn-edge chat `Bubble` quotes, 2-lane `FlowLane`s, tactile `OptionCard`s with emerald wipe), and slide-over `InspectorSheet` with `>= 8` char Anti-Collusion counter-read guard.
+  - `/takeaway` (`TakeawayView`, `NoteSheet`, `MessageComposer`) — Notion-style Official Minutes Sheet + sticky Slack-style Clause-Linked Messenger Card + `"Disputed & set aside"` audit trail + `isResearchMode`-only `mm-study-v1` JSON export.
   - Legacy routes (`/moments`, `/portrait`, `/experiment`, `/follow-up`) redirect cleanly to `/mirror` or `/takeaway`.
 
 ## Critical Invariants
 
-- Behavior-level feedback only (FIT); keep IPA/TKI strictly inside `internalAnalysis` and collapsed `InteractionDynamicsPanel`.
-- Obsidian Studio dark system (`#0A0B0D` / `#11141B`, Split-Prism mark, single-row header at `1440px`); no serif fonts, no UI emojis, no `useSearchParams()` without `<Suspense>`, and use strictly fictional neutral speaker names.
+- Behavior-level feedback only (FIT); keep IPA/TKI strictly inside `internalAnalysis` and collapsed `isResearchMode`-only `InteractionDynamicsPanel`.
+- Clear Glass light system (`#F5F7FA` / `#FFFFFF` / `#F1F4F8`, `#2B5BD7` cobalt accent, Gap Mark logo, `@layer tokens, base, components`, single-row `56px` header at `1440px`); no serif fonts, no neon/purple gradients, no UI emojis, no `useSearchParams()` without `<Suspense>`, and strictly fictional neutral speaker names.
 - Keep `mediatedSummary` and `bridgeQuestion` speaker-anonymous, keep `MM1:` encoding UTF-8 safe (`TextEncoder`), keep schemas synchronized, and follow staged commits + mandatory pre-push checks in [AGENTS.md](AGENTS.md).
 
 ## Deployment & Handoff

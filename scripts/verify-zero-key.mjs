@@ -93,6 +93,10 @@ const {
   sanitizeContestedReasonForFollowUp,
   buildLockedSpeakerAliasMap,
   maskLockedSpeakerNamesInText,
+  getRowExecutionAudit,
+  getPresetCardSummary,
+  getSeatDefaultActionChoices,
+  getDivergenceHero,
 } = await import(
   pathToFileURL(path.join(REPO_ROOT, "src", "lib", "ledger.ts")).href
 );
@@ -6068,7 +6072,631 @@ Alex: We can monitor staging right after deploy.`;
     );
   }
 
-  console.log(`MeetingMirror Zero-Key Verification (${rows.length}/18 PASS):`);
+  // S19: R7 Concrete Minutes Execution Audit, Utterance-Grounded Role Readings, Preset Bento Card Summaries & Divergence Hero
+  {
+    const s19EmptyPred = {
+      predictedDissentClosed: null,
+      predictedQuietSpeaker: "",
+      intendedStance: "",
+      intendedNote: "",
+      markedTurnIds: [],
+      pinFeels: {},
+      peekedTranscript: false,
+    };
+
+    let presetAuditPairs = 0;
+    let protectedAuditChecks = 0;
+
+    for (const preset of TRANSCRIPT_PRESETS) {
+      for (const lang of ["ko", "en"]) {
+        // 1a. Preset Bento Card Summary
+        const card = getPresetCardSummary(preset.id, lang);
+        if (
+          card.presetId !== preset.id ||
+          !card.situationLabel ||
+          !card.durationLabel ||
+          !card.title ||
+          !card.recordedLine ||
+          !card.missingSlotLabel ||
+          !card.missingLine ||
+          card.gapCount < 3 ||
+          card.attendees.length < 3
+        ) {
+          throw new Error(
+            `[S19/card] ${preset.id}/${lang} incomplete PresetCardSummary: ${JSON.stringify(card)}`,
+          );
+        }
+
+        const rawTranscript =
+          lang === "ko" ? preset.transcriptKo : preset.transcriptEn;
+        const focus =
+          lang === "ko" ? preset.defaultFocusKo : preset.defaultFocusEn;
+        const parsed = parseTranscript(rawTranscript);
+        const allSpeakers = parsed.speakers.map((s) => s.name);
+        const topics = extractNeutralTopics({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          lang,
+        });
+        const attendees = getAttendeeProfiles({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          lang,
+        });
+        const rowsLedger = buildDecisionLedger({
+          presetId: preset.id,
+          topics,
+          parsedTranscript: parsed,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: focus,
+          prediction: s19EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+        const collisions = computeRowCollisions({
+          presetId: preset.id,
+          rows: rowsLedger,
+          topics,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: parsed,
+          prediction: s19EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: focus,
+          analysis: null,
+          rashomonPack: null,
+          lang,
+        });
+
+        // 1b. Topic 1 direct audit with EMPTY topicActionChoices ({})
+        const row0 = rowsLedger[0];
+        const col0 = collisions[0];
+        const audit0 = getRowExecutionAudit({
+          presetId: preset.id,
+          row: row0,
+          collision: col0,
+          turns: parsed.turns,
+          topics,
+          attendeeProfiles: attendees,
+          topicActionChoices: {},
+          selectedCounterfactuals: {},
+          peerPackets: [],
+          focusPerson: focus,
+          allowTeamReadings: false,
+          protectSpeakerNames: false,
+          lang,
+        });
+
+        const statedSlots = audit0.slots.filter((s) => s.state === "stated");
+        const unsettledSlots = audit0.slots.filter(
+          (s) => s.state === "raised-unsettled",
+        );
+        if (
+          statedSlots.length === 0 ||
+          unsettledSlots.length === 0 ||
+          (audit0.verdict !== "underspecified" && audit0.verdict !== "unclosed") ||
+          !audit0.primaryPair ||
+          !audit0.primaryPair.mine.firstStep ||
+          !audit0.primaryPair.counterpart.firstStep ||
+          audit0.primaryPair.mine.polarity ===
+            audit0.primaryPair.counterpart.polarity
+        ) {
+          throw new Error(
+            `[S19/audit] ${preset.id}/${lang} topic-1 audit failed without Step 2 quiz: verdict=${audit0.verdict} stated=${statedSlots.length} unsettled=${unsettledSlots.length} pair=${JSON.stringify(audit0.primaryPair)}`,
+          );
+        }
+        presetAuditPairs += 1;
+
+        // 1c. Minimal-response-only speaker honesty (현아 / Hyunah in pilot-direction topic-1)
+        if (preset.id === "pilot-direction") {
+          const hyunahName = lang === "ko" ? "현아" : "Hyunah";
+          const taeyunName = lang === "ko" ? "태윤" : "Taeyun";
+          const jisuName = lang === "ko" ? "지수" : "Jisu";
+          const hyunahReading = audit0.readings.find(
+            (r) => r.speaker.toLowerCase() === hyunahName.toLowerCase(),
+          );
+          if (
+            !hyunahReading ||
+            hyunahReading.polarity !== "unknown" ||
+            hyunahReading.basis !== "minimal-only" ||
+            hyunahReading.firstStep !== null ||
+            !audit0.unknownReaders.some((r) => r.speaker === hyunahReading.speaker)
+          ) {
+            throw new Error(
+              `[S19/minimal/${lang}] expected ${hyunahName} to be unknown/minimal-only, got ${JSON.stringify(hyunahReading)}`,
+            );
+          }
+
+          const hyunahDefaults = getSeatDefaultActionChoices(
+            preset.id,
+            hyunahName,
+            lang,
+          );
+          const taeyunDefaults = getSeatDefaultActionChoices(
+            preset.id,
+            taeyunName,
+            lang,
+          );
+          const jisuDefaults = getSeatDefaultActionChoices(
+            preset.id,
+            jisuName,
+            lang,
+          );
+          if (
+            hyunahDefaults["topic-1"] !== "p1-unsure" ||
+            taeyunDefaults["topic-1"] !== "p1-build-now" ||
+            jisuDefaults["topic-1"] !== "p1-validate-first"
+          ) {
+            throw new Error(
+              `[S19/seat-defaults/${lang}] unexpected defaults: hyunah=${hyunahDefaults["topic-1"]} taeyun=${taeyunDefaults["topic-1"]} jisu=${jisuDefaults["topic-1"]}`,
+            );
+          }
+        }
+
+        // 1d. Selecting counterfactuals for all open conditions transitions verdict -> "repaired"
+        const allSelectedCfs = {};
+        for (const cond of row0.openConditions) {
+          const firstCf = col0.counterfactuals.find(
+            (cf) => cf.conditionId === cond.id,
+          );
+          if (firstCf) {
+            allSelectedCfs[cond.id] = firstCf.id;
+          }
+        }
+        const auditRepaired = getRowExecutionAudit({
+          presetId: preset.id,
+          row: row0,
+          collision: col0,
+          turns: parsed.turns,
+          topics,
+          attendeeProfiles: attendees,
+          topicActionChoices: {},
+          selectedCounterfactuals: allSelectedCfs,
+          peerPackets: [],
+          focusPerson: focus,
+          allowTeamReadings: false,
+          protectSpeakerNames: false,
+          lang,
+        });
+        if (auditRepaired.verdict !== "repaired") {
+          throw new Error(
+            `[S19/repaired] ${preset.id}/${lang} expected verdict="repaired", got "${auditRepaired.verdict}"`,
+          );
+        }
+
+        // 1e. Divergence Hero without Step 2 quiz
+        const hero = getDivergenceHero({
+          presetId: preset.id,
+          rows: rowsLedger,
+          collisions,
+          turns: parsed.turns,
+          topics,
+          attendeeProfiles: attendees,
+          topicActionChoices: {},
+          selectedCounterfactuals: {},
+          peerPackets: [],
+          focusPerson: focus,
+          allowTeamReadings: false,
+          protectSpeakerNames: false,
+          lang,
+        });
+        if (
+          !hero ||
+          hero.totalRows !== 3 ||
+          hero.splitRowCount < 1 ||
+          !hero.mine.firstStep ||
+          !hero.counterpart.firstStep ||
+          hero.mine.firstStep === hero.counterpart.firstStep ||
+          hero.mine.polarity === hero.counterpart.polarity ||
+          !hero.causeQuote ||
+          !hero.causeSummary
+        ) {
+          throw new Error(
+            `[S19/hero] ${preset.id}/${lang} incomplete or non-contrasting DivergenceHero: ${JSON.stringify(hero)}`,
+          );
+        }
+
+        // 1f. Interrupter-as-victim inversion check, polite yield preservation & same-turn conditional commitment
+        const presetSamplePeers = createSamplePeerPackets(
+          parsed.turns,
+          preset.id,
+          focus,
+          null,
+          lang,
+        );
+        const interrupterCheckSpec = {
+          "incident-retro": {
+            topicIdx: 0,
+            interrupter: lang === "ko" ? "진우" : "Jinwoo",
+            victim: lang === "ko" ? "보람" : "Boram",
+          },
+          "pilot-direction": {
+            topicIdx: 2,
+            interrupter: lang === "ko" ? "태윤" : "Taeyun",
+            victim: lang === "ko" ? "현아" : "Hyunah",
+          },
+          "design-critique": {
+            topicIdx: 2,
+            interrupter: lang === "ko" ? "동현" : "Donghyun",
+            victim: lang === "ko" ? "민서" : "Minseo",
+          },
+          "advisor-scope": {
+            topicIdx: 1,
+            interrupter: lang === "ko" ? "성민" : "Sungmin",
+            victim: lang === "ko" ? "서연" : "Seoyeon",
+          },
+        }[preset.id];
+        if (interrupterCheckSpec) {
+          const tIdx = interrupterCheckSpec.topicIdx;
+          const cutoffAudit = getRowExecutionAudit({
+            presetId: preset.id,
+            row: rowsLedger[tIdx],
+            collision: collisions[tIdx],
+            turns: parsed.turns,
+            topics,
+            attendeeProfiles: attendees,
+            topicActionChoices: {},
+            selectedCounterfactuals: {},
+            peerPackets: [],
+            focusPerson: focus,
+            allowTeamReadings: false,
+            protectSpeakerNames: false,
+            lang,
+          });
+          const intReading = cutoffAudit.readings.find(
+            (r) =>
+              r.speaker.toLowerCase() ===
+              interrupterCheckSpec.interrupter.toLowerCase(),
+          );
+          const vicReading = cutoffAudit.readings.find(
+            (r) =>
+              r.speaker.toLowerCase() ===
+              interrupterCheckSpec.victim.toLowerCase(),
+          );
+          if (
+            !intReading ||
+            intReading.basis === "cutoff" ||
+            intReading.polarity === "defer" ||
+            !vicReading ||
+            vicReading.basis !== "cutoff" ||
+            vicReading.polarity !== "defer"
+          ) {
+            throw new Error(
+              `[S19/interrupter/${preset.id}/${lang}] inverted cutoff attribution: interrupter=${JSON.stringify(intReading)} victim=${JSON.stringify(vicReading)}`,
+            );
+          }
+        }
+        if (preset.id === "design-critique") {
+          const minseoName = lang === "ko" ? "민서" : "Minseo";
+          const dcTopic2 = getRowExecutionAudit({
+            presetId: preset.id,
+            row: rowsLedger[1],
+            collision: collisions[1],
+            turns: parsed.turns,
+            topics,
+            attendeeProfiles: attendees,
+            topicActionChoices: {},
+            selectedCounterfactuals: {},
+            peerPackets: [],
+            focusPerson: minseoName,
+            allowTeamReadings: false,
+            protectSpeakerNames: false,
+            lang,
+          });
+          const minseoReading = dcTopic2.readings.find(
+            (r) => r.speaker.toLowerCase() === minseoName.toLowerCase(),
+          );
+          if (
+            !minseoReading ||
+            minseoReading.basis !== "concern" ||
+            minseoReading.polarity !== "gate"
+          ) {
+            throw new Error(
+              `[S19/polite-yield/${lang}] Minseo polite concession erased earlier concern: ${JSON.stringify(minseoReading)}`,
+            );
+          }
+        }
+        if (preset.id === "incident-retro") {
+          const daeunName = lang === "ko" ? "다은" : "Daeun";
+          const irTopic2 = getRowExecutionAudit({
+            presetId: preset.id,
+            row: rowsLedger[1],
+            collision: collisions[1],
+            turns: parsed.turns,
+            topics,
+            attendeeProfiles: attendees,
+            topicActionChoices: {},
+            selectedCounterfactuals: {},
+            peerPackets: [],
+            focusPerson: daeunName,
+            allowTeamReadings: false,
+            protectSpeakerNames: false,
+            lang,
+          });
+          const daeunReading = irTopic2.readings.find(
+            (r) => r.speaker.toLowerCase() === daeunName.toLowerCase(),
+          );
+          if (
+            !daeunReading ||
+            daeunReading.basis !== "concern" ||
+            daeunReading.polarity !== "gate"
+          ) {
+            throw new Error(
+              `[S19/same-turn-gate/${lang}] expected Daeun polarity="gate"/basis="concern" on incident-retro topic-2, got ${JSON.stringify(daeunReading)}`,
+            );
+          }
+        }
+
+        // 3a. Privacy boundary & defense-in-depth peer-packet sealing when protectSpeakerNames: true (preset)
+        const protAudit = getRowExecutionAudit({
+          presetId: preset.id,
+          row: row0,
+          collision: col0,
+          turns: parsed.turns,
+          topics,
+          attendeeProfiles: attendees,
+          topicActionChoices: {},
+          selectedCounterfactuals: {},
+          peerPackets: presetSamplePeers,
+          focusPerson: focus,
+          allowTeamReadings: true,
+          protectSpeakerNames: true,
+          lang,
+        });
+        if (
+          protAudit.readings.some(
+            (r) => r.source === "team" || r.basis === "team-packet",
+          )
+        ) {
+          throw new Error(
+            `[S19/packet-seal] ${preset.id}/${lang} attached team-packet reading under protectSpeakerNames: true`,
+          );
+        }
+        const protHero = getDivergenceHero({
+          presetId: preset.id,
+          rows: rowsLedger,
+          collisions,
+          turns: parsed.turns,
+          topics,
+          attendeeProfiles: attendees,
+          topicActionChoices: {},
+          selectedCounterfactuals: {},
+          peerPackets: [],
+          focusPerson: focus,
+          allowTeamReadings: false,
+          protectSpeakerNames: true,
+          lang,
+        });
+        for (const r of protAudit.readings) {
+          if (r.roleTag !== undefined) {
+            throw new Error(
+              `[S19/privacy] ${preset.id}/${lang} roleTag leaked under protectSpeakerNames: ${r.roleTag}`,
+            );
+          }
+          const sChk = validateRepairTextSafety(
+            `${r.speaker} ${r.basisLabel}`,
+            allSpeakers,
+          );
+          if (!sChk.safe) {
+            throw new Error(
+              `[S19/privacy] ${preset.id}/${lang} reading leaked: ${sChk.violations.join(",")}`,
+            );
+          }
+        }
+        const protBundleText = [
+          protAudit.primaryPair?.splitReason ?? "",
+          protHero?.mine.speaker ?? "",
+          protHero?.counterpart.speaker ?? "",
+          protHero?.causeSummary ?? "",
+          protHero?.causeQuote?.speaker ?? "",
+          protHero?.causeQuote?.excerpt ?? "",
+        ].join(" ");
+        const bundleSafety = validateRepairTextSafety(protBundleText, allSpeakers);
+        if (!bundleSafety.safe) {
+          throw new Error(
+            `[S19/privacy] ${preset.id}/${lang} protected audit/hero leaked: ${bundleSafety.violations.join(",")} :: "${protBundleText}"`,
+          );
+        }
+        protectedAuditChecks += 1;
+      }
+    }
+
+    // 2. Custom transcripts (KO & EN): executable vs underspecified/unclosed, 0 fabricated stated slots, 0 team readings
+    for (const [lang, answeredRaw, openRaw, focus] of [
+      [
+        "en",
+        `[00:10] Alex: When is QA scheduled?\n[00:18] Mina: QA is Friday at noon, before deployment.\n[00:25] Alex: Great, we agreed to ship after Friday QA.`,
+        `[00:10] Alex: Sam, when is QA scheduled?\n[00:18] Sam: Alex, let us move on to pricing.`,
+        "Alex",
+      ],
+      [
+        "ko",
+        `[00:10] 민수: QA 일정은 언제 끝나나요?\n[00:18] 지영: 금요일 오후에 끝납니다.\n[00:25] 민수: 좋습니다, 금요일 QA 이후 배포하기로 결정했습니다.`,
+        `[00:10] 민수: 지영 님, QA 일정은 언제 끝나나요?\n[00:18] 지영: 민수 님, 그건 나중에 보고 다음 안건으로 넘어가죠.`,
+        "민수",
+      ],
+    ]) {
+      // Answered + closed chapter -> executable, 0 stated, 0 raised-unsettled, 0 team readings
+      const parsedAns = parseTranscript(answeredRaw);
+      const topicsAns = extractNeutralTopics({
+        presetId: "custom",
+        parsedTranscript: parsedAns,
+        lang,
+      });
+      const rowsAns = buildDecisionLedger({
+        presetId: "custom",
+        topics: topicsAns,
+        parsedTranscript: parsedAns,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "solo",
+        focusPerson: focus,
+        prediction: s19EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang,
+      });
+      const colsAns = computeRowCollisions({
+        presetId: "custom",
+        rows: rowsAns,
+        topics: topicsAns,
+        topicActionChoices: {},
+        peerPackets: [],
+        parsedTranscript: parsedAns,
+        prediction: s19EmptyPred,
+        mirrorMode: "solo",
+        studyCondition: null,
+        focusPerson: focus,
+        analysis: null,
+        rashomonPack: null,
+        lang,
+      });
+      const auditAns = getRowExecutionAudit({
+        presetId: "custom",
+        row: rowsAns[0],
+        collision: colsAns[0],
+        turns: parsedAns.turns,
+        topics: topicsAns,
+        topicActionChoices: {},
+        selectedCounterfactuals: {},
+        peerPackets: [],
+        focusPerson: focus,
+        allowTeamReadings: false,
+        protectSpeakerNames: false,
+        lang,
+      });
+      if (
+        auditAns.verdict !== "executable" ||
+        auditAns.slots.length !== 0 ||
+        auditAns.readings.some((r) => r.source === "team")
+      ) {
+        throw new Error(
+          `[S19/custom-exec/${lang}] expected executable + 0 slots + 0 team readings, got verdict=${auditAns.verdict} slots=${JSON.stringify(auditAns.slots)}`,
+        );
+      }
+
+      // Unanswered/shifted chapter -> underspecified/unclosed, 0 fabricated stated slots, >=1 raised-unsettled, 0 team readings, 0 leaks when protected
+      const parsedOpen = parseTranscript(openRaw);
+      const openSpeakers = parsedOpen.speakers.map((s) => s.name);
+      const topicsOpen = extractNeutralTopics({
+        presetId: "custom",
+        parsedTranscript: parsedOpen,
+        lang,
+      });
+      const rowsOpen = buildDecisionLedger({
+        presetId: "custom",
+        topics: topicsOpen,
+        parsedTranscript: parsedOpen,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "rashomon",
+        focusPerson: focus,
+        prediction: s19EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang,
+      });
+      const colsOpen = computeRowCollisions({
+        presetId: "custom",
+        rows: rowsOpen,
+        topics: topicsOpen,
+        topicActionChoices: {},
+        peerPackets: [],
+        parsedTranscript: parsedOpen,
+        prediction: s19EmptyPred,
+        mirrorMode: "rashomon",
+        studyCondition: null,
+        focusPerson: focus,
+        analysis: null,
+        rashomonPack: null,
+        lang,
+      });
+      const auditOpen = getRowExecutionAudit({
+        presetId: "custom",
+        row: rowsOpen[0],
+        collision: colsOpen[0],
+        turns: parsedOpen.turns,
+        topics: topicsOpen,
+        topicActionChoices: {},
+        selectedCounterfactuals: {},
+        peerPackets: [],
+        focusPerson: focus,
+        allowTeamReadings: true,
+        protectSpeakerNames: true,
+        lang,
+      });
+      const fabricatedStated = auditOpen.slots.filter(
+        (s) => s.state === "stated",
+      );
+      const unsettledOpen = auditOpen.slots.filter(
+        (s) => s.state === "raised-unsettled",
+      );
+      if (
+        (auditOpen.verdict !== "underspecified" &&
+          auditOpen.verdict !== "unclosed") ||
+        fabricatedStated.length !== 0 ||
+        unsettledOpen.length === 0 ||
+        auditOpen.readings.some((r) => r.source === "team")
+      ) {
+        throw new Error(
+          `[S19/custom-open/${lang}] unexpected custom open audit: verdict=${auditOpen.verdict} stated=${fabricatedStated.length} unsettled=${unsettledOpen.length}`,
+        );
+      }
+      const openHeroProt = getDivergenceHero({
+        presetId: "custom",
+        rows: rowsOpen,
+        collisions: colsOpen,
+        turns: parsedOpen.turns,
+        topics: topicsOpen,
+        topicActionChoices: {},
+        selectedCounterfactuals: {},
+        peerPackets: [],
+        focusPerson: focus,
+        allowTeamReadings: true,
+        protectSpeakerNames: true,
+        lang,
+      });
+      const customProtText = [
+        ...auditOpen.readings.map((r) => `${r.speaker} ${r.basisLabel}`),
+        auditOpen.primaryPair?.splitReason ?? "",
+        openHeroProt?.causeSummary ?? "",
+        openHeroProt?.causeQuote?.speaker ?? "",
+        openHeroProt?.causeQuote?.excerpt ?? "",
+      ].join(" ");
+      const customProtSafety = validateRepairTextSafety(
+        customProtText,
+        openSpeakers,
+      );
+      if (!customProtSafety.safe) {
+        throw new Error(
+          `[S19/custom-privacy/${lang}] protected custom audit leaked: ${customProtSafety.violations.join(",")} :: "${customProtText}"`,
+        );
+      }
+      protectedAuditChecks += 1;
+    }
+
+    rows.push(
+      `[PASS] S19 (r7-minutes-execution-audit-and-role-readings) presets=${presetAuditPairs}/8 minimal_unknown=OK interrupter_victim=OK same_turn_gate=OK packet_sealed=OK repaired_transition=OK custom_honest=OK protected_checks=${protectedAuditChecks}`,
+    );
+  }
+
+  console.log(`MeetingMirror Zero-Key Verification (${rows.length}/19 PASS):`);
   for (const line of rows) {
     console.log(line);
   }
