@@ -6176,7 +6176,7 @@ export function computeRowCollisions(params: {
       } else if (row.teamSignal === "revisit") {
         teamSignalLabel = ko ? "다시 확인 필요" : "Worth revisiting";
       } else if (peerAllCompatibleWithSelf || row.teamSignal === "matched") {
-        teamSignalLabel = ko ? "팀 기억 같음" : "Team aligned";
+        teamSignalLabel = ko ? "팀 해석 같음" : "Team aligned";
       } else {
         teamSignalLabel = ko ? "미확인" : "Unverified";
       }
@@ -7156,5 +7156,1339 @@ export function evaluateRowRepairState(params: {
     sideCheckBadges,
     hasInternalOrderConflict,
     conflictNotice,
+  };
+}
+
+/* ============================================================================
+ * R7 Phase 02 (T02): Concrete Minutes Execution Audit, Utterance-Grounded Role
+ * Readings, Preset Bento Card Summaries, Seat Defaults & Divergence Hero
+ * ========================================================================== */
+
+export type ExecutionSlotKind =
+  | "what"
+  | "precondition"
+  | "timing"
+  | "owner"
+  | "criteria"
+  | "scope";
+
+export type ExecutionSlotState = "stated" | "raised-unsettled";
+
+export type ExecutionSlot = {
+  id: string;
+  kind: ExecutionSlotKind;
+  state: ExecutionSlotState;
+  label: string;
+  value: string | null;
+  blankPrompt: string | null;
+  conditionId: string | null;
+  evidenceTurnIds: string[];
+  timestamps: string[];
+};
+
+export type RoleReadingBasis =
+  | "closure"
+  | "concern"
+  | "question"
+  | "cutoff"
+  | "minimal-only"
+  | "self-choice"
+  | "team-packet";
+
+export type RoleReading = {
+  speaker: string;
+  roleTag?: string;
+  isFocus: boolean;
+  basis: RoleReadingBasis;
+  basisLabel: string;
+  basisTimestamp: string | null;
+  basisTurnId: string | null;
+  polarity: "proceed" | "gate" | "defer" | "unknown";
+  firstStep: string | null;
+  secondStep?: string;
+  source: "transcript" | "self" | "team";
+};
+
+export type MinutesExecutionAudit = {
+  rowId: string;
+  topicId: string;
+  order: number;
+  minutesLine: string;
+  verdict: "executable" | "underspecified" | "unclosed" | "repaired";
+  verdictLabel: string;
+  slots: ExecutionSlot[];
+  readings: RoleReading[];
+  primaryPair: {
+    mine: RoleReading;
+    counterpart: RoleReading;
+    splitReason: string;
+  } | null;
+  unknownReaders: RoleReading[];
+  auditStrength: number;
+};
+
+export type PresetCardSummary = {
+  presetId: string;
+  situationLabel: string;
+  durationLabel: string;
+  title: string;
+  recordedLine: string;
+  missingSlotLabel: string;
+  missingLine: string;
+  gapCount: number;
+  attendees: Array<{ name: string; roleTag: string }>;
+};
+
+export type DivergenceHeroSpec = {
+  rowId: string;
+  topicId: string;
+  order: number;
+  minutesLine: string;
+  mine: RoleReading;
+  counterpart: RoleReading;
+  causeQuote: ProofQuoteItem | null;
+  causeSummary: string;
+  totalRows: number;
+  splitRowCount: number;
+};
+
+type PresetStatedSlotSpec = {
+  id: string;
+  kind: ExecutionSlotKind;
+  label: LocalizedText;
+  value: LocalizedText;
+  evidenceTurnIds: string[];
+};
+
+const PRESET_STATED_SLOTS: Record<
+  string,
+  Record<string, PresetStatedSlotSpec[]>
+> = {
+  "pilot-direction": {
+    "topic-1": [
+      {
+        id: "pilot-1-stated-what",
+        kind: "what",
+        label: { ko: "결정 내용", en: "Decision" },
+        value: { ko: "A안을 기본 트랙으로 고정", en: "Lock Option A as primary track" },
+        evidenceTurnIds: ["turn-6"],
+      },
+      {
+        id: "pilot-1-stated-timing",
+        kind: "timing",
+        label: { ko: "시작 시점", en: "Start timing" },
+        value: { ko: "다음 주 초 파일럿 테스트 착수", en: "Start pilot testing early next week" },
+        evidenceTurnIds: ["turn-1"],
+      },
+    ],
+    "topic-2": [
+      {
+        id: "pilot-2-stated-what",
+        kind: "what",
+        label: { ko: "결정 내용", en: "Decision" },
+        value: { ko: "백엔드 분기 없이 A안으로 진행", en: "Proceed with Option A without a B branch" },
+        evidenceTurnIds: ["turn-9"],
+      },
+      {
+        id: "pilot-2-stated-timing",
+        kind: "timing",
+        label: { ko: "일정 기준", en: "Schedule anchor" },
+        value: { ko: "지도교수 보고 기준 다음 주 시작", en: "Next-week start already reported to advisor" },
+        evidenceTurnIds: ["turn-9"],
+      },
+    ],
+    "topic-3": [
+      {
+        id: "pilot-3-stated-what",
+        kind: "what",
+        label: { ko: "결정 내용", en: "Decision" },
+        value: { ko: "첫 화면 분석→결과 카드 흐름으로 정리", en: "Input straight into analysis cards" },
+        evidenceTurnIds: ["turn-12", "turn-14"],
+      },
+      {
+        id: "pilot-3-stated-timing",
+        kind: "timing",
+        label: { ko: "후속 시점", en: "Follow-up" },
+        value: { ko: "남은 이슈는 다음 주 셋업에서 반영", en: "Track remaining setup details next week" },
+        evidenceTurnIds: ["turn-15", "turn-17"],
+      },
+    ],
+  },
+  "design-critique": {
+    "topic-1": [
+      {
+        id: "critique-1-stated-what",
+        kind: "what",
+        label: { ko: "결정 내용", en: "Decision" },
+        value: { ko: "첫 화면에 3단계 온보딩 가이드 배치", en: "Place 3-step onboarding guide on first screen" },
+        evidenceTurnIds: ["turn-1", "turn-4"],
+      },
+      {
+        id: "critique-1-stated-scope",
+        kind: "scope",
+        label: { ko: "적용 범위", en: "Scope" },
+        value: { ko: "신규 사용자 첫 행동 단축용 3줄 안내", en: "Three-line guide to lift first action" },
+        evidenceTurnIds: ["turn-4"],
+      },
+    ],
+    "topic-2": [
+      {
+        id: "critique-2-stated-what",
+        kind: "what",
+        label: { ko: "결정 내용", en: "Decision" },
+        value: { ko: "알림 권한 요청을 가입 직후에 배치", en: "Ask for notifications right after sign-up" },
+        evidenceTurnIds: ["turn-8"],
+      },
+      {
+        id: "critique-2-stated-timing",
+        kind: "timing",
+        label: { ko: "확인 방식", en: "Check timing" },
+        value: { ko: "가입 직후 배치 후 온보딩 수치 확인", en: "Ship after sign-up and inspect completion data" },
+        evidenceTurnIds: ["turn-8"],
+      },
+    ],
+    "topic-3": [
+      {
+        id: "critique-3-stated-what",
+        kind: "what",
+        label: { ko: "결정 내용", en: "Decision" },
+        value: { ko: "전체 흐름·세부 카피 초안 일괄 작성", en: "Draft full flow and copy pass then share" },
+        evidenceTurnIds: ["turn-12"],
+      },
+      {
+        id: "critique-3-stated-owner",
+        kind: "owner",
+        label: { ko: "진행 순서", en: "Handoff" },
+        value: { ko: "초안 공유 후 QA 단계에서 리뷰", en: "Review after initial draft during QA" },
+        evidenceTurnIds: ["turn-12", "turn-14"],
+      },
+    ],
+  },
+  "advisor-scope": {
+    "topic-1": [
+      {
+        id: "advisor-1-stated-what",
+        kind: "what",
+        label: { ko: "결정 내용", en: "Decision" },
+        value: { ko: "세 번째 베이스라인 조건 포함해 3조건 진행", en: "Aim to run all three baseline conditions" },
+        evidenceTurnIds: ["turn-4"],
+      },
+      {
+        id: "advisor-1-stated-timing",
+        kind: "timing",
+        label: { ko: "마감 시점", en: "Deadline" },
+        value: { ko: "학회 마감 3주 내 완료 목표", en: "Three weeks remaining to deadline" },
+        evidenceTurnIds: ["turn-2"],
+      },
+    ],
+    "topic-2": [
+      {
+        id: "advisor-2-stated-what",
+        kind: "what",
+        label: { ko: "결정 내용", en: "Decision" },
+        value: { ko: "정성 인터뷰 문항 세트 유지", en: "Keep qualitative interview prompt set intact" },
+        evidenceTurnIds: ["turn-8"],
+      },
+      {
+        id: "advisor-2-stated-timing",
+        kind: "timing",
+        label: { ko: "중간 마감", en: "Milestone" },
+        value: { ko: "이번 주 금요일 랩미팅 프로토콜 초안 공유", en: "Bring updated protocol draft to Friday lab meeting" },
+        evidenceTurnIds: ["turn-11"],
+      },
+    ],
+    "topic-3": [
+      {
+        id: "advisor-3-stated-what",
+        kind: "what",
+        label: { ko: "결정 내용", en: "Decision" },
+        value: { ko: "3주 범위 확정 및 변경 심사 긴급 요청", en: "Lock 3-week scope and request expedited review" },
+        evidenceTurnIds: ["turn-13", "turn-16"],
+      },
+      {
+        id: "advisor-3-stated-timing",
+        kind: "timing",
+        label: { ko: "실행 시점", en: "Action timing" },
+        value: { ko: "오늘 중 행정실 긴급 심사 메일 발송", en: "Send expedited review request email today" },
+        evidenceTurnIds: ["turn-16"],
+      },
+    ],
+  },
+  "incident-retro": {
+    "topic-1": [
+      {
+        id: "incident-1-stated-what",
+        kind: "what",
+        label: { ko: "결정 내용", en: "Decision" },
+        value: { ko: "프론트 재시도 루프 핫픽스 우선 적용", en: "Hotfix frontend retry loop first" },
+        evidenceTurnIds: ["turn-6"],
+      },
+      {
+        id: "incident-1-stated-scope",
+        kind: "scope",
+        label: { ko: "기록 작업", en: "Documentation" },
+        value: { ko: "양쪽 로그 타임스탬프를 회고 문서에 첨부", en: "Attach metric timestamps to postmortem doc" },
+        evidenceTurnIds: ["turn-8"],
+      },
+    ],
+    "topic-2": [
+      {
+        id: "incident-2-stated-what",
+        kind: "what",
+        label: { ko: "결정 내용", en: "Decision" },
+        value: { ko: "지수 백오프 핫픽스 우선 배포", en: "Ship exponential backoff hotfix today" },
+        evidenceTurnIds: ["turn-10", "turn-13"],
+      },
+      {
+        id: "incident-2-stated-timing",
+        kind: "timing",
+        label: { ko: "후속 배치", en: "Deferral" },
+        value: { ko: "슬로우 쿼리 작업은 다음 스프린트 티켓으로 이동", en: "Push slow-query tuning to next sprint backlog" },
+        evidenceTurnIds: ["turn-11", "turn-13"],
+      },
+    ],
+    "topic-3": [
+      {
+        id: "incident-3-stated-what",
+        kind: "what",
+        label: { ko: "결정 내용", en: "Decision" },
+        value: { ko: "핫픽스 머지 후 채널 공유 및 회고 마무리", en: "Ping channel after hotfix merge and close retro" },
+        evidenceTurnIds: ["turn-16", "turn-17"],
+      },
+    ],
+  },
+};
+
+const PRESET_CONDITION_SLOT_META: Record<
+  string,
+  { kind: ExecutionSlotKind; label: LocalizedText }
+> = {
+  "pilot-cond-1": {
+    kind: "criteria",
+    label: { ko: "프롬프트 통과 기준", en: "Prompt pass criteria" },
+  },
+  "pilot-cond-2": {
+    kind: "timing",
+    label: { ko: "선행 검증 시점", en: "Pre-check timing" },
+  },
+  "pilot-cond-3": {
+    kind: "scope",
+    label: { ko: "비교 데이터 분리 방식", en: "Comparison data split" },
+  },
+  "pilot-cond-4": {
+    kind: "criteria",
+    label: { ko: "참가자 모집 편향 기준", en: "Recruitment bias check" },
+  },
+  "pilot-cond-5": {
+    kind: "scope",
+    label: { ko: "첫 화면 미완료 질문", en: "Open first-screen question" },
+  },
+  "critique-cond-1": {
+    kind: "criteria",
+    label: { ko: "신규 사용자 문구 부담 기준", en: "First-screen copy weight" },
+  },
+  "critique-cond-2": {
+    kind: "criteria",
+    label: { ko: "알림 거부율 전환 기준선", en: "Opt-out shift threshold" },
+  },
+  "critique-cond-3": {
+    kind: "owner",
+    label: { ko: "세부 카피 협업·검토 시점", en: "Copy ownership & handoff" },
+  },
+  "advisor-cond-1": {
+    kind: "scope",
+    label: { ko: "3주 마감 범위 조정", en: "3-week scope trade-off" },
+  },
+  "advisor-cond-2": {
+    kind: "criteria",
+    label: { ko: "인터뷰 시간·표본 상한", en: "Session cap & sample size" },
+  },
+  "advisor-cond-3": {
+    kind: "precondition",
+    label: { ko: "심사 지연 시 전환 기준일", en: "Approval delay fallback" },
+  },
+  "incident-cond-1": {
+    kind: "precondition",
+    label: { ko: "8초 지연·DB 상한 합동 점검", en: "Joint 8s latency & DB cap check" },
+  },
+  "incident-cond-2": {
+    kind: "criteria",
+    label: { ko: "백로그 전 지연 알림 기준", en: "Interim latency alert guard" },
+  },
+  "incident-cond-3": {
+    kind: "owner",
+    label: { ko: "인프라 임계치 점검 담당", en: "Infra threshold audit owner" },
+  },
+};
+
+function mapCustomCategoryToSlotKind(
+  cat: CustomConditionCategory,
+): ExecutionSlotKind {
+  if (cat === "schedule") return "timing";
+  if (cat === "owner") return "owner";
+  if (cat === "scope") return "scope";
+  if (cat === "validation") return "criteria";
+  return "precondition";
+}
+
+function defaultSlotLabelForKind(
+  kind: ExecutionSlotKind,
+  lang: "en" | "ko",
+): string {
+  const ko = lang === "ko";
+  if (kind === "what") return ko ? "결정 내용" : "Decision";
+  if (kind === "timing") return ko ? "실행 시점" : "Timing";
+  if (kind === "owner") return ko ? "담당자" : "Owner";
+  if (kind === "criteria") return ko ? "통과 기준" : "Criteria";
+  if (kind === "scope") return ko ? "적용 범위" : "Scope";
+  return ko ? "선행 조건" : "Precondition";
+}
+
+const BRIEF_ACKNOWLEDGEMENT_RE =
+  /^(?:(?:네|예|음|아|어|좋아요|알겠어요|알겠습니다|이해돼요|괜찮아요|아니요)[,.…\s]*(?:그렇구나[,.…\s]*)?(?:그럼\s*)?(?:일정\s*생각하면\s*이해돼요|알겠어요|알겠습니다|좋아요|괜찮아요|그렇게\s*가죠|맞겠네요|감사합니다|수고하셨습니다|고생하셨습니다|네|예)?[.!~]*|(?:okay|ok|sure|right|got\s+it|sounds\s+good|fine|no|yes|yeah)[,.…\s]*(?:got\s+it[,.…\s]*)?(?:that\s+makes\s+sense(?:\s+given\s+the\s+timeline)?|got\s+it|sounds\s+good|fine|thanks(?:\s+everyone)?|i'll\s+try|let's\s+go\s+with\s+that(?:\s+then)?)?[.!~]*)$/i;
+
+function isBriefAcknowledgementOnly(turn: TranscriptTurn): boolean {
+  const trimmed = turn.text.trim();
+  if (!trimmed) return true;
+  if (turn.isMinimalResponse || isPoliteSignOff(trimmed)) return true;
+  return BRIEF_ACKNOWLEDGEMENT_RE.test(trimmed);
+}
+
+/** True ONLY for a cut-off VICTIM turn (never for the following interrupter turn!). */
+function isCutoffVictimTurn(
+  turn: TranscriptTurn,
+  allTurns: TranscriptTurn[],
+): boolean {
+  if (/(?:—|--)\s*$/.test(turn.text.trim())) return true;
+  const nextTurn = allTurns[turn.index + 1];
+  return Boolean(
+    nextTurn &&
+      nextTurn.isCutoffCandidate &&
+      !isSameSpeakerName(nextTurn.speaker, turn.speaker),
+  );
+}
+
+/** Chapter-level cutoff event detector (either a victim ending or an interrupter candidate). */
+function isHardCutoffTurn(turn: TranscriptTurn): boolean {
+  return turn.isCutoffCandidate || /(?:—|--)\s*$/.test(turn.text.trim());
+}
+
+const CLOSURE_OR_COMMITMENT_CUE_RE =
+  /(?:고정하고\s*가죠|목표\s*잡아|부터\s*막아야|꼭\s*필요했|바로\s*넣겠|우선\s*배포|적용하|확정하겠|마무리하겠|마무리합시다|그대로\s*가죠|넣고\s*수치\s*보죠|초안까지\s*한\s*번에|보고가\s*들어갔|바로\s*적어둘게요|긴급\s*심사로\s*요청하면|살려두는\s*게\s*안전|다\s*가져가야지|딱\s*맞겠네요|\b(?:let's\s+aim\s+to|we\s+have\s+to\s+hotfix|hotfix\s+.*\s+first|let's\s+place\s+it|i'll\s+draft|let's\s+lock|ships?\s+first|so\s+we\s+are\s+aligned|drop\s+them\s+an\s+email|keep\s+the\s+qualitative\s+depth|won't\s+feel\s+heavy|already\s+committed\s+to\s+starting|add\s+that\s+to\s+the\s+setup\s+checklist|push\s+that\s+into\s+next\s+sprint|what\s+sell\s+this\s+venue|timeline\s+lines\s+up)\b)/i;
+
+const AUDIT_CONCERN_CUE_RE =
+  /(?:느끼지는\s*않을까|어쩔\s*수\s*없을까요|치솟았잖아요|같이\s*잡아야|메리트가\s*있다고|분리되어\s*있으니까|걸리긴\s*하는데|기준\s*없이\s*바로\s*돌리면|반나절이면\s*윤곽|빠듯해서\s*3주\s*안에|1주일\s*넘게\s*걸려서|부담은|조금\s*줄—|\b(?:could\s+a\s+brand-new\s+user\s+feel|fits\s+the\s+context\s+better|spiked\s+past|only\s+holds\s+if|still\s+think\s+option\s+b|separates\s+the\s+comparison|slightly\s+uneasy|bit\s+worried|takes\s+over\s+a\s+week|skip\s+checks\s+again|take\s+about\s+half\s+a\s+day|already\s+tight\s+with\s+only\s+three\s+weeks)\b)/i;
+
+const SAME_TURN_CONDITIONAL_GATE_RE =
+  /(?:대신\s*.+?(?:같이|함께|먼저|해야|잡아야)|같이\s*잡아야|먼저\s*확인해야|전제로|조건으로|\b(?:only\s+holds\s+if|only\s+if|provided\s+that|as\s+long\s+as|contingent\s+on|needs\s+to\s+also)\b)/i;
+
+function isAuditClosureTurn(turn: TranscriptTurn): boolean {
+  const trimmed = turn.text.trim();
+  if (!trimmed || isBriefAcknowledgementOnly(turn)) return false;
+  if (QUESTION_DECISION_REJECT_RE.test(trimmed)) return false;
+  if (CHAPTER_DEFERRAL_WITHDRAWAL_RE.test(trimmed)) return false;
+  return (
+    isAffirmativeDecisionUtterance(trimmed) ||
+    CLOSURE_OR_COMMITMENT_CUE_RE.test(trimmed)
+  );
+}
+
+function isAuditConcernTurn(turn: TranscriptTurn): boolean {
+  const trimmed = turn.text.trim();
+  if (!trimmed || isBriefAcknowledgementOnly(turn)) return false;
+  return (
+    CONCERN_LEXICON_RE.test(trimmed) ||
+    AUDIT_CONCERN_CUE_RE.test(trimmed) ||
+    CHAPTER_DEFERRAL_WITHDRAWAL_RE.test(trimmed) ||
+    /\.\.\.\s*$|…\s*$/.test(trimmed)
+  );
+}
+
+function buildReadingBasisLabel(
+  basis: RoleReadingBasis,
+  timestamp: string | null,
+  lang: "en" | "ko",
+): string {
+  const ko = lang === "ko";
+  const tsPrefix = timestamp ? `${timestamp} ` : "";
+  if (basis === "self-choice") {
+    return ko ? "내가 고른 내일 행동 기준" : "Based on your chosen next step";
+  }
+  if (basis === "team-packet") {
+    return ko ? "제출된 해석 코드 기준" : "From submitted read code";
+  }
+  if (basis === "closure") {
+    return ko
+      ? `${tsPrefix}닫는 발언 기준`.trim()
+      : timestamp
+        ? `Based on ${timestamp} closing remark`
+        : "Based on closing remark";
+  }
+  if (basis === "cutoff") {
+    return ko
+      ? `${tsPrefix}말 끊긴 발언 기준`.trim()
+      : timestamp
+        ? `Based on ${timestamp} cut-off remark`
+        : "Based on cut-off remark";
+  }
+  if (basis === "concern") {
+    return ko
+      ? `${tsPrefix}우려·조건 발언 기준`.trim()
+      : timestamp
+        ? `Based on ${timestamp} concern raised`
+        : "Based on concern raised";
+  }
+  if (basis === "question") {
+    return ko
+      ? "질문만 있어 입장을 알 수 없음"
+      : "Unclear from question alone";
+  }
+  return ko ? "짧은 대답만 있어 알 수 없음" : "Unclear from brief reply alone";
+}
+
+function trackStepsForPolarity(
+  polarity: "proceed" | "gate" | "defer" | "unknown",
+  actionOptions: TopicActionOption[],
+): { firstStep: string | null; secondStep?: string } {
+  if (polarity === "unknown") {
+    return { firstStep: null };
+  }
+  const matched =
+    actionOptions.find((o) => o.polarity === polarity) ??
+    (polarity === "defer"
+      ? actionOptions.find((o) => o.polarity === "gate")
+      : undefined);
+  if (!matched) return { firstStep: null };
+  return {
+    firstStep: matched.trackVisual.firstStep,
+    ...(matched.trackVisual.secondStep
+      ? { secondStep: matched.trackVisual.secondStep }
+      : {}),
+  };
+}
+
+export function getRowExecutionAudit(params: {
+  presetId: string;
+  row: DecisionLedgerRow | undefined;
+  collision: RowCollisionResult;
+  turns: TranscriptTurn[];
+  topics?: TopicChapter[];
+  attendeeProfiles?: AttendeeProfile[];
+  topicActionChoices?: Record<string, string>;
+  selectedCounterfactuals?: Record<string, string>;
+  peerPackets?: BlindPinPacket[];
+  focusPerson?: string;
+  allowTeamReadings?: boolean;
+  protectSpeakerNames?: boolean;
+  lang: "en" | "ko";
+}): MinutesExecutionAudit {
+  const {
+    presetId,
+    row,
+    collision,
+    turns,
+    topics,
+    attendeeProfiles = [],
+    topicActionChoices = {},
+    selectedCounterfactuals = {},
+    peerPackets = [],
+    focusPerson = "",
+    allowTeamReadings = false,
+    protectSpeakerNames = false,
+    lang,
+  } = params;
+
+  const ko = lang === "ko";
+  const parsedProxy: ParsedTranscript = {
+    turns,
+    speakers: Array.from(
+      turns.reduce((acc, t) => {
+        const prev = acc.get(t.speaker);
+        if (prev) {
+          prev.turnCount += 1;
+          prev.charCount += t.charCount;
+        } else {
+          acc.set(t.speaker, {
+            name: t.speaker,
+            turnCount: 1,
+            charCount: t.charCount,
+          });
+        }
+        return acc;
+      }, new Map<string, { name: string; turnCount: number; charCount: number }>())
+        .values(),
+    ),
+  };
+
+  const effectivePresetId = resolveEffectivePresetId(presetId, parsedProxy);
+  const turnsById = new Map(turns.map((t) => [t.id, t]));
+  const topicId = row?.topicId ?? collision.topicId;
+  const order = row?.order ?? collision.order;
+  const rowId = row?.id ?? collision.rowId;
+  const openConditions = row?.openConditions ?? [];
+  const allSpeakers = turns.map((t) => t.speaker);
+  const lockedAliasMap = protectSpeakerNames
+    ? buildLockedSpeakerAliasMap(allSpeakers, lang)
+    : {};
+
+  const profileBySpeaker = new Map<string, AttendeeProfile>();
+  for (const p of attendeeProfiles) {
+    profileBySpeaker.set(p.name.trim().toLowerCase(), p);
+  }
+
+  // 1. Build concrete ExecutionSlots (curated "stated" ONLY for presets — NEVER hallucinated on "custom"!)
+  const slots: ExecutionSlot[] = [];
+  if (effectivePresetId !== "custom") {
+    const statedSpecs =
+      PRESET_STATED_SLOTS[effectivePresetId]?.[topicId] ??
+      PRESET_STATED_SLOTS[effectivePresetId]?.[`topic-${order}`] ??
+      [];
+    for (const sSpec of statedSpecs) {
+      const resolved = resolveTurnTimestamps(sSpec.evidenceTurnIds, turnsById);
+      slots.push({
+        id: sSpec.id,
+        kind: sSpec.kind,
+        state: "stated",
+        label: sSpec.label[lang],
+        value: sSpec.value[lang],
+        blankPrompt: null,
+        conditionId: null,
+        evidenceTurnIds: resolved.evidenceTurnIds,
+        timestamps: resolved.timestamps,
+      });
+    }
+  }
+
+  for (const cond of openConditions) {
+    const presetMeta =
+      effectivePresetId !== "custom"
+        ? PRESET_CONDITION_SLOT_META[cond.id]
+        : undefined;
+    const customCat = inferCustomCategoryFromCondition(cond);
+    const kind = presetMeta?.kind ?? mapCustomCategoryToSlotKind(customCat);
+    const label = presetMeta
+      ? presetMeta.label[lang]
+      : defaultSlotLabelForKind(kind, lang);
+    slots.push({
+      id: `slot-${cond.id}`,
+      kind,
+      state: "raised-unsettled",
+      label,
+      value: null,
+      blankPrompt: cond.label,
+      conditionId: cond.id,
+      evidenceTurnIds: [...cond.evidenceTurnIds],
+      timestamps: [...cond.timestamps],
+    });
+  }
+
+  // 2. Chapter turns & execution options
+  const chapterTurns =
+    resolveChapterTurnsForProof({
+      row,
+      collision,
+      turns,
+      topics,
+    }) ?? turns;
+  const chapterTopic: TopicChapter = topics?.find((t) => t.id === topicId) ?? {
+    id: topicId,
+    order,
+    neutralTitle: row?.topicTitle ?? collision.topicTitle,
+    turnIds: chapterTurns.map((t) => t.id),
+    startTurnIndex: chapterTurns[0]?.index ?? 0,
+    endTurnIndex: chapterTurns[chapterTurns.length - 1]?.index ?? 0,
+    timestampStart: chapterTurns[0]?.timestamp ?? "",
+    timestampEnd: chapterTurns[chapterTurns.length - 1]?.timestamp ?? "",
+    timestampRange: row?.timestampRange ?? "",
+    speakers: uniqueSpeakersInOrder(chapterTurns),
+  };
+
+  const execSpec = getTopicExecutionSpec({
+    presetId: effectivePresetId,
+    parsedTranscript: parsedProxy,
+    topic: chapterTopic,
+    lang,
+  });
+
+  // 3. Determine verdict
+  const hasCutoffInChapter = chapterTurns.some((t) => isHardCutoffTurn(t));
+  const hasUnansweredQ = chapterTurns.some((t, idx) => {
+    if (!isQuestionTurn(t)) return false;
+    const cat = classifyCustomConditionCategory(t.text, isCutoffLikeTurn(t));
+    return !matchQuestionAnswerInChapter(chapterTurns, idx, cat).answered;
+  });
+
+  const allConditionsRepaired =
+    row?.resolution.status === "resolved" ||
+    (openConditions.length > 0 &&
+      openConditions.every((c) => Boolean(selectedCounterfactuals[c.id])));
+
+  let verdict: MinutesExecutionAudit["verdict"];
+  if (allConditionsRepaired) {
+    verdict = "repaired";
+  } else if (openConditions.length === 0) {
+    verdict = "executable";
+  } else if (hasCutoffInChapter || hasUnansweredQ) {
+    verdict = "unclosed";
+  } else {
+    verdict = "underspecified";
+  }
+
+  const verdictLabel =
+    verdict === "repaired"
+      ? ko
+        ? "보완 제안 반영됨"
+        : "Patch proposal added"
+      : verdict === "executable"
+        ? ko
+          ? "바로 실행 가능"
+          : "Ready to execute"
+        : verdict === "unclosed"
+          ? ko
+            ? "닫히지 않은 쟁점"
+            : "Left unclosed"
+          : ko
+            ? "실행 조건 미정"
+            : "Needs execution check";
+
+  // 4. Derive utterance-grounded RoleReadings strictly from chapterTurns (zero role stereotyping!)
+  const chapterSpeakerNames = uniqueSpeakersInOrder(chapterTurns);
+  const focusKey = focusPerson.trim().toLowerCase();
+  const displaySpeaker = (rawName: string): string => {
+    if (!protectSpeakerNames) return rawName;
+    const key = rawName.trim().toLowerCase();
+    return lockedAliasMap[key] ?? (ko ? "참석자 A" : "Participant A");
+  };
+
+  // Verified peer packet map (strictly per-topic, ONLY when allowTeamReadings && !protectSpeakerNames)
+  const verifiedPeerByKey = new Map<string, BlindPinPacket>();
+  if (allowTeamReadings && !protectSpeakerNames && peerPackets.length > 0) {
+    const currentHash = computeTranscriptHash(turns);
+    for (const pkt of peerPackets) {
+      const pKey = pkt.speaker.trim().toLowerCase();
+      if (!pKey || pKey === focusKey) continue;
+      if (pkt.transcriptHash && pkt.transcriptHash !== currentHash) continue;
+      verifiedPeerByKey.set(pKey, pkt);
+    }
+  }
+
+  const readings: RoleReading[] = chapterSpeakerNames.map((spName) => {
+    const spKey = spName.trim().toLowerCase();
+    const isFocus = Boolean(focusKey) && spKey === focusKey;
+    const profile = profileBySpeaker.get(spKey);
+    const spTurns = chapterTurns.filter((t) => isSameSpeakerName(t.speaker, spName));
+
+    const cutoffTurn =
+      spTurns.find((t) => isCutoffVictimTurn(t, turns)) ?? null;
+    const concernTurn =
+      spTurns.find(
+        (t) => !isCutoffVictimTurn(t, turns) && isAuditConcernTurn(t),
+      ) ?? null;
+    const closureTurn =
+      [...spTurns].reverse().find((t) => isAuditClosureTurn(t)) ?? null;
+    const questionTurn = spTurns.find((t) => isQuestionTurn(t)) ?? null;
+    const minimalTurn = spTurns[spTurns.length - 1] ?? null;
+
+    let basis: RoleReadingBasis;
+    let polarity: RoleReading["polarity"];
+    let basisTurn: TranscriptTurn | null;
+
+    if (cutoffTurn) {
+      basis = "cutoff";
+      polarity = "defer";
+      basisTurn = cutoffTurn;
+    } else if (concernTurn && !closureTurn) {
+      basis = "concern";
+      polarity = "gate";
+      basisTurn = concernTurn;
+    } else if (concernTurn && closureTurn) {
+      // Later concern wins; on the SAME turn, only an explicit conditional dependency ("only holds if" / "대신 ... 같이 잡아야") overrides closure!
+      if (
+        concernTurn.index > closureTurn.index ||
+        (concernTurn.index === closureTurn.index &&
+          (SAME_TURN_CONDITIONAL_GATE_RE.test(concernTurn.text) ||
+            CHAPTER_DEFERRAL_WITHDRAWAL_RE.test(concernTurn.text)))
+      ) {
+        basis = "concern";
+        polarity = "gate";
+        basisTurn = concernTurn;
+      } else {
+        basis = "closure";
+        polarity = "proceed";
+        basisTurn = closureTurn;
+      }
+    } else if (closureTurn) {
+      basis = "closure";
+      polarity = "proceed";
+      basisTurn = closureTurn;
+    } else if (questionTurn) {
+      basis = "question";
+      polarity = "unknown";
+      basisTurn = questionTurn;
+    } else {
+      basis = "minimal-only";
+      polarity = "unknown";
+      basisTurn = minimalTurn;
+    }
+
+    let source: RoleReading["source"] = "transcript";
+    let basisTimestamp: string | null = basisTurn?.timestamp ?? null;
+    let basisTurnId: string | null = basisTurn?.id ?? null;
+    let steps = trackStepsForPolarity(polarity, execSpec.actionOptions);
+    let basisLabel = buildReadingBasisLabel(basis, basisTimestamp, lang);
+
+    // Override focus speaker if user explicitly picked a Step 2 / inline action choice
+    if (isFocus && topicActionChoices[topicId]) {
+      const chosenOpt = execSpec.actionOptions.find(
+        (o) => o.id === topicActionChoices[topicId],
+      );
+      if (chosenOpt) {
+        source = "self";
+        basis = "self-choice";
+        polarity = chosenOpt.polarity === "unsure" ? "unknown" : chosenOpt.polarity;
+        steps =
+          polarity === "unknown"
+            ? { firstStep: null }
+            : {
+                firstStep: chosenOpt.trackVisual.firstStep,
+                ...(chosenOpt.trackVisual.secondStep
+                  ? { secondStep: chosenOpt.trackVisual.secondStep }
+                  : {}),
+              };
+        basisLabel =
+          polarity === "unknown"
+            ? ko
+              ? "잘 모름으로 표시함"
+              : "Marked as not sure"
+            : buildReadingBasisLabel("self-choice", null, lang);
+      }
+    } else if (!isFocus && verifiedPeerByKey.has(spKey)) {
+      const peerPkt = verifiedPeerByKey.get(spKey)!;
+      const peerPol = inferPeerActionPolarity(
+        peerPkt,
+        topicId,
+        chapterTopic.turnIds,
+      );
+      if (peerPol && peerPol !== "unsure") {
+        source = "team";
+        basis = "team-packet";
+        polarity = peerPol;
+        steps = trackStepsForPolarity(peerPol, execSpec.actionOptions);
+        basisTimestamp = null;
+        basisTurnId = null;
+        basisLabel = buildReadingBasisLabel("team-packet", null, lang);
+      }
+    }
+
+    return {
+      speaker: displaySpeaker(spName),
+      ...(protectSpeakerNames
+        ? {}
+        : profile?.roleTag
+          ? { roleTag: profile.roleTag }
+          : {}),
+      isFocus,
+      basis,
+      basisLabel,
+      basisTimestamp,
+      basisTurnId,
+      polarity,
+      firstStep: steps.firstStep,
+      ...(steps.secondStep ? { secondStep: steps.secondStep } : {}),
+      source,
+    };
+  });
+
+  // If focus speaker didn't speak in this chapter yet picked a self-choice, include their reading
+  if (
+    focusKey &&
+    !readings.some((r) => r.isFocus) &&
+    topicActionChoices[topicId]
+  ) {
+    const chosenOpt = execSpec.actionOptions.find(
+      (o) => o.id === topicActionChoices[topicId],
+    );
+    if (chosenOpt) {
+      const focusProf = profileBySpeaker.get(focusKey);
+      const pol = chosenOpt.polarity === "unsure" ? "unknown" : chosenOpt.polarity;
+      readings.unshift({
+        speaker: displaySpeaker(focusPerson),
+        ...(protectSpeakerNames
+          ? {}
+          : focusProf?.roleTag
+            ? { roleTag: focusProf.roleTag }
+            : {}),
+        isFocus: true,
+        basis: "self-choice",
+        basisLabel:
+          pol === "unknown"
+            ? ko
+              ? "잘 모름으로 표시함"
+              : "Marked as not sure"
+            : buildReadingBasisLabel("self-choice", null, lang),
+        basisTimestamp: null,
+        basisTurnId: null,
+        polarity: pol,
+        firstStep: pol === "unknown" ? null : chosenOpt.trackVisual.firstStep,
+        ...(pol !== "unknown" && chosenOpt.trackVisual.secondStep
+          ? { secondStep: chosenOpt.trackVisual.secondStep }
+          : {}),
+        source: "self",
+      });
+    }
+  }
+
+  const knownReadings = readings.filter((r) => r.polarity !== "unknown");
+  const unknownReaders = readings.filter((r) => r.polarity === "unknown");
+
+  // 5. Build primaryPair (concrete 2-lane contrast whenever >= 2 known contrasting readings exist)
+  let primaryPair: MinutesExecutionAudit["primaryPair"] = null;
+  const focusKnown = knownReadings.find((r) => r.isFocus) ?? null;
+  const proceedReader = knownReadings.find((r) => r.polarity === "proceed") ?? null;
+  const holdReader =
+    knownReadings.find(
+      (r) => r.polarity === "gate" || r.polarity === "defer",
+    ) ?? null;
+
+  let mine: RoleReading | null = null;
+  let counterpart: RoleReading | null = null;
+
+  if (focusKnown) {
+    mine = focusKnown;
+    counterpart =
+      knownReadings.find(
+        (r) =>
+          r !== focusKnown &&
+          ((focusKnown.polarity === "proceed" &&
+            (r.polarity === "gate" || r.polarity === "defer")) ||
+            ((focusKnown.polarity === "gate" ||
+              focusKnown.polarity === "defer") &&
+              r.polarity === "proceed")),
+      ) ??
+      knownReadings.find((r) => r !== focusKnown) ??
+      null;
+  } else if (proceedReader && holdReader) {
+    mine = proceedReader;
+    counterpart = holdReader;
+  } else if (knownReadings.length >= 2) {
+    mine = knownReadings[0];
+    counterpart = knownReadings[1];
+  }
+
+  if (mine && counterpart) {
+    const opposes =
+      (mine.polarity === "proceed" &&
+        (counterpart.polarity === "gate" || counterpart.polarity === "defer")) ||
+      ((mine.polarity === "gate" || mine.polarity === "defer") &&
+        counterpart.polarity === "proceed");
+    const rawSplitReason = opposes
+      ? ko
+        ? "한쪽은 바로 착수할 준비로, 다른 쪽은 선행 확인 후 진행으로 읽었어요."
+        : "One reading starts immediately while the other expects a check before starting."
+      : ko
+        ? "같은 방향이라도 세부 선행 조건과 확인 시점이 아직 비어 있어요."
+        : "Even on a shared track, concrete criteria and timing still remain open.";
+    primaryPair = {
+      mine,
+      counterpart,
+      splitReason: protectSpeakerNames
+        ? maskLockedSpeakerNamesInText(rawSplitReason, allSpeakers, lang, lockedAliasMap)
+        : rawSplitReason,
+    };
+  }
+
+  // Deterministic ranking independent of whether topicActionChoices was filled
+  let auditStrength = 10;
+  if (verdict === "unclosed") {
+    auditStrength = 95 + openConditions.length * 5;
+  } else if (verdict === "underspecified") {
+    auditStrength = 75 + openConditions.length * 5 + (primaryPair ? 10 : 0);
+  } else if (verdict === "repaired") {
+    auditStrength = 25;
+  }
+
+  return {
+    rowId,
+    topicId,
+    order,
+    minutesLine: row?.recordedAs || collision.recordedAs || collision.displayTitle,
+    verdict,
+    verdictLabel,
+    slots,
+    readings,
+    primaryPair,
+    unknownReaders,
+    auditStrength,
+  };
+}
+
+const PRESET_CARD_SUMMARIES: Record<
+  string,
+  {
+    situationLabel: LocalizedText;
+    title: LocalizedText;
+    recordedLine: LocalizedText;
+    missingSlotLabel: LocalizedText;
+    missingLine: LocalizedText;
+  }
+> = {
+  "pilot-direction": {
+    situationLabel: { ko: "결정 회의", en: "Decision meeting" },
+    title: { ko: "마감 앞두고 급하게 정한 파일럿 방향", en: "Rushed pilot track decision" },
+    recordedLine: {
+      ko: "A안을 기본 트랙으로 고정하고 다음 주 초 파일럿 착수",
+      en: "Lock Option A as primary track and start pilot early next week",
+    },
+    missingSlotLabel: { ko: "선행 검증 시점", en: "Pre-check timing" },
+    missingLine: {
+      ko: "프롬프트 최소 통과 기준과 반나절 더미 점검 시점이 비어 있음",
+      en: "Minimum prompt pass bar and half-day dummy check timing stayed unset",
+    },
+  },
+  "design-critique": {
+    situationLabel: { ko: "디자인 리뷰", en: "Design review" },
+    title: { ko: "걱정을 질문으로 돌린 온보딩 시안 리뷰", en: "Onboarding critique with softened worries" },
+    recordedLine: {
+      ko: "첫 화면 3단계 가이드와 가입 직후 알림 요청으로 시안 확정",
+      en: "Lock 3-step first-screen guide and post-signup notification prompt",
+    },
+    missingSlotLabel: { ko: "거부율 기준선", en: "Opt-out cutoff" },
+    missingLine: {
+      ko: "신규 사용자 문구 부담 기준과 알림 시점 전환 기준선이 비어 있음",
+      en: "Copy weight bar and opt-out threshold to shift alert timing stayed open",
+    },
+  },
+  "advisor-scope": {
+    situationLabel: { ko: "연구 미팅", en: "Research meeting" },
+    title: { ko: "마감 3주 전 실험 범위가 커진 랩미팅", en: "Lab meeting with expanding study scope" },
+    recordedLine: {
+      ko: "세 번째 베이스라인과 전체 인터뷰 문항을 모두 포함해 진행",
+      en: "Include third baseline condition and keep full interview prompt set",
+    },
+    missingSlotLabel: { ko: "3주 범위 조정", en: "3-week scope trim" },
+    missingLine: {
+      ko: "3주 마감 내 줄일 기존 항목과 변경 심사 지연 시 대안이 비어 있음",
+      en: "Scope trade-off for 3-week fit and ethics approval fallback stayed unset",
+    },
+  },
+  "incident-retro": {
+    situationLabel: { ko: "장애 회고", en: "Outage review" },
+    title: { ko: "책임 공방 사이 인프라 점검이 끊긴 회고", en: "Outage retro where infra check got cut off" },
+    recordedLine: {
+      ko: "프론트 백오프 핫픽스를 먼저 배포하고 쿼리 튜닝은 백로그로 이동",
+      en: "Ship frontend backoff hotfix first and move query tuning to backlog",
+    },
+    missingSlotLabel: { ko: "인프라 합동 점검", en: "Infra cap check" },
+    missingLine: {
+      ko: "8초 응답 지연 원인과 DB 커넥션 상한·알람 임계치 점검 시점이 비어 있음",
+      en: "Joint check on 8s latency and DB pool/alert caps stayed unscheduled",
+    },
+  },
+};
+
+export function getPresetCardSummary(
+  presetId: string,
+  lang: "en" | "ko",
+): PresetCardSummary {
+  const resolvedId = PRESET_META_MAP[presetId]
+    ? presetId
+    : TRANSCRIPT_PRESETS[0].id;
+  const spec = PRESET_META_MAP[resolvedId];
+  const cardSpec = PRESET_CARD_SUMMARIES[resolvedId] ?? PRESET_CARD_SUMMARIES["pilot-direction"];
+  const gapCount = spec.topics.reduce(
+    (sum, t) => sum + t.openConditions.length,
+    0,
+  );
+
+  return {
+    presetId: resolvedId,
+    situationLabel: cardSpec.situationLabel[lang],
+    durationLabel:
+      PRESET_SHORT_DURATION[resolvedId]?.[lang] ?? spec.durationLabel[lang],
+    title: cardSpec.title[lang],
+    recordedLine: cardSpec.recordedLine[lang],
+    missingSlotLabel: cardSpec.missingSlotLabel[lang],
+    missingLine: cardSpec.missingLine[lang],
+    gapCount,
+    attendees: spec.attendees.map((a) => ({
+      name: lang === "ko" ? a.koName : a.enName,
+      roleTag: a.roleTag[lang],
+    })),
+  };
+}
+
+export function getSeatDefaultActionChoices(
+  presetId: string,
+  seatName: string,
+  lang: "en" | "ko",
+): Record<string, string> {
+  const resolvedId = PRESET_META_MAP[presetId]
+    ? presetId
+    : TRANSCRIPT_PRESETS[0].id;
+  const presetObj =
+    TRANSCRIPT_PRESETS.find((p) => p.id === resolvedId) ?? TRANSCRIPT_PRESETS[0];
+  const rawTranscript =
+    lang === "ko" ? presetObj.transcriptKo : presetObj.transcriptEn;
+  const parsed = parseTranscript(rawTranscript);
+  const topics = extractNeutralTopics({
+    presetId: resolvedId,
+    parsedTranscript: parsed,
+    lang,
+  });
+  const attendees = getAttendeeProfiles({
+    presetId: resolvedId,
+    parsedTranscript: parsed,
+    lang,
+  });
+  const emptyPred: UserPrediction = {
+    predictedDissentClosed: null,
+    predictedQuietSpeaker: "",
+    intendedStance: "",
+    intendedNote: "",
+    markedTurnIds: [],
+    pinFeels: {},
+    peekedTranscript: false,
+  };
+  const rows = buildDecisionLedger({
+    presetId: resolvedId,
+    topics,
+    parsedTranscript: parsed,
+    analysis: null,
+    rashomonPack: null,
+    mirrorMode: "solo",
+    focusPerson: seatName,
+    prediction: emptyPred,
+    topicFeels: {},
+    nextActionPlan: "unset",
+    nextActionNote: "",
+    reflections: {},
+    decisionResolutions: {},
+    revealComparison: true,
+    lang,
+  });
+  const collisions = computeRowCollisions({
+    presetId: resolvedId,
+    rows,
+    topics,
+    topicActionChoices: {},
+    peerPackets: [],
+    parsedTranscript: parsed,
+    prediction: emptyPred,
+    mirrorMode: "solo",
+    studyCondition: null,
+    focusPerson: seatName,
+    analysis: null,
+    rashomonPack: null,
+    lang,
+  });
+
+  const choices: Record<string, string> = {};
+  for (let i = 0; i < topics.length; i += 1) {
+    const topic = topics[i];
+    const row = rows[i];
+    const collision = collisions[i];
+    if (!topic || !collision) continue;
+
+    const audit = getRowExecutionAudit({
+      presetId: resolvedId,
+      row,
+      collision,
+      turns: parsed.turns,
+      topics,
+      attendeeProfiles: attendees,
+      topicActionChoices: {},
+      selectedCounterfactuals: {},
+      peerPackets: [],
+      focusPerson: seatName,
+      allowTeamReadings: false,
+      protectSpeakerNames: false,
+      lang,
+    });
+    const seatReading = audit.readings.find((r) => r.isFocus);
+    const execSpec = getTopicExecutionSpec({
+      presetId: resolvedId,
+      parsedTranscript: parsed,
+      topic,
+      lang,
+    });
+
+    if (seatReading && seatReading.polarity !== "unknown") {
+      const matched = execSpec.actionOptions.find(
+        (o) => o.polarity === seatReading.polarity,
+      );
+      if (matched) {
+        choices[topic.id] = matched.id;
+      }
+    } else if (seatReading) {
+      const unsureOpt = execSpec.actionOptions.find(
+        (o) => o.polarity === "unsure",
+      );
+      if (unsureOpt) {
+        choices[topic.id] = unsureOpt.id;
+      }
+    }
+  }
+
+  return choices;
+}
+
+export function getDivergenceHero(params: {
+  presetId: string;
+  rows: DecisionLedgerRow[];
+  collisions: RowCollisionResult[];
+  turns: TranscriptTurn[];
+  topics?: TopicChapter[];
+  attendeeProfiles?: AttendeeProfile[];
+  topicActionChoices?: Record<string, string>;
+  selectedCounterfactuals?: Record<string, string>;
+  peerPackets?: BlindPinPacket[];
+  focusPerson?: string;
+  allowTeamReadings?: boolean;
+  protectSpeakerNames?: boolean;
+  lang: "en" | "ko";
+}): DivergenceHeroSpec | null {
+  const {
+    presetId,
+    rows,
+    collisions,
+    turns,
+    topics,
+    attendeeProfiles = [],
+    topicActionChoices = {},
+    selectedCounterfactuals = {},
+    peerPackets = [],
+    focusPerson = "",
+    allowTeamReadings = false,
+    protectSpeakerNames = false,
+    lang,
+  } = params;
+
+  if (rows.length === 0 || collisions.length === 0) return null;
+
+  const ko = lang === "ko";
+  const rowsById = new Map(rows.map((r) => [r.id, r]));
+  const allSpeakers = turns.map((t) => t.speaker);
+  const lockedAliasMap = protectSpeakerNames
+    ? buildLockedSpeakerAliasMap(allSpeakers, lang)
+    : {};
+
+  const audited = collisions.map((collision) => {
+    const row = rowsById.get(collision.rowId);
+    const audit = getRowExecutionAudit({
+      presetId,
+      row,
+      collision,
+      turns,
+      topics,
+      attendeeProfiles,
+      topicActionChoices,
+      selectedCounterfactuals,
+      peerPackets,
+      focusPerson,
+      allowTeamReadings,
+      protectSpeakerNames,
+      lang,
+    });
+    return { row, collision, audit };
+  });
+
+  const splitRowCount = audited.filter(
+    ({ audit }) =>
+      audit.verdict === "underspecified" || audit.verdict === "unclosed",
+  ).length;
+
+  const ranked = [...audited]
+    .filter(({ audit }) => audit.primaryPair !== null)
+    .sort((a, b) => {
+      const aOpen =
+        a.audit.verdict === "underspecified" || a.audit.verdict === "unclosed"
+          ? 1
+          : 0;
+      const bOpen =
+        b.audit.verdict === "underspecified" || b.audit.verdict === "unclosed"
+          ? 1
+          : 0;
+      if (aOpen !== bOpen) return bOpen - aOpen;
+
+      const aPair = a.audit.primaryPair!;
+      const bPair = b.audit.primaryPair!;
+      const aContrasts =
+        aPair.mine.polarity !== aPair.counterpart.polarity &&
+        aPair.mine.firstStep !== aPair.counterpart.firstStep
+          ? 1
+          : 0;
+      const bContrasts =
+        bPair.mine.polarity !== bPair.counterpart.polarity &&
+        bPair.mine.firstStep !== bPair.counterpart.firstStep
+          ? 1
+          : 0;
+      if (aContrasts !== bContrasts) return bContrasts - aContrasts;
+
+      return (
+        b.audit.auditStrength - a.audit.auditStrength ||
+        a.audit.order - b.audit.order
+      );
+    });
+
+  const top = ranked[0];
+  if (!top || !top.audit.primaryPair) return null;
+
+  const { items: quotes } = getRowProofQuotes({
+    row: top.row,
+    collision: top.collision,
+    turns,
+    topics,
+    attendeeProfiles,
+    protectSpeakerNames,
+    lang,
+  });
+
+  const rawCauseQuote =
+    quotes.find((q) => q.role === "cutoff") ??
+    quotes.find((q) => q.role === "concern") ??
+    quotes.find((q) => q.role === "question") ??
+    quotes[0] ??
+    null;
+
+  const causeQuote: ProofQuoteItem | null = rawCauseQuote
+    ? {
+        ...rawCauseQuote,
+        excerpt: protectSpeakerNames
+          ? maskLockedSpeakerNamesInText(
+              rawCauseQuote.excerpt,
+              allSpeakers,
+              lang,
+              lockedAliasMap,
+            )
+          : rawCauseQuote.excerpt,
+      }
+    : null;
+
+  const rawCauseSummary = causeQuote
+    ? ko
+      ? `${causeQuote.timestamp} ${causeQuote.speaker}의 발언에서 꺼낸 조건이 닫히지 않아 해석이 갈렸어요.`
+      : `A condition raised by ${causeQuote.speaker} at ${causeQuote.timestamp} stayed open, splitting next steps.`
+    : top.audit.primaryPair.splitReason;
+
+  const causeSummary = protectSpeakerNames
+    ? maskLockedSpeakerNamesInText(
+        rawCauseSummary,
+        allSpeakers,
+        lang,
+        lockedAliasMap,
+      )
+    : rawCauseSummary;
+
+  return {
+    rowId: top.audit.rowId,
+    topicId: top.audit.topicId,
+    order: top.audit.order,
+    minutesLine: top.audit.minutesLine,
+    mine: top.audit.primaryPair.mine,
+    counterpart: top.audit.primaryPair.counterpart,
+    causeQuote,
+    causeSummary,
+    totalRows: rows.length,
+    splitRowCount,
   };
 }

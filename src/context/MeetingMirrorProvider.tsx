@@ -557,6 +557,7 @@ type MeetingMirrorContextValue = {
   loadPreset: (presetId: string) => void;
   startSession: () => void;
   startExample: (targetPresetId: string, customFocus?: string) => void;
+  startDirectAudit: (targetPresetId?: string, customFocus?: string) => void;
   retryAnalyze: () => Promise<boolean>;
   refineMoment: (momentId: string) => Promise<void>;
   recomposePortrait: () => Promise<void>;
@@ -2680,6 +2681,52 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     [lang, studyCondition, beginSessionRun, runAnalysisRequest],
   );
 
+  const startDirectAudit = useCallback(
+    (targetPresetId?: string, customFocus?: string) => {
+      if (targetPresetId) {
+        const matched = TRANSCRIPT_PRESETS.find((p) => p.id === targetPresetId);
+        if (matched) {
+          startExample(matched.id, customFocus);
+          return;
+        }
+      }
+      const trimmedFocus = customFocus?.trim() ?? "";
+      const seatChanged =
+        Boolean(trimmedFocus) && !isSameSpeakerName(trimmedFocus, focusPerson);
+      const nextFocus = trimmedFocus || focusPerson;
+      if (seatChanged) {
+        setFocusPerson(trimmedFocus);
+        setTopicActionChoices({});
+      }
+      if (!hasStartedSession) {
+        beginSessionRun();
+      } else {
+        setHasStartedSession(true);
+      }
+      if (!analysis || seatChanged) {
+        void runAnalysisRequest({
+          transcript,
+          focusPerson: nextFocus,
+          meetingGoal,
+          role,
+          hierarchy,
+        });
+      }
+    },
+    [
+      startExample,
+      focusPerson,
+      hasStartedSession,
+      beginSessionRun,
+      analysis,
+      runAnalysisRequest,
+      transcript,
+      meetingGoal,
+      role,
+      hierarchy,
+    ],
+  );
+
   const updateReflection = useCallback(
     (momentId: string, patch: Partial<MomentReflection>) => {
       setReflections((cur) => ({
@@ -3115,12 +3162,19 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     ) {
       return "/takeaway";
     }
+    if (!isResearchMode && studyCondition === null) {
+      if (hasStartedSession && analysis !== null) {
+        return "/mirror";
+      }
+      return "/predict";
+    }
     if (
       analysis !== null &&
       (studyCondition === "C0" ||
-        prediction.markedTurnIds.length > 0 ||
-        prediction.predictedDissentClosed !== null ||
-        hasTopicRecall)
+        (Boolean(telemetry.blindRecallCompletedAt) &&
+          (prediction.markedTurnIds.length > 0 ||
+            prediction.predictedDissentClosed !== null ||
+            hasTopicRecall)))
     ) {
       return "/mirror";
     }
@@ -3130,8 +3184,11 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     chosenTriggerId,
     reflections,
     checkIn.saved,
+    isResearchMode,
+    hasStartedSession,
     analysis,
     studyCondition,
+    telemetry.blindRecallCompletedAt,
     prediction.markedTurnIds.length,
     prediction.predictedDissentClosed,
     hasTopicRecall,
@@ -3305,6 +3362,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     loadPreset,
     startSession,
     startExample,
+    startDirectAudit,
     retryAnalyze,
     refineMoment,
     recomposePortrait,
