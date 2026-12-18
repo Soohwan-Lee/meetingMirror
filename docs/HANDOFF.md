@@ -1,6 +1,6 @@
 # MeetingMirror — Engineering Handoff Guide
 
-Use this document to orient any coding agent or contributor before changing code in `meetingMirror`. Every symbol, route, constraint, and verification command below reflects the current production `Ver.14.0` (**Single-Document Collision X-Ray & Interactive Counterfactual Agreement Repair**) baseline in the **Paper & Ink** editorial design system.
+Use this document to orient any coding agent or contributor before changing code in `meetingMirror`. Every symbol, route, constraint, and verification command below reflects the current production `Ver.15.0` (**Grounded Verbatim Provenance & Interactive Counterfactual Agreement Repair**) baseline in the **Paper & Ink** editorial design system.
 
 ---
 
@@ -8,7 +8,7 @@ Use this document to orient any coding agent or contributor before changing code
 
 | Property | Value |
 | --- | --- |
-| **Canonical Concept** | `Ver.14.0` Single-Document Collision X-Ray & Counterfactual Agreement Repair (*"One Summary, Incompatible Next-Day Plans"*) |
+| **Canonical Concept** | `Ver.15.0` Grounded Verbatim Provenance & Counterfactual Agreement Repair (*"One Summary, Incompatible Next-Day Plans"*) |
 | **Production URL** | `https://meeting-training.vercel.app` (Vercel, auto-deploys on push to `main`) |
 | **Framework Stack** | Next.js `16.2.6` (App Router, Turbopack), React `19.2.4`, TypeScript `5`, Tailwind CSS `v4` |
 | **LLM Integration** | OpenAI Responses API (`gpt-5.4-mini`, `text.format.type = "json_schema"`, `strict: true`) |
@@ -65,7 +65,7 @@ Use this document to orient any coding agent or contributor before changing code
 | `src/lib/transcript.ts` | `parseTranscript()`, `getTurnsForMoment()`, `TRANSCRIPT_PRESETS`, `TranscriptTurn` (re-exports `detectTranscriptFormat`, `normalizeTranscript`, `TranscriptFormat`) |
 | `src/lib/cadence.ts` | `detectTranscriptFormat()`, `normalizeTranscript()`, `computeCadencePhases()`, `computeCadenceBeats()`, `computeSpeakerShares()`, `CadencePhase`, `CadenceBeat`, `SpeakerShare` |
 | `src/lib/rashomon.ts` | `BlindPinPacket`, `ReactionFeel`, `MediatedOverride`, `DivergenceHotspot`, `ScenarioRashomonPack`, `getHotspotCounts()`, `isHotspotSplit()`, `isHotspotRevisit()`, `computeTranscriptHash()`, `createBlindPinPacket()`, `encodePacketCode()`, `decodeBlindPinPacket()`, `createSamplePeerPackets()`, `buildMergedRashomonPack()`, `getRashomonPack()`, `computeRashomonSummary()` |
-| `src/lib/ledger.ts` | `MeetingBrief`, `AttendeeProfile`, `TopicChapter`, `TopicActionOption`, `CounterfactualOption`, `RowCollisionResult`, `DecisionLedgerRow`, `MinutesPatchOutput`, `getTopicExecutionSpec()`, `getRowCounterfactuals()`, `computeRowCollisions()`, `buildDecisionLedger()`, `buildMinutesPatch()`, `buildRoleFollowUpDraft()`, `validateRepairTextSafety()`, `sanitizeStudyExportFields()` |
+| `src/lib/ledger.ts` | `MeetingBrief`, `AttendeeProfile`, `TopicChapter`, `TopicActionOption`, `CounterfactualOption`, `ProofQuoteItem`, `RowRepairEvaluation`, `FollowUpClauseSpec`, `RowCollisionResult`, `DecisionLedgerRow`, `MinutesPatchOutput`, `getPresetHook()`, `getPresetDemoXray()`, `getTopicExecutionSpec()`, `getMyPlanTrack()`, `getRowProofQuotes()`, `matchQuestionAnswerInChapter()`, `getRowCounterfactuals()`, `evaluateRowRepairState()`, `computeRowCollisions()`, `buildDecisionLedger()`, `buildMinutesPatch()`, `buildRoleFollowUpClauses()`, `buildRoleFollowUpDraft()`, `validateRepairTextSafety()`, `sanitizeStudyExportFields()` |
 | `src/lib/meetingmirror.ts` | `AnalysisResult`, `Moment`, `OneLineMirror`, `CollaboratorPortrait`, `NextMoveTrigger`, `UserPrediction`, `FollowUpReport`, `computeCalibrationGap()`, `createMockAnalysis()`, `extractCitationTimestamps()`, `stripCitationTokens()`, `isLowEffortRationale()`, strict JSON schemas |
 | `src/context/MeetingMirrorProvider.tsx` | Client provider (`STORAGE_KEY = "meetingmirror:v5"`, `v4`/`v3` fallback), `isHydrated`, `isResearchMode`, `topicActionChoices`, `setTopicActionChoice`, `rowCollisions`, `orderedRowCollisions`, `selectedCounterfactuals`, `selectCounterfactual`, `toggleCounterfactual`, `activePatchCount`, `inspectorSelection`, `decisionResolutions`, `followUpDraftOverrides`, `recordXrayDemoToggled`, `recordExampleSkimOpened`, `recordRepairCopy`, `StudyTelemetryExport` |
 | `src/app/api/analyze/route.ts` | `POST /api/analyze` — numbered `[turn-N]` analysis via `gpt-5.4-mini` or deterministic mock |
@@ -73,8 +73,8 @@ Use this document to orient any coding agent or contributor before changing code
 | `src/app/api/refine/route.ts` | `POST /api/refine` — `refine-moment` (`confirmed` / `intent-gap` / `contested`) & `recompose-portrait` |
 | `src/app/api/follow-up/route.ts` | `POST /api/follow-up` — later-transcript cue detection |
 | `src/components/meetingmirror/` | `HeaderNav`, `SetupView`, `XrayDemo`, `PredictView`, `MirrorView`, `SummaryDocument`, `InspectorSheet`, `TakeawayView`, `MessageComposer`, `MeetingScoreTimeline`, `TeamPacketPanel`, `primitives`, `icons`, `lib` |
-| `src/i18n/messages.ts` | Complete `en` and `ko` message dictionaries (`MessageKey`, 273 lean keys each, 0 unused keys) |
-| `scripts/verify-zero-key.mjs` | Cross-platform zero-key API + packet protocol + format normalization + P0 sealing + Decision Ledger + R4 Collision X-Ray & Counterfactual causal suite (`npm run verify`, S1–S17) |
+| `src/i18n/messages.ts` | Complete `en` and `ko` message dictionaries (`MessageKey`, 1:1 placeholder and key parity) |
+| `scripts/verify-zero-key.mjs` | Cross-platform zero-key API + packet protocol + format normalization + P0 sealing + Decision Ledger + Counterfactual causal sensitivity + Verbatim Provenance & Custom Q&A Matcher suite (`npm run verify`, S1–S18) |
 | `scripts/aggregate-study-logs.mjs` | Zero-dependency CLI aggregator converting `mm-study-v1` JSON logs to a 59-column flat CSV (`npm run study:csv`) |
 
 ### Key Serialization Formats
@@ -93,7 +93,7 @@ Use this document to orient any coding agent or contributor before changing code
 Preserving these rules prevents regressions across research assumptions, SSR builds, and UI polish:
 
 1. **Paper & Ink Editorial Visual System & Split-Bubble Mark:**
-   - Warm paper canvas `#F7F6F3`, crisp single document sheet `#FFFFFF`, deep charcoal ink `#141413`, `1px solid #E5E3DC` hairlines, four scarce proofreader inks (brick `#B43B24`, forest `#1F633A`, ochre `#855800`, slate `#2B4C7E`), **Split-Bubble** vector mark (`src/app/icon.svg` and `BrandMark` in `icons.tsx` in charcoal `#141413` + brick `#B43B24`), `Geist` + `IBM Plex Sans KR` + `Geist Mono`, and concise everyday Korean / English copy (`<= 60` words on Home).
+   - Warm paper canvas `#F7F6F3`, crisp single document sheet `#FFFFFF`, deep charcoal ink `#141413`, `1px solid #E5E3DC` hairlines, four scarce proofreader inks (brick `#B43B24`, forest `#1F633A`, ochre `#855800`, slate `#2B4C7E`), **Split-Bubble** vector mark (`src/app/icon.svg` and `BrandMark` in `icons.tsx` in charcoal `#141413` + brick `#B43B24`), `Geist` + `IBM Plex Sans KR` + `Geist Mono`, and friendly, jargon-free Korean / English signposts, legends, and step arrows.
    - **Zero neon glows/gradients**, **zero nested card clutter**, **zero emojis** in UI/code, single-row `56px` `HeaderNav` at `1440px` across all EN/KO views.
 2. **Behavior-Level Feedback & Hidden Theory Labels (FIT):**
    - Never output personality scores, traits, or fixed labels in user-facing text. Anchor claims in `turnIds` and verbatim quotes.
@@ -126,7 +126,7 @@ Run all checks after edits (note: in Windows PowerShell 5.1, chain with `; if ($
 ```bash
 npm run lint      # ESLint (React 19 + Next.js rules; excludes archive/)
 npm run build     # Production build + TypeScript strict check (16 routes)
-npm run verify    # Starts production Next server with OPENAI_API_KEY="" and runs S1–S17
+npm run verify    # Starts production Next server with OPENAI_API_KEY="" and runs S1–S18
 npm run study:csv # Converts exported mm-study-v1 JSON logs to flat analysis CSV
 ```
 

@@ -83,6 +83,16 @@ const {
   getTopicExecutionSpec,
   getRowCounterfactuals,
   computeRowCollisions,
+  getPresetHook,
+  getRowProofQuotes,
+  getPresetDemoXray,
+  getMyPlanTrack,
+  evaluateRowRepairState,
+  buildRoleFollowUpClauses,
+  matchQuestionAnswerInChapter,
+  sanitizeContestedReasonForFollowUp,
+  buildLockedSpeakerAliasMap,
+  maskLockedSpeakerNamesInText,
 } = await import(
   pathToFileURL(path.join(REPO_ROOT, "src", "lib", "ledger.ts")).href
 );
@@ -4748,7 +4758,1317 @@ Alex: We can monitor staging right after deploy.`;
     );
   }
 
-  console.log(`MeetingMirror Zero-Key Verification (${rows.length}/17 PASS):`);
+  // S18: R5 Verbatim Proof Engine, Deterministic Custom Q&A Matcher, Dependency Composition & Clause-Linked Dispatch
+  {
+    const s18EmptyPred = {
+      predictedDissentClosed: null,
+      predictedQuietSpeaker: "",
+      intendedStance: "",
+      intendedNote: "",
+      markedTurnIds: [],
+      pinFeels: {},
+      peekedTranscript: false,
+    };
+
+    let verbatimQuotesChecked = 0;
+    let clauseParityChecks = 0;
+    const demoSignaturesByLang = { ko: new Set(), en: new Set() };
+
+    for (const preset of TRANSCRIPT_PRESETS) {
+      for (const lang of ["ko", "en"]) {
+        const rawTranscript =
+          lang === "ko" ? preset.transcriptKo : preset.transcriptEn;
+        const focus =
+          lang === "ko" ? preset.defaultFocusKo : preset.defaultFocusEn;
+        const parsed = parseTranscript(rawTranscript);
+        const turnsById = new Map(parsed.turns.map((t) => [t.id, t]));
+        const topics = extractNeutralTopics({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          lang,
+        });
+        const pack = getRashomonPack(preset.id, parsed.turns, null, lang);
+        const brief = buildMeetingBrief({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          meetingGoal:
+            lang === "ko" ? preset.meetingGoalKo : preset.meetingGoalEn,
+          decisionNeeded: getPresetBriefBundle(preset.id, lang).brief
+            .decisionNeeded,
+          lang,
+        });
+        const profiles = getAttendeeProfiles({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          customAttendeeRoles: {},
+          lang,
+        });
+        const focusProfile =
+          profiles.find(
+            (p) => p.name.trim().toLowerCase() === focus.trim().toLowerCase(),
+          ) ?? profiles[0];
+        const otherSpeakers = parsed.speakers
+          .map((s) => s.name)
+          .filter(
+            (n) => n.trim().toLowerCase() !== focus.trim().toLowerCase(),
+          );
+
+        // Hook & shortDurationLabel checks
+        const hook = getPresetHook(preset.id, lang);
+        const hookSafety = validateRepairTextSafety(hook, []);
+        if (
+          !brief.shortDurationLabel ||
+          !brief.hookLine ||
+          brief.hookLine !== hook ||
+          !hookSafety.safe ||
+          (lang === "ko" ? hook.length > 42 : hook.length > 78)
+        ) {
+          throw new Error(
+            `[S18/hook] ${preset.id}/${lang} invalid hook or shortDurationLabel: hook="${hook}" (${hook.length}) short="${brief.shortDurationLabel}" violations=${hookSafety.violations.join(",")}`,
+          );
+        }
+
+        const ledgerRows = buildDecisionLedger({
+          presetId: preset.id,
+          topics,
+          parsedTranscript: parsed,
+          analysis: null,
+          rashomonPack: pack,
+          mirrorMode: "rashomon",
+          focusPerson: focus,
+          prediction: s18EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+        const collisions = computeRowCollisions({
+          presetId: preset.id,
+          rows: ledgerRows,
+          topics,
+          topicActionChoices: {},
+          peerPackets: createSamplePeerPackets(
+            parsed.turns,
+            preset.id,
+            focus,
+            null,
+            lang,
+          ),
+          parsedTranscript: parsed,
+          prediction: s18EmptyPred,
+          mirrorMode: "rashomon",
+          studyCondition: null,
+          focusPerson: focus,
+          analysis: null,
+          rashomonPack: pack,
+          lang,
+        });
+
+        // 1. Verbatim Prefix Proof (exposed + protectSpeakerNames: true)
+        for (let i = 0; i < collisions.length; i += 1) {
+          const row = ledgerRows[i];
+          const col = collisions[i];
+          const proofOpen = getRowProofQuotes({
+            row,
+            collision: col,
+            turns: parsed.turns,
+            attendeeProfiles: profiles,
+            protectSpeakerNames: false,
+            lang,
+          });
+          const proofProtected = getRowProofQuotes({
+            row,
+            collision: col,
+            turns: parsed.turns,
+            attendeeProfiles: profiles,
+            protectSpeakerNames: true,
+            lang,
+          });
+          if (proofOpen.items.length === 0 || proofProtected.items.length !== proofOpen.items.length) {
+            throw new Error(
+              `[S18/proof] ${preset.id}/${lang} row ${row.id} returned empty/mismatched proof quotes`,
+            );
+          }
+          for (let qIdx = 0; qIdx < proofOpen.items.length; qIdx += 1) {
+            const item = proofOpen.items[qIdx];
+            const prot = proofProtected.items[qIdx];
+            const srcTurn = turnsById.get(item.turnId);
+            if (!srcTurn) {
+              throw new Error(`[S18/proof] invalid turnId ${item.turnId}`);
+            }
+            const trimmedSrc = srcTurn.text.trim();
+            if (
+              !item.excerpt ||
+              !trimmedSrc.startsWith(item.excerpt) ||
+              item.truncated !== (item.excerpt.length < trimmedSrc.length)
+            ) {
+              throw new Error(
+                `[S18/proof] ${preset.id}/${lang} non-verbatim excerpt "${item.excerpt}" vs "${trimmedSrc}"`,
+              );
+            }
+            const aliasRe =
+              lang === "ko" ? /^참석자\s+[A-Z]+$/ : /^Participant\s+[A-Z]+$/;
+            if (
+              !aliasRe.test(prot.speaker) ||
+              prot.speaker === srcTurn.speaker ||
+              prot.roleTag !== undefined
+            ) {
+              throw new Error(
+                `[S18/proof] ${preset.id}/${lang} protectSpeakerNames invalid alias speaker="${prot.speaker}" roleTag="${prot.roleTag}"`,
+              );
+            }
+            verbatimQuotesChecked += 1;
+          }
+        }
+
+        // 2. Scenario & Seat-Driven Home X-Ray
+        const demoDefault = getPresetDemoXray(preset.id, lang);
+        const demoSig = JSON.stringify({
+          hook: demoDefault.hookLine,
+          rows: demoDefault.rows.map((r) => r.title),
+          quotes: demoDefault.crack.quotes.map((q) => q.excerpt),
+          cfs: demoDefault.crack.counterfactuals.map((c) => c.id),
+        });
+        demoSignaturesByLang[lang].add(demoSig);
+        if (
+          demoDefault.rows.length < 2 ||
+          demoDefault.crack.quotes.length === 0 ||
+          demoDefault.crack.counterfactuals.length < 2
+        ) {
+          throw new Error(
+            `[S18/demo] ${preset.id}/${lang} incomplete PresetDemoXray`,
+          );
+        }
+        for (const dq of demoDefault.crack.quotes) {
+          const srcTurn = turnsById.get(dq.turnId);
+          if (!srcTurn || !srcTurn.text.trim().startsWith(dq.excerpt)) {
+            throw new Error(
+              `[S18/demo] ${preset.id}/${lang} non-verbatim demo quote "${dq.excerpt}"`,
+            );
+          }
+        }
+
+        // 3. Strict-Blind getMyPlanTrack
+        const specMap = new Map(
+          topics.map((tp) => [
+            tp.id,
+            getTopicExecutionSpec({
+              presetId: preset.id,
+              parsedTranscript: parsed,
+              topic: tp,
+              lang,
+            }),
+          ]),
+        );
+        const firstOpt = specMap.get(topics[0].id).actionOptions[0];
+        const stops = getMyPlanTrack({
+          topics,
+          specs: specMap,
+          topicActionChoices: { [topics[0].id]: firstOpt.id },
+        });
+        const ALLOWED_PLAN_KEYS = new Set([
+          "topicId",
+          "order",
+          "topicTitle",
+          "optionId",
+          "choiceLabel",
+          "firstStep",
+          "secondStep",
+          "polarity",
+        ]);
+        for (const stop of stops) {
+          for (const k of Object.keys(stop)) {
+            if (!ALLOWED_PLAN_KEYS.has(k)) {
+              throw new Error(
+                `[S18/blind-track] forbidden key "${k}" leaked into MyPlanTrackStop`,
+              );
+            }
+          }
+        }
+        if (stops[0].optionId !== firstOpt.id || stops[1].optionId !== null) {
+          throw new Error(
+            `[S18/blind-track] unexpected stop selection state: ${JSON.stringify(stops)}`,
+          );
+        }
+
+        // 5b. Clause-Linked Dispatch parity & safety across channels and counterfactual states
+        const cond0 = ledgerRows[0].openConditions[0];
+        const cf0 = getRowCounterfactuals({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          row: ledgerRows[0],
+          lang,
+        }).find((c) => c.conditionId === cond0.id);
+        const validRowIds = new Set(ledgerRows.map((r) => r.id));
+        const audience = getDefaultFollowUpAudience(focusProfile.roleType);
+
+        for (const channel of ["slack", "email", "spoken"]) {
+          for (const cfState of [{}, { [cond0.id]: cf0.id }]) {
+            const opts = {
+              rows: ledgerRows,
+              brief,
+              focusProfile,
+              audience,
+              tone: "gentle",
+              channel,
+              selectedCounterfactuals: cfState,
+              lang,
+            };
+            const clauseOut = buildRoleFollowUpClauses(opts);
+            const draftOut = buildRoleFollowUpDraft(opts);
+            if (clauseOut.plainText !== draftOut) {
+              throw new Error(
+                `[S18/clauses] ${preset.id}/${lang}/${channel} plainText !== buildRoleFollowUpDraft`,
+              );
+            }
+            const safety = validateRepairTextSafety(
+              clauseOut.plainText,
+              otherSpeakers,
+            );
+            if (!safety.safe) {
+              throw new Error(
+                `[S18/clauses] ${preset.id}/${lang}/${channel} unsafe plainText: ${safety.violations.join(",")}`,
+              );
+            }
+            for (const cl of clauseOut.clauses) {
+              if (!validRowIds.has(cl.rowId) || cl.rowOrder < 1) {
+                throw new Error(
+                  `[S18/clauses] invalid row linkage on clause ${cl.id}`,
+                );
+              }
+              if (
+                cl.tone === "patch" &&
+                (!cl.conditionId ||
+                  !cl.cfId ||
+                  cl.turnIds.length === 0 ||
+                  cl.timestamps.length === 0)
+              ) {
+                throw new Error(
+                  `[S18/clauses] patch clause missing provenance: ${JSON.stringify(cl)}`,
+                );
+              }
+            }
+            clauseParityChecks += 1;
+          }
+        }
+      }
+    }
+
+    if (demoSignaturesByLang.ko.size !== 4 || demoSignaturesByLang.en.size !== 4) {
+      throw new Error(
+        `[S18/demo] expected 4 distinct preset demos per lang, got ko=${demoSignaturesByLang.ko.size} en=${demoSignaturesByLang.en.size}`,
+      );
+    }
+
+    // Seat-driven Home X-Ray switch (lead vs practitioner flips meTrack/otherTrack)
+    for (const [lang, leadSeat, pracSeat] of [
+      ["ko", "태윤", "지수"],
+      ["en", "Taeyun", "Jisu"],
+    ]) {
+      const demoLead = getPresetDemoXray("pilot-direction", lang, leadSeat);
+      const demoPrac = getPresetDemoXray("pilot-direction", lang, pracSeat);
+      if (
+        demoLead.crack.meTrack.firstStep === demoPrac.crack.meTrack.firstStep ||
+        demoLead.crack.meTrack.label !== leadSeat ||
+        demoPrac.crack.meTrack.label !== pracSeat ||
+        demoLead.crack.meTrack.firstStep !== demoPrac.crack.otherTrack.firstStep
+      ) {
+        throw new Error(
+          `[S18/demo-seat/${lang}] seat perspective did not flip cleanly: lead=${JSON.stringify(demoLead.crack.meTrack)} prac=${JSON.stringify(demoPrac.crack.meTrack)}`,
+        );
+      }
+    }
+
+    // 4. Custom Transcript Q&A Matching + Post-Reveal Concrete displayTitle
+    {
+      const qaAnsweredRaw = `[00:10] Alex: When is QA scheduled?\n[00:18] Mina: QA is Friday at noon, before deployment.\n[00:25] Alex: Great, we agreed to ship after Friday QA.`;
+      const qaShiftedRaw = `[00:10] Alex: When is QA scheduled?\n[00:18] Mina: Let us move on to pricing.`;
+
+      const parsedA = parseTranscript(qaAnsweredRaw);
+      const parsedB = parseTranscript(qaShiftedRaw);
+      const topicsA = extractNeutralTopics({
+        presetId: "custom",
+        parsedTranscript: parsedA,
+        lang: "en",
+      });
+      const topicsB = extractNeutralTopics({
+        presetId: "custom",
+        parsedTranscript: parsedB,
+        lang: "en",
+      });
+
+      const blindRowsA = buildDecisionLedger({
+        presetId: "custom",
+        topics: topicsA,
+        parsedTranscript: parsedA,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "solo",
+        focusPerson: "Alex",
+        prediction: s18EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: false,
+        lang: "en",
+      });
+      const revealRowsA = buildDecisionLedger({
+        presetId: "custom",
+        topics: topicsA,
+        parsedTranscript: parsedA,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "solo",
+        focusPerson: "Alex",
+        prediction: s18EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang: "en",
+      });
+      const revealRowsB = buildDecisionLedger({
+        presetId: "custom",
+        topics: topicsB,
+        parsedTranscript: parsedB,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "solo",
+        focusPerson: "Alex",
+        prediction: s18EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang: "en",
+      });
+
+      if (
+        blindRowsA[0].displayTitle !== "Discussion part 1" ||
+        revealRowsA[0].displayTitle === "Discussion part 1" ||
+        /alex|mina/i.test(revealRowsA[0].displayTitle) ||
+        revealRowsA[0].openConditions.length !== 0
+      ) {
+        throw new Error(
+          `[S18/qa-answered] expected concrete post-reveal displayTitle and 0 openConditions, got blind="${blindRowsA[0].displayTitle}" reveal="${revealRowsA[0].displayTitle}" conds=${JSON.stringify(revealRowsA[0].openConditions)}`,
+        );
+      }
+
+      const condB = revealRowsB[0].openConditions[0];
+      const cfsB = getRowCounterfactuals({
+        presetId: "custom",
+        parsedTranscript: parsedB,
+        row: revealRowsB[0],
+        lang: "en",
+      });
+      if (
+        !condB ||
+        !condB.id.endsWith("-schedule") ||
+        !condB.evidenceTurnIds.includes("turn-1") ||
+        !condB.evidenceTurnIds.includes("turn-2") ||
+        cfsB.length < 2 ||
+        !/timing/i.test(cfsB[0].chipLabel) ||
+        !/checkpoint/i.test(cfsB[1].chipLabel)
+      ) {
+        throw new Error(
+          `[S18/qa-shifted] expected schedule condition + schedule counterfactuals, got cond=${JSON.stringify(condB)} cfs=${JSON.stringify(cfsB.map((c) => c.chipLabel))}`,
+        );
+      }
+      for (const cf of cfsB) {
+        const s1 = validateRepairTextSafety(cf.patchLine, ["Alex", "Mina"]);
+        const s2 = validateRepairTextSafety(cf.followUpClause, ["Alex", "Mina"]);
+        if (!s1.safe || !s2.safe) {
+          throw new Error(
+            `[S18/qa-shifted] unsafe schedule counterfactual: ${s1.violations.concat(s2.violations).join(",")}`,
+          );
+        }
+      }
+
+      // Also verify verbatim proof quotes on custom transcripts (A, B, AD_HOC_KO)
+      for (const [label, parsedCustom, rowsCustom, topicsCustom, langCustom] of [
+        ["qa-A", parsedA, revealRowsA, topicsA, "en"],
+        ["qa-B", parsedB, revealRowsB, topicsB, "en"],
+      ]) {
+        const colsCustom = computeRowCollisions({
+          presetId: "custom",
+          rows: rowsCustom,
+          topics: topicsCustom,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: parsedCustom,
+          prediction: s18EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: "Alex",
+          analysis: null,
+          rashomonPack: null,
+          lang: langCustom,
+        });
+        const customProof = getRowProofQuotes({
+          row: rowsCustom[0],
+          collision: colsCustom[0],
+          turns: parsedCustom.turns,
+          protectSpeakerNames: true,
+          lang: langCustom,
+        });
+        const tMap = new Map(parsedCustom.turns.map((t) => [t.id, t]));
+        const customAliasRe = /^Participant\s+[A-Z]+$/;
+        for (const item of customProof.items) {
+          const src = tMap.get(item.turnId);
+          if (
+            !src ||
+            !src.text.trim().startsWith(item.excerpt) ||
+            !customAliasRe.test(item.speaker) ||
+            item.speaker === src.speaker ||
+            item.roleTag !== undefined
+          ) {
+            throw new Error(
+              `[S18/custom-proof/${label}] invalid quote: ${JSON.stringify(item)}`,
+            );
+          }
+          verbatimQuotesChecked += 1;
+        }
+      }
+    }
+
+    // 6. Strategic Reviewer R5 Domain Edge-Case Regression Probes (Fixes 1–5)
+    {
+      // Probe 1 (P0): Opted-in contested rationale containing attendee names & blame MUST sanitize cleanly
+      for (const [lang, rawReason, bannedNames] of [
+        [
+          "ko",
+          "태윤이 일정을 너무 급하게 일방적으로 닫았고 지수의 검증 요청을 무시했어요",
+          ["태윤", "지수", "민준", "현아"],
+        ],
+        [
+          "en",
+          "Taeyoon rushed the schedule and Jisoo raised a prompt check issue that was ignored",
+          ["Taeyun", "Taeyoon", "Jisu", "Jisoo", "Minjun", "Hyunah"],
+        ],
+      ]) {
+        const pilot = TRANSCRIPT_PRESETS.find((p) => p.id === "pilot-direction");
+        const parsed = parseTranscript(
+          lang === "ko" ? pilot.transcriptKo : pilot.transcriptEn,
+        );
+        const brief = buildMeetingBrief({
+          presetId: pilot.id,
+          parsedTranscript: parsed,
+          lang,
+        });
+        const profiles = getAttendeeProfiles({
+          presetId: pilot.id,
+          parsedTranscript: parsed,
+          lang,
+        });
+        const focusProfile = profiles[1] ?? profiles[0];
+        const topics = extractNeutralTopics({
+          presetId: pilot.id,
+          parsedTranscript: parsed,
+          lang,
+        });
+        const baseRows = buildDecisionLedger({
+          presetId: pilot.id,
+          topics,
+          parsedTranscript: parsed,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: focusProfile.name,
+          prediction: s18EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+        const contestedRows = baseRows.map((r, idx) =>
+          idx === 0
+            ? { ...r, ledgerStatus: "contested", myCounterReason: rawReason }
+            : r,
+        );
+        const clausesOut = buildRoleFollowUpClauses({
+          rows: contestedRows,
+          brief,
+          focusProfile,
+          audience: "lead-1on1",
+          tone: "gentle",
+          channel: "slack",
+          includeContestedReason: true,
+          parsedTranscript: parsed,
+          attendeeNames: bannedNames,
+          lang,
+        });
+        const contestedClause = clausesOut.clauses.find(
+          (c) => c.tone === "contested",
+        );
+        const draftSafety = validateRepairTextSafety(
+          clausesOut.plainText,
+          bannedNames,
+        );
+        const directSanitized = sanitizeContestedReasonForFollowUp(
+          rawReason,
+          bannedNames,
+          lang,
+        );
+        const directSafety = validateRepairTextSafety(
+          directSanitized,
+          bannedNames,
+        );
+        if (!contestedClause || !draftSafety.safe || !directSafety.safe) {
+          throw new Error(
+            `[S18/probe1-contested/${lang}] speaker/blame leak: draftViolations=${draftSafety.violations.join(",")} directViolations=${directSafety.violations.join(",")} text="${clausesOut.plainText}"`,
+          );
+        }
+      }
+
+      // Probe 2 (P1): Answered QA -> affirmative decision -> later same-chapter postponement MUST resolve to needs-check (EN & KO)
+      for (const [lang, deferredRaw, focus] of [
+        [
+          "en",
+          `[00:10] Alex: When does QA finish?\n[00:20] Sam: QA finishes Thursday.\n[00:30] Alex: Great, Plan B is approved.\n[00:40] Alex: Actually let's postpone the decision until Friday.`,
+          "Alex",
+        ],
+        [
+          "ko",
+          `[00:10] 민수: QA 일정 언제 끝나나요?\n[00:20] 지영: 목요일에 끝납니다.\n[00:30] 민수: 좋습니다, 배포하기로 결정했습니다.\n[00:40] 민수: 아, 역시 금요일까지 결정 보류합시다.`,
+          "민수",
+        ],
+      ]) {
+        const parsed = parseTranscript(deferredRaw);
+        const topics = extractNeutralTopics({
+          presetId: "custom",
+          parsedTranscript: parsed,
+          lang,
+        });
+        const singleChapterTopics = [
+          {
+            ...topics[0],
+            id: "topic-1",
+            order: 1,
+            turnIds: parsed.turns.map((t) => t.id),
+            startTurnIndex: 0,
+            endTurnIndex: parsed.turns.length - 1,
+          },
+        ];
+        const rowsDef = buildDecisionLedger({
+          presetId: "custom",
+          topics: singleChapterTopics,
+          parsedTranscript: parsed,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: focus,
+          prediction: s18EmptyPred,
+          topicFeels: { "topic-1": "settled" },
+          nextActionPlan: "start-now",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+        if (
+          rowsDef[0].ledgerStatus !== "needs-check" ||
+          rowsDef[0].openConditions.length === 0 ||
+          !rowsDef[0].openConditions[0].evidenceTurnIds.includes("turn-4")
+        ) {
+          throw new Error(
+            `[S18/probe2-deferral/${lang}] expected needs-check anchored to turn-4, got status=${rowsDef[0].ledgerStatus} conds=${JSON.stringify(rowsDef[0].openConditions)}`,
+          );
+        }
+      }
+
+      // Probe 3 (P1): Subject compatibility & topic-shift termination in matchQuestionAnswerInChapter
+      {
+        const mismatchParsed = parseTranscript(
+          `[00:10] Alex: Who owns deployment?\n[00:18] Sam: I will review the budget.`,
+        );
+        const mismatchQA = matchQuestionAnswerInChapter(
+          mismatchParsed.turns,
+          0,
+          "owner",
+        );
+        const mismatchTopics = extractNeutralTopics({
+          presetId: "custom",
+          parsedTranscript: mismatchParsed,
+          lang: "en",
+        });
+        const mismatchRows = buildDecisionLedger({
+          presetId: "custom",
+          topics: mismatchTopics,
+          parsedTranscript: mismatchParsed,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: "Alex",
+          prediction: s18EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang: "en",
+        });
+        if (
+          mismatchQA.answered !== false ||
+          mismatchRows[0].ledgerStatus !== "needs-check" ||
+          mismatchRows[0].openConditions.length === 0
+        ) {
+          throw new Error(
+            `[S18/probe3-mismatch] budget reply falsely answered deployment owner question: qa=${JSON.stringify(mismatchQA)} row=${JSON.stringify(mismatchRows[0])}`,
+          );
+        }
+
+        const matchedParsed = parseTranscript(
+          `[00:10] Alex: Who owns deployment?\n[00:18] Sam: I'll take deployment ownership.`,
+        );
+        const matchedQA = matchQuestionAnswerInChapter(
+          matchedParsed.turns,
+          0,
+          "owner",
+        );
+        if (matchedQA.answered !== true || matchedQA.answerTurnId !== "turn-2") {
+          throw new Error(
+            `[S18/probe3-match] valid deployment owner reply failed to match: ${JSON.stringify(matchedQA)}`,
+          );
+        }
+
+        const shiftedParsed = parseTranscript(
+          `[00:10] Alex: Who owns deployment?\n[00:18] Sam: Moving on to budget for now.\n[00:25] Mina: I'll take deployment ownership.`,
+        );
+        const shiftedQA = matchQuestionAnswerInChapter(
+          shiftedParsed.turns,
+          0,
+          "owner",
+        );
+        if (shiftedQA.answered !== false || shiftedQA.dismissalTurnId !== "turn-2") {
+          throw new Error(
+            `[S18/probe3-shift] explicit topic shift did not terminate forward scan: ${JSON.stringify(shiftedQA)}`,
+          );
+        }
+      }
+
+      // Probe 4 (P1): Chapter-scoped verbatim quotes, no fake "concern" on polite sign-offs, stable aliases
+      {
+        const multiChapterRaw = [
+          "[00:10] Alex: When is QA scheduled?",
+          "[00:20] Alex: We still need the QA date confirmed before launch.",
+          "[03:10] Mina: We approved the new pricing tier today.",
+          "[03:20] Sam: Thanks everyone.",
+        ].join("\n");
+        const parsedMulti = parseTranscript(multiChapterRaw);
+        const topicsMulti = extractNeutralTopics({
+          presetId: "custom",
+          parsedTranscript: parsedMulti,
+          lang: "en",
+        });
+        if (topicsMulti.length < 2) {
+          throw new Error(
+            `[S18/probe4] expected >=2 chapters for multi-chapter custom transcript, got ${topicsMulti.length}`,
+          );
+        }
+        const rowsMulti = buildDecisionLedger({
+          presetId: "custom",
+          topics: topicsMulti,
+          parsedTranscript: parsedMulti,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: "Alex",
+          prediction: s18EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang: "en",
+        });
+        const colsMulti = computeRowCollisions({
+          presetId: "custom",
+          rows: rowsMulti,
+          topics: topicsMulti,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: parsedMulti,
+          prediction: s18EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: "Alex",
+          analysis: null,
+          rashomonPack: null,
+          lang: "en",
+        });
+
+        // Call getRowProofQuotes WITHOUT passing `topics` to verify deterministic chapter clamping
+        const ch1Proof = getRowProofQuotes({
+          row: rowsMulti[0],
+          collision: colsMulti[0],
+          turns: parsedMulti.turns,
+          protectSpeakerNames: true,
+          lang: "en",
+        });
+        const ch2Proof = getRowProofQuotes({
+          row: rowsMulti[1],
+          collision: colsMulti[1],
+          turns: parsedMulti.turns,
+          protectSpeakerNames: true,
+          lang: "en",
+        });
+
+        const ch1Ids = ch1Proof.items.map((q) => q.turnId);
+        if (
+          ch1Ids.some((id) => !topicsMulti[0].turnIds.includes(id)) ||
+          ch1Proof.items.some((q) => /pricing/i.test(q.excerpt))
+        ) {
+          throw new Error(
+            `[S18/probe4-scope] Chapter 1 leaked turns from Chapter 2: ${JSON.stringify(ch1Proof.items)}`,
+          );
+        }
+        // Two remarks by Alex in Chapter 1 MUST share the exact same stable alias ("Participant A")
+        if (
+          ch1Proof.items.length >= 2 &&
+          ch1Proof.items[0].speaker !== ch1Proof.items[1].speaker
+        ) {
+          throw new Error(
+            `[S18/probe4-alias] same speaker received different aliases: ${JSON.stringify(ch1Proof.items)}`,
+          );
+        }
+        // Polite sign-off "Thanks everyone." MUST NEVER be labeled "concern"
+        if (
+          ch2Proof.items.some(
+            (q) => /thanks everyone/i.test(q.excerpt) && q.role === "concern",
+          )
+        ) {
+          throw new Error(
+            `[S18/probe4-signoff] polite sign-off mislabeled as concern: ${JSON.stringify(ch2Proof.items)}`,
+          );
+        }
+        const aliasMapKo = buildLockedSpeakerAliasMap(["민수", "지영", "민수"], "ko");
+        if (aliasMapKo["민수"] !== "참석자 A" || aliasMapKo["지영"] !== "참석자 B") {
+          throw new Error(
+            `[S18/probe4-alias-ko] unexpected KO alias map: ${JSON.stringify(aliasMapKo)}`,
+          );
+        }
+      }
+
+      // Probe 5 (P1): Language-independent evaluateRowRepairState parity across ALL multi-patch pairs (including cf-pilot-1-parallel + cf-pilot-2-halfday)
+      {
+        const pilot = TRANSCRIPT_PRESETS.find((p) => p.id === "pilot-direction");
+        const parsedKo = parseTranscript(pilot.transcriptKo);
+        const parsedEn = parseTranscript(pilot.transcriptEn);
+        const topicsKo = extractNeutralTopics({
+          presetId: pilot.id,
+          parsedTranscript: parsedKo,
+          lang: "ko",
+        });
+        const topicsEn = extractNeutralTopics({
+          presetId: pilot.id,
+          parsedTranscript: parsedEn,
+          lang: "en",
+        });
+        const rowsKo = buildDecisionLedger({
+          presetId: pilot.id,
+          topics: topicsKo,
+          parsedTranscript: parsedKo,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: "태윤",
+          prediction: s18EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang: "ko",
+        });
+        const rowsEn = buildDecisionLedger({
+          presetId: pilot.id,
+          topics: topicsEn,
+          parsedTranscript: parsedEn,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: "Taeyun",
+          prediction: s18EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang: "en",
+        });
+        const colsKo = computeRowCollisions({
+          presetId: pilot.id,
+          rows: rowsKo,
+          topics: topicsKo,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: parsedKo,
+          prediction: s18EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: "태윤",
+          analysis: null,
+          rashomonPack: null,
+          lang: "ko",
+        });
+        const colsEn = computeRowCollisions({
+          presetId: pilot.id,
+          rows: rowsEn,
+          topics: topicsEn,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: parsedEn,
+          prediction: s18EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: "Taeyun",
+          analysis: null,
+          rashomonPack: null,
+          lang: "en",
+        });
+
+        // Explicitly check ALL 4 combinations of pilot-cond-1 x pilot-cond-2 (including cf-pilot-1-parallel + cf-pilot-2-halfday)
+        // and pilot-cond-4 x pilot-cond-5
+        for (const rowIdx of [0, 2]) {
+          const rKo = rowsKo[rowIdx];
+          const rEn = rowsEn[rowIdx];
+          const cKo = colsKo[rowIdx];
+          const cEn = colsEn[rowIdx];
+          const condA = rKo.openConditions[0];
+          const condB = rKo.openConditions[1];
+          const optsA = cKo.counterfactuals.filter((cf) => cf.conditionId === condA.id);
+          const optsB = cKo.counterfactuals.filter((cf) => cf.conditionId === condB.id);
+          for (const oa of optsA) {
+            for (const ob of optsB) {
+              const sel = { [condA.id]: oa.id, [condB.id]: ob.id };
+              const evKo = evaluateRowRepairState({
+                row: rKo,
+                collision: cKo,
+                selectedCounterfactuals: sel,
+                lang: "ko",
+              });
+              const evEn = evaluateRowRepairState({
+                row: rEn,
+                collision: cEn,
+                selectedCounterfactuals: sel,
+                lang: "en",
+              });
+              if (
+                Boolean(evKo.conflictNotice) !== Boolean(evEn.conflictNotice) ||
+                evKo.hasInternalOrderConflict !== evEn.hasInternalOrderConflict
+              ) {
+                throw new Error(
+                  `[S18/probe5-parity] KO/EN conflict mismatch for ${oa.id}+${ob.id}: ko=${evKo.hasInternalOrderConflict} en=${evEn.hasInternalOrderConflict}`,
+                );
+              }
+            }
+          }
+        }
+      }
+
+      // Probe 6 (P0): Single-character attendee names ("J", "김") MUST be detected by validateRepairTextSafety and scrubbed by sanitizeContestedReasonForFollowUp
+      {
+        const leakCheckEn = validateRepairTextSafety(
+          "For context, J pushed the schedule before J's check.",
+          ["J", "Mina"],
+        );
+        if (leakCheckEn.safe || !leakCheckEn.violations.includes("speaker-leak:J")) {
+          throw new Error(
+            `[S18/probe6-1char-en] validateRepairTextSafety missed single-char speaker J: ${JSON.stringify(leakCheckEn)}`,
+          );
+        }
+        const leakCheckKo = validateRepairTextSafety(
+          "참고로 김이 일정을 닫았고 김 님의 확인이 빠졌어요.",
+          ["김", "민서"],
+        );
+        if (leakCheckKo.safe || !leakCheckKo.violations.includes("speaker-leak:김")) {
+          throw new Error(
+            `[S18/probe6-1char-ko] validateRepairTextSafety missed single-char speaker 김: ${JSON.stringify(leakCheckKo)}`,
+          );
+        }
+
+        const customOneCharEn = parseTranscript(
+          `[00:10] J: When does QA finish?\n[00:20] K: Let's move on to deployment.`,
+        );
+        const brief1En = buildMeetingBrief({
+          presetId: "custom",
+          parsedTranscript: customOneCharEn,
+          lang: "en",
+        });
+        const profiles1En = getAttendeeProfiles({
+          presetId: "custom",
+          parsedTranscript: customOneCharEn,
+          lang: "en",
+        });
+        const topics1En = extractNeutralTopics({
+          presetId: "custom",
+          parsedTranscript: customOneCharEn,
+          lang: "en",
+        });
+        const rows1En = buildDecisionLedger({
+          presetId: "custom",
+          topics: topics1En,
+          parsedTranscript: customOneCharEn,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: "K",
+          prediction: s18EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang: "en",
+        }).map((r, idx) =>
+          idx === 0
+            ? {
+                ...r,
+                ledgerStatus: "contested",
+                myCounterReason: "J pushed deployment before J's QA question was answered",
+              }
+            : r,
+        );
+        const clauses1En = buildRoleFollowUpClauses({
+          rows: rows1En,
+          brief: brief1En,
+          focusProfile: profiles1En[1] ?? profiles1En[0],
+          audience: "team-channel",
+          tone: "gentle",
+          channel: "slack",
+          includeContestedReason: true,
+          parsedTranscript: customOneCharEn,
+          attendeeNames: ["J", "K"],
+          lang: "en",
+        });
+        const safety1En = validateRepairTextSafety(clauses1En.plainText, ["J", "K"]);
+        if (!safety1En.safe) {
+          throw new Error(
+            `[S18/probe6-1char-draft-en] single-char speaker leaked into follow-up: ${safety1En.violations.join(",")} :: "${clauses1En.plainText}"`,
+          );
+        }
+
+        const sanitized1Ko = sanitizeContestedReasonForFollowUp(
+          "김이 일정을 닫고 박 님 의견을 넘겼어요",
+          ["김", "박"],
+          "ko",
+        );
+        const safety1Ko = validateRepairTextSafety(sanitized1Ko, ["김", "박"]);
+        if (!safety1Ko.safe) {
+          throw new Error(
+            `[S18/probe6-1char-draft-ko] single-char KO speaker leaked: ${safety1Ko.violations.join(",")} :: "${sanitized1Ko}"`,
+          );
+        }
+
+        // Unspaced honorifics & particles on single-char KO speaker ("김님이", "김은", "김에게", "김도") + negative controls ("김치", "김밥")
+        for (const positiveKo of [
+          "김 님이 확인했습니다.",
+          "김님이 검토합니다.",
+          "김은 확인했습니다.",
+          "김에게 확인해 주세요.",
+          "김도 검토했어요.",
+        ]) {
+          const det = validateRepairTextSafety(positiveKo, ["김"]);
+          if (det.safe || !det.violations.includes("speaker-leak:김")) {
+            throw new Error(
+              `[S18/probe6-ko-particles] missed single-char KO leak in "${positiveKo}"`,
+            );
+          }
+          const san = sanitizeContestedReasonForFollowUp(positiveKo, ["김"], "ko");
+          if (!validateRepairTextSafety(san, ["김"]).safe) {
+            throw new Error(
+              `[S18/probe6-ko-particles-san] failed to sanitize "${positiveKo}" -> "${san}"`,
+            );
+          }
+          const masked = maskLockedSpeakerNamesInText(positiveKo, ["민서", "김"], "ko");
+          if (
+            !masked.includes("참석자 B") ||
+            !validateRepairTextSafety(masked, ["김"]).safe
+          ) {
+            throw new Error(
+              `[S18/probe6-ko-particles-mask] failed to mask "${positiveKo}" -> "${masked}"`,
+            );
+          }
+        }
+        for (const negativeKo of ["김치와 김밥으로 점심을 먹었습니다.", "점검은 금요일에 진행합니다."]) {
+          const detNeg = validateRepairTextSafety(negativeKo, ["김", "검"]);
+          if (!detNeg.safe) {
+            throw new Error(
+              `[S18/probe6-ko-neg] false positive on "${negativeKo}": ${detNeg.violations.join(",")}`,
+            );
+          }
+          const maskedNeg = maskLockedSpeakerNamesInText(negativeKo, ["김", "검"], "ko");
+          if (maskedNeg !== negativeKo) {
+            throw new Error(
+              `[S18/probe6-ko-neg-mask] corrupted negative control "${negativeKo}" -> "${maskedNeg}"`,
+            );
+          }
+        }
+
+        const parsedKim = parseTranscript(
+          `[00:10] 민서: 검증은 누가 맡나요?\n[00:20] 김: 김님이 금요일에 검증합니다.`,
+        );
+        const topicsKim = extractNeutralTopics({
+          presetId: "custom",
+          parsedTranscript: parsedKim,
+          lang: "ko",
+        });
+        const rowsKim = buildDecisionLedger({
+          presetId: "custom",
+          topics: topicsKim,
+          parsedTranscript: parsedKim,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: "민서",
+          prediction: s18EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang: "ko",
+        });
+        const colsKim = computeRowCollisions({
+          presetId: "custom",
+          rows: rowsKim,
+          topics: topicsKim,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: parsedKim,
+          prediction: s18EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: "민서",
+          analysis: null,
+          rashomonPack: null,
+          lang: "ko",
+        });
+        const quotesKim = getRowProofQuotes({
+          row: rowsKim[0],
+          collision: colsKim[0],
+          turns: parsedKim.turns,
+          protectSpeakerNames: true,
+          lang: "ko",
+        });
+        for (const q of quotesKim.items) {
+          if (!validateRepairTextSafety(q.excerpt, ["민서", "김"]).safe) {
+            throw new Error(
+              `[S18/probe6-kim-quote] leaked in protected quote: "${q.excerpt}"`,
+            );
+          }
+        }
+      }
+
+      // Probe 7 (P1): Locked study display masking conceals embedded speaker names across all 4 presets (KO & EN) while keeping raw turn.text untouched
+      for (const preset of TRANSCRIPT_PRESETS) {
+        for (const lang of ["ko", "en"]) {
+          const raw = lang === "ko" ? preset.transcriptKo : preset.transcriptEn;
+          const parsed = parseTranscript(raw);
+          const speakerNames = parsed.speakers.map((s) => s.name);
+          const aliasMap = buildLockedSpeakerAliasMap(speakerNames, lang);
+          const origSnapshots = parsed.turns.map((t) => t.text);
+
+          for (const turn of parsed.turns) {
+            const masked = maskLockedSpeakerNamesInText(
+              turn.text,
+              speakerNames,
+              lang,
+              aliasMap,
+            );
+            const safety = validateRepairTextSafety(masked, speakerNames);
+            const spLeaks = safety.violations.filter((v) =>
+              v.startsWith("speaker-leak:"),
+            );
+            if (spLeaks.length > 0) {
+              throw new Error(
+                `[S18/probe7-locked-turn/${preset.id}/${lang}] embedded speaker leaked in "${turn.text}" -> "${masked}" (${spLeaks.join(",")})`,
+              );
+            }
+          }
+
+          const topics = extractNeutralTopics({
+            presetId: preset.id,
+            parsedTranscript: parsed,
+            lang,
+          });
+          const focus =
+            lang === "ko" ? preset.defaultFocusKo : preset.defaultFocusEn;
+          const rows = buildDecisionLedger({
+            presetId: preset.id,
+            topics,
+            parsedTranscript: parsed,
+            analysis: null,
+            rashomonPack: null,
+            mirrorMode: "solo",
+            focusPerson: focus,
+            prediction: s18EmptyPred,
+            topicFeels: {},
+            nextActionPlan: "unset",
+            nextActionNote: "",
+            reflections: {},
+            decisionResolutions: {},
+            revealComparison: true,
+            lang,
+          });
+          const cols = computeRowCollisions({
+            presetId: preset.id,
+            rows,
+            topics,
+            topicActionChoices: {},
+            peerPackets: [],
+            parsedTranscript: parsed,
+            prediction: s18EmptyPred,
+            mirrorMode: "solo",
+            studyCondition: null,
+            focusPerson: focus,
+            analysis: null,
+            rashomonPack: null,
+            lang,
+          });
+          for (let i = 0; i < cols.length; i += 1) {
+            const lockedQuotes = getRowProofQuotes({
+              row: rows[i],
+              collision: cols[i],
+              turns: parsed.turns,
+              protectSpeakerNames: true,
+              lang,
+            });
+            for (const q of lockedQuotes.items) {
+              const qSafety = validateRepairTextSafety(q.excerpt, speakerNames);
+              const spLeaks = qSafety.violations.filter((v) =>
+                v.startsWith("speaker-leak:"),
+              );
+              if (spLeaks.length > 0) {
+                throw new Error(
+                  `[S18/probe7-locked-quote/${preset.id}/${lang}] embedded speaker leaked in quote "${q.excerpt}" (${spLeaks.join(",")})`,
+                );
+              }
+            }
+          }
+
+          // Confirm original turn.text was never mutated
+          for (let i = 0; i < parsed.turns.length; i += 1) {
+            if (parsed.turns[i].text !== origSnapshots[i]) {
+              throw new Error(
+                `[S18/probe7-immutability/${preset.id}/${lang}] turn.text mutated!`,
+              );
+            }
+          }
+        }
+      }
+    }
+
+    // 5a. Multi-Counterfactual Composition & Internal Order Conflict Evaluator
+    {
+      const pilot = TRANSCRIPT_PRESETS.find((p) => p.id === "pilot-direction");
+      const parsed = parseTranscript(pilot.transcriptKo);
+      const topics = extractNeutralTopics({
+        presetId: pilot.id,
+        parsedTranscript: parsed,
+        lang: "ko",
+      });
+      const pack = getRashomonPack(pilot.id, parsed.turns, null, "ko");
+      const pilotRows = buildDecisionLedger({
+        presetId: pilot.id,
+        topics,
+        parsedTranscript: parsed,
+        analysis: null,
+        rashomonPack: pack,
+        mirrorMode: "rashomon",
+        focusPerson: "태윤",
+        prediction: s18EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang: "ko",
+      });
+      const pilotCols = computeRowCollisions({
+        presetId: pilot.id,
+        rows: pilotRows,
+        topics,
+        topicActionChoices: {},
+        peerPackets: createSamplePeerPackets(
+          parsed.turns,
+          pilot.id,
+          "태윤",
+          null,
+          "ko",
+        ),
+        parsedTranscript: parsed,
+        prediction: s18EmptyPred,
+        mirrorMode: "rashomon",
+        studyCondition: null,
+        focusPerson: "태윤",
+        analysis: null,
+        rashomonPack: pack,
+        lang: "ko",
+      });
+
+      const row0 = pilotRows[0];
+      const col0 = pilotCols[0];
+      if (row0.openConditions.length < 2) {
+        throw new Error("[S18/eval] expected >=2 conditions on pilot topic-1");
+      }
+      const c1 = row0.openConditions[0];
+      const c2 = row0.openConditions[1];
+      const c1Opts = col0.counterfactuals.filter((cf) => cf.conditionId === c1.id);
+      const c2Opts = col0.counterfactuals.filter((cf) => cf.conditionId === c2.id);
+
+      // Pick gate on c1 and parallel/second option on c2
+      const evalBoth = evaluateRowRepairState({
+        row: row0,
+        collision: col0,
+        selectedCounterfactuals: {
+          [c1.id]: c1Opts[0].id,
+          [c2.id]: c2Opts[1].id,
+        },
+        lang: "ko",
+      });
+      if (
+        evalBoth.activePatches.length !== 2 ||
+        !evalBoth.activePatches[0].timestamp ||
+        !evalBoth.activePatches[1].timestamp ||
+        !evalBoth.activePatches[0].turnId ||
+        !evalBoth.activePatches[1].turnId ||
+        evalBoth.effectBadges.length < 2 ||
+        evalBoth.sideCheckBadges.length === 0 ||
+        !evalBoth.composedTrack
+      ) {
+        throw new Error(
+          `[S18/eval] multi-counterfactual evaluation incomplete: ${JSON.stringify(evalBoth)}`,
+        );
+      }
+    }
+
+    rows.push(
+      `[PASS] S18 (r5-verbatim-provenance-qa-matching-and-clause-dispatch) verbatim_quotes=${verbatimQuotesChecked} demos=4x2 seat_flip=OK blind_track=OK custom_qa=OK multi_cf_eval=OK clause_parity=${clauseParityChecks} r5_probes=5/5`,
+    );
+  }
+
+  console.log(`MeetingMirror Zero-Key Verification (${rows.length}/18 PASS):`);
   for (const line of rows) {
     console.log(line);
   }
