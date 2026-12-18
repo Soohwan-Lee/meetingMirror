@@ -84,8 +84,60 @@ export function nameWithRo(name: string, lang: "en" | "ko"): string {
 }
 
 /** "결정 회의 · 약 25분" — category without headcount, duration without range. */
-export function shortMeetingMeta(brief: { categoryLabel: string; durationLabel: string }): string {
+export function shortMeetingMeta(brief: {
+  categoryLabel: string;
+  durationLabel: string;
+  shortDurationLabel?: string;
+}): string {
   const category = brief.categoryLabel.split(" · ")[0]?.trim() ?? "";
-  const duration = brief.durationLabel.replace(/\s*\(.*?\)\s*/g, "").trim();
+  const duration = brief.shortDurationLabel?.trim() || brief.durationLabel.replace(/\s*\(.*?\)\s*/g, "").trim();
   return [category, duration].filter(Boolean).join(" · ");
+}
+
+/* ------------------------------------------------------------------ */
+/* Provenance anchor — one hover/focus target shared by the map, note  */
+/* rows, verbatim quotes, patch lines and dispatch clauses.            */
+/* ------------------------------------------------------------------ */
+
+export type ProvAnchor = {
+  turnIds: string[];
+  rowId?: string | null;
+  cfId?: string | null;
+} | null;
+
+export type ProvAnchorProps = {
+  anchor?: ProvAnchor;
+  onAnchor?: (next: ProvAnchor) => void;
+};
+
+/** True when the anchor names any of these turns. */
+export function anchorHitsTurns(anchor: ProvAnchor | undefined, turnIds: (string | null | undefined)[]): boolean {
+  if (!anchor || anchor.turnIds.length === 0) return false;
+  return turnIds.some((id) => Boolean(id) && anchor.turnIds.includes(id as string));
+}
+
+/** Spread onto any element that should set the anchor on hover/focus. */
+export function anchorHandlers(onAnchor: ((next: ProvAnchor) => void) | undefined, next: ProvAnchor) {
+  if (!onAnchor) return {};
+  return {
+    onMouseEnter: () => onAnchor(next),
+    onMouseLeave: () => onAnchor(null),
+    onFocus: () => onAnchor(next),
+    onBlur: () => onAnchor(null),
+  };
+}
+
+/** `data-lit` attribute value (undefined keeps the DOM clean). */
+export function lit(on: boolean): "true" | undefined {
+  return on ? "true" : undefined;
+}
+
+/** Deterministic 32-bit FNV-1a hex checksum for invalidating stale draft overrides. */
+export function fnv32Hex(input: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
 }

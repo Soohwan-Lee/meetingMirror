@@ -8,6 +8,7 @@ import { stripCitationTokens, type EvidenceBullet } from "@/lib/meetingmirror";
 import { buildMinutesPatch } from "@/lib/ledger";
 import { PatchedNote } from "./SummaryDocument";
 import { MessageComposer } from "./MessageComposer";
+import type { ProvAnchor } from "./lib";
 import { DownloadIcon, RefreshIcon, RotateCcwIcon, XIcon } from "./icons";
 import { BottomBar, CopyButton, Dialog, LikertScale, MoreRow, Segmented } from "./primitives";
 import { markdownToPlain, MIN_REASON, writeClipboard } from "./lib";
@@ -85,6 +86,7 @@ export function TakeawayView() {
     if (isHydrated && !analysis) router.replace("/");
   }, [isHydrated, analysis, router]);
 
+  const [anchor, setAnchor] = useState<ProvAnchor>(null);
   const rowsById = useMemo(() => new Map(decisionLedger.map((r) => [r.id, r])), [decisionLedger]);
 
   const patch = useMemo(
@@ -143,12 +145,18 @@ export function TakeawayView() {
 
   return (
     <div className="mx-auto max-w-[1200px] pb-8">
+      <div className="mm-page-lead mb-6">
+        <h1>{t("takeaway.lead")}</h1>
+        <p>{t("takeaway.leadHelp")}</p>
+      </div>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
         <PatchedNote
           collisions={orderedRowCollisions}
           rowsById={rowsById}
+          anchor={anchor}
+          onAnchor={setAnchor}
           headerRight={
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2">
               <Segmented<"md" | "text">
                 size="sm"
                 label={t("takeaway.format")}
@@ -170,7 +178,7 @@ export function TakeawayView() {
           }
         />
         <div className="lg:sticky lg:top-[72px]">
-          <MessageComposer />
+          <MessageComposer anchor={anchor} onAnchor={setAnchor} />
         </div>
       </div>
 

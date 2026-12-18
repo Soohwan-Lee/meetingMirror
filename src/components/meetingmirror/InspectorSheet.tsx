@@ -11,7 +11,13 @@ import {
   type MomentStance,
 } from "@/lib/meetingmirror";
 import type { TranscriptTurn } from "@/lib/transcript";
-import type { DecisionLedgerRow, RowCollisionResult } from "@/lib/ledger";
+import {
+  buildLockedSpeakerAliasMap,
+  getRowProofQuotes,
+  maskLockedSpeakerNamesInText,
+  type DecisionLedgerRow,
+  type RowCollisionResult,
+} from "@/lib/ledger";
 import { CheckIcon, LockTinyIcon, XIcon } from "./icons";
 import { InteractionDynamicsPanel, LikertScale, MoreRow, RoleTag } from "./primitives";
 import { isSameName, MIN_REASON, STANCE_KEY } from "./lib";
@@ -57,7 +63,7 @@ export function InspectorSheet({
   showTeam: boolean;
   onClose: () => void;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const {
     analysis,
     parsedTranscript,
@@ -120,6 +126,12 @@ export function InspectorSheet({
     return map;
   }, [attendeeProfiles]);
 
+  const speakerList = useMemo(() => turns.map((turn) => turn.speaker), [turns]);
+  const aliasOf = useMemo(
+    () => buildLockedSpeakerAliasMap(speakerList, lang),
+    [speakerList, lang],
+  );
+
   /* 3–5 verbatim remarks around the focus turn, else the evidence, else the topic start. */
   const excerpt: TranscriptTurn[] = useMemo(() => {
     const byId = new Map(turns.map((tr) => [tr.id, tr]));
@@ -136,6 +148,13 @@ export function InspectorSheet({
   }, [turns, turnId, collision?.evidenceTurnIds, topic?.turnIds]);
 
   const shownTurns = showAll ? turns : excerpt;
+
+  /* Remarks already quoted inline in the note — marked, not repeated. */
+  const quotedIds = useMemo(() => {
+    if (!collision) return new Set<string>();
+    const items = getRowProofQuotes({ row, collision, turns, attendeeProfiles, lang }).items;
+    return new Set(items.map((q) => q.turnId));
+  }, [row, collision, turns, attendeeProfiles, lang]);
 
   useEffect(() => {
     if (!showAll || !turnId) return;
@@ -221,7 +240,7 @@ export function InspectorSheet({
       <div className="mm-inspector-head">
         <h2 id="inspector-title" className="flex min-w-0 items-baseline gap-2 text-[15px] font-semibold text-ink">
           <span className="tabular-nums text-stone">{row.order}</span>
-          <span className="truncate">{row.topicTitle}</span>
+          <span className="truncate">{row.recordedAs || row.displayTitle || row.topicTitle}</span>
         </h2>
         <button
           ref={closeRef}
@@ -246,7 +265,11 @@ export function InspectorSheet({
           <ol ref={listRef} className={`space-y-1 ${showAll ? "score-scroll max-h-[44dvh] overflow-y-auto pr-1" : ""}`}>
             {shownTurns.map((turn) => {
               const isMe = analysis ? isSameName(turn.speaker, analysis.focusPerson) : false;
-              const role = roleOf.get(turn.speaker.trim().toLowerCase());
+              const speakerKey = turn.speaker.trim().toLowerCase();
+              const speakerLabel = namesLocked
+                ? aliasOf[speakerKey] ?? t("quote.speakerHidden", { n: 1 })
+                : turn.speaker;
+              const role = namesLocked ? undefined : roleOf.get(speakerKey);
               const isFocus = turn.id === turnId;
               const isCited = cited.has(turn.timestamp);
               return (
@@ -262,11 +285,20 @@ export function InspectorSheet({
                     <span className="mm-t-ts pt-0.5">{turn.timestamp}</span>
                     <span className="space-y-0.5">
                       <span className="flex flex-wrap items-center gap-1.5 text-[13px] font-medium">
-                        <span className={isMe ? "text-pencil" : "text-ink"}>{turn.speaker}</span>
+                        <span className={isMe ? "text-pencil" : "text-ink"}>{speakerLabel}</span>
                         <RoleTag tag={role} />
                         {turn.isCutoffCandidate ? <span className="text-[12px] text-brick">{t("inspector.cut")}</span> : null}
+                        {quotedIds.has(turn.id) ? (
+                          <span className="mm-mark" data-tone="pencil">
+                            {t("inspector.quoted")}
+                          </span>
+                        ) : null}
                       </span>
-                      <span className="block text-[14px] leading-6 text-ink-2">{turn.text}</span>
+                      <span className="block text-[14px] leading-6 text-ink-2">
+                        {namesLocked
+                          ? maskLockedSpeakerNamesInText(turn.text, speakerList, lang, aliasOf)
+                          : turn.text}
+                      </span>
                     </span>
                   </button>
                 </li>

@@ -6,7 +6,7 @@ import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import { encodePacketCode, type PinFeel } from "@/lib/rashomon";
 import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
-import { getTopicExecutionSpec } from "@/lib/ledger";
+import { getMyPlanTrack, getTopicExecutionSpec, type MyPlanTrackStop } from "@/lib/ledger";
 import { MeetingScoreTimeline, type FlowRange } from "./MeetingScoreTimeline";
 import { ArrowRightIcon, ChevronDownIcon, DownloadIcon, EyeToggleIcon, RefreshIcon } from "./icons";
 import { BottomBar, CopyButton, Dialog, MoreRow, PersonAvatar, RoleTag, Segmented } from "./primitives";
@@ -61,6 +61,7 @@ export function PredictView() {
   const [peekAsk, setPeekAsk] = useState(false);
   const [pinsOpen, setPinsOpen] = useState(false);
   const [range, setRange] = useState<FlowRange>("all");
+  const [litTopic, setLitTopic] = useState<string | null>(null);
   const [popover, setPopover] = useState<{ turnId: string; left: number; top: number } | null>(null);
   const [waitingToAdvance, setWaitingToAdvance] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -132,6 +133,14 @@ export function PredictView() {
   if (!isHydrated || parsedTranscript.turns.length === 0) return null;
 
   const doneCount = topics.filter((tp) => Boolean(topicActionChoices[tp.id])).length;
+  const plan = getMyPlanTrack({ topics, specs, topicActionChoices });
+  const planByTopic = new Map(plan.map((stop) => [stop.topicId, stop]));
+
+  function goToRow(topicId: string) {
+    const el = document.getElementById(`recall-${topicId}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.querySelector<HTMLButtonElement>('[role="radio"][aria-checked="true"], [role="radio"]')?.focus({ preventScroll: true });
+  }
   const waiting = waitingToAdvance && isAnalyzing;
   const showQuestions = isResearchMode || studyCondition !== null;
   const questionsOpen = isResearchMode && (studyCondition === "C1" || studyCondition === "C2");
@@ -272,12 +281,23 @@ export function PredictView() {
         ) : null}
       </div>
 
+      {/* Orientation */}
+      <div className="mm-page-lead mb-5">
+        <h1>{t("predict.lead")}</h1>
+        <p>{t("predict.help")}</p>
+        {isExample && pureBlindMode ? (
+          <button type="button" onClick={handleEye} className="mm-link self-start text-[14px]">
+            {t("predict.exampleHelp")}
+          </button>
+        ) : null}
+      </div>
+
       {/* The Note in recall mode */}
       <section className="mm-note-sheet" aria-labelledby="recall-title">
         <div className="mm-note-head">
-          <h1 id="recall-title" className="text-[15px] font-semibold text-ink">
+          <h2 id="recall-title" className="text-[15px] font-semibold text-ink">
             {t("predict.title")}
-          </h1>
+          </h2>
           <span className="mm-t-meta tabular-nums">
             {doneCount}/{topics.length}
           </span>
@@ -286,8 +306,19 @@ export function PredictView() {
           const spec = specs.get(topic.id);
           const chosen = topicActionChoices[topic.id] ?? null;
           return (
-            <div key={topic.id} className="mm-note-row !items-start" data-selected={chosen ? "true" : undefined}>
-              <span className="mm-note-num pt-0.5">{topic.order}</span>
+            <div
+              key={topic.id}
+              id={`recall-${topic.id}`}
+              className="mm-note-row !items-start scroll-mt-24"
+              data-selected={chosen ? "true" : undefined}
+            >
+              <span
+                className="mm-note-num pt-0.5"
+                data-anchor={`row:${topic.id}`}
+                data-lit={litTopic === topic.id ? "true" : undefined}
+              >
+                {topic.order}
+              </span>
               <div className="min-w-0 space-y-2.5">
                 <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <span className="text-[16px] font-medium text-ink">{topic.neutralTitle}</span>
@@ -311,6 +342,7 @@ export function PredictView() {
                         </button>
                       ))}
                     </div>
+                    <MiniTrack stop={planByTopic.get(topic.id)} />
                   </>
                 ) : null}
               </div>
@@ -497,6 +529,7 @@ export function PredictView() {
       )}
 
       <BottomBar
+        top={<PlanStrip plan={plan} onHover={setLitTopic} onGo={goToRow} />}
         back={{ label: t("common.back"), onClick: () => router.push("/") }}
         middle={
           <span className="tabular-nums">
@@ -546,6 +579,83 @@ export function PredictView() {
           <p className="mm-t-body">{t("peek.body")}</p>
         </Dialog>
       ) : null}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* My tomorrow — drawn from my own choices only (blind: no transcript   */
+/* outcomes, no one else's track).                                     */
+/* ------------------------------------------------------------------ */
+
+function MiniTrack({ stop }: { stop?: MyPlanTrackStop }) {
+  const { t } = useLang();
+  if (!stop || !stop.optionId) return null;
+  const unsure = stop.polarity === "unsure" || !stop.firstStep;
+  if (unsure) {
+    return <p className="mm-mini-fuzzy">{t("predict.fuzzy")}</p>;
+  }
+  return (
+    <div className="mm-mini-track" key={stop.optionId}>
+      <span className="mm-mini-track-label">{t("predict.myOrder")}</span>
+      <span className="mm-mini-track-step">{stop.firstStep}</span>
+      {stop.secondStep ? (
+        <>
+          <span className="mm-mini-track-sep" aria-hidden="true">→</span>
+          <span className="mm-mini-track-step" data-step="second">
+            {stop.secondStep}
+          </span>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function PlanStrip({
+  plan,
+  onHover,
+  onGo,
+}: {
+  plan: MyPlanTrackStop[];
+  onHover: (topicId: string | null) => void;
+  onGo: (topicId: string) => void;
+}) {
+  const { t } = useLang();
+  if (plan.length === 0) return null;
+  return (
+    <div className="mm-plan-strip" role="group" aria-label={t("predict.planAria")}>
+      <span className="mm-plan-strip-label">{t("predict.myTomorrow")}</span>
+      <div className="mm-plan-strip-track score-scroll">
+        {plan.map((stop, idx) => {
+          const chosen = Boolean(stop.optionId);
+          const unsure = chosen && (stop.polarity === "unsure" || !stop.firstStep);
+          const label = chosen ? (unsure ? stop.choiceLabel : stop.firstStep || stop.choiceLabel) || "" : "";
+          return (
+            <span key={stop.topicId} className="flex min-w-0 items-center gap-1">
+              {idx > 0 ? <span aria-hidden="true" className="mm-mini-track-sep">→</span> : null}
+              <button
+                type="button"
+                className="mm-plan-seg"
+                key={stop.optionId ?? "none"}
+                data-empty={chosen ? undefined : "true"}
+                data-unsure={unsure ? "true" : undefined}
+                aria-label={`${t("predict.goToRow", { n: stop.order })}: ${label || t("predict.planUnset")}`}
+                title={label || t("predict.planUnset")}
+                onMouseEnter={() => onHover(stop.topicId)}
+                onMouseLeave={() => onHover(null)}
+                onFocus={() => onHover(stop.topicId)}
+                onBlur={() => onHover(null)}
+                onClick={() => onGo(stop.topicId)}
+              >
+                <span className="mm-plan-seg-num" aria-hidden="true">
+                  {stop.order}
+                </span>
+                {label ? <span className="truncate">{label}</span> : null}
+              </button>
+            </span>
+          );
+        })}
+      </div>
     </div>
   );
 }

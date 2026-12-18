@@ -8,8 +8,9 @@ import { MeetingScoreTimeline, type FlowMarker, type FlowReaction } from "./Meet
 import { InspectorSheet } from "./InspectorSheet";
 import { XrayNote } from "./SummaryDocument";
 import { TeamPacketPanel } from "./TeamPacketPanel";
-import { ArrowLeftIcon, ArrowRightIcon, EyeIcon, RefreshIcon } from "./icons";
+import { ArrowLeftIcon, ArrowRightIcon, EyeIcon, RefreshIcon, ScissorsIcon } from "./icons";
 import { BottomBar, MoreRow } from "./primitives";
+import type { ProvAnchor } from "./lib";
 
 /*
  * Step 3 — Compare. A thin conversation map on top, the meeting note in
@@ -50,6 +51,7 @@ export function MirrorView() {
   } = useMeetingMirror();
 
   const [expandedOverride, setExpandedOverride] = useState<Record<string, boolean>>({});
+  const [anchor, setAnchor] = useState<ProvAnchor>(null);
 
   const c2ScopeKey = `${studyCondition ?? "free"}:${participantId.trim()}`;
   const [c2PreviewBypass, setC2PreviewBypass] = useState(false);
@@ -245,15 +247,43 @@ export function MirrorView() {
   return (
     <div className={inspRow ? "mm-has-inspector" : ""}>
       <div className="mx-auto max-w-[880px] space-y-5 pb-8">
+        <section aria-labelledby="map-title">
+          <div className="mm-map-head">
+            <div className="min-w-0 space-y-0.5">
+              <h2 id="map-title" className="text-[14px] font-semibold text-ink">
+                {t("map.title")}
+              </h2>
+              <p className="text-[13px] leading-5 text-graphite">{t("map.help")}</p>
+            </div>
+            <span className="mm-map-legend" aria-hidden="true">
+              <span>
+                <span className="inline-block h-2 w-4 rounded-[2px] bg-pencil" />
+                {t("map.legendMe")}
+              </span>
+              <span>
+                <ScissorsIcon className="h-3 w-3 text-brick" />
+                {t("map.legendCut")}
+              </span>
+              <span>
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-brick shadow-[inset_0_0_0_1.5px_var(--brick)]">
+                  1
+                </span>
+                {t("map.legendPin")}
+              </span>
+            </span>
+          </div>
         <MeetingScoreTimeline
           density="thin"
           turns={parsedTranscript.turns}
           focusPerson={analysis.focusPerson || focusPerson}
           topics={topics}
-          roleTags={roleTags}
+          roleTags={namesLocked ? undefined : roleTags}
+          maskSpeakerNames={namesLocked}
           markers={markers}
           reactions={reactions}
           showCutIcons
+          litTurnIds={anchor?.turnIds}
+          onTurnHover={(turnId) => setAnchor(turnId ? { turnIds: [turnId] } : null)}
           activeTurnId={inspectorSelection?.turnId ?? null}
           onMarkerClick={(id) => {
             const c = collided.find((x) => x.rowId === id);
@@ -264,6 +294,7 @@ export function MirrorView() {
             if (c) focusRowFromMap(c.rowId, turn.id);
           }}
         />
+        </section>
 
         <XrayNote
           collisions={rowCollisions}
@@ -271,6 +302,11 @@ export function MirrorView() {
           expanded={expanded}
           selectedRowId={inspectorSelection?.rowId ?? null}
           showTeam={showTeam}
+          turns={parsedTranscript.turns}
+          attendeeProfiles={attendeeProfiles}
+          protectNames={namesLocked}
+          anchor={anchor}
+          onAnchor={setAnchor}
           onToggle={toggleRow}
           onInspect={inspect}
         />

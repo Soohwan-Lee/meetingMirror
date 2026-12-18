@@ -1,22 +1,32 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
-import { CollisionGlyph, XraySwitchIcon } from "./icons";
+import { getPresetDemoXray } from "@/lib/ledger";
+import { CheckIcon, CollisionGlyph, XraySwitchIcon } from "./icons";
 import { TrackPair } from "./primitives";
+import { QuoteList } from "./SummaryDocument";
 
 /*
- * Home demo: an ordinary 3-line meeting summary. One switch X-rays it —
- * row 1 cracks open to show the two conditions nobody wrote down and the
- * two plans people walked out with. Opens once by itself after 1.2s
- * (immediately under reduced motion); every manual toggle is recorded.
+ * Home demo — the selected sample meeting's AI summary. One switch
+ * X-rays it: the strongest row cracks open to show what was actually
+ * said, the two plans people walked out with, and two "+" fixes. Tap a
+ * fix and the plans snap together while a green patch line is written
+ * into the summary — the whole product in one gesture.
+ *
+ * Opens once by itself after 1.2s (immediately under reduced motion);
+ * every manual toggle is recorded.
  */
-export function XrayDemo() {
-  const { t } = useLang();
+export function XrayDemo({ presetId, focus }: { presetId: string; focus?: string }) {
+  const { t, lang } = useLang();
   const { recordXrayDemoToggled } = useMeetingMirror();
   const [open, setOpen] = useState(false);
   const touched = useRef(false);
+  const demoKey = `${presetId}:${focus ?? ""}:${lang}`;
+  const [pick, setPick] = useState<{ key: string; id: string | null }>({ key: demoKey, id: null });
+
+  const demo = useMemo(() => getPresetDemoXray(presetId, lang, focus || undefined), [presetId, lang, focus]);
 
   useEffect(() => {
     const reduce =
@@ -37,12 +47,18 @@ export function XrayDemo() {
     recordXrayDemoToggled();
   }
 
-  const lines = [t("xray.line1"), t("xray.line2"), t("xray.line3")];
+  const crack = demo.crack;
+  const pickedId = pick.key === demoKey ? pick.id : null;
+  const selected = crack.counterfactuals.find((cf) => cf.id === pickedId) ?? null;
+  // One verbatim remark keeps the hero small: the one the summary left out.
+  const QUOTE_PRIORITY = ["cutoff", "concern", "question", "answer", "closure"] as const;
+  const quote =
+    [...crack.quotes].sort((x, y) => QUOTE_PRIORITY.indexOf(x.role) - QUOTE_PRIORITY.indexOf(y.role))[0] ?? null;
 
   return (
     <figure className="mm-note-sheet" aria-label={t("xray.aria")}>
       <div className="mm-note-head">
-        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-stone-2" />
+        <span className="min-w-0 truncate text-[13px] font-medium text-graphite">{t("xray.title")}</span>
         <button
           type="button"
           role="switch"
@@ -69,41 +85,75 @@ export function XrayDemo() {
         </button>
       </div>
 
-      {lines.map((line, idx) => {
-        const cracked = open && idx === 0;
+      {demo.rows.map((row) => {
+        const cracked = open && row.order === crack.rowOrder;
         return (
-          <div key={idx}>
+          <div key={`${demo.presetId}-${row.order}`}>
             <div className="mm-note-row" data-selected={cracked ? "true" : undefined}>
-              <span className="mm-note-num">{idx + 1}</span>
-              <span className="mm-note-text text-[15px] text-ink">{line}</span>
+              <span className="mm-note-num">{row.order}</span>
+              <span className={`mm-note-text text-[15px] leading-6 text-ink ${cracked ? "" : "truncate"}`}>{row.title}</span>
               <span className="mm-note-badge">
                 {cracked ? (
-                  <span className="mm-collision-badge" data-kind="plan-split">
-                    <CollisionGlyph kind="plan-split" className="h-3.5 w-3.5" />
-                    {t("xray.badge")}
+                  <span className="mm-collision-badge" data-kind={selected ? "aligned" : "plan-split"}>
+                    {selected ? (
+                      <CheckIcon className="h-3.5 w-3.5" />
+                    ) : (
+                      <CollisionGlyph kind="plan-split" className="h-3.5 w-3.5" />
+                    )}
+                    {selected ? t("collision.aligned") : t("collision.plan-split")}
                   </span>
                 ) : null}
               </span>
             </div>
+            {cracked && selected ? (
+              <div className="pb-2">
+                <p className="mm-note-patch-line !text-[14px]" data-added="true" key={selected.id}>
+                  <span className="min-w-0 flex-1">
+                    <span className="mm-added-tag">
+                      <CheckIcon className="h-3.5 w-3.5" />
+                      {t("xray.added")}
+                    </span>{" "}
+                    {selected.patchLine}
+                  </span>
+                </p>
+              </div>
+            ) : null}
             {cracked ? (
-              <div className="mm-xray-crack mm-note-detail pt-2">
-                <div>
-                  <div className="mm-gap-line">
-                    <span className="mm-ts-chip !cursor-default">04:32</span>
-                    <span>{t("xray.gap1")}</span>
-                  </div>
-                  <div className="mm-gap-line">
-                    <span className="mm-ts-chip !cursor-default">05:22</span>
-                    <span>{t("xray.gap2")}</span>
-                  </div>
-                </div>
+              <div className="mm-xray-crack mm-note-detail space-y-2.5 pt-2" key={demo.presetId}>
+                {quote ? <QuoteList items={[quote]} compact /> : null}
+                <p className="mm-step-label" style={{ paddingTop: 4 }}>
+                  {t("xray.caption")}
+                </p>
                 <TrackPair
-                  className="mt-2"
-                  meLabel={t("track.me")}
-                  me={{ firstStep: t("xray.me1"), secondStep: t("xray.me2") }}
-                  otherLabel={t("track.other")}
-                  other={{ firstStep: t("xray.other1"), secondStep: t("xray.other2") }}
+                  meLabel={crack.meTrack.label || t("track.me")}
+                  me={crack.meTrack}
+                  otherLabel={selected ? t("track.aligned") : crack.otherTrack.label || t("track.other")}
+                  other={selected ? selected.resolvedTrack : crack.otherTrack}
+                  snapped={Boolean(selected)}
+                  stepsLabel={t("track.steps")}
                 />
+                {selected?.sideCheckBadge ? <p className="mm-side-check">{selected.sideCheckBadge}</p> : null}
+                {!selected ? <p className="mm-try-hint">{t("xray.tryHint")}</p> : null}
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("xray.tryHint")}>
+                  {crack.counterfactuals.slice(0, 2).map((cf) => {
+                    const on = cf.id === pickedId;
+                    return (
+                      <button
+                        key={cf.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => {
+                          touched.current = true;
+                          setPick({ key: demoKey, id: on ? null : cf.id });
+                        }}
+                        className="mm-cf-chip"
+                      >
+                        {on ? <CheckIcon className="h-3.5 w-3.5" /> : <span aria-hidden="true">+</span>}
+                        {cf.chipLabel.replace(/^\+\s*/, "")}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             ) : null}
           </div>

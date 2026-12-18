@@ -72,7 +72,8 @@ export function HeaderNav() {
                     aria-current={active ? "step" : undefined}
                     title={locked ? t("nav.locked") : undefined}
                     onClick={() => router.push(step.route)}
-                    className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 text-[13px] transition-colors ${
+                    aria-label={`${step.n}. ${t(step.labelKey)}`}
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 text-[13px] transition-colors sm:gap-2 sm:px-3 ${
                       active
                         ? "border-ink font-semibold text-ink"
                         : locked
@@ -92,7 +93,7 @@ export function HeaderNav() {
                     >
                       {done ? <CheckIcon className="h-3 w-3" /> : step.n}
                     </span>
-                    {t(step.labelKey)}
+                    <span className={active ? "" : "hidden sm:inline"}>{t(step.labelKey)}</span>
                   </button>
                 </li>
               );

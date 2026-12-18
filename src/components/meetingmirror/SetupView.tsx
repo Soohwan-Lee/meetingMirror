@@ -8,9 +8,11 @@ import { useLang } from "@/i18n/LanguageProvider";
 import type { MessageKey } from "@/i18n/messages";
 import { detectTranscriptFormat, normalizeTranscript } from "@/lib/cadence";
 import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
-import { getPresetBriefBundle, type PresetBriefBundle } from "@/lib/ledger";
+import { getPresetBriefBundle, getPresetDemoXray, type PresetBriefBundle } from "@/lib/ledger";
 import { TeamPacketPanel } from "./TeamPacketPanel";
 import { XrayDemo } from "./XrayDemo";
+import { MeetingScoreTimeline } from "./MeetingScoreTimeline";
+import { QuoteList } from "./SummaryDocument";
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
@@ -21,7 +23,7 @@ import {
   UploadIcon,
 } from "./icons";
 import { Dialog, PersonAvatar, RoleTag, Segmented } from "./primitives";
-import { isSameName, nameWithRo, shortMeetingMeta } from "./lib";
+import { isSameName, shortMeetingMeta } from "./lib";
 
 const MINE = "mine";
 
@@ -62,12 +64,14 @@ function SeatChips({
   value,
   onChange,
   labelId,
+  describedBy,
   allowOther = false,
 }: {
   seats: Seat[];
   value: string;
   onChange: (name: string) => void;
   labelId: string;
+  describedBy?: string;
   allowOther?: boolean;
 }) {
   const { t } = useLang();
@@ -89,7 +93,7 @@ function SeatChips({
   return (
     <div className="space-y-2">
       {seats.length > 0 ? (
-        <div role="radiogroup" aria-labelledby={labelId} className="flex flex-wrap gap-2">
+        <div role="radiogroup" aria-labelledby={labelId} aria-describedby={describedBy} className="flex flex-wrap gap-2">
           {seats.map((seat, idx) => {
             const selected = isSameName(seat.name, value);
             return (
@@ -102,7 +106,6 @@ function SeatChips({
                 role="radio"
                 aria-checked={selected}
                 tabIndex={selected || (!known && idx === 0) ? 0 : -1}
-                title={seat.seatHint || undefined}
                 onClick={() => onChange(seat.name)}
                 onKeyDown={(e) => handleKey(e, idx)}
                 className={`inline-flex h-10 items-center gap-2 rounded-[6px] border pl-1.5 pr-2.5 text-[14px] transition-colors ${
@@ -154,8 +157,15 @@ function SceneSkim({
   onStart: () => void;
 }) {
   const { t, lang } = useLang();
-  const turns = bundle.sampleTurns.filter((turn) => !turn.isMinimalResponse).slice(0, 8);
-  const roleOf = (name: string) => bundle.attendees.find((a) => isSameName(a.name, name))?.roleTag;
+  const demo = useMemo(() => getPresetDemoXray(bundle.presetId, lang, focus || undefined), [bundle.presetId, lang, focus]);
+  const quotes = demo.crack.quotes;
+  const roleTags = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const a of bundle.attendees) if (a.roleTag?.trim()) map[a.name] = a.roleTag;
+    return map;
+  }, [bundle.attendees]);
+  const [lit, setLit] = useState<string | null>(null);
+  const litIds = lit ? [lit] : quotes.map((q) => q.turnId);
   return (
     <Dialog
       title={bundle.brief.title}
@@ -163,25 +173,40 @@ function SceneSkim({
       onClose={onClose}
       footer={
         <button type="button" onClick={onStart} className="mm-cta">
-          {t("home.startAs", { name: nameWithRo(focus, lang) })}
+          {t("home.startAsPlain", { name: focus })}
           <ArrowRightIcon className="h-4 w-4" />
         </button>
       }
     >
-      <ol className="space-y-3">
-        {turns.map((turn) => (
-          <li key={turn.id} className="grid grid-cols-[44px_minmax(0,1fr)] gap-3">
-            <span className="mm-t-ts pt-0.5">{turn.timestamp}</span>
-            <div className="space-y-1">
-              <p className="flex flex-wrap items-center gap-1.5 text-[13px] font-medium text-ink">
-                {turn.speaker}
-                <RoleTag tag={roleOf(turn.speaker)} />
-              </p>
-              <p className="text-[15px] leading-6 text-ink-2">{turn.text}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <div className="space-y-4">
+        <p className="text-[15px] font-medium leading-6 text-ink">{bundle.brief.hookLine}</p>
+        <MeetingScoreTimeline
+          density="thin"
+          turns={bundle.sampleTurns}
+          focusPerson={focus}
+          roleTags={roleTags}
+          litTurnIds={litIds}
+          onTurnHover={setLit}
+          onTurnClick={(turn) => setLit(turn.id)}
+        />
+        <div onMouseLeave={() => setLit(null)}>
+          <QuoteList
+            items={quotes}
+            anchor={lit ? { turnIds: [lit] } : null}
+            onAnchor={(next) => setLit(next?.turnIds[0] ?? null)}
+          />
+        </div>
+        {bundle.brief.sceneSynopsis.length > 0 ? (
+          <ol className="space-y-1 border-t border-line pt-3 text-[14px] leading-6 text-ink-2">
+            {bundle.brief.sceneSynopsis.slice(0, 3).map((line, idx) => (
+              <li key={idx} className="grid grid-cols-[20px_minmax(0,1fr)]">
+                <span className="tabular-nums text-stone">{idx + 1}</span>
+                <span>{line}</span>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+      </div>
     </Dialog>
   );
 }
@@ -299,6 +324,11 @@ export function SetupView() {
   const urlHasPid = useSyncExternalStore(noopSubscribe, readUrlHasPid, () => false);
   const [tabChoice, setTabChoice] = useState<string | null>(null);
   const tab = tabChoice ?? (startMine ? MINE : TRANSCRIPT_PRESETS[0].id);
+  const [lastPresetTab, setLastPresetTab] = useState<string>(TRANSCRIPT_PRESETS[0].id);
+  function chooseTab(id: string) {
+    setTabChoice(id);
+    if (id !== MINE) setLastPresetTab(id);
+  }
   const [confirmReset, setConfirmReset] = useState(false);
   const [pickedByPreset, setPickedByPreset] = useState<Record<string, string>>({});
   const [skimId, setSkimId] = useState<string | null>(null);
@@ -378,7 +408,7 @@ export function SetupView() {
     else if (event.key === "End") next = tabIds.length - 1;
     if (next === null) return;
     event.preventDefault();
-    setTabChoice(tabIds[next]);
+    chooseTab(tabIds[next]);
     tabRefs.current[next]?.focus();
   }
 
@@ -443,6 +473,10 @@ export function SetupView() {
   const activeBundle = bundles.find((b) => b.presetId === tab) ?? null;
   const picked = activeBundle ? (pickedByPreset[activeBundle.presetId] ?? activeBundle.defaultFocus) : "";
   const skimBundle = skimId ? bundles.find((b) => b.presetId === skimId) ?? null : null;
+  const demoPresetId = activeBundle?.presetId ?? lastPresetTab;
+  const demoBundle = bundles.find((b) => b.presetId === demoPresetId) ?? null;
+  const demoFocus = demoBundle ? (pickedByPreset[demoBundle.presetId] ?? demoBundle.defaultFocus) : undefined;
+  const pickedSeat = activeBundle?.attendees.find((a) => isSameName(a.name, picked)) ?? null;
 
   return (
     <div className="mx-auto max-w-[1040px] space-y-10 pb-20 sm:space-y-12">
@@ -493,16 +527,32 @@ export function SetupView() {
 
       {!researchOn ? (
         <section className="grid items-center gap-8 pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] lg:gap-14 lg:pt-10">
-          <h1 className="font-display text-[34px] font-semibold leading-[1.18] tracking-[-0.03em] text-ink sm:text-[44px]">
-            {t("home.h1a")}
-            <br />
-            <span className="text-graphite">{t("home.h1b")}</span>
-          </h1>
-          <XrayDemo />
+          <div className="space-y-5">
+            <h1 className="font-display text-[34px] font-semibold leading-[1.18] tracking-[-0.03em] text-ink sm:text-[44px]">
+              {t("home.h1a")}
+              <br />
+              <span className="text-graphite">{t("home.h1b")}</span>
+            </h1>
+            <p className="max-w-[460px] text-[16px] leading-7 text-ink-2">{t("home.lede")}</p>
+            <ol className="mm-flow-steps" aria-label={t("home.flowAria")}>
+              {(["home.flow1", "home.flow2", "home.flow3"] as const).map((key, idx) => (
+                <li key={key} className="mm-flow-step">
+                  <span className="mm-flow-num" aria-hidden="true">
+                    {idx + 1}
+                  </span>
+                  <span>{t(key)}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <XrayDemo presetId={demoPresetId} focus={demoFocus} />
         </section>
       ) : null}
 
-      <section className="space-y-5">
+      <section className="space-y-5" aria-labelledby="try-heading">
+        <h2 id="try-heading" className="text-[20px] font-semibold tracking-[-0.01em] text-ink">
+          {t("home.tryHeading")}
+        </h2>
         <div
           role="tablist"
           aria-label={t("home.tabsAria")}
@@ -531,7 +581,7 @@ export function SetupView() {
                   aria-selected={active}
                   aria-controls="start-panel"
                   tabIndex={active ? 0 : -1}
-                  onClick={() => setTabChoice(id)}
+                  onClick={() => chooseTab(id)}
                   onKeyDown={(e) => handleTabKey(e, idx)}
                   className={`-mb-px h-11 whitespace-nowrap border-b-2 px-3 text-[14px] transition-colors ${
                     active ? "border-ink font-semibold text-ink" : "border-transparent text-graphite hover:text-ink"
@@ -547,18 +597,23 @@ export function SetupView() {
         <div id="start-panel" role="tabpanel" aria-labelledby={`start-tab-${tab}`}>
           {activeBundle ? (
             <div className="space-y-5">
-              <p className="mm-t-meta">
-                {shortMeetingMeta(activeBundle.brief)}
+              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="text-[16px] font-medium leading-6 text-ink">{activeBundle.brief.hookLine}</span>
+                <span className="mm-t-meta">{shortMeetingMeta(activeBundle.brief)}</span>
               </p>
-              <span id="seat-label" className="sr-only">
+              <p id="seat-label" className="text-[15px] font-semibold text-ink">
                 {t("home.whoAreYou")}
-              </span>
+              </p>
               <SeatChips
                 seats={activeBundle.attendees.map((a) => ({ name: a.name, roleTag: a.roleTag, seatHint: a.seatHint }))}
                 value={picked}
                 onChange={(name) => setPickedByPreset((cur) => ({ ...cur, [activeBundle.presetId]: name }))}
                 labelId="seat-label"
+                describedBy="seat-hint"
               />
+              <p id="seat-hint" className="-mt-2 min-h-5 text-[13px] leading-5 text-graphite" aria-live="polite">
+                {pickedSeat?.seatHint ?? ""}
+              </p>
               <div className="flex flex-wrap items-center gap-4">
                 <button
                   type="button"
@@ -566,7 +621,9 @@ export function SetupView() {
                   onClick={() => handleStartExample(activeBundle.presetId, picked)}
                   className="mm-cta"
                 >
-                  {t("home.startAs", { name: nameWithRo(picked, lang) })}
+                  {pickedSeat?.roleTag
+                    ? t("home.startAsRole", { name: picked, role: pickedSeat.roleTag })
+                    : t("home.startAsPlain", { name: picked })}
                   <ArrowRightIcon className="h-4 w-4" />
                 </button>
                 {allowSkim ? (
@@ -582,6 +639,7 @@ export function SetupView() {
                   </button>
                 ) : null}
               </div>
+              {allowSkim ? <p className="-mt-2 text-[13px] text-stone">{t("home.skimNote")}</p> : null}
             </div>
           ) : (
             <MinePanel

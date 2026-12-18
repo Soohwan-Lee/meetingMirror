@@ -640,6 +640,34 @@ h3 {
   justify-self: end;
   max-width: 160px;
 }
+/* Phones: sheet headers wrap their tools under the title. */
+@media (max-width: 639px) {
+  .mm-note-head {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding: 10px 0;
+  }
+}
+/* Phones: the badge / status control drops under the title instead of
+   squeezing it into a narrow column. */
+@media (max-width: 639px) {
+  .mm-note-row {
+    grid-template-columns: var(--gutter-num) minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  .mm-note-row > :nth-child(3) {
+    grid-column: 2;
+    justify-self: start;
+    max-width: 100%;
+  }
+  .mm-note-row > :nth-child(3):empty {
+    display: none;
+  }
+  .mm-note-row > .mm-note-num {
+    align-self: start;
+    padding-top: 2px;
+  }
+}
 button.mm-note-row,
 .mm-note-row[role="button"] {
   width: 100%;
@@ -1397,6 +1425,697 @@ button.mm-status-pill {
 }
 .mm-reveal {
   animation: mm-fade-in var(--dur-3) var(--ease) both;
+}
+
+/* ==================================================================
+   R5 · Provenance grammar (additive). Zero new color tokens.
+   ink = verbatim · graphite = system reading · pencil = me
+   forest = applied patch · brick = collision/cut-off · ochre = my dissent
+   ================================================================== */
+
+/* Verbatim quote — a ruled line, never a card. */
+.mm-quote-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mm-quote {
+  --mm-quote-rule: var(--ink);
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 2px;
+  padding: 4px 8px 4px 10px;
+  border-left: 2px solid var(--mm-quote-rule);
+  border-radius: 0 4px 4px 0;
+  transition:
+    background-color 150ms var(--ease),
+    box-shadow 150ms var(--ease);
+}
+.mm-quote[data-role="closure"] {
+  --mm-quote-rule: var(--ink);
+}
+.mm-quote[data-role="concern"],
+.mm-quote[data-role="cutoff"] {
+  --mm-quote-rule: var(--brick);
+}
+.mm-quote[data-role="question"] {
+  --mm-quote-rule: var(--line-strong);
+}
+.mm-quote[data-role="answer"] {
+  --mm-quote-rule: var(--forest-rule);
+}
+.mm-quote-role {
+  grid-row: 1 / span 2;
+  align-self: start;
+  min-width: 48px;
+  padding-top: 1px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  color: var(--graphite);
+}
+.mm-quote[data-role="concern"] .mm-quote-role,
+.mm-quote[data-role="cutoff"] .mm-quote-role {
+  color: var(--brick);
+}
+.mm-quote[data-role="answer"] .mm-quote-role {
+  color: var(--forest);
+}
+.mm-quote-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--graphite);
+}
+.mm-quote-speaker {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.mm-quote-text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* Opening / closing marks are rendered in JSX so they never get clipped. */
+.mm-quote-mark {
+  color: var(--stone);
+}
+.mm-quote-ellipsis {
+  color: var(--stone);
+}
+/* Cut-off micro tag, e.g. "— 끊김" */
+.mm-cut-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--brick-line);
+  background: var(--brick-tint);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--brick);
+  white-space: nowrap;
+}
+@media (max-width: 639px) {
+  .mm-quote {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mm-quote-role {
+    grid-row: auto;
+    min-width: 0;
+    line-height: 18px;
+  }
+}
+
+/* Bidirectional provenance highlight — map bars, note rows, quotes,
+   patch lines, dispatch clauses. Instant under reduced motion (global). */
+/* Anchored elements keep their own transitions (Tailwind utilities stay
+   in charge); lit state is an outline / ring that appears in place. */
+[data-lit="true"] {
+  outline: 1px solid var(--ink);
+  outline-offset: 1px;
+}
+[data-lit="true"]:not([data-mm="turn-bar"]):not(.mm-track-bar):not(.mm-ts-chip) {
+  background-color: var(--wash);
+}
+.mm-quote[data-lit="true"],
+.mm-note-patch-line[data-lit="true"],
+.mm-clause[data-lit="true"] {
+  outline-offset: 0;
+  border-radius: 4px;
+}
+.mm-quote[data-lit="true"] {
+  border-radius: 0 4px 4px 0;
+}
+/* Map bars keep their own fill; lit = ring only. */
+[data-mm="turn-bar"][data-lit="true"],
+.mm-track-bar[data-lit="true"] {
+  box-shadow: 0 0 0 1px var(--sheet), 0 0 0 2px var(--ink);
+  outline-color: transparent;
+}
+.mm-ts-chip[data-lit="true"] {
+  border-color: var(--ink);
+  background: var(--wash);
+  outline-color: transparent;
+}
+
+/* Patch provenance pill (row / timestamp) */
+.mm-prov-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--graphite);
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease);
+}
+.mm-prov-pill:hover,
+.mm-prov-pill:focus-visible {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+button.mm-prov-pill {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+/* Downstream side-check & conflict notes (Step 3) */
+.mm-side-check::before {
+  content: "\21B3";
+  color: var(--stone);
+}
+.mm-side-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--graphite);
+}
+.mm-conflict-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--ochre);
+  background: var(--ochre-tint);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ochre);
+}
+
+/* ------------------------------------------------------------------
+   Step 2 · My tomorrow — inline mini track + bottom plan strip
+   ------------------------------------------------------------------ */
+.mm-mini-track {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 22px;
+  margin-top: 8px;
+}
+.mm-mini-track-step {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  min-width: 0;
+  max-width: 50%;
+  padding: 0 8px;
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--sheet);
+  background: var(--pencil);
+  transform-origin: left center;
+  animation: mm-track-draw 240ms var(--ease) both;
+}
+.mm-mini-track-step[data-step="second"] {
+  color: var(--pencil);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--pencil-line);
+  animation-delay: 80ms;
+}
+.mm-mini-track-sep {
+  flex: none;
+  font-size: 12px;
+  color: var(--stone);
+}
+.mm-mini-track[data-empty="true"] {
+  height: 20px;
+  min-height: 20px;
+  max-width: 220px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 3px;
+}
+@keyframes mm-track-draw {
+  from {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.mm-plan-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.mm-plan-strip-label {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pencil);
+}
+.mm-plan-strip-track {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+}
+.mm-plan-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  min-width: 0;
+  max-width: 160px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--sheet);
+  background: var(--pencil);
+  cursor: pointer;
+  animation: mm-track-draw 240ms var(--ease) both;
+}
+.mm-plan-seg-num {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11px;
+  opacity: 0.75;
+}
+.mm-plan-seg[data-empty="true"] {
+  width: 40px;
+  color: var(--stone);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  animation: none;
+}
+.mm-plan-seg[data-unsure="true"] {
+  color: var(--pencil);
+  background: transparent;
+  border: 1px dashed var(--pencil-line);
+}
+.mm-plan-seg:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+@media (max-width: 639px) {
+  .mm-plan-seg {
+    max-width: 96px;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Step 4 · Clause-Linked Dispatch Card
+   ------------------------------------------------------------------ */
+.mm-dispatch {
+  display: flex;
+  flex-direction: column;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sheet);
+}
+.mm-dispatch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.mm-dispatch-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  color: var(--graphite);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mm-dispatch-meta:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.mm-dispatch-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+  animation: mm-fade-in var(--dur-2) var(--ease) both;
+}
+.mm-dispatch-frame {
+  margin: 0;
+  color: var(--graphite);
+}
+.mm-clause-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: mm-clause;
+}
+.mm-clause {
+  --mm-clause-rule: var(--forest-rule);
+  counter-increment: mm-clause;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 8px;
+  padding: 6px 8px 6px 10px;
+  border-left: 2px solid var(--mm-clause-rule);
+  border-radius: 0 4px 4px 0;
+  animation: mm-patch-in 200ms var(--ease) both;
+}
+.mm-clause::before {
+  content: counter(mm-clause);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--stone);
+}
+.mm-clause[data-tone="patch"] {
+  --mm-clause-rule: var(--forest-rule);
+}
+.mm-clause[data-tone="open"] {
+  --mm-clause-rule: var(--line-strong);
+}
+.mm-clause[data-tone="contested"] {
+  --mm-clause-rule: var(--ochre);
+  background: var(--ochre-tint);
+}
+.mm-clause-text {
+  min-width: 0;
+  color: var(--ink);
+}
+.mm-clause[data-tone="contested"] .mm-clause-text {
+  color: var(--ochre);
+}
+.mm-clause-prov {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.mm-clause[data-leaving="true"] {
+  text-decoration: line-through;
+  text-decoration-color: var(--stone);
+  opacity: 0.45;
+  transition: opacity var(--dur-2) var(--ease);
+}
+@media (max-width: 639px) {
+  .mm-clause {
+    grid-template-columns: 20px minmax(0, 1fr);
+    row-gap: 4px;
+  }
+  .mm-clause-prov {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}
+.mm-dispatch-empty {
+  padding: 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-field);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--graphite);
+}
+.mm-dispatch-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+}
+/* Edit mode: same footprint, ink-ruled field, detached label. */
+.mm-dispatch[data-editing="true"] .mm-dispatch-body {
+  padding: 10px 12px;
+}
+.mm-dispatch-editing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ochre);
+}
+.mm-dispatch-editing::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ochre);
+}
+.mm-dispatch-textarea {
+  width: 100%;
+  min-height: 220px;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-field);
+  background: var(--sheet);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+  animation: mm-fade-in var(--dur-2) var(--ease) both;
+}
+.mm-dispatch-textarea:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+  border-color: var(--ink);
+}
+
+/* ==================================================================
+   R6 · First-time friendliness — signposts, legends, step labels.
+   ================================================================== */
+
+/* Home: 3-step flow — a short vertical rail */
+.mm-flow-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mm-flow-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.mm-flow-step + .mm-flow-step::before {
+  content: "";
+  position: absolute;
+  left: 9.5px;
+  top: -10px;
+  height: 10px;
+  border-left: 1px solid var(--line-strong);
+}
+.mm-flow-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--sheet);
+}
+
+/* Small uppercase-free section labels inside a row ("① What was said") */
+.mm-step-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--graphite);
+}
+.mm-step-label + * {
+  margin-top: 6px;
+}
+.mm-try-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--pencil);
+}
+.mm-try-hint::before {
+  content: "\2193";
+  font-weight: 600;
+}
+
+/* Added-to-notes tag at the start of a patch line (replaces bare "+") */
+.mm-note-patch-line[data-added="true"]::before {
+  content: none;
+}
+.mm-added-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--forest-rule);
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+
+/* Track pair: sequence arrow + step hint */
+.mm-track-arrow {
+  flex: none;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--stone);
+}
+.mm-track-steps {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--stone);
+  margin-bottom: -2px;
+}
+
+/* Conversation map header + legend */
+.mm-map-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 0 2px 8px;
+}
+.mm-map-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--graphite);
+}
+.mm-map-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Page lead (Steps 2–4): heading + one helper line */
+.mm-page-lead {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mm-page-lead h1,
+.mm-page-lead h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.mm-page-lead p {
+  margin: 0;
+  max-width: 680px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--graphite);
+}
+@media (max-width: 639px) {
+  .mm-page-lead h1,
+  .mm-page-lead h2 {
+    font-size: 19px;
+  }
+}
+
+/* Step 2 mini-track label + fuzzy note */
+.mm-mini-track-label {
+  flex: none;
+  margin-right: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--graphite);
+}
+.mm-mini-fuzzy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 4px 10px;
+  border: 1px dashed var(--pencil-line);
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--pencil);
+  width: fit-content;
+  max-width: 100%;
+}
+
+/* Labelled pill row (composer settings) */
+.mm-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.mm-pill-row-label {
+  min-width: 56px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--graphite);
 }
 
 /* ------------------------------------------------------------------

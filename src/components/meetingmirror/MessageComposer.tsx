@@ -4,26 +4,31 @@ import { useMemo, useRef, useState } from "react";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import {
-  buildRoleFollowUpDraft,
+  buildRoleFollowUpClauses,
   getDefaultFollowUpAudience,
   type FollowUpAudience,
   type FollowUpChannel,
+  type FollowUpClauseItem,
   type FollowUpTone,
 } from "@/lib/ledger";
 import { RotateCcwIcon } from "./icons";
 import { CopyButton, Segmented } from "./primitives";
-import { MIN_REASON, writeClipboard } from "./lib";
+import { anchorHandlers, fnv32Hex, lit, MIN_REASON, writeClipboard, type ProvAnchorProps } from "./lib";
 
 /*
- * Message composer — a live draft that rewrites itself whenever the
- * patches, audience, tone or channel change. Edits stick per setting.
+ * Clause-Linked Dispatch Card — the follow-up message, assembled from the
+ * patches the user chose. One clause per patch, each pinned to its note
+ * row and the remark it came from; hovering a clause lights its "+" line
+ * on the left, and vice versa. "Edit" detaches to plain text.
  */
-export function MessageComposer() {
+export function MessageComposer({ anchor, onAnchor }: ProvAnchorProps) {
   const { t, lang } = useLang();
   const {
     decisionLedger,
     meetingBrief,
     focusProfile,
+    attendeeProfiles,
+    parsedTranscript,
     selectedCounterfactuals,
     followUpDraftOverrides,
     setFollowUpDraftOverride,
@@ -34,6 +39,7 @@ export function MessageComposer() {
   const [tone, setTone] = useState<FollowUpTone>("gentle");
   const [channel, setChannel] = useState<FollowUpChannel>("slack");
   const [includeReason, setIncludeReason] = useState(false);
+  const [editKey, setEditKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -45,11 +51,10 @@ export function MessageComposer() {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => `${k}=${v}`)
     .join(",");
-  const key = `${audience}:${tone}:${channel}:${withReason ? 1 : 0}:${cfSignature}`;
 
-  const draft = useMemo(
+  const out = useMemo(
     () =>
-      buildRoleFollowUpDraft({
+      buildRoleFollowUpClauses({
         rows: decisionLedger,
         brief: meetingBrief,
         focusProfile,
@@ -58,14 +63,40 @@ export function MessageComposer() {
         channel,
         includeContestedReason: withReason,
         selectedCounterfactuals,
+        attendeeNames: attendeeProfiles.map((a) => a.name),
+        parsedTranscript,
         lang,
       }),
-    [decisionLedger, meetingBrief, focusProfile, audience, tone, channel, withReason, selectedCounterfactuals, lang],
+    [
+      decisionLedger,
+      meetingBrief,
+      focusProfile,
+      audience,
+      tone,
+      channel,
+      withReason,
+      selectedCounterfactuals,
+      attendeeProfiles,
+      parsedTranscript,
+      lang,
+    ],
   );
 
-  const override = followUpDraftOverrides[key] ?? "";
-  const edited = override.trim().length > 0 && override !== draft;
-  const text = override.trim().length > 0 ? override : draft;
+  const key = `${lang}:${audience}:${tone}:${channel}:${withReason ? 1 : 0}:${cfSignature}:${fnv32Hex(out.plainText)}`;
+  const hasOverride = Object.prototype.hasOwnProperty.call(followUpDraftOverrides, key);
+  const editing = editKey === key || hasOverride;
+  const editText = hasOverride ? followUpDraftOverrides[key] : out.plainText;
+  const text = editing ? editText : out.plainText;
+
+  function startEdit() {
+    setFollowUpDraftOverride(key, out.plainText);
+    setEditKey(key);
+  }
+
+  function restore() {
+    setFollowUpDraftOverride(key, null);
+    setEditKey(null);
+  }
 
   async function copy() {
     if (!(await writeClipboard(text))) return;
@@ -75,25 +106,21 @@ export function MessageComposer() {
     timer.current = setTimeout(() => setCopied(false), 1800);
   }
 
+  const showClauses = out.clauses.length > 0;
+
   return (
-    <section className="mm-card flex flex-col" aria-labelledby="composer-title">
-      <div className="flex min-h-[52px] items-center justify-between gap-3 border-b border-line px-4">
+    <section className="mm-dispatch" aria-labelledby="composer-title" data-editing={editing ? "true" : undefined}>
+      <div className="mm-dispatch-head">
         <h2 id="composer-title" className="text-[15px] font-semibold text-ink">
           {t("composer.title")}
         </h2>
-        {edited ? (
-          <button
-            type="button"
-            onClick={() => setFollowUpDraftOverride(key, "")}
-            className="inline-flex items-center gap-1 text-[13px] text-graphite hover:text-ink"
-          >
-            <RotateCcwIcon className="h-3.5 w-3.5" />
-            {t("composer.reset")}
-          </button>
-        ) : null}
       </div>
-      <div className="space-y-3 p-4">
-        <div className="flex flex-wrap gap-2">
+
+      <div className="space-y-2 border-b border-line px-4 py-3">
+        <div className="mm-pill-row">
+          <span className="mm-pill-row-label" id="composer-aud">
+            {t("composer.audience")}
+          </span>
           <Segmented<FollowUpAudience>
             size="sm"
             label={t("composer.audience")}
@@ -105,6 +132,9 @@ export function MessageComposer() {
               { value: "owner-peer", label: t("composer.owner") },
             ]}
           />
+        </div>
+        <div className="mm-pill-row">
+          <span className="mm-pill-row-label">{t("composer.tone")}</span>
           <Segmented<FollowUpTone>
             size="sm"
             label={t("composer.tone")}
@@ -115,6 +145,9 @@ export function MessageComposer() {
               { value: "clear", label: t("composer.clear") },
             ]}
           />
+        </div>
+        <div className="mm-pill-row">
+          <span className="mm-pill-row-label">{t("composer.channel")}</span>
           <Segmented<FollowUpChannel>
             size="sm"
             label={t("composer.channel")}
@@ -127,14 +160,50 @@ export function MessageComposer() {
             ]}
           />
         </div>
-        <textarea
-          value={text}
-          onChange={(e) => setFollowUpDraftOverride(key, e.target.value)}
-          aria-label={t("composer.title")}
-          rows={10}
-          className="mm-field score-scroll min-h-[240px] resize-y !text-[14px] leading-6"
-        />
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      </div>
+
+      {editing ? (
+        <div className="mm-dispatch-body">
+          <span className="mm-dispatch-editing">{t("composer.editing")}</span>
+          <textarea
+            value={editText}
+            onChange={(e) => {
+              setEditKey(key);
+              setFollowUpDraftOverride(key, e.target.value);
+            }}
+            aria-label={t("composer.title")}
+            rows={10}
+            className="mm-dispatch-textarea score-scroll"
+          />
+        </div>
+      ) : (
+        <div className="mm-dispatch-body" key={key}>
+          {out.opener ? <p className="mm-dispatch-frame whitespace-pre-line">{out.opener}</p> : null}
+          {showClauses ? <p className="text-[12px] text-stone">{t("composer.hoverHint")}</p> : null}
+          {showClauses ? (
+            <ol className="mm-clause-list" aria-label={t("composer.clausesAria")}>
+              {out.clauses.map((cl) => (
+                <Clause key={cl.id} clause={cl} anchor={anchor} onAnchor={onAnchor} />
+              ))}
+            </ol>
+          ) : null}
+          {!out.hasSelectedPatches ? <p className="mm-dispatch-empty">{t("composer.emptyClauses")}</p> : null}
+          {out.closer ? <p className="mm-dispatch-frame whitespace-pre-line">{out.closer}</p> : null}
+        </div>
+      )}
+
+      <div className="mm-dispatch-foot flex-wrap">
+        <div className="flex flex-wrap items-center gap-3">
+          {editing ? (
+            <button type="button" onClick={restore} className="inline-flex items-center gap-1 text-[13px] text-graphite hover:text-ink">
+              <RotateCcwIcon className="h-3.5 w-3.5" />
+              {t("composer.restore")}
+            </button>
+          ) : (
+            <button type="button" onClick={startEdit} className="mm-cta-ghost !min-h-9 !px-3 !text-[13px]">
+              {t("composer.edit")}
+            </button>
+          )}
           {canIncludeReason ? (
             <label className="inline-flex items-center gap-2 text-[13px] text-ink-2">
               <input
@@ -145,12 +214,39 @@ export function MessageComposer() {
               />
               {t("composer.withReason")}
             </label>
-          ) : (
-            <span />
-          )}
-          <CopyButton label={t("composer.copy")} copiedLabel={t("common.copied")} copied={copied} onClick={() => void copy()} />
+          ) : null}
         </div>
+        <CopyButton label={t("composer.copy")} copiedLabel={t("common.copied")} copied={copied} onClick={() => void copy()} />
       </div>
     </section>
+  );
+}
+
+function Clause({ clause, anchor, onAnchor }: { clause: FollowUpClauseItem } & ProvAnchorProps) {
+  const { t } = useLang();
+  const on = Boolean(
+    anchor &&
+      (clause.cfId ? anchor.cfId === clause.cfId : anchor.rowId === clause.rowId && !anchor.cfId),
+  );
+  const ts = clause.timestamps[0];
+  return (
+    <li
+      className="mm-clause"
+      data-tone={clause.tone}
+      data-anchor={clause.cfId ? `cf:${clause.cfId}` : `row:${clause.rowId}`}
+      data-lit={lit(on)}
+      tabIndex={0}
+      aria-label={`${t("composer.linkedTo", { n: clause.rowOrder })}: ${clause.text}`}
+      {...anchorHandlers(onAnchor, { turnIds: clause.turnIds, rowId: clause.rowId, cfId: clause.cfId })}
+    >
+      <span className="mm-clause-text">
+        {clause.text}
+        {clause.sideCheckText ? <span className="mt-0.5 block text-[13px] text-graphite">{clause.sideCheckText}</span> : null}
+      </span>
+      <span className="mm-clause-prov" aria-hidden="true">
+        <span className="mm-prov-pill !cursor-default">{t("composer.fromRow", { n: clause.rowOrder })}</span>
+        {ts ? <span className="mm-prov-pill !cursor-default">{ts}</span> : null}
+      </span>
+    </li>
   );
 }

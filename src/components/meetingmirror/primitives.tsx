@@ -131,15 +131,19 @@ export function BottomBar({
   back,
   middle,
   action,
+  top,
   width = "max-w-[760px]",
 }: {
   back?: { label: string; onClick: () => void };
   middle?: ReactNode;
   action?: ReactNode;
+  /** Optional line above the bar (e.g. the Step 2 plan strip). */
+  top?: ReactNode;
   width?: string;
 }) {
   return (
-    <div className="sticky bottom-0 z-20 -mx-4 mt-10 border-t border-line bg-paper px-4 py-3 sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10">
+    <div className="sticky bottom-0 z-20 -mx-4 mt-12 border-t border-line-strong bg-paper/95 px-4 py-3 shadow-[0_-4px_16px_rgba(20,20,19,0.04)] backdrop-blur-sm sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10">
+      {top ? <div className={`mx-auto mb-2.5 ${width}`}>{top}</div> : null}
       <div className={`mx-auto flex items-center justify-between gap-3 ${width}`}>
         {back ? (
           <button type="button" onClick={back.onClick} className="mm-cta-ghost !min-h-10 !px-3 !text-sm">
@@ -376,6 +380,7 @@ function TrackLane({ steps, tone, pin }: { steps: TrackSteps; tone: string; pin:
       <span className="mm-track-bar" data-tone={tone} style={{ flex: "1 1 50%" }} title={steps.firstStep}>
         {steps.firstStep}
       </span>
+      {steps.secondStep ? <span className="mm-track-arrow" aria-hidden="true">→</span> : null}
       {steps.secondStep ? (
         <span
           className="mm-track-bar"
@@ -397,6 +402,7 @@ export function TrackPair({
   otherLabel,
   other,
   snapped = false,
+  stepsLabel,
   className = "",
 }: {
   meLabel: string;
@@ -404,10 +410,20 @@ export function TrackPair({
   otherLabel: string;
   other: TrackSteps;
   snapped?: boolean;
+  /** Optional "Step 1 → Step 2" column hint shown above the lanes. */
+  stepsLabel?: string;
   className?: string;
 }) {
   return (
     <div className={`mm-track-pair ${className}`} data-snapped={snapped ? "true" : "false"}>
+      {stepsLabel ? (
+        <>
+          <span aria-hidden="true" />
+          <span className="mm-track-steps" aria-hidden="true">
+            {stepsLabel}
+          </span>
+        </>
+      ) : null}
       <span className="mm-track-label" data-track="me">
         {meLabel}
       </span>
