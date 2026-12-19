@@ -121,7 +121,7 @@ export function HeaderNav() {
                       onClick={() => router.push(step.route)}
                     >
                       <span className="mm-step-num" aria-hidden="true">
-                        {state === "done" ? <CheckIcon className="h-3 w-3" /> : step.n}
+                        {state === "done" ? <CheckIcon className="h-3 w-3" /> : state === "skipped" ? "–" : step.n}
                       </span>
                       <span className="mm-step-text">
                         {label}

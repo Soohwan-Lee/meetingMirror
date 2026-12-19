@@ -33,8 +33,7 @@ type ButtonVariant = "primary" | "secondary" | "quiet" | "dark";
 type ButtonSize = "sm" | "md" | "lg";
 
 /**
- * Pill button. `orb` nests the trailing arrow in its own circle
- * (button-in-button); pass a node to use a different trailing glyph.
+ * Set orb for the inline arrow or pass a custom trailing glyph.
  */
 export function Button({
   variant = "primary",
@@ -52,21 +51,20 @@ export function Button({
   leading?: ReactNode;
   children: ReactNode;
 }) {
-  const orbNode = orb === true ? <ArrowRightIcon className="h-4 w-4" /> : orb || null;
+  const trailing = orb === true ? <ArrowRightIcon className="h-4 w-4" /> : orb || null;
   return (
     <button
       type={type}
       className={`mm-btn ${className}`}
       data-variant={variant}
       data-size={size}
-      data-orb={orbNode ? "true" : undefined}
       {...rest}
     >
       {leading}
       <span>{children}</span>
-      {orbNode ? (
-        <span className="mm-btn-orb" aria-hidden="true">
-          {orbNode}
+      {trailing ? (
+        <span className="mm-btn-trailing" data-arrow={orb === true ? "true" : undefined} aria-hidden="true">
+          {trailing}
         </span>
       ) : null}
     </button>
@@ -448,7 +446,7 @@ export function FlowLane({
         {first ? (
           <span className="mm-flow-node" data-tone={first.tone ?? "neutral"} data-step="1" title={first.text}>
             <span className="mm-flow-node-num" aria-hidden="true">
-              1
+              01
             </span>
             <span>{first.text}</span>
           </span>
@@ -460,14 +458,14 @@ export function FlowLane({
                 d="M2 6h24"
                 pathLength={1}
                 stroke="currentColor"
-                strokeWidth="1.5"
+                strokeWidth="1.15"
                 strokeLinecap="round"
               />
-              <path d="m23 2.5 4 3.5-4 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="m23 2.5 4 3.5-4 3.5" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <span className="mm-flow-node" data-tone={second.tone ?? "ghost"} data-step="2" title={second.text}>
               <span className="mm-flow-node-num" aria-hidden="true">
-                2
+                02
               </span>
               <span>{second.text}</span>
             </span>
@@ -485,14 +483,16 @@ export function GlassBar({
   right,
   top,
   width = "max-w-[760px]",
+  sticky = true,
 }: {
   left?: ReactNode;
   right?: ReactNode;
   top?: ReactNode;
   width?: string;
+  sticky?: boolean;
 }) {
   return (
-    <div className="mm-glassbar-wrap">
+    <div className="mm-glassbar-wrap" data-static={sticky ? undefined : "true"}>
       <div className={`mm-glassbar ${width}`}>
         {top ? <div className="mm-glassbar-top">{top}</div> : null}
         <div className="mm-glassbar-row">
@@ -671,7 +671,7 @@ export function Fold({
   );
 }
 
-/** Pill choice group (radio semantics). */
+/** Choice group (radio semantics). */
 export function Pills<T extends string>({
   value,
   options,

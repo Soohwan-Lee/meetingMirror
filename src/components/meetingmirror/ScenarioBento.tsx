@@ -4,9 +4,9 @@ import { useMemo } from "react";
 import { useLang } from "@/i18n/LanguageProvider";
 import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
 import { getPresetBriefBundle, getPresetCardSummary } from "@/lib/ledger";
-import { ClockIcon } from "./icons";
+import { ArrowRightIcon, ClockIcon } from "./icons";
 import { whoTone } from "./lib";
-import { Avatar, Button, Chip } from "./primitives";
+import { Avatar } from "./primitives";
 
 /*
  * 2×2 asymmetric bento of the four sample meetings (7/5 then 5/7).
@@ -47,8 +47,8 @@ export function ScenarioBento({ onStart }: { onStart: (presetId: string, seat: s
               style={{ ["--i" as string]: i }}
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="flex min-w-0 items-center gap-2">
-                  <Chip tone="outline">{summary.situationLabel}</Chip>
+                <span className="flex min-w-0 flex-wrap items-center gap-3">
+                  <span className="mm-t-xs text-ink-2">{summary.situationLabel}</span>
                   <span className="mm-t-ts inline-flex items-center gap-1">
                     <ClockIcon className="h-3 w-3" />
                     {summary.durationLabel}
@@ -86,9 +86,7 @@ export function ScenarioBento({ onStart }: { onStart: (presetId: string, seat: s
                 </div>
                 <div data-tone="gap">
                   <dt className="flex flex-wrap items-center gap-2">
-                    <Chip tone="gap" dot>
-                      {t("bento.missing")}
-                    </Chip>
+                    <span className="mm-t-xs text-gap">{t("bento.missing")}</span>
                     <span className="mm-t-xs !text-ink-2">{summary.missingSlotLabel}</span>
                   </dt>
                   <dd className="mm-home-compare-line">{summary.missingLine}</dd>
@@ -96,15 +94,15 @@ export function ScenarioBento({ onStart }: { onStart: (presetId: string, seat: s
               </dl>
 
               <div className="mt-auto pt-1">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  orb
+                <button
+                  type="button"
+                  className="mm-home-open"
                   onClick={() => onStart(summary.presetId, defaultFocus)}
                   aria-describedby={titleId}
                 >
                   {t("bento.open")}
-                </Button>
+                  <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
             </li>
           );

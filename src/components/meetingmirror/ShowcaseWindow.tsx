@@ -142,7 +142,7 @@ export function ShowcaseWindow({ presetId, focus }: { presetId: string; focus?: 
           </p>
 
           {scene === "notes" ? (
-            <div className="space-y-3">
+            <div className="mm-home-notes">
               <p className="mm-t-xs">{t("showcase.notesLabel")}</p>
               {demo.rows.map((row, i) => (
                 <div key={row.order} className="mm-rise" style={{ ["--i" as string]: i }}>
@@ -168,6 +168,11 @@ export function ShowcaseWindow({ presetId, focus }: { presetId: string; focus?: 
                       role={q.roleTag}
                       time={q.timestamp}
                       variant={bubbleVariant(q)}
+                      tag={
+                        q.role === "question" && q.answered === true ? (
+                          <span className="mm-msg-tag">{t("quote.question")}</span>
+                        ) : undefined
+                      }
                     >
                       {quoteText(q)}
                     </Bubble>
@@ -244,10 +249,7 @@ export function ShowcaseWindow({ presetId, focus }: { presetId: string; focus?: 
         </div>
 
         <div className="mm-home-showcase-foot" aria-hidden="true">
-          {SCENES.map((s) => (
-            <span key={s} className="mm-home-dot" data-on={s === scene ? "true" : undefined} />
-          ))}
-          <span className="ml-auto truncate">{card.title}</span>
+          <span className="truncate">{card.title}</span>
         </div>
       </div>
     </figure>

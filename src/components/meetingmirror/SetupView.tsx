@@ -479,7 +479,7 @@ export function SetupView() {
               {(["home.rail1", "home.rail2", "home.rail3"] as const).map((key, idx) => (
                 <li key={key}>
                   <span className="mm-home-rail-num" aria-hidden="true">
-                    {idx + 1}
+                    {String(idx + 1).padStart(2, "0")}
                   </span>
                   <span>{t(key)}</span>
                 </li>

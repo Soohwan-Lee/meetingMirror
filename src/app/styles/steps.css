@@ -20,32 +20,30 @@
   .mm-read-list {
     display: flex;
     flex-direction: column;
-    gap: 12px;
     margin: 0;
     padding: 0;
     list-style: none;
+    border: 1px solid var(--hair-2);
+    border-radius: var(--r-lg);
+    background: var(--surface);
   }
   .mm-read-card {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    padding: 18px 20px;
-    border-radius: var(--r-lg);
-    background: var(--surface);
-    box-shadow: 0 0 0 1px var(--hair), var(--shadow-1);
+    padding: 20px 24px;
     animation: mm-rise var(--d-3) var(--ease-out) both;
     animation-delay: calc(var(--i, 0) * 60ms);
-    transition:
-      box-shadow var(--d-2) var(--ease-out),
-      opacity var(--d-2) var(--ease-out);
+  }
+  .mm-read-card + .mm-read-card {
+    border-top: 1px solid var(--hair-2);
   }
   .mm-read-card[data-state="active"] {
-    padding: 22px 24px 24px;
-    box-shadow: 0 0 0 1px var(--hair-2), var(--shadow-2);
+    padding-block: 24px 28px;
   }
-  .mm-read-card[data-state="todo"] {
-    background: transparent;
-    box-shadow: inset 0 0 0 1px var(--hair-2);
+  .mm-read-card[data-state="active"] .mm-read-card-head .mm-t-xs {
+    color: var(--accent-press);
+    font-weight: 600;
   }
   .mm-read-card[data-state="todo"] .mm-docline {
     color: var(--ink-3);
@@ -72,14 +70,6 @@
     transition:
       background-color var(--d-2) var(--ease-out),
       color var(--d-2) var(--ease-out);
-  }
-  .mm-read-card[data-state="active"] .mm-read-num {
-    background: var(--accent);
-    color: #fff;
-  }
-  .mm-read-card[data-state="done"] .mm-read-num {
-    background: var(--accent-tint);
-    color: var(--accent);
   }
   .mm-read-num[data-lit="true"] {
     background: var(--accent);
@@ -117,12 +107,11 @@
     align-items: center;
     min-height: 34px;
     padding: 0 14px;
-    border-radius: var(--r-pill);
+    border-radius: var(--r-xs);
     font-size: 13px;
     font-weight: 500;
     color: var(--ink-3);
     box-shadow: inset 0 0 0 1px var(--hair-2);
-    border: 1px dashed transparent;
     transition:
       background-color var(--d-2) var(--ease-out),
       color var(--d-1) var(--ease-out),
@@ -137,32 +126,23 @@
     color: var(--gap);
     box-shadow: inset 0 0 0 1.5px var(--gap-ring);
   }
-  .mm-read-mini {
-    padding: 10px 12px;
-    border-radius: var(--r-md);
-    background: var(--sunken);
-  }
   .mm-read-mini .mm-help {
     margin: 0;
   }
-  .mm-read-dots {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 4px;
+  .mm-read-progress {
+    display: flex;
+    width: 52px;
+    min-width: 0;
+    gap: 3px;
   }
-  .mm-read-dots > span {
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    box-shadow: inset 0 0 0 1.5px var(--hair-3);
-    transition:
-      background-color var(--d-2) var(--ease-spring),
-      box-shadow var(--d-2) var(--ease-spring);
+  .mm-read-progress > span {
+    flex: 1;
+    height: 3px;
+    background: var(--sunken-2);
+    transition: background-color var(--d-2) var(--ease-out);
   }
-  .mm-read-dots > span[data-on="true"] {
-    background: var(--accent);
-    box-shadow: none;
+  .mm-read-progress > span[data-on="true"] {
+    background: var(--ink);
   }
 
   /* Research recall sheet */
@@ -173,7 +153,7 @@
     gap: 8px;
     min-height: 40px;
     padding: 0 10px 0 4px;
-    border-radius: var(--r-pill);
+    border-radius: var(--r-xs);
     font-size: 14px;
     text-align: left;
     transition: background-color var(--d-1) var(--ease-out);
@@ -252,7 +232,7 @@
     max-width: 180px;
     height: 28px;
     padding: 0 10px 0 4px;
-    border-radius: var(--r-pill);
+    border-radius: var(--r-xs);
     background: var(--accent-tint);
     font-size: 12px;
     font-weight: 500;
@@ -383,8 +363,7 @@
     width: 24px;
     height: 24px;
     margin-top: 1px;
-    border-radius: 30%;
-    background: var(--sunken);
+    border-radius: var(--r-xs);
     font-family: var(--font-num);
     font-size: 12px;
     font-weight: 600;
@@ -413,10 +392,10 @@
   }
   .mm-done-status {
     height: 30px;
-    padding: 0 28px 0 12px;
+    padding: 0 26px 0 8px;
     border: 0;
-    border-radius: var(--r-pill);
-    background-color: var(--gap-tint);
+    border-radius: var(--r-xs);
+    background-color: transparent;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 8px center;
@@ -426,17 +405,15 @@
     color: var(--gap);
     appearance: none;
     cursor: pointer;
-    box-shadow: inset 0 0 0 1px var(--gap-ring);
+  }
+  .mm-done-status:hover {
+    background-color: var(--sunken);
   }
   .mm-done-status[data-status="sent"] {
-    background-color: var(--accent-tint);
     color: var(--accent);
-    box-shadow: inset 0 0 0 1px var(--accent-line);
   }
   .mm-done-status[data-status="resolved"] {
-    background-color: var(--added-tint);
     color: var(--added);
-    box-shadow: inset 0 0 0 1px var(--added-ring);
   }
   .mm-done-body {
     display: flex;
@@ -484,9 +461,7 @@
     display: inline-flex;
     align-items: center;
     height: 22px;
-    padding: 0 7px;
-    border-radius: var(--r-xs);
-    background: rgba(255, 255, 255, 0.72);
+    font-variant-numeric: tabular-nums;
     font-family: var(--font-num);
     font-size: 11.5px;
     font-weight: 500;
@@ -507,8 +482,8 @@
     gap: 8px;
   }
   .mm-done-cond {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     align-items: center;
     gap: 8px 10px;
   }
@@ -538,6 +513,9 @@
     .mm-done-row-status {
       grid-column: 2;
     }
+    .mm-done-cond {
+      grid-template-columns: minmax(0, 1fr);
+    }
     .mm-done-body {
       padding-left: 0;
     }
@@ -545,17 +523,12 @@
 
   /* Messenger card */
   .mm-msgr {
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
   }
   .mm-msgr-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 12px;
-    padding: 14px 16px 12px 20px;
-    border-bottom: 1px solid var(--hair);
+    padding: 18px 20px 10px;
   }
   .mm-msgr-channel {
     display: inline-flex;
@@ -569,34 +542,46 @@
     color: var(--ink);
   }
   .mm-msgr-hash {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 30%;
-    background: var(--sunken);
     font-family: var(--font-num);
-    font-size: 14px;
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .mm-msgr-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px 18px;
-    padding: 12px 20px;
-    background: var(--canvas);
-    border-bottom: 1px solid var(--hair);
+    display: grid;
+    grid-template-columns: auto auto auto;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 20px;
+    border-bottom: 1px solid var(--hair-2);
   }
   .mm-msgr-control {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    display: grid;
+    min-width: 0;
+    gap: 2px;
   }
   .mm-msgr-control-label {
     font-size: 12px;
-    font-weight: 600;
     color: var(--muted);
+  }
+  .mm-msgr-control .mm-segmented {
+    gap: 9px;
+  }
+  .mm-msgr-control .mm-segmented > button {
+    padding-inline: 0;
+  }
+  @container (max-width: 430px) {
+    .mm-msgr-controls {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2px;
+      margin-inline: 14px;
+      padding-bottom: 8px;
+    }
+    .mm-msgr-control {
+      grid-template-columns: 68px minmax(0, 1fr);
+      align-items: center;
+    }
+    .mm-msgr-control .mm-segmented {
+      gap: 16px;
+    }
   }
   .mm-msgr-post {
     display: flex;
@@ -615,8 +600,8 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    font-size: 14.5px;
-    line-height: 23px;
+    font-size: 15px;
+    line-height: 24px;
     color: var(--ink);
     animation: mm-fade var(--d-2) var(--ease-out) both;
   }
@@ -633,7 +618,7 @@
   .mm-msgr-hint {
     margin: 10px 0 0;
     font-size: 12px;
-    color: var(--faint);
+    color: var(--muted);
   }
   .mm-msgr-edit {
     display: flex;
@@ -665,9 +650,8 @@
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    padding: 9px 10px;
-    border-radius: var(--r-sm);
-    background: var(--sunken);
+    padding: 5px 6px 5px 0;
+    border-radius: var(--r-xs);
     outline: none;
     transition:
       background-color var(--d-2) var(--ease-out),
@@ -675,7 +659,7 @@
   }
   .mm-clause-mark {
     flex: none;
-    width: 3px;
+    width: 2px;
     align-self: stretch;
     border-radius: 2px;
     background: var(--hair-3);
@@ -700,10 +684,7 @@
     flex: none;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 4px;
-  }
-  .mm-clause-prov .mm-ts-chip {
-    background: var(--surface);
+    gap: 6px;
   }
   .mm-msgr-foot {
     display: flex;
@@ -720,7 +701,7 @@
     gap: 8px;
     min-height: 34px;
     padding: 0 10px;
-    border-radius: var(--r-pill);
+    border-radius: var(--r-xs);
     font-size: 13px;
     font-weight: 500;
     color: var(--ink-2);
@@ -736,7 +717,6 @@
   }
   @media (max-width: 639px) {
     .mm-msgr-head,
-    .mm-msgr-controls,
     .mm-msgr-post,
     .mm-msgr-foot {
       padding-left: 14px;

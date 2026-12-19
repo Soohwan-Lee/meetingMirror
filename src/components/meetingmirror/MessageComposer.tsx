@@ -123,20 +123,23 @@ export function MessageComposer({ anchor, onAnchor }: ProvAnchorProps) {
             <span className="truncate">{t("done.channel")}</span>
             <span className="sr-only">{t("composer.title")}</span>
           </h2>
-          <Segmented<FollowUpChannel>
-            size="sm"
-            label={t("composer.channel")}
-            value={channel}
-            onChange={setChannel}
-            options={[
-              { value: "slack", label: t("composer.slack") },
-              { value: "email", label: t("composer.email") },
-              { value: "spoken", label: t("composer.spoken") },
-            ]}
-          />
         </header>
 
         <div className="mm-msgr-controls">
+          <div className="mm-msgr-control">
+            <span className="mm-msgr-control-label">{t("composer.channel")}</span>
+            <Segmented<FollowUpChannel>
+              size="sm"
+              label={t("composer.channel")}
+              value={channel}
+              onChange={setChannel}
+              options={[
+                { value: "slack", label: t("composer.slack") },
+                { value: "email", label: t("composer.email") },
+                { value: "spoken", label: t("composer.spoken") },
+              ]}
+            />
+          </div>
           <div className="mm-msgr-control">
             <span className="mm-msgr-control-label">{t("composer.audience")}</span>
             <Segmented<FollowUpAudience>

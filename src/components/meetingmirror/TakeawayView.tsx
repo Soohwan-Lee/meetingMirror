@@ -395,6 +395,7 @@ export function TakeawayView() {
 
       <GlassBar
         width="max-w-[1200px]"
+        sticky={false}
         left={
           <Button variant="quiet" size="sm" leading={<ArrowLeftIcon className="h-4 w-4" />} onClick={() => router.push("/mirror")}>
             <span className="sr-only sm:not-sr-only">{t("common.back")}</span>

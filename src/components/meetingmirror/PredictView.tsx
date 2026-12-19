@@ -294,9 +294,6 @@ export function PredictView() {
                 style={{ ["--i" as string]: i }}
               >
                 <div className="mm-read-card-head">
-                  <span className="mm-read-num" aria-hidden="true">
-                    {topic.order}
-                  </span>
                   <span className="mm-t-xs">{t("read.topicOf", { n: topic.order, total: topics.length })}</span>
                   {state !== "active" ? (
                     <button type="button" className="mm-textlink ml-auto text-[13px]" onClick={() => setActiveId(topic.id)}>
@@ -371,7 +368,7 @@ export function PredictView() {
         <GlassBar
           left={
             <>
-              <span className="mm-read-dots" aria-hidden="true">
+              <span className="mm-read-progress" aria-hidden="true">
                 {topics.map((tp) => (
                   <span key={tp.id} data-on={topicActionChoices[tp.id] ? "true" : undefined} />
                 ))}

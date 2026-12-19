@@ -23,7 +23,6 @@ import {
   DocLineIcon,
   ForkIcon,
   PlusLineIcon,
-  TornIcon,
 } from "./icons";
 import {
   AvatarStack,
@@ -31,7 +30,6 @@ import {
   Button,
   Chip,
   DocLine,
-  Eyebrow,
   FlowLane,
   OptionCard,
   Pills,
@@ -128,7 +126,7 @@ function ForkLanes({
             name={r.speaker}
             who={people.toneOf(r.speaker, r.isFocus)}
             avatarLabel={people.labelOf(r.speaker)}
-            role={laneRole(r, t("gap.myRead"))}
+            role={laneRole(r, r.source === "self" ? t("gap.myRead") : t("gap.yourSeat"))}
             steps={steps}
           />
           <p className="mm-fork-basis">
@@ -167,19 +165,14 @@ export function DivergenceHero({
     <section className="mm-shell mm-hero" aria-labelledby="hero-line">
       <div className="mm-core mm-hero-core">
         <div className="mm-hero-top">
-          <Eyebrow>{t("gap.heroEyebrow")}</Eyebrow>
-          <span className="flex items-center gap-2">
-            <span className="mm-t-xs">{t("gap.topicN", { n: hero.order })}</span>
-            {composed ? (
-              <Chip tone="added" icon={<CheckIcon className="h-3 w-3" />}>
-                {t("gap.snapped")}
-              </Chip>
-            ) : (
-              <Chip tone="cut" icon={<ForkIcon className="h-3 w-3" />}>
-                {t("gap.stepDiffers")}
-              </Chip>
-            )}
-          </span>
+          <span className="mm-t-xs">{t("gap.topicN", { n: hero.order })}</span>
+          {composed ? (
+            <Chip tone="added" icon={<CheckIcon className="h-3 w-3" />}>
+              {t("gap.snapped")}
+            </Chip>
+          ) : (
+            <span className="sr-only">{t("gap.stepDiffers")}</span>
+          )}
         </div>
 
         <DocLine className="mm-hero-line">
@@ -191,9 +184,6 @@ export function DivergenceHero({
         <ForkLanes mine={hero.mine} counterpart={hero.counterpart} composed={composed} people={people} size="lg" />
 
         <div className="mm-hero-cause">
-          <span className="mm-hero-cause-icon" aria-hidden="true">
-            <TornIcon className="h-4 w-4" />
-          </span>
           <div className="mm-hero-cause-text space-y-3">
             <p className="text-[14px] leading-[22px] text-ink-2">{hero.causeSummary}</p>
             {causeQuote ? (
@@ -210,7 +200,7 @@ export function DivergenceHero({
             ) : null}
           </div>
           <Button
-            variant="secondary"
+            variant="quiet"
             size="sm"
             className="shrink-0 self-start"
             onClick={onSeeTalk}
@@ -282,8 +272,10 @@ function SlotStrip({
             ) : (
               <CheckIcon className="h-3 w-3 shrink-0" />
             )}
-            <span className="mm-slot-label">{open ? t("gap.slotOpen", { label: s.label }) : `${s.label}:`}</span>
-            {!open && s.value ? <span className="mm-slot-value">{s.value}</span> : null}
+            <span>
+              <span className="mm-slot-label">{open ? t("gap.slotOpen", { label: s.label }) : `${s.label}:`}</span>
+              {!open && s.value ? ` ${s.value}` : null}
+            </span>
             {ts ? (
               <button
                 type="button"
@@ -378,10 +370,9 @@ export function GapCard({
     >
       <button type="button" className="mm-gapcard-head" aria-expanded={open} aria-controls={bodyId} onClick={onToggle}>
         <span className="mm-gapcard-num" data-anchor={`row:${c.rowId}`} data-lit={lit(rowLit)}>
-          {c.order}
+          {String(c.order).padStart(2, "0")}
         </span>
         <span className="mm-gapcard-title">
-          <DocLineIcon className="mm-gapcard-doc h-4 w-4" />
           <span>{rowTitle(c)}</span>
         </span>
         <span className="mm-gapcard-status">
@@ -414,6 +405,7 @@ export function GapCard({
               <ol className="mm-thread">
                 {quotes.map((d) => {
                   const tag = QUOTE_TAG[d.q.role];
+                  const answeredQuestion = d.q.role === "question" && d.q.answered === true;
                   return (
                     <Bubble
                       key={d.q.turnId}
@@ -427,8 +419,10 @@ export function GapCard({
                       onTime={() => onInspect(c.rowId, d.q.turnId)}
                       variant={quoteVariant(d.q)}
                       tag={
-                        tag ? (
-                          <span className="mm-msg-tag" data-tone={tag.tone}>
+                        answeredQuestion ? (
+                          <span className="mm-msg-tag">{t("quote.question")}</span>
+                        ) : tag ? (
+                          <span className={tag.tone ? "mm-msg-tag" : "sr-only"} data-tone={tag.tone}>
                             {t(tag.key)}
                           </span>
                         ) : undefined
@@ -570,7 +564,7 @@ export function GapCard({
                             title={opt.chipLabel.replace(/^\+\s*/, "")}
                             desc={
                               <>
-                                <span className="font-semibold text-added">{t("gap.ifAdded")}</span> {opt.effectBadge}
+                                <span className="font-medium text-ink-2">{t("gap.ifAdded")}</span> {opt.effectBadge}
                               </>
                             }
                             foot={
