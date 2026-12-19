@@ -154,7 +154,7 @@ function sanitizeSpeakerNames(
     .sort((a, b) => b.length - a.length);
   for (const sp of sorted) {
     const tokens = [sp];
-    // Also strip English first/last segments if multi-word like "Prof. Park"
+    // Also strip English first/last segments if multi-word like "Manager Park"
     for (const part of sp.split(/\s+/)) {
       if (part.length >= 3) tokens.push(part);
     }
@@ -281,15 +281,15 @@ function buildPilotRashomonPack(
       timestampStart: "04:32",
       timestampEnd: "05:44",
       title: ko
-        ? "A안으로 정한 직후: '다 정했다' vs '확인할 게 남았다'"
-        : "Right after locking Option A: 'Settled' vs 'Checks still missing'",
+        ? "사내 라운지로 정한 직후: '다 정했다' vs '확인할 게 남았다'"
+        : "Right after locking the lounge: 'Settled' vs 'Checks still missing'",
       falseConsensusSpeaker: turnSpeaker(turns, "turn-6", taeyun),
       falseConsensusQuote: turnQuote(
         turns,
         "turn-6",
         ko
-          ? "반나절이면 이번 주 일정이 빠듯해져요. 우선 A안을 기본 트랙으로 고정하고 가죠."
-          : "Half a day puts this week's schedule at risk. Let's lock Option A as our primary direction.",
+          ? "오전 두 시간도 이번 주 일정이 빠듯해져요. 우선 사내 라운지로 확정합시다. 바로 안내 보내죠."
+          : "Even two hours puts this week's prep at risk. Let's lock the office lounge as our plan.",
       ),
       divergenceType: "false-consensus",
       reactions: [
@@ -297,30 +297,30 @@ function buildPilotRashomonPack(
           speaker: taeyun,
           feel: "aligned",
           privateRead: ko
-            ? "일정 걱정을 정리하고 다 같이 A안으로 깔끔하게 정했다고 기억했어요."
-            : "Remembered everyone cleanly agreeing on Option A once schedule risk was clear.",
+            ? "일정 걱정을 정리하고 다 같이 사내 라운지로 깔끔하게 정했다고 기억했어요."
+            : "Remembered everyone cleanly agreeing on the office lounge once prep time was clear.",
         },
         {
           speaker: jisu,
           feel: "unresolved",
           privateRead: ko
-            ? "검증 없이 가면 결과를 해석하기 어려울 거란 걱정이 남았지만, 일정을 깨기 싫어 멈췄어요."
-            : "Still worried about skipping prompt checks, yet stopped pushing so the week wouldn't slip.",
+            ? "좌석과 마이크를 확인하지 않고 안내부터 보내면 지난 행사처럼 엉킬까 걱정됐지만, 일정을 깨기 싫어 멈췄어요."
+            : "Still worried about announcing before checking chairs and mics, yet stopped pushing so prep wouldn't slip.",
         },
         {
           speaker: minjun,
           feel: "unresolved",
           privateRead: ko
-            ? "최소한 확인 기준이라도 정하고 넘어갈 줄 알았는데, 바로 결정이 닫혀서 아쉬웠어요."
-            : "Expected at least a basic check rule before locking Option A.",
+            ? "최소한 좌석·음향 확인 시점이라도 정하고 넘어갈 줄 알았는데, 바로 결정이 닫혀서 아쉬웠어요."
+            : "Expected at least a quick chair and sound check before locking the lounge.",
         },
       ],
       mediatedSummary: ko
-        ? "회의록에는 'A안으로 결정'이라고 남았지만, 누군가는 '일정만 정했다'고, 누군가는 '검증 기준은 아직이다'라고 기억했어요."
-        : "The notes say \"Option A, decided\" — but some remember \"only the schedule was set,\" others \"we never agreed how to check it.\"",
+        ? "회의록에는 '사내 라운지로 결정'이라고 남았지만, 누군가는 '장소만 정했다'고, 누군가는 '좌석·마이크 확인 시점은 아직이다'라고 기억했어요."
+        : "The notes say \"office lounge, decided\" — but some remember \"only the venue was set,\" others \"we never agreed when to check chairs and sound.\"",
       bridgeQuestion: ko
-        ? "A안으로 가되, 다음 주 시작 전에 30분 안에 확인해 볼 최소 기준 한 가지만 정해 볼까요?"
-        : "Keeping Option A, what's one quick 30-minute check we can run before starting next week?",
+        ? "사내 라운지로 가되, 안내 메일을 보내기 전에 짧게라도 좌석과 마이크를 먼저 확인해 볼까요?"
+        : "Keeping the office lounge, what's one quick chair and sound check we can run before sending invites?",
     },
     {
       id: "hotspot-2",
@@ -329,15 +329,15 @@ function buildPilotRashomonPack(
       timestampStart: "14:15",
       timestampEnd: "15:18",
       title: ko
-        ? "교수님 일정 얘기가 나오자 B안이 바로 접혔어요"
-        : "Option B dropped right after the advisor deadline came up",
+        ? "공유된 날짜 얘기가 나오자 외부 카페 안이 바로 접혔어요"
+        : "The outside cafe idea dropped right after the shared date came up",
       falseConsensusSpeaker: turnSpeaker(turns, "turn-11", minjun),
       falseConsensusQuote: turnQuote(
         turns,
         "turn-11",
         ko
-          ? "아, 그렇게 일정이 잡혀 있군요. 그렇다면 A안으로 가는 게 맞겠네요."
-          : "Oh, right, I forgot that date was already communicated. Then A is probably better.",
+          ? "아, 날짜가 이미 정해져 있군요. 그렇다면 사내 라운지로 가는 게 맞겠네요."
+          : "Oh, right, I forgot that date was already shared. Then the lounge is probably better.",
       ),
       divergenceType: "silent-dissent",
       reactions: [
@@ -345,30 +345,30 @@ function buildPilotRashomonPack(
           speaker: taeyun,
           feel: "aligned",
           privateRead: ko
-            ? "바깥 일정을 공유하자 모두가 A안이 현실적이라고 고개를 끄덕였다고 기억했어요."
-            : "Took the quick nod as real agreement once the outside deadline was clear.",
+            ? "공유된 날짜를 알리자 모두가 사내 라운지가 현실적이라고 고개를 끄덕였다고 기억했어요."
+            : "Took the quick nod as real agreement once the leadership date was clear.",
         },
         {
           speaker: minjun,
           feel: "unresolved",
           privateRead: ko
-            ? "B안 자체가 아니라 '비교 조건을 나누는 좋은 방법'까지 A안에 넣을 틈 없이 접었다고 느꼈어요."
-            : "Backed off Option B because of the date, yet missed keeping its cleaner comparison setup.",
+            ? "외부 카페 자체가 아니라 '손님 주차와 길 안내를 편하게 해 주는 부분'까지 같이 접었다고 느꼈어요."
+            : "Backed off the outside cafe because of the date, yet worried guest arrival and directions got left behind.",
         },
         {
           speaker: jisu,
           feel: "unresolved",
           privateRead: ko
-            ? "데이터 비교를 깔끔하게 하는 장점까지 같이 버려진 것 같아서, 나중에 따로 말할지 고민했어요."
-            : "Felt the room dropped clean data separation along with Option B.",
+            ? "손님들이 찾아오기 편한 안내 방식까지 같이 놓친 것 같아서, 나중에 따로 말할지 고민했어요."
+            : "Felt easy parking and entrance directions got dropped along with the cafe option.",
         },
       ],
       mediatedSummary: ko
-        ? "정해진 마감 일정 때문에 금방 고개를 끄덕였지만, 누군가는 'B안의 비교 기준까지 같이 접혔다'고 아쉽게 기억했어요."
-        : "A quick nod after hearing the fixed date sounded like full agreement, even though one useful idea from Option B got left behind.",
+        ? "이미 잡힌 행사 날짜 때문에 금방 고개를 끄덕였지만, 누군가는 '주차와 길 안내 준비까지 같이 접혔다'고 아쉽게 기억했어요."
+        : "A quick nod after hearing the fixed date sounded like full agreement, even though guest parking and entrance directions got left behind.",
       bridgeQuestion: ko
-        ? "정해진 일정 안에서, B안에서 가져오려던 데이터 비교 기준 하나만 A안에 남길 수 있을까요?"
-        : "Inside our fixed timeline, how can we keep one comparison check from Option B inside Option A?",
+        ? "사내 라운지로 열되, 초대 안내에 주차와 출입구 길 안내를 어떻게 쉽게 담아 둘까요?"
+        : "Since we're hosting in the office lounge, how should we make parking and entrance directions clear in the invite?",
     },
     {
       id: "hotspot-3",
@@ -384,8 +384,8 @@ function buildPilotRashomonPack(
         turns,
         "turn-16",
         ko
-          ? "다들 A안으로 가는 데 이견 없으시죠? 다음 주 셋업 때 남은 이슈는 따로 챙깁시다."
-          : "Everyone good with Option A? We can track remaining setup details as we go next week.",
+          ? "다들 사내 라운지로 가는 데 이견 없으시죠? 다음 주 준비 때 남은 건 따로 챙깁시다."
+          : "Everyone good with the office lounge? We can handle remaining setup details next week.",
       ),
       divergenceType: "salience-split",
       reactions: [
@@ -393,7 +393,7 @@ function buildPilotRashomonPack(
           speaker: taeyun,
           feel: "aligned",
           privateRead: ko
-            ? "정리를 마치고 질문을 받을 생각이었고, 끝날 때는 다들 이견 없이 잘 마쳤다고 기억했어요."
+            ? "순서를 마치고 질문을 받을 생각이었고, 끝날 때는 다들 이견 없이 잘 마쳤다고 기억했어요."
             : "Meant to pause only to wrap up, and felt the meeting ended cleanly with everyone aligned.",
         },
         {
@@ -407,16 +407,16 @@ function buildPilotRashomonPack(
           speaker: jisu,
           feel: "unresolved",
           privateRead: ko
-            ? "모집 편향 걱정이 할 일 한 줄로 밀리고, 조용하던 팀원의 질문도 묻힌 채 끝나서 찝찝했어요."
-            : "Felt the bias worry got brushed onto a checklist while a teammate's question stayed unasked.",
+            ? "선착순 인원 제한 걱정이 할 일 한 줄로 밀리고, 조용하던 팀원의 질문도 묻힌 채 끝나서 찝찝했어요."
+            : "Felt the guest-cap worry got brushed onto a checklist while a teammate's question stayed unasked.",
         },
       ],
       mediatedSummary: ko
         ? "진행하는 쪽은 '깔끔하게 마쳤다'고 기억했지만, 누군가는 말이 끊긴 뒤 끝내 질문을 다시 꺼내지 못했어요."
         : "Where the wrap-up felt smooth to some, another memory holds an interrupted question that never got a safe opening.",
       bridgeQuestion: ko
-        ? "못 다 한 질문과 모집 편향 걱정을, 다음 준비 전에 메신저로 5분만 따로 물어볼까요?"
-        : "Before Monday setup, can we open a quick 5-minute chat thread for any unasked questions or bias worries?",
+        ? "못 다 한 현장 질문과 선착순 인원 제한 기준을, 준비 시작 전에 메신저로 짧게 먼저 모아 볼까요?"
+        : "Before event prep starts, can we open a quick chat thread for any unasked floor questions or guest-cap limits?",
     },
   ];
 
@@ -426,8 +426,8 @@ function buildPilotRashomonPack(
     origin: "preset",
     participantCount: countUniqueReactors(specs, turns),
     roomConsensusIllusion: ko
-      ? "회의록엔 'A안으로 결정'이라고 남았지만, 사실 3곳에서 서로 다르게 기억했어요."
-      : "The notes read like Option A was settled, yet people remembered 3 moments very differently.",
+      ? "회의록엔 '사내 라운지로 결정'이라고 남았지만, 사실 3곳에서 서로 다르게 기억했어요."
+      : "The notes read like the office lounge was settled, yet people remembered 3 moments very differently.",
     hotspots: specs.map((spec, idx) => ({
       ...spec,
       linkedMomentId: findMatchingMomentId(
@@ -469,8 +469,8 @@ function buildCritiqueRashomonPack(
         turns,
         "turn-5",
         ko
-          ? "아, 데이터가 그렇게 나왔으면 그게 맞겠네요. 네, 좋아요."
-          : "Oh, if the funnel data points that way, that makes sense. Okay, sounds good.",
+          ? "아, 그랬다면 그게 맞겠네요. 네, 좋아요."
+          : "Oh, if people got confused last time, that makes sense. Okay, sounds good.",
       ),
       divergenceType: "false-consensus",
       reactions: [
@@ -478,30 +478,30 @@ function buildCritiqueRashomonPack(
           speaker: donghyun,
           feel: "aligned",
           privateRead: ko
-            ? "이용 흐름 숫자를 보여 주자 첫 화면 안내 길이에 대한 걱정도 바로 풀렸다고 기억했어요."
-            : "Thought sharing the sign-up numbers cleared up the worry about the first screen.",
+            ? "지난 행사 사례를 들려주자 첫 화면 안내 길이에 대한 걱정도 바로 풀렸다고 기억했어요."
+            : "Thought mentioning last sale's confusion cleared up the worry about the top guide.",
         },
         {
           speaker: yuna,
           feel: "aligned",
           privateRead: ko
-            ? "숫자 근거가 잘 맞아서 자연스럽게 넘어간 대목으로 기억했어요."
-            : "Saw it as a smooth agreement backed by the numbers.",
+            ? "지난 경험 근거가 잘 맞아서 자연스럽게 넘어간 대목으로 기억했어요."
+            : "Saw it as a smooth agreement backed by what happened last time.",
         },
         {
           speaker: minseo,
           feel: "unresolved",
           privateRead: ko
-            ? "'사용자가 무겁게 느끼지 않을까'라는 사용성 걱정을 질문으로 돌렸다가, 한 마디 만에 삼켰다고 느꼈어요."
-            : "Softened a worry about user overload into a question, then backed down at the first reply.",
+            ? "'손님이 글이 길다고 느끼지 않을까'라는 걱정을 질문으로 돌렸다가, 한 마디 만에 삼켰다고 느꼈어요."
+            : "Softened a worry about text feeling long into a question, then backed down at the first reply.",
         },
       ],
       mediatedSummary: ko
-        ? "조심스러운 걱정('혹시 ~지 않을까')이 단순 질문처럼 들려서, 숫자 설명 뒤에 '걱정이 풀렸다'고 오해됐어요."
-        : "A gentle usability worry sounded like a simple question, so the reply with numbers felt like it settled everything.",
+        ? "조심스러운 걱정('혹시 ~지 않을까')이 단순 질문처럼 들려서, 지난 사례 설명 뒤에 '걱정이 풀렸다'고 오해됐어요."
+        : "A gentle worry about page length sounded like a simple question, so the reply felt like it settled everything.",
       bridgeQuestion: ko
-        ? "숫자 목표는 그대로 두되, 첫 화면에서 사용자가 덜 부담스러워할 안내 문구만 하나 손볼까요?"
-        : "Keeping the same metric goal, could we test one lighter bit of wording on the first screen?",
+        ? "3단계 안내는 그대로 두되, 첫 화면에서 손님이 덜 부담스러워할 짧은 문구 안도 하나 살펴볼까요?"
+        : "Keeping the three-step guide, could we test one shorter wording version at the top of the page?",
     },
     {
       id: "hotspot-2",
@@ -510,8 +510,8 @@ function buildCritiqueRashomonPack(
       timestampStart: "11:05",
       timestampEnd: "12:01",
       title: ko
-        ? "알림 묻는 시점: '숫자 보기 합의' vs '사용자 맥락 걱정'"
-        : "When to ask for notifications: 'Test locked' vs 'Context worry'",
+        ? "쿠폰 팝업 시점: '클릭 보기 합의' vs '손님 부담 걱정'"
+        : "When to show the coupon pop-up: 'Plan locked' vs 'Pushy worry'",
       falseConsensusSpeaker: turnSpeaker(turns, "turn-9", donghyun),
       falseConsensusQuote: turnQuote(
         turns,
@@ -524,23 +524,23 @@ function buildCritiqueRashomonPack(
           speaker: donghyun,
           feel: "aligned",
           privateRead: ko
-            ? "마케팅 목표 때문에 가입 직후로 깔끔하게 합의한 줄 알았어요."
-            : "Thought the growth team's goal settled the timing with no doubts left.",
+            ? "홍보 목표 때문에 열자마자 띄우는 걸로 깔끔하게 합의한 줄 알았어요."
+            : "Thought the promo team's click goal settled the pop-up timing with no doubts left.",
         },
         {
           speaker: minseo,
           feel: "unresolved",
           privateRead: ko
-            ? "초반 알림 거부율이 높아질 걱정을 더 말하고 싶었지만, 다른 팀 요청 앞에서 바로 물러났어요."
-            : "Still worried early prompts would annoy users, yet gave in right away to the growth request.",
+            ? "열자마자 팝업을 닫는 손님이 늘까 걱정했지만, 다른 팀 요청 앞에서 바로 물러났어요."
+            : "Still worried immediate pop-ups would feel pushy, yet gave in right away to the promo request.",
         },
       ],
       mediatedSummary: ko
-        ? "목표 숫자를 맞추는 결정 아래에, 알림 거부가 늘 때 언제 되돌릴지 정하는 이야기가 빠진 채 동의만 남았어요."
-        : "Beneath fast agreement to hit the goal, no one set a clear rule for backing off if users reject early alerts.",
+        ? "클릭 목표를 맞추는 결정 아래에, 손님이 팝업을 바로 닫을 때 언제 미룰지 정하는 기준이 빠진 채 동의만 남았어요."
+        : "Beneath fast agreement to get first-screen clicks, no one set a clear rule for changing timing if visitors close the pop-up right away.",
       bridgeQuestion: ko
-        ? "가입 직후에 먼저 두되, 거부율이 몇 %를 넘으면 첫 작업 뒤로 옮길지 미리 정해 둘까요?"
-        : "If we try asking right after sign-up first, what rejection rate would trigger moving it later?",
+        ? "열자마자 먼저 띄우되, 바로 닫는 손님이 많아지면 언제 상품 둘러본 뒤로 옮길지 미리 정해 둘까요?"
+        : "If we show the pop-up right away first, when should we delay it until after browsing one item if visitors keep closing it?",
     },
     {
       id: "hotspot-3",
@@ -556,8 +556,8 @@ function buildCritiqueRashomonPack(
         turns,
         "turn-14",
         ko
-          ? "좋아요, 그럼 이번 스프린트 범위는 이걸로 확정하겠습니다."
-          : "Perfect, let's lock this as our sprint scope.",
+          ? "좋아요, 그럼 이번 봄맞이 이벤트 안내는 이걸로 확정하겠습니다."
+          : "Perfect, let's lock this as our spring sale plan.",
       ),
       divergenceType: "salience-split",
       reactions: [
@@ -572,16 +572,16 @@ function buildCritiqueRashomonPack(
           speaker: minseo,
           feel: "cutoff",
           privateRead: ko
-            ? "실은 첫 화면 문구와 느낌은 맡고 싶었는데, 말끝을 넘기자마자 3초 만에 정리돼 점검 역할로 밀렸다고 느꼈어요."
-            : "Actually wanted to shape the first-screen wording, and felt sidelined to final checks after hedging.",
+            ? "실은 안내 문구와 이미지는 직접 손보고 싶었는데, 말끝을 넘기자마자 3초 만에 정리돼 마지막 확인으로 밀렸다고 느꼈어요."
+            : "Actually wanted to help shape the wording and images, and felt pushed to a quick last check after hedging.",
         },
       ],
       mediatedSummary: ko
         ? "부담을 덜어 주려던 선의의 제안이 말끝을 흐리던 순간과 겹치면서, '잘 나눴다'와 '하고 싶은 일을 놓쳤다'로 기억이 갈렸어요."
-        : "A well-meant offer to take the whole draft crossed paths with a hesitant bid to help, leaving different ideas of who owns what.",
+        : "A well-meant offer to take the whole draft crossed paths with a hesitant bid to help, leaving different ideas of who edits what.",
       bridgeQuestion: ko
-        ? "전체 흐름 초안과 첫 화면 문구·작은 움직임을 이번 작업에서 반반씩 다시 나눌 수 있을까요?"
-        : "Can we split the work so one person drafts the flow and another shapes the first-screen wording?",
+        ? "전체 흐름 초안을 공유하는 시점과, 안내 문구·이미지를 직접 손볼 수 있는 범위를 미리 나눠 둘까요?"
+        : "Can we set a clear handoff time so one person drafts the flow and another shapes the wording and images before publishing?",
     },
   ];
 
@@ -591,8 +591,8 @@ function buildCritiqueRashomonPack(
     origin: "preset",
     participantCount: countUniqueReactors(specs, turns),
     roomConsensusIllusion: ko
-      ? "'이번 주 할 일 깔끔하게 확정'으로 보이지만, 3곳 모두 겉으로 맞장구친 뒤 걱정과 역할 아쉬움이 남았어요."
-      : "The notes say 'sprint plan locked,' yet 3 moments left worries and role hopes unsaid behind polite nods.",
+      ? "'봄맞이 이벤트 안내 확정'으로 보이지만, 3곳 모두 겉으로 맞장구친 뒤 걱정과 역할 아쉬움이 남았어요."
+      : "The notes say 'spring sale plan locked,' yet 3 moments left worries and role hopes unsaid behind polite nods.",
     hotspots: specs.map((spec, idx) => ({
       ...spec,
       linkedMomentId: findMatchingMomentId(
@@ -613,8 +613,8 @@ function buildAdvisorRashomonPack(
   const ko = lang === "ko";
   const park = speakerByPattern(
     turns,
-    /park|박교수/i,
-    ko ? "박교수" : "Prof. Park",
+    /park|박팀장/i,
+    ko ? "박팀장" : "Manager Park",
   );
   const sungmin = speakerByPattern(
     turns,
@@ -635,8 +635,8 @@ function buildAdvisorRashomonPack(
       timestampStart: "02:10",
       timestampEnd: "03:24",
       title: ko
-        ? "가벼운 '어떨까요?'가 선배의 동조를 거쳐 3가지 조건으로 굳어졌어요"
-        : "A casual 'what if?' plus quick backing locked a bigger plan",
+        ? "가벼운 '어떨까요?'가 선임의 동조를 거쳐 저녁 퀴즈 추가로 굳어졌어요"
+        : "A casual 'what if?' plus quick backing locked a bigger offsite plan",
       falseConsensusSpeaker: turnSpeaker(turns, "turn-5", park),
       falseConsensusQuote: turnQuote(
         turns,
@@ -649,30 +649,30 @@ function buildAdvisorRashomonPack(
           speaker: park,
           feel: "aligned",
           privateRead: ko
-            ? "심사위원 설득용 아이디어를 꺼냈고 선배 지원까지 붙어서, 다들 좋다고 합의한 줄 알았어요."
-            : "Thought the casual idea clicked cleanly once Sungmin offered his existing code.",
+            ? "분위기를 띄울 아이디어를 꺼냈고 선임 지원까지 붙어서, 다들 좋다고 합의한 줄 알았어요."
+            : "Thought the casual quiz idea clicked cleanly once last year's slides were offered.",
         },
         {
           speaker: sungmin,
           feel: "aligned",
           privateRead: ko
-            ? "내가 지난 학기 코드를 주면 금방 풀리는 일이라고 가볍게 기억했어요."
-            : "Thought sharing last semester's code solved the main bottleneck.",
+            ? "작년에 쓴 퀴즈 자료를 주면 금방 풀리는 일이라고 가볍게 기억했어요."
+            : "Thought sharing last year's quiz slides solved the main setup work.",
         },
         {
           speaker: seoyeon,
           feel: "unresolved",
           privateRead: ko
-            ? "코드가 아니라 참가자 모으고 정리하는 시간이 3배 늘어나는데, 분위기에 밀려 '네, 알겠습니다'로 접었어요."
-            : "Recruiting and session time tripled—not coding—yet felt unable to push back once both agreed.",
+            ? "자료보다 숙소·식사 예약과 전체 진행 준비가 더 빠듯한데, 분위기에 밀려 '네, 알겠습니다'로 접었어요."
+            : "Lodging and meal prep were already tight—not just slides—yet felt unable to push back once both agreed.",
         },
       ],
       mediatedSummary: ko
-        ? "가벼운 아이디어와 코드 지원이 겹치면서, 실제로 사람을 모으고 진행할 시간이 되는지는 확인 없이 일이 3배로 커졌어요."
-        : "An exploratory idea gained momentum from a code offer, leaving real recruiting and session hours unchecked under polite agreement.",
+        ? "가벼운 아이디어와 자료 지원이 겹치면서, 기존 준비 일정에서 무엇을 줄일지 확인 없이 할 일만 커졌어요."
+        : "A casual quiz idea gained momentum from offered slides, leaving real prep hours and what to trim unchecked under polite agreement.",
       bridgeQuestion: ko
-        ? "기존 코드를 다시 쓰더라도, 사람을 모으는 시간상 3가지 조건을 다 넣으려면 기존 계획에서 무엇을 줄여야 할까요?"
-        : "Even with reused code, if recruiting takes 3x longer, what part of the study should shrink for a 3-week deadline?",
+        ? "작년 퀴즈 자료를 쓰더라도, 3주 안에 무리 없이 마치려면 기존 일정에서 무엇을 먼저 줄여야 할까요?"
+        : "Even reusing last year's slides, what part of the existing plan should shrink to keep prep realistic in three weeks?",
     },
     {
       id: "hotspot-2",
@@ -681,8 +681,8 @@ function buildAdvisorRashomonPack(
       timestampStart: "11:05",
       timestampEnd: "11:38",
       title: ko
-        ? "부담을 줄이려던 타협 제안이 3초 만에 막혔어요"
-        : "A 3-second cut-off blocked a workload compromise",
+        ? "시간 부담을 줄이려던 타협 제안이 3초 만에 막혔어요"
+        : "A 3-second cut-off blocked a schedule compromise",
       falseConsensusSpeaker: turnSpeaker(turns, "turn-9", sungmin),
       falseConsensusQuote: turnQuote(
         turns,
@@ -695,30 +695,30 @@ function buildAdvisorRashomonPack(
           speaker: park,
           feel: "aligned",
           privateRead: ko
-            ? "인터뷰 깊이는 살리되 짧고 알차게 진행하는 현실적인 절충에 합의했다고 기억했어요."
-            : "Remembered a fair middle ground: keep the interview prompts, run sessions tighter.",
+            ? "조별 토론은 살리되 알차게 진행하는 현실적인 절충에 합의했다고 기억했어요."
+            : "Remembered a fair middle ground: keep the group discussion, run it tightly.",
         },
         {
           speaker: sungmin,
           feel: "aligned",
           privateRead: ko
-            ? "심사 포인트를 지키려고 꼭 필요한 조언을 제때 했다고 여겼어요."
-            : "Felt helpful advice protected what reviewers care about most.",
+            ? "워크숍의 핵심 분위기를 지키려고 꼭 필요한 조언을 제때 했다고 여겼어요."
+            : "Felt helpful advice protected what makes the offsite engaging.",
         },
         {
           speaker: seoyeon,
           feel: "cutoff",
           privateRead: ko
-            ? "실험 조건이 늘었으니 문항이라도 줄이려던 유일한 타협 시도가 3초 만에 막혀서 막막했어요."
-            : "The only compromise try to save schedule was stopped in 3 seconds, leaving no way out.",
+            ? "저녁 순서가 늘었으니 토론 질문이라도 줄이려던 유일한 타협 시도가 3초 만에 막혀서 막막했어요."
+            : "The only compromise try to protect the clock was stopped in 3 seconds, leaving no breathing room.",
         },
       ],
       mediatedSummary: ko
-        ? "논문 깊이를 지키려는 마음과 시간 한계에 대한 경고가 부딪혔지만, 말이 끊긴 뒤 타협 없이 '짧게 다 하자'로 닫혔어요."
-        : "Wanting deep interviews cut short a lone effort to trim workload, hiding an impossible schedule behind 'Okay, I'll try.'",
+        ? "토론을 살리려는 마음과 시간 한계에 대한 걱정이 부딪혔지만, 말이 끊긴 뒤 타협 없이 '알차게 다 하자'로 닫혔어요."
+        : "Wanting lively group discussion cut short an effort to trim questions, hiding a packed clock behind 'Okay, I'll try.'",
       bridgeQuestion: ko
-        ? "인터뷰 질문을 모두 남긴다면, 한 번 진행하는 시간이나 참가자 수의 현실적인 한도는 어디까지 줄여야 할까요?"
-        : "If all interview questions stay, how short should each session or participant count be to stay realistic?",
+        ? "조별 토론 질문을 모두 남긴다면, 시간이 넘칠 때 건너뛸 질문 우선순위를 미리 정해 둘까요?"
+        : "If every discussion question stays, which questions should we agree to skip first if the afternoon runs over?",
     },
     {
       id: "hotspot-3",
@@ -727,8 +727,8 @@ function buildAdvisorRashomonPack(
       timestampStart: "19:20",
       timestampEnd: "20:03",
       title: ko
-        ? "마지막 연구 승인 일정 걱정에 낙관적인 답만 오갔어요"
-        : "A closing ethics-approval warning met fast optimism",
+        ? "마지막 강당 예약 변경 걱정에 낙관적인 답만 오갔어요"
+        : "A closing venue-booking warning met fast optimism",
       falseConsensusSpeaker: turnSpeaker(turns, "turn-17", park),
       falseConsensusQuote: turnQuote(
         turns,
@@ -741,23 +741,23 @@ function buildAdvisorRashomonPack(
           speaker: park,
           feel: "aligned",
           privateRead: ko
-            ? "긴급 심사 메일 요령까지 알려 주며 잘 격려하고 회의를 마쳤다고 기억했어요."
-            : "Felt sharing an expedited-review tip settled the approval worry smoothly.",
+            ? "직접 전화하는 요령까지 알려 주며 잘 격려하고 회의를 마쳤다고 기억했어요."
+            : "Felt suggesting a direct phone call settled the hall-booking worry smoothly.",
         },
         {
           speaker: seoyeon,
           feel: "unresolved",
           privateRead: ko
-            ? "행정실 절차상 긴급 심사가 안 될 때의 다른 대안이 없는데, '고생했어요'로 끝나 더 말 못 했어요."
-            : "Knew expedited review still had no Plan B if delayed, yet wrap-up politeness closed the floor.",
+            ? "예약 변경이 늦어질 때 쓸 대체 공간이 없는데, '고생했어요'로 끝나 더 말 못 했어요."
+            : "Knew there was still no backup room if the venue change slipped, yet wrap-up politeness closed the floor.",
         },
       ],
       mediatedSummary: ko
-        ? "마감 3주 전 연구 승인 지연 위험을 두고 낙관적인 조언과 막막한 걱정이 엇갈린 채 인사로 회의를 마쳤어요."
-        : "Optimistic advice closed the meeting while leaving real delay risk in ethics approval without a backup plan.",
+        ? "강당 예약 변경 지연 위험을 두고 낙관적인 조언과 막막한 걱정이 엇갈린 채 인사로 회의를 마쳤어요."
+        : "Optimistic advice closed the meeting while leaving real delay risk in the hall reservation without a backup room.",
       bridgeQuestion: ko
-        ? "금요일까지 긴급 연구 승인 답이 안 오면, 세 번째 조건은 빼고 간다는 기준선을 미리 정해 둘까요?"
-        : "If ethics approval doesn't clear by Friday, can we agree now to treat the third condition as optional?",
+        ? "특정 날짜까지 강당 변경 답이 안 오면 옮겨 갈 대체 공간을 미리 정해 둘까요?"
+        : "If the hall change isn't confirmed by a set date, can we agree now on a backup room?",
     },
   ];
 
@@ -767,8 +767,8 @@ function buildAdvisorRashomonPack(
     origin: "preset",
     participantCount: countUniqueReactors(specs, turns),
     roomConsensusIllusion: ko
-      ? "교수님과 선배는 '3가지 조건으로 깔끔히 합의했다'고 기억했지만, 1저자는 '세 번 막힌 일정과 연구 승인 걱정'을 안고 나왔어요."
-      : "The advisor and senior remembered clean agreement; the first author walked out with 3 blocked schedule warnings.",
+      ? "윗사람과 선임은 '워크숍 일정이 깔끔히 정해졌다'고 기억했지만, 담당자는 '세 번 막힌 일정과 강당 예약 걱정'을 안고 나왔어요."
+      : "Seniors remembered clean agreement; the coordinator walked out with 3 blocked schedule warnings.",
     hotspots: specs.map((spec, idx) => ({
       ...spec,
       linkedMomentId: findMatchingMomentId(
@@ -808,15 +808,15 @@ function buildIncidentRashomonPack(
       timestampStart: "03:22",
       timestampEnd: "04:41",
       title: ko
-        ? "코드 변경 책임을 따지는 사이 서버 담당자의 말이 2초 만에 끊겼어요"
-        : "A system warning got cut off in 2s amid team blame",
+        ? "지난 안내 책임을 따지는 사이 창고 담당자의 말이 2초 만에 끊겼어요"
+        : "A warehouse warning got cut off in 2s amid team blame",
       falseConsensusSpeaker: turnSpeaker(turns, "turn-6", jinwoo),
       falseConsensusQuote: turnQuote(
         turns,
         "turn-6",
         ko
-          ? "보람 님, 인프라 설정 보기 전에 일단 프론트 재시도 루프 핫픽스부터 막아야 재발을 끊죠."
-          : "Wait, Boram—before digging into infra config, we have to hotfix the frontend retry loop first to stop the bleeding.",
+          ? "보람 님, 창고 확인 전에 일단 주문 마감 시간부터 앞당겨야 배송 지연을 막죠."
+          : "Wait, Boram—before digging into warehouse stock, we have to move up the order cutoff first to stop late deliveries.",
       ),
       divergenceType: "salience-split",
       reactions: [
@@ -824,30 +824,30 @@ function buildIncidentRashomonPack(
           speaker: jinwoo,
           feel: "aligned",
           privateRead: ko
-            ? "급한 재시도 문제부터 막자고 우선순위를 깔끔하게 정리한 것으로 기억했어요."
-            : "Remembered putting the urgent retry fix first ahead of smaller settings.",
+            ? "급한 마감 시간 변경부터 막자고 우선순위를 깔끔하게 정리한 것으로 기억했어요."
+            : "Remembered putting the urgent cutoff change ahead of checking warehouse details.",
         },
         {
           speaker: daeun,
           feel: "unresolved",
           privateRead: ko
-            ? "백엔드 8초 지연이 먼저였는데 지난 코드 변경 탓만 돌아와 방어하느라, 전체 원인을 못 짚었다고 느꼈어요."
-            : "Felt pushed into defending the 2-second rule, losing space to look at shared bottlenecks.",
+            ? "오후 1시 30분에 송장 출력이 먼저 닫혔는데 지난주 안내 탓만 돌아와 방어하느라, 전체 원인을 못 짚었다고 느꼈어요."
+            : "Felt pushed into defending the 2 PM rule, losing space to look at shared bottlenecks.",
         },
         {
           speaker: boram,
           feel: "cutoff",
           privateRead: ko
-            ? "양쪽을 넘어서는 데이터베이스 연결 한도와 알림 공백을 말하려다 2초 만에 끊겨 입을 닫았어요."
-            : "Saw the shared database limit problem, got cut off after 2 seconds, and stopped with 'Okay.'",
+            ? "창고 박스 재고와 택배 수거 시간을 말하려다 2초 만에 끊겨 입을 닫았어요."
+            : "Tried flagging packing box stock and courier pickup time, got cut off after 2 seconds, and stopped with 'Okay.'",
         },
       ],
       mediatedSummary: ko
-        ? "누구 코드 잘못인지 따지는 사이, '긴급 수정부터'라는 말이 전체 시스템 병목 이야기를 2초 만에 덮어 버렸어요."
-        : "Amid blame and urgent-fix talk, a critical system-wide warning got silenced in 2 seconds and never came back.",
+        ? "누구 잘못인지 따지는 사이, '마감부터 앞당기자'는 말이 창고 박스 재고와 택배 수거 시간 이야기를 2초 만에 덮어 버렸어요."
+        : "Amid blame and urgent-fix talk, a warning about packing box stock and courier pickup time got silenced in 2 seconds and never came back.",
       bridgeQuestion: ko
-        ? "어느 팀 코드 변경 탓인지는 제쳐 두고, 어제 18분 동안 데이터베이스와 알림 쪽엔 어떤 빈틈이 있었나요?"
-        : "Setting team blame aside, what happened at the shared database and alerting layer during those 18 minutes?",
+        ? "누구 탓인지는 제쳐 두고, 어제 오후 창고 박스 재고와 택배 수거 시간에는 어떤 빈틈이 있었나요?"
+        : "Setting team blame aside, what happened with packing box stock and the courier pickup window yesterday afternoon?",
     },
     {
       id: "hotspot-2",
@@ -856,15 +856,15 @@ function buildIncidentRashomonPack(
       timestampStart: "12:10",
       timestampEnd: "13:18",
       title: ko
-        ? "느린 데이터 조회 수정을 다음으로 미루자 '아, 알겠습니다' 하고 식어 버렸어요"
-        : "'Backlog, right. Fine.' hid cold resignation over half a fix",
+        ? "대량 주문 알림을 다음 달로 빼자 '아, 알겠습니다' 하고 식어 버렸어요"
+        : "'Next month, right. Fine.' hid cold resignation over half a fix",
       falseConsensusSpeaker: turnSpeaker(turns, "turn-13", hyunseok),
       falseConsensusQuote: turnQuote(
         turns,
         "turn-13",
         ko
-          ? "그럼 백오프 핫픽스 우선 배포하고 슬로우 쿼리는 다음 스프린트 티켓으로 올리겠습니다."
-          : "Alright, backoff hotfix ships first and slow-query work goes onto next sprint's board.",
+          ? "그럼 마감 변경 안내부터 우선 올리고 대량 주문 알림은 다음 달 계획에 넣어 두겠습니다."
+          : "Alright, the earlier cutoff notice goes out first and the bulk-order alert goes onto next month's list.",
       ),
       divergenceType: "false-consensus",
       reactions: [
@@ -872,30 +872,30 @@ function buildIncidentRashomonPack(
           speaker: hyunseok,
           feel: "aligned",
           privateRead: ko
-            ? "긴급 수정과 다음 주 할 일 목록까지 양쪽 할 일이 깔끔하게 정리됐다고 적었어요."
+            ? "마감 변경 안내와 다음 달 알림 계획까지 양쪽 할 일이 깔끔하게 정리됐다고 적었어요."
             : "Logged both items cleanly and thought follow-up work was settled.",
         },
         {
           speaker: jinwoo,
           feel: "aligned",
           privateRead: ko
-            ? "기존 기능 일정을 지키면서 이번 주 할 일 범위를 현실적으로 맞췄다고 봤어요."
-            : "Thought pushing slow-query work protected this week's feature schedule.",
+            ? "다른 배송 일정을 지키면서 이번 주 할 일 범위를 현실적으로 맞췄다고 봤어요."
+            : "Thought moving alert rules protected this week's shipping schedule.",
         },
         {
           speaker: daeun,
           feel: "unresolved",
           privateRead: ko
-            ? "더 싸워 봐야 감정만 상할 것 같아 '알겠습니다'로 접었지만, 반쪽짜리 수정이라 또 터질까 걱정돼요."
-            : "Said 'Fine' to stop arguing against the delay, yet still worried a retry fix alone won't prevent another outage.",
+            ? "더 싸워 봐야 감정만 상할 것 같아 '알겠습니다'로 접었지만, 알림이 빠지면 또 지연될까 걱정돼요."
+            : "Said 'Fine' to stop arguing against the delay, yet still worried a notice change alone won't stop another late batch.",
         },
       ],
       mediatedSummary: ko
-        ? "한쪽은 '일정 조율을 잘 마쳤다'고 기억한 반면, 다른 쪽은 '최소한의 지연 알림조차 거절당해 그만뒀다'고 기억했어요."
-        : "Some remembered a neat split into next week's list; another view used 'Fine' to exit a dead end while still worrying it'll happen again.",
+        ? "한쪽은 '일정 조율을 잘 마쳤다'고 기억한 반면, 다른 쪽은 '최소한의 대량 주문 알림조차 거절당해 그만뒀다'고 기억했어요."
+        : "Some remembered a neat split onto next month's list; another view used 'Fine' to exit a dead end while still worrying late orders will repeat.",
       bridgeQuestion: ko
-        ? "무거운 조회 튜닝은 다음으로 빼되, 이번 주에 8초 지연 알림 기준 한 줄만 같이 넣으면 재발을 막을 수 있을까요?"
-        : "Leaving full query work for later, can we add one simple delay alert this week alongside the retry fix?",
+        ? "복잡한 알림 규칙은 다음 달로 두되, 이번 주에 간단한 대량 주문 미리 알림 한 줄만 같이 정해 볼까요?"
+        : "Leaving full alert rules for next month, can we agree on one simple bulk-order heads-up message this week?",
     },
     {
       id: "hotspot-3",
@@ -904,15 +904,15 @@ function buildIncidentRashomonPack(
       timestampStart: "18:10",
       timestampEnd: "18:50",
       title: ko
-        ? "마지막에 물어본 '아니요, 괜찮아요' 뒤에 빠진 서버 안전장치"
-        : "'No, sounds good' at 18:10 hid an unvoiced system risk",
+        ? "마지막에 물어본 '아니요, 괜찮아요' 뒤에 빠진 창고 확인"
+        : "'No, sounds good' at 18:10 hid an unvoiced warehouse check",
       falseConsensusSpeaker: turnSpeaker(turns, "turn-17", hyunseok),
       falseConsensusQuote: turnQuote(
         turns,
         "turn-17",
         ko
-          ? "네, 회고는 여기서 마무리하겠습니다."
-          : "Great, let's close the postmortem here.",
+          ? "네, 오늘 점검은 여기서 마무리하겠습니다."
+          : "Great, let's close the review here.",
       ),
       divergenceType: "silent-dissent",
       reactions: [
@@ -920,30 +920,30 @@ function buildIncidentRashomonPack(
           speaker: hyunseok,
           feel: "aligned",
           privateRead: ko
-            ? "서버 담당자에게 직접 확인까지 받았고 이견 없어서 공식적으로 마쳤다고 기억했어요."
-            : "Asked the system side directly before closing and took 'No, sounds good' as full sign-off.",
+            ? "창고 쪽에 직접 확인까지 받았고 이견 없어서 공식적으로 마쳤다고 기억했어요."
+            : "Asked the warehouse side directly before closing and took 'No, sounds good' as full sign-off.",
         },
         {
           speaker: jinwoo,
           feel: "aligned",
           privateRead: ko
-            ? "서버 쪽엔 따로 챙길 문제가 없는 것으로 보고 긴급 수정 올릴 준비로 넘어갔어요."
-            : "Assumed the system side had no remaining flags to raise.",
+            ? "창고 쪽엔 따로 챙길 문제가 없는 것으로 보고 바뀐 안내 공유할 준비로 넘어갔어요."
+            : "Assumed the warehouse side had no remaining flags to raise.",
         },
         {
           speaker: boram,
           feel: "cutoff",
           privateRead: ko
-            ? "초반에 끊겼던 이야기를 다시 열면 끝이 늦어질 것 같아 '아니요, 괜찮아요'로 넘기고 속으로만 티켓을 떠올렸어요."
-            : "Felt reopening database limits at 18:30 would drag out a tense call, so took the polite exit.",
+            ? "초반에 끊겼던 이야기를 다시 열면 끝이 늦어질 것 같아 '아니요, 괜찮아요'로 넘기고 속으로만 걱정을 남겼어요."
+            : "Felt reopening box stock and pickup times at 18:30 would drag out a tense call, so took the polite exit.",
         },
       ],
       mediatedSummary: ko
-        ? "끝내기 직전 형식적인 질문에 나온 '괜찮아요'가 '문제없음'으로 받아들여져서, 꼭 필요한 안전장치가 할 일에서 빠졌어요."
-        : "End-of-meeting fatigue turned a polite 'No, sounds good' into 'zero system risk,' leaving database safety checks off the list.",
+        ? "끝내기 직전 형식적인 질문에 나온 '괜찮아요'가 '문제없음'으로 받아들여져서, 꼭 필요한 창고 확인이 할 일에서 빠졌어요."
+        : "End-of-meeting fatigue turned a polite 'No, sounds good' into 'zero warehouse risk,' leaving box stock and pickup checks off the list.",
       bridgeQuestion: ko
-        ? "회고가 끝난 뒤에도 데이터베이스 연결 한도와 알림을 점검하는 할 일 하나를 따로 올려 둘까요?"
-        : "Even after closing, should we add one quick follow-up task to check database limits and alerts?",
+        ? "점검이 끝난 뒤에도 창고 박스 재고와 택배 수거 시간을 따로 확인하는 할 일을 하나 올려 둘까요?"
+        : "Even after closing, should we add one quick follow-up check on packing box stock and courier pickup time?",
     },
   ];
 
@@ -953,8 +953,8 @@ function buildIncidentRashomonPack(
     origin: "preset",
     participantCount: countUniqueReactors(specs, turns),
     roomConsensusIllusion: ko
-      ? "'긴급 수정으로 합의 완료'로 적힌 회고 뒤에서, 세 쪽이 기억하는 원인과 안전장치가 완전히 어긋났어요."
-      : "Behind notes saying 'quick fix agreed,' different teams left with contradictory reads on the cause and safety nets.",
+      ? "'마감 안내 변경으로 합의 완료'로 적힌 점검 뒤에서, 팀마다 기억하는 원인과 재발 방지 방법이 완전히 어긋났어요."
+      : "Behind notes saying 'earlier cutoff agreed,' different teams left with contradictory reads on the cause and safeguards.",
     hotspots: specs.map((spec, idx) => ({
       ...spec,
       linkedMomentId: findMatchingMomentId(

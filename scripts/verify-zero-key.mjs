@@ -304,14 +304,14 @@ try {
       },
       refineTest: {
         stance: "intent-gap",
-        chosenIntent: "실제로 외부 약속이 잡혀 있어서 현실적 제약을 공유해야 했다",
-        userContext: "월요일까지 연구실 데모를 맞춰야 했습니다.",
+        chosenIntent: "실제로 날짜가 잡혀 있어서 현실적인 한계를 알려야 했다",
+        userContext: "다음 주 수요일 행사 일정을 임원진에 이미 공유한 상태였습니다.",
         momentIdx: 1,
       },
       followUpPositive:
-        "[03:10] 지수: 프롬프트 기준이 아직 없어요.\n[03:25] 태윤: 일정은 A안으로 잡되, 방금 우려를 막을 딱 한 가지 안전장치만 30초 안에 정하고 넘어가죠.",
+        "[03:10] 지수: 좌석이랑 마이크 확인이 아직 안 됐어요.\n[03:25] 태윤: 장소는 사내 라운지로 잡되, 방금 걱정하신 좌석이랑 마이크 확인 기준만 30초 안에 정하고 넘어가죠.",
       followUpNegative:
-        "[03:10] 지수: 프롬프트 기준이 아직 없어요.\n[03:25] 태윤: 그냥 빠르게 진행합시다.",
+        "[03:10] 지수: 좌석이랑 마이크 확인이 아직 안 됐어요.\n[03:25] 태윤: 그냥 빠르게 진행합시다.",
     },
     {
       id: "S2",
@@ -394,7 +394,7 @@ try {
       id: "S7",
       preset: "advisor-scope",
       lang: "en",
-      focus: "Prof. Park",
+      focus: "Manager Park",
       prediction: {
         predictedDissentNum: 1,
         predictedQuietSpeaker: "Seoyeon",
@@ -415,7 +415,7 @@ try {
       },
       refineTest: {
         stance: "confirmed",
-        chosenIntent: "지난 PR 코멘트 얘기까지 꺼낸 건 불필요하게 방어감을 키웠다",
+        chosenIntent: "지난주 안내 얘기까지 꺼낸 건 불필요하게 방어감을 키웠다",
         userContext: "",
         momentIdx: 0,
       },
@@ -626,14 +626,14 @@ try {
   // S11: UTF-8 BlindPinPacket Roundtrip & Hash Stability
   {
     const PINNED_PRESET_HASHES = {
-      "pilot-direction:ko": "f664b79f",
-      "pilot-direction:en": "68e4a877",
-      "design-critique:ko": "a9ef1c4c",
-      "design-critique:en": "4d175e71",
-      "advisor-scope:ko": "d40a8536",
-      "advisor-scope:en": "f3881602",
-      "incident-retro:ko": "712f74fd",
-      "incident-retro:en": "10a336a8",
+      "pilot-direction:ko": "dc75a209",
+      "pilot-direction:en": "8d94a463",
+      "design-critique:ko": "d44c5169",
+      "design-critique:en": "39757aa7",
+      "advisor-scope:ko": "b7f7172e",
+      "advisor-scope:en": "6e14b0a1",
+      "incident-retro:ko": "cd286eea",
+      "incident-retro:en": "47abab29",
     };
     for (const preset of TRANSCRIPT_PRESETS) {
       const hashKo = computeTranscriptHash(
@@ -896,7 +896,7 @@ try {
           predictedDissentClosed: "1",
           predictedQuietSpeaker: "Hyunah",
           intendedStance: "Keep schedule & decide",
-          intendedNote: "Locked Option A quickly for deadline",
+          intendedNote: "Locked the office lounge quickly for the date",
           markedTurnIds: ["turn-6"],
           pinFeels: { "turn-6": "aligned" },
           peekedTranscript: false,
@@ -1929,7 +1929,7 @@ Alex: We can monitor staging right after deploy.`;
           predictedDissentClosed: "1",
           predictedQuietSpeaker: "Hyunah",
           intendedStance: "Keep schedule & decide",
-          intendedNote: "Aligned on Option A",
+          intendedNote: "Aligned on the office lounge",
           markedTurnIds: ["turn-6"],
           pinFeels: { "turn-6": "aligned" },
           peekedTranscript: false,
@@ -3065,7 +3065,7 @@ Alex: We can monitor staging right after deploy.`;
         });
         const serializedPlanB = JSON.stringify({ planBBrief, planBTopics, planBLedger });
         if (
-          /Option A|A안/i.test(serializedPlanB) ||
+          /사내 라운지|office lounge|Option A|A안/i.test(serializedPlanB) ||
           !planBLedger.some((r) => /Plan B/i.test(r.recordedAs))
         ) {
           throw new Error(
@@ -3380,9 +3380,9 @@ Alex: We can monitor staging right after deploy.`;
           cancelledPack,
           cancelledLedger,
         });
-        if (/Option A|A안/i.test(cancelledBlob)) {
+        if (/사내 라운지|office lounge|Option A|A안/i.test(cancelledBlob)) {
           throw new Error(
-            `[S16/Fix1] 14-turn custom pilot transcript leaked preset Option A/A안`,
+            `[S16/Fix1] 14-turn custom pilot transcript leaked preset office lounge / Option A`,
           );
         }
         if (
@@ -3396,10 +3396,10 @@ Alex: We can monitor staging right after deploy.`;
           );
         }
 
-        // 6b. pilot-direction with every "A안" replaced by "Z안" -> matchExactPresetId=null, distinct hash, resolveEffectivePresetId="custom"
+        // 6b. pilot-direction with every "사내 라운지" replaced by "외부 강당" -> matchExactPresetId=null, distinct hash, resolveEffectivePresetId="custom"
         const pilotKoMutated = presetMap["pilot-direction"].transcriptKo.replace(
-          /A안/g,
-          "Z안",
+          /사내 라운지/g,
+          "외부 강당",
         );
         const pilotKoMutatedParsed = parseTranscript(pilotKoMutated);
         const pilotKoOrigHash = computeTranscriptHash(
@@ -3412,7 +3412,7 @@ Alex: We can monitor staging right after deploy.`;
           resolveEffectivePresetId("pilot-direction", pilotKoMutatedParsed) !== "custom"
         ) {
           throw new Error(
-            `[S16/Fix1] Mutated A안->Z안 preset was not rejected: origHash=${pilotKoOrigHash} mutHash=${pilotKoMutatedHash}`,
+            `[S16/Fix1] Mutated 사내 라운지->외부 강당 preset was not rejected: origHash=${pilotKoOrigHash} mutHash=${pilotKoMutatedHash}`,
           );
         }
 
@@ -5255,7 +5255,7 @@ Alex: We can monitor staging right after deploy.`;
         ],
         [
           "en",
-          "Taeyoon rushed the schedule and Jisoo raised a prompt check issue that was ignored",
+          "Taeyoon rushed the schedule and Jisoo raised a seat check issue that was ignored",
           ["Taeyun", "Taeyoon", "Jisu", "Jisoo", "Minjun", "Hyunah"],
         ],
       ]) {
@@ -6088,6 +6088,7 @@ Alex: We can monitor staging right after deploy.`;
     let protectedAuditChecks = 0;
 
     for (const preset of TRANSCRIPT_PRESETS) {
+      const heroOrders = {};
       for (const lang of ["ko", "en"]) {
         // 1a. Preset Bento Card Summary
         const card = getPresetCardSummary(preset.id, lang);
@@ -6303,6 +6304,7 @@ Alex: We can monitor staging right after deploy.`;
             `[S19/hero] ${preset.id}/${lang} incomplete or non-contrasting DivergenceHero: ${JSON.stringify(hero)}`,
           );
         }
+        heroOrders[lang] = hero.order;
 
         // 1f. Interrupter-as-victim inversion check, polite yield preservation & same-turn conditional commitment
         const presetSamplePeers = createSamplePeerPackets(
@@ -6371,6 +6373,28 @@ Alex: We can monitor staging right after deploy.`;
           ) {
             throw new Error(
               `[S19/interrupter/${preset.id}/${lang}] inverted cutoff attribution: interrupter=${JSON.stringify(intReading)} victim=${JSON.stringify(vicReading)}`,
+            );
+          }
+        }
+        if (preset.id === "pilot-direction") {
+          const t1Quotes = getRowProofQuotes({
+            row: rowsLedger[0],
+            collision: collisions[0],
+            turns: parsed.turns,
+            topics,
+            attendeeProfiles: attendees,
+            lang,
+          }).items;
+          const q0508 = t1Quotes.find((q) => q.timestamp === "05:08");
+          const c0535 = t1Quotes.find((q) => q.timestamp === "05:35");
+          if (!q0508 || q0508.role !== "question" || q0508.answered !== true) {
+            throw new Error(
+              `[S19/answered-q/${lang}] expected 05:08 question with answered=true, got ${JSON.stringify(q0508)}`,
+            );
+          }
+          if (!c0535 || c0535.role !== "closure") {
+            throw new Error(
+              `[S19/closure-quote/${lang}] expected 05:35 closure quote in pilot-direction topic-1, got ${JSON.stringify(t1Quotes)}`,
             );
           }
         }
@@ -6506,6 +6530,11 @@ Alex: We can monitor staging right after deploy.`;
           );
         }
         protectedAuditChecks += 1;
+      }
+      if (heroOrders.ko !== heroOrders.en) {
+        throw new Error(
+          `[S19/hero-parity] ${preset.id} KO/EN hero topic mismatch: ko=${heroOrders.ko} en=${heroOrders.en}`,
+        );
       }
     }
 

@@ -263,6 +263,7 @@ export type ProofQuoteItem = {
   roleLabel: string;
   excerpt: string;
   truncated: boolean;
+  answered?: boolean;
 };
 
 export type PresetDemoXray = {
@@ -432,8 +433,8 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
   {
     id: "pilot-direction",
     title: {
-      ko: "다음 주 파일럿 방향과 첫 화면 논의",
-      en: "Pilot direction and first-screen flow",
+      ko: "다음 주 고객 체험 행사 준비",
+      en: "Planning next week's open demo event",
     },
     categoryLabel: {
       ko: "결정 회의 · 4명",
@@ -444,25 +445,25 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
       en: "~25 min (04:10–29:12)",
     },
     contextLine: {
-      ko: "다음 주 파일럿 시작을 앞두고 구현 트랙과 사전 검증, 첫 화면 흐름을 맞추는 자리예요.",
-      en: "A team check-in to align on the prototype track, pre-checks, and first-screen flow before next week's pilot.",
+      ko: "다음 주 고객 체험 행사를 앞두고 장소와 좌석·마이크 확인, 당일 진행 순서를 맞추는 자리예요.",
+      en: "A team check-in to pick the venue, plan seating and sound checks, and align on next week's open demo event.",
     },
     decisionNeeded: {
-      ko: "구현이 빠른 A안으로 바로 갈지, 사전 검증 기준과 B안의 데이터 비교 구조를 어떻게 챙길지",
-      en: "Whether to start directly with Option A or pin down pre-check criteria and Option B's cleaner comparison setup",
+      ko: "사내 라운지로 바로 안내를 보낼지, 좌석·마이크 확인 시점과 주차·인원 제한 기준을 먼저 정할지",
+      en: "Whether to send office lounge invites right away or first set chair/mic checks, directions, and a guest cap",
     },
     sceneSynopsis: [
       {
-        ko: "다음 주 초 파일럿 시작 일정이 외부에 이미 공유된 상태예요.",
-        en: "Next week's pilot start window has already been shared externally.",
+        ko: "다음 주 수요일 행사 날짜가 임원진에 이미 공유된 상태예요.",
+        en: "Next Wednesday's event date has already been shared with leadership.",
       },
       {
-        ko: "빠른 구현(A안)과 데이터 비교 분리(B안), 사전 검증 시간이 함께 논의돼요.",
-        en: "The team weighs faster Option A, cleaner data separation in Option B, and pre-check time.",
+        ko: "준비가 빠른 사내 라운지와 손님 맞기 좋은 외부 카페, 사전 확인 시간이 함께 논의돼요.",
+        en: "The team weighs the fast office lounge, a nicer outside cafe, and morning prep checks.",
       },
       {
-        ko: "마무리 단계에서 첫 화면 흐름과 참가자 모집 준비 사항을 점검해요.",
-        en: "Late in the call, screen flow and participant recruitment prep come up.",
+        ko: "마무리 단계에서 당일 진행 순서와 선착순 인원 제한이 올라와요.",
+        en: "Late in the call, event-day order and a guest headcount cap come up.",
       },
     ],
     attendees: [
@@ -470,68 +471,68 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         koName: "태윤",
         enName: "Taeyun",
         roleType: "lead",
-        roleTag: { ko: "프로젝트 리드", en: "Project lead" },
+        roleTag: { ko: "팀장", en: "Team lead" },
         stake: {
-          ko: "파일럿 일정과 다음 주 데모 마감 담당",
-          en: "Owns pilot schedule and next week's demo deadline",
+          ko: "행사 전체 일정과 초대 안내 발송 담당",
+          en: "Owns overall event schedule and invite timing",
         },
         pressure: {
-          ko: "지도교수에게 다음 주 시작 일정을 이미 보고한 상태",
-          en: "Already committed next week's pilot start date",
+          ko: "임원진에게 다음 주 수요일 행사 일정을 이미 공유한 상태",
+          en: "Already shared next Wednesday's date with leadership",
         },
         seatHint: {
           ko: "일정을 지키는 쪽으로 빠르게 모으는 자리에서 어떤 확인 기준이 빠지기 쉬운지 보게 돼요.",
-          en: "Shows how fast schedule framing can leave verification rules behind.",
+          en: "Shows how fast schedule framing can leave basic prep checks behind.",
         },
       },
       {
         koName: "지수",
         enName: "Jisu",
         roleType: "practitioner",
-        roleTag: { ko: "ML 엔지니어", en: "ML engineer" },
+        roleTag: { ko: "행사 운영", en: "Event ops" },
         stake: {
-          ko: "프롬프트 품질과 실험 해석 신뢰도 담당",
-          en: "Owns prompt quality and validity of study results",
+          ko: "좌석 배치, 마이크 점검, 당일 현장 운영 담당",
+          en: "Owns seating layout, microphones, and event-day setup",
         },
         pressure: {
-          ko: "지난주 검증 없이 나갔다가 결과 해석이 흐려진 경험이 있음",
-          en: "Saw last week's results turn ambiguous after skipping prompt checks",
+          ko: "지난 행사에서 확인 없이 안내부터 보냈다가 현장이 엉켰던 경험이 있음",
+          en: "Saw last event turn chaotic after invites went out before checking gear",
         },
         seatHint: {
-          ko: "검증 기준과 모집 편향 위험을 먼저 짚지만 일정 압박 앞에서 멈춰 서게 돼요.",
-          en: "Spots prompt check and bias risks early, then pulls back under timeline pressure.",
+          ko: "좌석·마이크 확인과 인원 제한 걱정을 먼저 짚지만 일정 압박 앞에서 멈춰 서게 돼요.",
+          en: "Spots seating, sound, and guest-cap risks early, then pulls back under timeline pressure.",
         },
       },
       {
         koName: "민준",
         enName: "Minjun",
         roleType: "practitioner",
-        roleTag: { ko: "프로덕트 디자이너", en: "Product designer" },
+        roleTag: { ko: "홍보 담당", en: "Communications" },
         stake: {
-          ko: "화면 흐름과 비교 데이터 구조 설계 담당",
-          en: "Owns screen flow and clean comparison setup",
+          ko: "초대 안내, 행사 사진 분위기, 찾아오는 길 안내 담당",
+          en: "Owns guest invites, event photos, and entrance directions",
         },
         pressure: {
-          ko: "나중에 데이터를 비교하기 편한 조건 분리를 지키고 싶음",
-          en: "Wants clean condition separation for later data comparison",
+          ko: "손님들이 편하게 찾아오고 보기 좋은 자리를 챙기고 싶음",
+          en: "Wants guests to arrive smoothly at a welcoming venue",
         },
         seatHint: {
-          ko: "대안의 장점을 꺼냈다가 외부 일정 얘기가 나오면 금방 접게 돼요.",
-          en: "Raises cleaner setup options, then yields quickly once external dates appear.",
+          ko: "외부 카페의 장점을 꺼냈다가 공유된 날짜 얘기가 나오면 금방 접게 돼요.",
+          en: "Raises guest-friendly venue points, then yields quickly once shared dates appear.",
         },
       },
       {
         koName: "현아",
         enName: "Hyunah",
         roleType: "practitioner",
-        roleTag: { ko: "UX 리서처", en: "UX researcher" },
+        roleTag: { ko: "현장 진행", en: "On-site host" },
         stake: {
-          ko: "참가자 모집과 파일럿 실험 진행 담당",
-          en: "Owns participant recruitment and pilot session runs",
+          ko: "당일 손님 맞이, 체험 부스 안내, 현장 질문 응대 담당",
+          en: "Owns guest welcome, demo booth flow, and on-site questions",
         },
         pressure: {
           ko: "마무리 직전 질문을 꺼내려다 흐름이 닫히는 상황",
-          en: "Trying to raise a late question right as wrap-up begins",
+          en: "Trying to raise a late floor question right as wrap-up begins",
         },
         seatHint: {
           ko: "말이 한 번 끊긴 뒤에는 분위기를 맞추려 짧은 답만 남기게 돼요.",
@@ -544,36 +545,36 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         id: "topic-1",
         order: 1,
         neutralTitle: {
-          ko: "파일럿 진행 트랙과 사전 검증 일정",
-          en: "Pilot track and pre-check timing",
+          ko: "행사 장소와 사전 준비 일정",
+          en: "Event venue and pre-check timing",
         },
         turnIds: ["turn-1", "turn-2", "turn-3", "turn-4", "turn-5", "turn-6", "turn-7"],
         recordedAs: {
-          ko: "다음 주 파일럿은 구현 속도가 빠른 A안을 기본 트랙으로 진행하기로 정함",
-          en: "Agreed to run next week's pilot on Option A as the primary track",
+          ko: "다음 주 행사는 사내 라운지에서 열기로 정하고 초대 안내를 바로 준비하기로 함",
+          en: "Agreed to hold next week's event in the office lounge and move ahead with invites",
         },
         openConditions: [
           {
             id: "pilot-cond-1",
             label: {
-              ko: "파일럿 전 프롬프트 최소 확인 기준과 점검 시점",
-              en: "Minimum prompt check criteria and pre-pilot timing",
+              ko: "안내 보내기 전 좌석·마이크 확인 기준과 시점",
+              en: "Checking seats and microphones before sending invites",
             },
             why: {
-              ko: "지난주처럼 해석이 흐려지지 않게 시작 전에 어떤 기준으로 점검할지는 아직 정해지지 않았어요.",
-              en: "Before starting next week, what quick check prevents ambiguous results isn't settled yet.",
+              ko: "지난 행사처럼 현장이 엉키지 않게 안내를 보내기 전 무엇을 언제 확인할지는 아직 정해지지 않았어요.",
+              en: "Before sending invites, when chairs and sound will be checked isn't settled yet.",
             },
             evidenceTurnIds: ["turn-2", "turn-5", "turn-6"],
           },
           {
             id: "pilot-cond-2",
             label: {
-              ko: "더미 기록 점검 반나절 일정 확보 여부",
-              en: "Whether a short pre-check slot fits before Monday",
+              ko: "내일 오전 두 시간 사전 점검 일정 확보 여부",
+              en: "Whether two hours tomorrow morning fit for setup checks",
             },
             why: {
-              ko: "주간 일정을 넘기지 않으면서 최소 점검 시간을 어디에 넣을지는 아직 비어 있어요.",
-              en: "Where a brief dummy-transcript check fits into this week's schedule isn't pinned down yet.",
+              ko: "이번 주 일정을 넘기지 않으면서 좌석과 음향 점검 시간을 어디에 넣을지는 아직 비어 있어요.",
+              en: "Where a quick chair and sound check fits into this week's prep isn't pinned down yet.",
             },
             evidenceTurnIds: ["turn-4", "turn-5"],
           },
@@ -583,24 +584,24 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         id: "topic-2",
         order: 2,
         neutralTitle: {
-          ko: "A안·B안 데이터 비교 구조와 일정",
-          en: "Option A vs. B data setup and timeline",
+          ko: "사내 라운지·외부 카페 비교와 일정",
+          en: "Office lounge vs. outside cafe and schedule",
         },
         turnIds: ["turn-8", "turn-9", "turn-10", "turn-11", "turn-12"],
         recordedAs: {
-          ko: "보고된 외부 일정을 고려해 B안 대신 A안으로 방향을 모음",
-          en: "Confirmed Option A over Option B to match the committed pilot date",
+          ko: "외부 카페 대신 사내 라운지로 유지하고 오시는 길과 주차 안내는 따로 챙기기로 함",
+          en: "Kept the office lounge to match Wednesday's date, leaving parking and directions to add later",
         },
         openConditions: [
           {
             id: "pilot-cond-3",
             label: {
-              ko: "A안 안에서 비교 조건 데이터를 나누는 기준",
-              en: "How Option A will keep comparison data cleanly separated",
+              ko: "사내 라운지 진행 시 주차·찾아오는 길 안내 기준",
+              en: "Parking and entrance directions for office lounge guests",
             },
             why: {
-              ko: "일정 때문에 B안을 접었지만, 나중에 데이터를 깔끔하게 비교할 기준을 A안에 어떻게 남길지는 아직 정해지지 않았어요.",
-              en: "How to preserve clean comparison conditions inside Option A within the timeline isn't defined yet.",
+              ko: "날짜 때문에 외부 카페를 접었지만, 손님들이 헷갈리지 않게 주차와 출입구를 어떻게 안내할지는 아직 정해지지 않았어요.",
+              en: "How to share clear parking and entrance directions for the office lounge isn't defined yet.",
             },
             evidenceTurnIds: ["turn-8", "turn-9", "turn-11"],
           },
@@ -610,8 +611,8 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         id: "topic-3",
         order: 3,
         neutralTitle: {
-          ko: "첫 화면 흐름과 참가자 모집 기준",
-          en: "First-screen flow and participant recruitment",
+          ko: "당일 행사 순서와 선착순 인원 기준",
+          en: "Event-day flow and guest headcount limit",
         },
         turnIds: [
           "turn-13",
@@ -624,31 +625,31 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
           "turn-20",
         ],
         recordedAs: {
-          ko: "첫 화면에서 바로 분석을 띄우는 흐름으로 정리하고 나머지 이슈는 다음 주 셋업에서 챙기기로 함",
-          en: "Wrapped up with direct analysis cards on the first screen and remaining items moved to setup",
+          ko: "손님이 들어오면 체험 부스로 안내하는 순서로 정리하고 남은 준비 사항은 다음 주 준비 목록으로 넘김",
+          en: "Agreed to send guests straight to the demo booths and move leftover details to next week's prep list",
         },
         openConditions: [
           {
             id: "pilot-cond-4",
             label: {
-              ko: "참가자 모집 편향 방지 기준과 점검 시점",
-              en: "Participant recruitment bias guardrail and check timing",
+              ko: "선착순 인원 제한 기준과 신청 마감 시점",
+              en: "Guest headcount cap and sign-up closing point",
             },
             why: {
-              ko: "체크리스트에 올리기로 했지만, 모집 전에 어떤 편향 기준을 확인할지는 아직 구체적으로 정해지지 않았어요.",
-              en: "Adding it to the setup list was noted, though the exact check before recruiting isn't set yet.",
+              ko: "준비 목록에 올리기로 했지만, 공간에 맞게 몇 명까지 받고 언제 닫을지는 아직 정해지지 않았어요.",
+              en: "Adding it to the prep list was noted, though the exact guest cap before opening sign-ups isn't set yet.",
             },
             evidenceTurnIds: ["turn-17", "turn-18"],
           },
           {
             id: "pilot-cond-5",
             label: {
-              ko: "마무리 직전 못 다 한 화면 흐름 질문 확인",
-              en: "Any remaining questions on the first-screen flow",
+              ko: "마무리 직전 못 다 한 현장 진행 질문 확인",
+              en: "Remaining on-site question cut short before wrap-up",
             },
             why: {
-              ko: "정리 뒤에 받기로 했던 첫 화면 관련 질문이 아직 오가지 않았어요.",
-              en: "A question started right before closing hasn't had a turn to be checked yet.",
+              ko: "전체 순서 정리 뒤에 받기로 했던 현장 진행 관련 질문이 아직 오가지 않았어요.",
+              en: "A question started right before closing hasn't had a turn to be heard yet.",
             },
             evidenceTurnIds: ["turn-14", "turn-15"],
           },
@@ -659,37 +660,37 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
   {
     id: "design-critique",
     title: {
-      ko: "온보딩 개편 시안 디자인 리뷰",
-      en: "Onboarding redesign critique",
+      ko: "봄맞이 할인 이벤트 안내 정하기",
+      en: "Planning the spring sale announcement",
     },
     categoryLabel: {
-      ko: "디자인 리뷰 · 3명",
-      en: "Design review · 3 people",
+      ko: "이벤트 기획 · 3명",
+      en: "Event planning · 3 people",
     },
     durationLabel: {
       ko: "약 16분 (03:12–18:45)",
       en: "~16 min (03:12–18:45)",
     },
     contextLine: {
-      ko: "새 온보딩 시안의 첫 화면 구성, 알림 시점, 작업 분담을 맞추는 리뷰 자리예요.",
-      en: "Reviewing first-screen guidance, notification timing, and sprint ownership for onboarding.",
+      ko: "봄맞이 할인 페이지의 상단 안내 구성, 쿠폰 팝업 시점, 문구·이미지 담당을 맞추는 자리예요.",
+      en: "Aligning on the spring sale page guide, coupon pop-up timing, and who edits final wording and images.",
     },
     decisionNeeded: {
-      ko: "첫 화면 가이드 비중, 알림 권한 요청 시점, 세부 카피·인터랙션 담당 배분",
-      en: "First-screen guide weight, notification timing, and copy ownership",
+      ko: "상단 3단계 안내 길이, 쿠폰 팝업 노출 시점, 최종 문구와 이미지 담당 배분",
+      en: "Top three-step guide weight, coupon pop-up timing, and wording/image ownership",
     },
     sceneSynopsis: [
       {
-        ko: "퍼널 데이터에서 첫 행동까지 시간이 길어 3단계 가이드 시안이 올라왔어요.",
-        en: "A three-step first-screen guide is proposed based on slow time-to-first-action data.",
+        ko: "지난 할인 때 참여 방법을 놓친 손님이 많아 상단 3단계 안내가 올라왔어요.",
+        en: "A three-step top guide is proposed after visitors missed how to join the last sale.",
       },
       {
-        ko: "마케팅 지표 요청에 따라 알림 권한 요청 시점을 정해야 해요.",
-        en: "The team weighs asking for notification permission at sign-up vs. after the first task.",
+        ko: "홍보 팀의 첫 화면 클릭 요청 때문에 쿠폰 팝업을 언제 띄울지 정해야 해요.",
+        en: "The team weighs showing the coupon pop-up immediately vs. after browsing one item.",
       },
       {
-        ko: "마무리 단계에서 세부 카피와 QA 검수 역할을 나눠요.",
-        en: "Before wrapping up, copy drafting and QA review roles are divided.",
+        ko: "마무리 단계에서 최종 안내 문구와 이벤트 이미지 담당을 나눠요.",
+        en: "Before wrapping up, drafting and final-check roles are divided.",
       },
     ],
     attendees: [
@@ -697,35 +698,35 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         koName: "동현",
         enName: "Donghyun",
         roleType: "lead",
-        roleTag: { ko: "리드 디자이너 · 시안 주도", en: "Lead designer · redesign driver" },
+        roleTag: { ko: "이벤트 기획", en: "Event planner" },
         stake: {
-          ko: "온보딩 이탈률 개선과 이번 스프린트 지표 달성 담당",
-          en: "Owns onboarding conversion and this sprint's funnel target",
+          ko: "봄맞이 할인 페이지 참여율과 일정 진행 담당",
+          en: "Owns sale participation flow and launch schedule",
         },
         pressure: {
-          ko: "마케팅 팀의 가입 직후 알림 지표 요청을 맞춰야 함",
-          en: "Needs to hit early opt-in numbers requested by Growth",
+          ko: "홍보 팀이 요청한 첫 화면 쿠폰 클릭을 맞춰야 함",
+          en: "Needs to deliver first-screen coupon clicks requested by the promo team",
         },
         seatHint: {
-          ko: "숫자 근거로 방향을 빠르게 정할 때 완충된 질문이 어떻게 동의로 들리는지 보게 돼요.",
-          en: "Shows how funnel metrics can make gentle questions sound like full agreement.",
+          ko: "지난 사례와 목표를 들어 방향을 빠르게 정할 때 완충된 질문이 어떻게 동의로 들리는지 보게 돼요.",
+          en: "Shows how quick goals can make gentle questions sound like full agreement.",
         },
       },
       {
         koName: "유나",
         enName: "Yuna",
         roleType: "lead",
-        roleTag: { ko: "디자인 리드 · 진행자", en: "Design lead · facilitator" },
+        roleTag: { ko: "팀장", en: "Team lead" },
         stake: {
-          ko: "스프린트 범위 정리와 담당 배분 조율 담당",
-          en: "Owns sprint scope clarity and task handoff",
+          ko: "이벤트 안내 범위 정리와 담당 배분 조율 담당",
+          en: "Owns plan clarity and smooth task handoff",
         },
         pressure: {
-          ko: "정해진 리뷰 시간 안에 이번 주 실행 범위를 잠가야 함",
-          en: "Needs to lock sprint ownership within the review slot",
+          ko: "정해진 회의 시간 안에 봄맞이 이벤트 구성을 잠가야 함",
+          en: "Needs to lock the announcement plan within the review slot",
         },
         seatHint: {
-          ko: "매끄럽게 안건을 넘기지만 완충 표현 뒤의 망설임은 지나치기 쉬워요.",
+          ko: "매끄럽게 안건을 넘기지만 돌려 말한 걱정 뒤의 망설임은 지나치기 쉬워요.",
           en: "Keeps the review moving cleanly while missing hedged hesitation.",
         },
       },
@@ -733,18 +734,18 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         koName: "민서",
         enName: "Minseo",
         roleType: "practitioner",
-        roleTag: { ko: "프로덕트 디자이너", en: "Product designer" },
+        roleTag: { ko: "안내문 디자인", en: "Visual designer" },
         stake: {
-          ko: "첫 사용자 경험 부담과 세부 카피 완성도 담당",
-          en: "Owns first-time user comfort and detailed interface copy",
+          ko: "처음 보는 손님이 편하게 읽는 화면과 문구 완성도 담당",
+          en: "Owns welcoming first-time readability and final visual wording",
         },
         pressure: {
-          ko: "숫자와 다른 팀 요청 앞에서 사용성 걱정을 질문으로 돌리게 됨",
-          en: "Softens usability worries into questions against metric requests",
+          ko: "지난 사례와 홍보 요청 앞에서 걱정을 질문으로 돌리게 됨",
+          en: "Softens visitor-comfort worries into questions against promo requests",
         },
         seatHint: {
           ko: "조심스럽게 꺼낸 걱정이 첫 답변 뒤에 어떻게 접히고 역할까지 넘어가는지 보게 돼요.",
-          en: "Shows how soft usability questions give way and shift task ownership.",
+          en: "Shows how soft questions give way and shift editing ownership.",
         },
       },
     ],
@@ -753,24 +754,24 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         id: "topic-1",
         order: 1,
         neutralTitle: {
-          ko: "첫 화면 3단계 온보딩 가이드 구성",
-          en: "First-screen three-step onboarding guide",
+          ko: "이벤트 페이지 상단 3단계 참여 안내",
+          en: "Top three-step participation guide",
         },
         turnIds: ["turn-1", "turn-2", "turn-3", "turn-4", "turn-5"],
         recordedAs: {
-          ko: "첫 화면 이탈률을 줄이기 위해 3단계 온보딩 가이드를 바로 노출하기로 정함",
-          en: "Adopted the three-step onboarding guide on the first screen to reduce drop-off",
+          ko: "손님이 헷갈리지 않도록 이벤트 페이지 맨 위에 3단계 참여 안내를 바로 넣기로 정함",
+          en: "Placed a three-step participation guide right at the top of the spring sale page",
         },
         openConditions: [
           {
             id: "critique-cond-1",
             label: {
-              ko: "신규 사용자 첫 화면 문구 부담을 확인하는 기준",
-              en: "Check on whether first-screen guide copy feels heavy",
+              ko: "글 길이·손님 반응 보고 문구를 줄일 기준",
+              en: "Max text length and rule to shorten if visitors drop off",
             },
             why: {
-              ko: "첫 행동 시간 데이터는 확인됐지만, 처음 들어온 사용자가 문구를 길게 느끼지 않는지 살필 기준은 아직 비어 있어요.",
-              en: "Funnel speed backed the three-step guide, though how to verify first-impression clarity isn't set yet.",
+              ko: "지난 할인 사례는 확인됐지만, 처음 보는 손님이 길게 느끼지 않는지 보고 줄일 기준은 아직 비어 있어요.",
+              en: "Last sale's confusion backed the guide, though when to shorten the text if visitors drop off isn't set yet.",
             },
             evidenceTurnIds: ["turn-3", "turn-4"],
           },
@@ -780,24 +781,24 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         id: "topic-2",
         order: 2,
         neutralTitle: {
-          ko: "알림 권한 요청 시점 배치",
-          en: "Notification permission timing",
+          ko: "할인 쿠폰 팝업 노출 시점",
+          en: "Coupon pop-up timing",
         },
         turnIds: ["turn-6", "turn-7", "turn-8", "turn-9"],
         recordedAs: {
-          ko: "온보딩 완주율 지표를 묶어 보기 위해 알림 권한 요청을 가입 직후에 두기로 함",
-          en: "Placed notification permission right after sign-up to measure onboarding opt-in",
+          ko: "첫 화면 쿠폰 클릭을 보기 위해 할인 쿠폰 팝업을 페이지 열자마자 띄우기로 함",
+          en: "Set the coupon pop-up to appear right when visitors open the sale page",
         },
         openConditions: [
           {
             id: "critique-cond-2",
             label: {
-              ko: "가입 직후 알림 거부율이 높을 때 시점을 옮길 기준선",
-              en: "Threshold for moving notification prompt if early opt-outs spike",
+              ko: "팝업을 바로 닫는 사람이 많을 때 시점을 미룰 기준",
+              en: "Rule to delay the pop-up if visitors close it right away",
             },
             why: {
-              ko: "가입 직후 배치로 지표는 보기로 했지만, 거부율이 높을 때 언제 첫 작업 뒤로 조정할지는 아직 정해지지 않았어요.",
-              en: "While starting right after sign-up, what opt-out rate would trigger switching to after-first-task isn't settled yet.",
+              ko: "열자마자 띄워 반응을 보기로 했지만, 손님들이 바로 닫을 때 언제 상품 둘러본 뒤로 옮길지는 아직 정해지지 않았어요.",
+              en: "While starting right on page load, when to wait until after one item if visitors keep closing it isn't settled yet.",
             },
             evidenceTurnIds: ["turn-7", "turn-8"],
           },
@@ -807,24 +808,24 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         id: "topic-3",
         order: 3,
         neutralTitle: {
-          ko: "세부 카피·인터랙션 담당 배분",
-          en: "Detailed copy and micro-interaction ownership",
+          ko: "안내 문구와 이벤트 이미지 담당 분배",
+          en: "Final wording and image editing ownership",
         },
         turnIds: ["turn-10", "turn-11", "turn-12", "turn-13", "turn-14"],
         recordedAs: {
-          ko: "이번 스프린트 온보딩 초안 작성과 마지막 검수 역할을 배분하고 범위를 마침",
-          en: "Locked sprint scope with end-to-end drafting and final review assignments",
+          ko: "초안 전체를 먼저 작성해 공유하고 올리기 직전에 한 번 확인하기로 마침",
+          en: "Locked the plan with one full draft pass followed by a quick check before publishing",
         },
         openConditions: [
           {
             id: "critique-cond-3",
             label: {
-              ko: "세부 카피·마이크로인터랙션 검토 시점과 공동 수정 범위",
-              en: "Timing and scope for reviewing detailed copy and micro-interactions",
+              ko: "초안 공유 시점과 안내 문구·이미지 수정 범위",
+              en: "Draft handoff timing and edit scope before publishing",
             },
             why: {
-              ko: "초안 공유와 QA 확인 순서는 잡혔지만, 첫 화면 문구와 움직임을 언제 함께 다듬을지는 아직 구체화되지 않았어요.",
-              en: "Whether first-screen copy gets a joint pass before final QA isn't settled yet.",
+              ko: "초안을 먼저 공유하고 올리기 전에 확인하기로 했지만, 언제 넘겨서 어디까지 함께 고칠지는 아직 구체화되지 않았어요.",
+              en: "When the draft gets handed off and how much wording or imagery can be edited isn't settled yet.",
             },
             evidenceTurnIds: ["turn-11", "turn-12"],
           },
@@ -835,91 +836,91 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
   {
     id: "advisor-scope",
     title: {
-      ko: "학회 마감 3주 전 실험 범위 미팅",
-      en: "Study scope check 3 weeks before deadline",
+      ko: "팀장님 아이디어로 커진 팀 워크숍",
+      en: "When the manager's ideas grew the team offsite",
     },
     categoryLabel: {
-      ko: "연구 미팅 · 3명",
-      en: "Research meeting · 3 people",
+      ko: "워크숍 준비 · 3명",
+      en: "Offsite prep · 3 people",
     },
     durationLabel: {
       ko: "약 18분 (02:10–20:03)",
       en: "~18 min (02:10–20:03)",
     },
     contextLine: {
-      ko: "파일럿 결과를 바탕으로 추가 실험 조건과 인터뷰 분량, 마감 전 일정을 점검하는 자리예요.",
-      en: "Checking extra baseline ideas, interview load, and 3-week submission timing.",
+      ko: "다음 달 팀 워크숍을 3주 앞두고 저녁 행사 추가, 오후 토론 분량, 강당 예약 일정을 점검하는 자리예요.",
+      en: "Reviewing extra evening activities, afternoon discussion time, and hall booking three weeks before the team offsite.",
     },
     decisionNeeded: {
-      ko: "세 번째 베이스라인 포함 여부, 인터뷰 문항 유지 범위, 연구 승인 지연 시 대응 기준",
-      en: "Whether to add a third baseline, adjust interview scope, and handle approval timing",
+      ko: "저녁 팀 퀴즈 추가 여부, 오후 토론 질문 유지 범위, 강당 예약 지연 시 대체 공간 기준",
+      en: "Whether to add the evening quiz, how to pace group discussion, and a backup room if hall approval slips",
     },
     sceneSynopsis: [
       {
-        ko: "파일럿 결과가 긍정적으로 나와 심사 설득력을 높이는 아이디어가 올라와요.",
-        en: "Promising pilot results prompt discussion of strengthening reviewer evidence.",
+        ko: "워크숍 계획이 잘 잡힌 가운데 분위기를 띄울 저녁 퀴즈 아이디어가 올라와요.",
+        en: "With the offsite plan set, an evening team quiz idea comes up to boost energy.",
       },
       {
-        ko: "실험 조건 추가와 정성 인터뷰 깊이, 3주 남은 일정 사이의 균형을 다뤄요.",
-        en: "The team discusses balancing a third condition, qualitative depth, and a 3-week clock.",
+        ko: "저녁 순서 추가와 오후 조별 토론, 3주 남은 준비 일정 사이의 균형을 다뤄요.",
+        en: "The team balances the new quiz, full discussion questions, and a three-week prep clock.",
       },
       {
-        ko: "금요일 프로토콜 정리 일정과 연구 승인 변경 절차가 함께 논의돼요.",
-        en: "Friday protocol prep and ethics amendment timing come up before wrap-up.",
+        ko: "금요일 일정표 초안과 강당 예약 변경 대기가 함께 논의돼요.",
+        en: "Friday's updated schedule draft and a slow venue-hall change come up before close.",
       },
     ],
     attendees: [
       {
-        koName: "박교수",
-        enName: "Prof. Park",
+        koName: "박팀장",
+        enName: "Manager Park",
         roleType: "lead",
-        roleTag: { ko: "지도교수", en: "Faculty advisor" },
+        roleTag: { ko: "부서 팀장", en: "Department manager" },
         stake: {
-          ko: "논문 심사 설득력과 연구 방향 총괄",
-          en: "Owns paper framing and reviewer readiness",
+          ko: "팀 워크숍 분위기와 전체 방향 총괄",
+          en: "Owns team energy and overall offsite direction",
         },
         pressure: {
-          ko: "학회 마감 3주 전 리뷰어가 짚을 만한 약점을 줄여야 함",
-          en: "Wants reviewer objections covered 3 weeks before submission",
+          ko: "3주 남은 워크숍을 활기차고 알차게 만들고 싶음",
+          en: "Wants an engaging, lively offsite in three weeks",
         },
         seatHint: {
-          ko: "좋은 아이디어를 보태는 사이 아래에서는 거절하기 어려운 과제로 굳어지기 쉬워요.",
-          en: "Shows how brainstorm ideas can harden into fixed workload under hierarchy.",
+          ko: "좋은 아이디어를 보태는 사이 아래에서는 거절하기 어려운 할 일로 굳어지기 쉬워요.",
+          en: "Shows how casual ideas can harden into fixed extra work under hierarchy.",
         },
       },
       {
         koName: "성민",
         enName: "Sungmin",
         roleType: "practitioner",
-        roleTag: { ko: "선배 연구원 · 공동저자", en: "Senior researcher · co-author" },
+        roleTag: { ko: "선임 담당자", en: "Senior coordinator" },
         stake: {
-          ko: "실험 코드 지원과 정성 분석 깊이 자문",
-          en: "Supports baseline script reuse and qualitative framing",
+          ko: "작년 퀴즈 자료 지원과 워크숍 분위기 조언",
+          en: "Supports quiz slide reuse and discussion flow ideas",
         },
         pressure: {
-          ko: "기존 스크립트가 있어 구현 추가 부담이 작다고 판단함",
-          en: "Believes reusing last semester's script makes the extra run easy",
+          ko: "작년 자료가 있어 준비 부담이 작다고 판단함",
+          en: "Believes reusing last year's quiz slides makes adding it easy",
         },
         seatHint: {
-          ko: "해결책을 빨리 보태지만 실행 당사자의 시간 한계 이야기는 넘기기 쉬워요.",
-          en: "Jumps in with helpful code while glossing over recruiting and session hours.",
+          ko: "해결책을 빨리 보태지만 실제 준비하는 사람의 시간 한계 이야기는 넘기기 쉬워요.",
+          en: "Jumps in with slides while glossing over lodging, meals, and run-time pressure.",
         },
       },
       {
         koName: "서연",
         enName: "Seoyeon",
         roleType: "practitioner",
-        roleTag: { ko: "제1저자 대학원생", en: "First-author PhD student" },
+        roleTag: { ko: "워크숍 담당자", en: "Offsite coordinator" },
         stake: {
-          ko: "참가자 모집, 실험 진행, 연구 승인 일정 총괄",
-          en: "Owns recruiting, study execution, and ethics approval timeline",
+          ko: "숙소·식사 예약, 일정표 정리, 강당 변경 실무 담당",
+          en: "Owns lodging, meals, schedule drafts, and venue-hall bookings",
         },
         pressure: {
-          ko: "3주 마감 안에 모집·인터뷰·행정 승인을 혼자 소화해야 함",
-          en: "Carrying recruiting, interviews, and approval wait inside 3 weeks",
+          ko: "3주 마감 안에 예약·일정·인쇄·대관 변경을 혼자 소화해야 함",
+          en: "Carrying bookings, printouts, and venue changes inside three weeks",
         },
         seatHint: {
-          ko: "현실 한계를 여러 번 짚지만 위계 앞에서 공손한 답으로 닫는 자리를 보게 돼요.",
+          ko: "현실 한계를 여러 번 짚지만 윗사람 앞에서 공손한 답으로 닫는 자리를 보게 돼요.",
           en: "Flags concrete bottlenecks, then closes politely under senior momentum.",
         },
       },
@@ -929,24 +930,24 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         id: "topic-1",
         order: 1,
         neutralTitle: {
-          ko: "세 번째 베이스라인 조건과 준비 일정",
-          en: "Third baseline condition and prep timeline",
+          ko: "저녁 팀 퀴즈 추가와 준비 일정",
+          en: "Evening team quiz and prep schedule",
         },
         turnIds: ["turn-1", "turn-2", "turn-3", "turn-4", "turn-5"],
         recordedAs: {
-          ko: "심사 설득력을 높이기 위해 기존 스크립트를 활용해 세 번째 베이스라인까지 돌리기로 함",
-          en: "Agreed to add a third baseline condition using the existing script",
+          ko: "작년 자료를 활용해 워크숍 일정에 저녁 팀 퀴즈 게임을 추가하기로 함",
+          en: "Agreed to add an evening team quiz game using last year's slides",
         },
         openConditions: [
           {
             id: "advisor-cond-1",
             label: {
-              ko: "세 조건 기준으로 늘어나는 참가자 모집·전처리 시간과 조정 항목",
-              en: "Recruiting hours for three conditions and what can be trimmed",
+              ko: "퀴즈 준비 분담 범위와 기존 일정 중 줄일 순서",
+              en: "Quiz prep ownership and what to trim from existing schedule",
             },
             why: {
-              ko: "스크립트 재사용은 확인됐지만, 3주 안에 모집과 전처리를 맞추기 위해 무엇을 조정할지는 아직 정해지지 않았어요.",
-              en: "Code setup is covered, though how recruiting and preprocessing fit inside three weeks isn't worked out yet.",
+              ko: "작년 자료 재사용은 확인됐지만, 누가 어디까지 맡고 숙소·식사 외에 무엇을 줄일지는 아직 정해지지 않았어요.",
+              en: "Reusing slides is covered, though who runs prep and which current item gets trimmed isn't worked out yet.",
             },
             evidenceTurnIds: ["turn-2", "turn-3"],
           },
@@ -956,8 +957,8 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         id: "topic-2",
         order: 2,
         neutralTitle: {
-          ko: "인터뷰 문항 분량과 주간 프로토콜 일정",
-          en: "Interview prompt scope and weekly schedule",
+          ko: "오후 조별 토론 질문과 주간 준비표",
+          en: "Afternoon group discussion and weekly checklist",
         },
         turnIds: [
           "turn-6",
@@ -969,19 +970,19 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
           "turn-12",
         ],
         recordedAs: {
-          ko: "정성 인터뷰 문항 순서는 유지하고 진행만 컴팩트하게 잡아 금요일에 프로토콜을 공유하기로 함",
-          en: "Kept the full qualitative interview prompts and set Friday for the updated protocol draft",
+          ko: "조별 토론 질문은 모두 유지하고 진행만 알차게 잡아 금요일에 일정표 초안을 공유하기로 함",
+          en: "Kept all group discussion questions and set Friday for the updated schedule draft",
         },
         openConditions: [
           {
             id: "advisor-cond-2",
             label: {
-              ko: "인터뷰 문항을 유지할 때 회당 진행 시간 또는 세션 수 한도",
-              en: "Session time cap or sample limit while keeping all interview questions",
+              ko: "시간이 넘칠 때 건너뛸 질문 우선순위와 진행 한도",
+              en: "Which questions to skip if afternoon discussion runs over",
             },
             why: {
-              ko: "문항을 모두 살리면서 전체 일정을 맞추기 위한 세션 길이·분량 기준이 아직 정해지지 않았어요.",
-              en: "How to keep session duration realistic with every prompt intact isn't pinned down yet.",
+              ko: "질문을 모두 살리기로 했지만, 시간이 밀릴 때 어느 순서부터 줄일지는 아직 정해지지 않았어요.",
+              en: "Which questions can be skipped first if the schedule runs late isn't pinned down yet.",
             },
             evidenceTurnIds: ["turn-6", "turn-8", "turn-9"],
           },
@@ -991,24 +992,24 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         id: "topic-3",
         order: 3,
         neutralTitle: {
-          ko: "마감 3주 범위와 행정 심사 일정",
-          en: "Three-week scope and ethics approval timing",
+          ko: "워크숍 전체 일정과 강당 예약 변경",
+          en: "Offsite schedule and hall booking update",
         },
         turnIds: ["turn-13", "turn-14", "turn-15", "turn-16", "turn-17"],
         recordedAs: {
-          ko: "마감 3주 전 실험 범위를 정리하고 연구 승인 변경은 긴급 심사로 요청하기로 마침",
-          en: "Locked the three-week study scope and noted an expedited ethics amendment email",
+          ko: "다음 달 워크숍 일정을 정리하고 강당 예약 변경은 대관 담당자에게 직접 전화해 확인하기로 마침",
+          en: "Locked the offsite plan and noted calling the venue office directly about the hall change",
         },
         openConditions: [
           {
             id: "advisor-cond-3",
             label: {
-              ko: "연구 승인 변경이 1주일 넘게 지연될 때의 기준 날짜와 대안",
-              en: "Fallback date and reduced scope if ethics amendment approval takes over a week",
+              ko: "강당 변경이 늦어질 때 쓸 대체 공간과 마감 기준일",
+              en: "Backup room and cutoff date if hall approval slips",
             },
             why: {
-              ko: "긴급 심사를 요청하기로 했지만, 일정 안에 승인이 나오지 않을 때 어떤 기준으로 범위를 줄일지는 아직 비어 있어요.",
-              en: "If expedited approval doesn't arrive in time, what backup cutoff triggers a smaller plan isn't set yet.",
+              ko: "직접 전화해 보기로 했지만, 예약 변경이 늦어질 때 언제 어떤 대체 공간으로 돌릴지는 아직 비어 있어요.",
+              en: "If the venue change doesn't clear in time, what backup room and date apply isn't set yet.",
             },
             evidenceTurnIds: ["turn-15", "turn-16"],
           },
@@ -1019,37 +1020,37 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
   {
     id: "incident-retro",
     title: {
-      ko: "결제 타임아웃 장애 회고 미팅",
-      en: "Checkout timeout outage review",
+      ko: "배송 지연 뒤 서로 탓하다 끝난 점검",
+      en: "A late-delivery review that turned into blame",
     },
     categoryLabel: {
-      ko: "장애 회고 · 4명",
-      en: "Outage review · 4 people",
+      ko: "문제 점검 · 4명",
+      en: "Issue review · 4 people",
     },
     durationLabel: {
       ko: "약 16분 (03:05–18:50)",
       en: "~16 min (03:05–18:50)",
     },
     contextLine: {
-      ko: "어제 18분간 발생한 결제 타임아웃 장애의 원인과 재발 방지 액션을 정리하는 회고 자리예요.",
-      en: "Reviewing yesterday's 18-minute checkout timeout causes and prevention tasks.",
+      ko: "어제 오후 주문 40건이 하루 늦게 나간 원인과 재발 방지 방법을 정리하는 자리예요.",
+      en: "Reviewing why 40 afternoon orders shipped a day late and locking simple prevention steps.",
     },
     decisionNeeded: {
-      ko: "장애 원인 우선순위, 이번 주 배포할 수정과 다음 스프린트로 넘길 작업 범위",
-      en: "Primary outage triggers and what ships this sprint vs. next backlog",
+      ko: "배송 지연 원인 정리, 당장 바꿀 주문 마감 안내와 대량 주문 알림·창고 확인 일정",
+      en: "Core late-delivery causes, immediate deadline notice update, and bulk-order alert plus warehouse checks",
     },
     sceneSynopsis: [
       {
-        ko: "프론트 재시도 루프, 응답 지연, DB 연결 임계치가 함께 얽힌 18분 장애를 다뤄요.",
-        en: "The review looks at retry loops, 8s backend latency, and shared pool/alert thresholds.",
+        ko: "마감 직전 대량 주문, 1시 30분 조기 마감, 창고 박스·수거 시간이 함께 얽혀 있어요.",
+        en: "The review touches a last-minute bulk batch, early label closing at 1:30 PM, and box stock/pickup times.",
       },
       {
-        ko: "즉시 배포할 핫픽스와 슬로우 쿼리·알림 작업의 스프린트 배치를 논의해요.",
-        en: "The team weighs shipping backoff hotfix now vs. scheduling slow-query monitoring.",
+        ko: "주문 마감 변경 안내를 바로 올릴지, 대량 주문 알림도 함께 잡을지 논의해요.",
+        en: "The team weighs posting the earlier deadline notice now vs. adding a bulk-order alert alongside it.",
       },
       {
-        ko: "인프라 점검 사항과 회고 마무리 확인으로 이어져요.",
-        en: "Infra follow-up items and closing checks round out the session.",
+        ko: "창고 쪽 추가 확인 사항과 점검 마무리 확인으로 이어져요.",
+        en: "Warehouse follow-up items and closing checks round out the session.",
       },
     ],
     attendees: [
@@ -1057,72 +1058,72 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         koName: "현석",
         enName: "Hyunseok",
         roleType: "lead",
-        roleTag: { ko: "프로덕트 매니저 · 회고 진행", en: "Product manager · retro lead" },
+        roleTag: { ko: "운영 매니저", en: "Operations manager" },
         stake: {
-          ko: "장애 타임라인 정리와 재발 방지 티켓 마감 담당",
-          en: "Owns outage timeline wrap-up and follow-up ticket tracking",
+          ko: "배송 지연 경위 정리와 재발 방지 할 일 마감 담당",
+          en: "Owns timeline wrap-up and tracking prevention tasks",
         },
         pressure: {
           ko: "회의 시간 안에 원인 문서화와 할 일 분배를 마쳐야 함",
-          en: "Needs documented causes and action items before the retro closes",
+          en: "Needs documented causes and follow-up owners before close",
         },
         seatHint: {
           ko: "빠르게 할 일을 정리하지만 형식적인 마지막 확인 뒤 침묵을 동의로 읽기 쉬워요.",
-          en: "Wraps up tickets briskly and may take a polite final reply as all clear.",
+          en: "Wraps up tasks briskly and may take a polite final reply as all clear.",
         },
       },
       {
         koName: "진우",
         enName: "Jinwoo",
         roleType: "lead",
-        roleTag: { ko: "백엔드 테크 리드", en: "Backend tech lead" },
+        roleTag: { ko: "물류 담당", en: "Shipping lead" },
         stake: {
-          ko: "결제 API 안정성과 이번 주 피처 일정 방어 담당",
-          en: "Owns checkout API stability and this sprint's backend schedule",
+          ko: "송장 출력 마감과 이번 주 배송 일정 방어 담당",
+          en: "Owns label printing cutoffs and this week's shipping schedule",
         },
         pressure: {
-          ko: "지연과 일정 압박 속에서 당장 급한 재시도 수정부터 막아야 함",
-          en: "Focused on stopping the retry storm without slipping sprint features",
+          ko: "배송 지연 압박 속에서 당장 주문 마감 시간부터 앞당겨야 함",
+          en: "Focused on stopping late batches fast without pushing other shipments",
         },
         seatHint: {
-          ko: "급한 수정에 집중하다 지난 코드 이야기를 꺼내 다른 시선을 닫는 장면을 보게 돼요.",
-          en: "Pushes the urgent fix fast while older review points narrow the room.",
+          ko: "급한 조치에 집중하다 지난주 안내 이야기를 꺼내 다른 시선을 닫는 장면을 보게 돼요.",
+          en: "Pushes the urgent fix fast while older complaints narrow the room.",
         },
       },
       {
         koName: "다은",
         enName: "Daeun",
         roleType: "practitioner",
-        roleTag: { ko: "프론트엔드 엔지니어", en: "Frontend engineer" },
+        roleTag: { ko: "주문 담당", en: "Orders lead" },
         stake: {
-          ko: "결제 화면 재시도 제어와 응답 지연 알림 연계 담당",
-          en: "Owns client retry backoff and response-delay safeguards",
+          ko: "주문 마감 공지와 대량 주문 미리 알림 연계 담당",
+          en: "Owns order cutoff announcements and bulk-order heads-ups",
         },
         pressure: {
-          ko: "백엔드 지연 상황에서 재시도 책임만 부각되는 흐름을 방어해야 함",
-          en: "Defending client behavior while asking for backend delay alerts",
+          ko: "물류 쪽 조기 마감 상황에서 주문 팀 탓만 부각되는 흐름을 방어해야 함",
+          en: "Defending the agreed 2 PM rule while asking for bulk-order alerts",
         },
         seatHint: {
-          ko: "초반 공방 뒤에 핵심 알림 제안이 밀리자 짧게 접고 나오는 흐름을 보게 돼요.",
-          en: "Folds quietly once delay alerts move to backlog after early tension.",
+          ko: "초반 공방 뒤에 핵심 알림 제안이 다음 달로 밀리자 짧게 접고 나오는 흐름을 보게 돼요.",
+          en: "Folds quietly once bulk-order alerts move to next month after early tension.",
         },
       },
       {
         koName: "보람",
         enName: "Boram",
         roleType: "practitioner",
-        roleTag: { ko: "인프라 · DB 엔지니어", en: "Infra · database engineer" },
+        roleTag: { ko: "창고 담당", en: "Warehouse coordinator" },
         stake: {
-          ko: "DB 커넥션 상한과 시스템 알람 임계치 담당",
-          en: "Owns database pool caps and system alert thresholds",
+          ko: "포장 박스 재고와 택배 기사 수거 시간 담당",
+          en: "Owns packing box stock and courier pickup windows",
         },
         pressure: {
-          ko: "두 팀 공방 사이에서 시스템 공통 한도를 꺼내려다 흐름이 끊김",
-          en: "Trying to flag shared database limits amid team blame",
+          ko: "두 팀 공방 사이에서 창고 원인을 꺼내려다 흐름이 끊김",
+          en: "Trying to flag box stock and pickup timing amid team blame",
         },
         seatHint: {
-          ko: "말이 끊긴 뒤 끝내 마지막 질문에서도 시스템 점검을 다시 꺼내지 못하게 돼요.",
-          en: "Holds back from reopening system checks even when asked at the end.",
+          ko: "말이 끊긴 뒤 끝내 마지막 질문에서도 창고 확인을 다시 꺼내지 못하게 돼요.",
+          en: "Holds back from reopening warehouse checks even when asked at the end.",
         },
       },
     ],
@@ -1131,8 +1132,8 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         id: "topic-1",
         order: 1,
         neutralTitle: {
-          ko: "결제 타임아웃 장애 경위와 원인 범위",
-          en: "Outage timeline and contributing factors",
+          ko: "오후 배송 지연 경위와 원인 범위",
+          en: "Late-delivery timeline and causes",
         },
         turnIds: [
           "turn-1",
@@ -1145,19 +1146,19 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
           "turn-8",
         ],
         recordedAs: {
-          ko: "프론트엔드 재시도 루프 핫픽스를 우선 적용하고 양측 로그 수치를 문서에 남기기로 함",
-          en: "Prioritized the frontend retry-loop hotfix and noted attaching metric logs to the doc",
+          ko: "주문 마감 시간을 먼저 앞당기기로 하고 양측 시간 기록을 공유 문서에 남기기로 함",
+          en: "Prioritized moving up the order cutoff and noted attaching timestamps to the review notes",
         },
         openConditions: [
           {
             id: "incident-cond-1",
             label: {
-              ko: "결제 API 응답 지연(8초)과 DB 커넥션 상한·알람 임계치 공동 점검",
-              en: "Joint check on backend 8s latency, DB connection cap, and alert thresholds",
+              ko: "창고 박스 재고·택배 수거 시간 공동 확인 시점",
+              en: "When to check packing box stock and courier pickup time",
             },
             why: {
-              ko: "핫픽스 우선순위는 정해졌지만, 응답 지연과 DB 연결 상한·알람 기준을 언제 함께 볼지는 아직 비어 있어요.",
-              en: "Hotfix order was set, though when shared DB caps and latency causes will be checked isn't decided yet.",
+              ko: "주문 마감 앞당기기는 정해졌지만, 조기 마감 배경과 창고 박스·수거 시간을 언제 함께 볼지는 아직 비어 있어요.",
+              en: "When box stock and courier pickup timing will be checked alongside early closing isn't decided yet.",
             },
             evidenceTurnIds: ["turn-3", "turn-5", "turn-6"],
           },
@@ -1167,24 +1168,24 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         id: "topic-2",
         order: 2,
         neutralTitle: {
-          ko: "재시도 제어 배포와 쿼리 모니터링 일정",
-          en: "Retry guard release and query monitoring schedule",
+          ko: "주문 마감 안내 변경과 대량 주문 알림",
+          en: "Order deadline update and bulk-order alert",
         },
         turnIds: ["turn-9", "turn-10", "turn-11", "turn-12", "turn-13"],
         recordedAs: {
-          ko: "지수 백오프 핫픽스를 오늘 배포하고 슬로우 쿼리 튜닝은 다음 스프린트 티켓으로 넘김",
-          en: "Scheduled the backoff hotfix today and moved slow-query work to next sprint's backlog",
+          ko: "주문 마감 변경 안내를 오늘 먼저 올리고 대량 주문 알림은 다음 달 계획에 넣기로 함",
+          en: "Scheduled the earlier cutoff notice today and moved the bulk-order alert to next month's list",
         },
         openConditions: [
           {
             id: "incident-cond-2",
             label: {
-              ko: "무거운 튜닝 외에 결제 승인 지연 알림만 이번 주에 먼저 붙일지 여부",
-              en: "Whether a lightweight checkout delay alert ships this week alongside backoff",
+              ko: "마감 변경과 함께 간단한 대량 주문 알림을 이번 주에 넣을지 여부",
+              en: "Whether a simple bulk-order alert starts this week alongside the notice",
             },
             why: {
-              ko: "전체 쿼리 튜닝은 다음으로 넘겼지만, 재발을 막는 가벼운 지연 알림 기준을 이번 주에 넣을지는 아직 정해지지 않았어요.",
-              en: "Heavy query tuning moved to backlog, while a minimal delay alert rule for this week remains unsettled.",
+              ko: "정식 알림 규칙은 다음 달로 넘겼지만, 이번 주 재발을 막는 간단한 미리 알림을 같이 둘지는 아직 정해지지 않았어요.",
+              en: "Full alert rules moved to next month, while a lightweight bulk-order heads-up for this week remains unsettled.",
             },
             evidenceTurnIds: ["turn-10", "turn-11", "turn-12"],
           },
@@ -1194,24 +1195,24 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         id: "topic-3",
         order: 3,
         neutralTitle: {
-          ko: "인프라 점검 항목과 회고 후속 조치",
-          en: "Infra check items and postmortem wrap-up",
+          ko: "창고 확인 사항과 점검 마무리",
+          en: "Warehouse check items and review wrap-up",
         },
         turnIds: ["turn-14", "turn-15", "turn-16", "turn-17"],
         recordedAs: {
-          ko: "핫픽스 머지 후 공유하는 것으로 정리하고 추가 인프라 안건 없이 회고를 마침",
-          en: "Closed the postmortem to share once the hotfix merges, with no extra infra items logged",
+          ko: "바뀐 마감 안내가 올라가면 공유하기로 정리하고 추가 창고 안건 없이 점검을 마침",
+          en: "Closed the review to ping the team once the notice posts, with no extra warehouse items logged",
         },
         openConditions: [
           {
             id: "incident-cond-3",
             label: {
-              ko: "DB 커넥션 풀 상한 및 경보 임계치 확인 티켓 등록 여부",
-              en: "Whether a follow-up ticket is needed for DB pool cap and alert thresholds",
+              ko: "말이 끊긴 창고 박스·택배 수거 시간 별도 확인 일정",
+              en: "Follow-up check on packing box stock and courier pickup time",
             },
             why: {
-              ko: "초반에 언급됐던 연결 상한과 알람 임계치를 점검할 별도 티켓이 아직 열리지 않았어요.",
-              en: "The pool cap and alert threshold mentioned early on still aren't tracked as a follow-up task.",
+              ko: "초반에 꺼내려던 박스 재고와 택배 수거 시간을 언제 따로 챙길지가 아직 할 일에 없어요.",
+              en: "The cut-off box stock and pickup concern still isn't tracked as a follow-up check.",
             },
             evidenceTurnIds: ["turn-5", "turn-14", "turn-15"],
           },
@@ -1409,20 +1410,20 @@ const PRESET_SHORT_DURATION: Record<string, LocalizedText> = {
 
 const PRESET_HOOK_MAP: Record<string, LocalizedText> = {
   "pilot-direction": {
-    ko: "리드는 A안 고정으로 닫았고, 실무자는 검증 기준을 걱정했다.",
-    en: "Lead closed on Option A; engineers worried no test bar was set.",
+    ko: "팀장은 사내 라운지로 닫았고, 담당자는 좌석·마이크 확인을 걱정했다.",
+    en: "Lead locked the office lounge; ops worried seats and mics went unchecked.",
   },
   "design-critique": {
-    ko: "시안은 그대로 닫혔고, 디자이너는 알림·이탈 우려를 삼켰다.",
-    en: "Redesign shipped as-is; a designer held back drop-off concerns.",
+    ko: "안내는 그대로 닫혔고, 디자이너는 손님 부담 우려를 삼켰다.",
+    en: "Sale page locked as-is; designer held back worries about pushy pop-ups.",
   },
   "advisor-scope": {
-    ko: "교수는 실험 추가를 잡았고, 학생은 마감·심사 일정을 걱정했다.",
-    en: "Advisor added a baseline; the student worried about deadlines.",
+    ko: "팀장은 저녁 퀴즈를 더했고, 담당자는 일정·강당 예약을 걱정했다.",
+    en: "Manager added an evening quiz; coordinator worried about schedule and venue.",
   },
   "incident-retro": {
-    ko: "리드는 핫픽스로 닫았고, 인프라는 DB 한도 점검이 끊겼다.",
-    en: "Tech lead closed on a hotfix; infra's DB cap check got cut off.",
+    ko: "물류는 마감 변경으로 닫았고, 창고의 박스·수거 확인은 끊겼다.",
+    en: "Shipping closed on earlier cutoff; warehouse box and pickup check got cut off.",
   },
 };
 
@@ -2210,7 +2211,7 @@ function extractConcreteCustomDisplayTitle(
 }
 
 const QUESTION_TURN_RE =
-  /(?:[?？]\s*$|\b(?:when|who|how|where|what\s+about|which|should\s+we|can\s+we|could\s+we|will\s+we)\b|(?:언제|누가|어디까지|어떻게|될까요|할까요|인가요|어떨까요|맞을까요))/i;
+  /(?:[?？]\s*$|\b(?:(?:when|who|how|where|which)\s+(?:do|does|did|is|are|was|were|will|would|can|could|should|shall|long)|what\s+about|should\s+we|can\s+we|could\s+we|will\s+we)\b|(?:언제|누가|어디까지|어떻게|될까요|할까요|인가요|어떨까요|맞을까요))/i;
 
 const TOPIC_SHIFT_OR_DEFERRAL_RE =
   /(?:\b(?:mov(?:e|ing)\s+on|next\s+topic|chang(?:e|ing)\s+gears|anyway,|on\s+another\s+note|later|backlog|skip|table\s+this|parking\s+lot|revisit\s+later|let's\s+talk\s+about|switch(?:ing)?\s+to)\b|(?:다음\s*안건|다음\s*스프린트|다음\s*주제로|넘어가서|넘어가죠|넘어가시죠|넘어가|다른\s*얘기로|그건\s*그렇고|나중에|미루|백로그|일단\s*넘기|추후))/i;
@@ -2219,7 +2220,7 @@ const EXPLICIT_TOPIC_SHIFT_RE =
   /(?:\b(?:mov(?:e|ing)\s+on|next\s+topic|chang(?:e|ing)\s+gears|anyway,|on\s+another\s+note|let's\s+talk\s+about|switch(?:ing)?\s+to)\b|(?:다음\s*안건|다음\s*주제로|넘어가서|넘어가죠|넘어가시죠|다른\s*얘기로|그건\s*그렇고))/i;
 
 const SCHEDULE_CATEGORY_RE =
-  /(?:\b(?:when|schedul\w*|timeline|deadline|date|timing|friday|monday|tuesday|wednesday|thursday|tomorrow|noon)\b|(?:언제|일정|마감|기한|시점|요일))/i;
+  /(?:\b(?:when|how\s+long|schedul\w*|timeline|deadline|date|timing|friday|monday|tuesday|wednesday|thursday|tomorrow|noon)\b|(?:언제|일정|마감|기한|시점|요일|시간|얼마나))/i;
 const OWNER_CATEGORY_RE =
   /(?:\b(?:who|owner\w*|assign\w*|handle|responsible)\b|(?:누가|담당|맡|오너))/i;
 const SCOPE_CATEGORY_RE =
@@ -2228,7 +2229,7 @@ const VALIDATION_CATEGORY_RE =
   /(?:\b(?:qa|test\w*|validat\w*|check|criteria|verify|benchmark)\b|(?:검증|테스트|기준|확인))/i;
 
 const SCHEDULE_ANSWER_RE =
-  /(?:\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|noon|morning|afternoon|evening|before\s+deploy\w*|after\s+\w+|at\s+\d|by\s+(?:monday|tuesday|wednesday|thursday|friday|tomorrow|today|noon|eod)|next\s+week|\d{1,2}\s*(?:am|pm))\b|(?:월요일|화요일|수요일|목요일|금요일|토요일|일요일|내일|오늘|오전|오후|정오|배포\s*전|다음\s*주|\d+\s*시))/i;
+  /(?:\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|noon|morning|afternoon|evening|two\s+hours|half\s+a\s+day|before\s+deploy\w*|after\s+\w+|at\s+\d|by\s+(?:monday|tuesday|wednesday|thursday|friday|tomorrow|today|noon|eod)|next\s+week|\d{1,2}\s*(?:am|pm))\b|(?:월요일|화요일|수요일|목요일|금요일|토요일|일요일|내일|오늘|오전|오후|정오|두\s*시간|세\s*시간|한\s*시간|반나절|배포\s*전|다음\s*주|\d+\s*시))/i;
 const OWNER_ANSWER_RE =
   /(?:\b(?:(?:i\s+will|i'll|i\s+can|i'm\s+going\s+to|i\s+am\s+going\s+to)\s+(?:own|take|handle|lead|run|manage|drive|cover|do|be\s+responsible\s+for)|i'm\s+(?:taking|owning|handling|leading)|is\s+(?:taking|owning|handling|leading)|will\s+(?:own|take|handle|lead)|takes?\s+ownership|own(?:s|ed|ing)?\s+(?:it|this|that|\w+)|assigned\s+to|responsible\s+for)\b|(?:제가\s*(?:맡|담당|챙기|리드|진행하)|담당(?:하겠|할게|할게요|합니다|해요|은\s*\S+)|맡(?:겠|을게|을게요|기로|습니다)|오너(?:는|로)))/i;
 const SCOPE_ANSWER_RE =
@@ -3344,12 +3345,12 @@ const PRESET_SPEAKER_VARIANTS: Record<string, string[]> = {
     "Donghyun", "Donghyeon", "Yuna", "Yoona", "Minseo",
   ],
   "advisor-scope": [
-    "박교수", "성민", "서연",
-    "Prof. Park", "Park", "Sungmin", "Seongmin", "Seoyeon", "Suyeon",
+    "박팀장", "박 팀장", "성민", "서연",
+    "Manager Park", "Park", "Sungmin", "Seongmin", "Seoyeon", "Suyeon",
   ],
   "incident-retro": [
-    "현석", "진우", "보람",
-    "Hyunseok", "Hyeonseok", "Jinwoo", "Jinu", "Boram",
+    "현석", "진우", "다은", "보람",
+    "Hyunseok", "Hyeonseok", "Jinwoo", "Jinu", "Daeun", "Boram",
   ],
 };
 
@@ -4261,16 +4262,16 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
       dimension: "order",
       questionPrompt: { ko: "내일 무엇부터 할까요?", en: "What starts tomorrow?" },
       altTrack: {
-        firstStep: { ko: "기준 검증", en: "Run check" },
-        secondStep: { ko: "A안 구현", en: "Build A" },
+        firstStep: { ko: "좌석·마이크 확인", en: "Check chairs & mics" },
+        secondStep: { ko: "안내 메일 발송", en: "Send invites" },
       },
       actionOptions: [
         {
           id: "p1-build-now",
-          label: { ko: "바로 구현", en: "Build now" },
+          label: { ko: "안내부터 발송", en: "Send invites now" },
           trackVisual: {
-            firstStep: { ko: "A안 구현", en: "Build A" },
-            secondStep: { ko: "사후 점검", en: "Tune later" },
+            firstStep: { ko: "안내 메일 발송", en: "Send invites" },
+            secondStep: { ko: "행사 날 현장 정리", en: "Fix on the day" },
           },
           impliedFeel: "settled",
           impliedPlan: "start-now",
@@ -4278,10 +4279,10 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "p1-validate-first",
-          label: { ko: "사전 검증", en: "Check first" },
+          label: { ko: "사전 확인부터", en: "Check room first" },
           trackVisual: {
-            firstStep: { ko: "기준 검증", en: "Run check" },
-            secondStep: { ko: "A안 구현", en: "Build A" },
+            firstStep: { ko: "좌석·마이크 확인", en: "Check chairs & mics" },
+            secondStep: { ko: "안내 메일 발송", en: "Send invites" },
           },
           impliedFeel: "conditional",
           impliedPlan: "check-first",
@@ -4289,10 +4290,10 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "p1-wait",
-          label: { ko: "확인 대기", en: "Hold start" },
+          label: { ko: "장소 재논의", en: "Reopen venue" },
           trackVisual: {
-            firstStep: { ko: "재논의", en: "Reopen" },
-            secondStep: { ko: "트랙 결정", en: "Lock track" },
+            firstStep: { ko: "장소 재논의", en: "Reopen venue" },
+            secondStep: { ko: "일정 확정", en: "Lock venue" },
           },
           impliedFeel: "unspoken",
           impliedPlan: "reopen",
@@ -4310,18 +4311,18 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
     },
     "topic-2": {
       dimension: "scope",
-      questionPrompt: { ko: "데이터 구조 범위는?", en: "What data scope ships?" },
+      questionPrompt: { ko: "안내에 뭘 담을까요?", en: "What goes in invites?" },
       altTrack: {
-        firstStep: { ko: "비교 분리", en: "Split tags" },
-        secondStep: { ko: "A안 실행", en: "Run A" },
+        firstStep: { ko: "주차·길 안내 추가", en: "Add directions" },
+        secondStep: { ko: "라운지 진행", en: "Host in lounge" },
       },
       actionOptions: [
         {
           id: "p2-a-only",
-          label: { ko: "A안만", en: "Option A only" },
+          label: { ko: "장소만 안내", en: "Venue only" },
           trackVisual: {
-            firstStep: { ko: "단일 구조", en: "Single flow" },
-            secondStep: { ko: "바로 시작", en: "Start A" },
+            firstStep: { ko: "라운지 공지", en: "Announce lounge" },
+            secondStep: { ko: "행사 준비", en: "Start prep" },
           },
           impliedFeel: "settled",
           impliedPlan: "start-now",
@@ -4329,10 +4330,10 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "p2-keep-split",
-          label: { ko: "비교 분리", en: "Keep split" },
+          label: { ko: "주차·길 안내 같이", en: "Add directions" },
           trackVisual: {
-            firstStep: { ko: "비교 기준", en: "Split rules" },
-            secondStep: { ko: "A안 적용", en: "Apply to A" },
+            firstStep: { ko: "주차·길 안내", en: "Parking guide" },
+            secondStep: { ko: "라운지 공지", en: "Send lounge info" },
           },
           impliedFeel: "conditional",
           impliedPlan: "check-first",
@@ -4340,9 +4341,9 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "p2-reopen",
-          label: { ko: "재논의", en: "Reopen B" },
+          label: { ko: "카페 재검토", en: "Revisit cafe" },
           trackVisual: {
-            firstStep: { ko: "트랙 재검토", en: "Revisit B" },
+            firstStep: { ko: "외부 카페 재검토", en: "Revisit cafe" },
           },
           impliedFeel: "unspoken",
           impliedPlan: "reopen",
@@ -4360,18 +4361,18 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
     },
     "topic-3": {
       dimension: "timing",
-      questionPrompt: { ko: "화면·모집 진행은?", en: "Flow & recruiting order?" },
+      questionPrompt: { ko: "인원·질문 순서는?", en: "Cap & question order?" },
       altTrack: {
-        firstStep: { ko: "편향 점검", en: "Bias check" },
-        secondStep: { ko: "모집 시작", en: "Recruit" },
+        firstStep: { ko: "인원 기준 확정", en: "Set guest cap" },
+        secondStep: { ko: "신청 열기", en: "Open sign-ups" },
       },
       actionOptions: [
         {
           id: "p3-screen-only",
-          label: { ko: "첫 화면만", en: "Ship screen" },
+          label: { ko: "순서만 고정", en: "Keep order" },
           trackVisual: {
-            firstStep: { ko: "화면 고정", en: "Lock UI" },
-            secondStep: { ko: "다음 주 보완", en: "Fix later" },
+            firstStep: { ko: "진행 순서 확정", en: "Set the order" },
+            secondStep: { ko: "다음 주 보완", en: "Tweak later" },
           },
           impliedFeel: "settled",
           impliedPlan: "start-now",
@@ -4379,10 +4380,10 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "p3-bias-first",
-          label: { ko: "모집 기준부터", en: "Set bias rule" },
+          label: { ko: "인원 기준부터", en: "Set guest cap" },
           trackVisual: {
-            firstStep: { ko: "모집 기준", en: "Bias rule" },
-            secondStep: { ko: "파일럿 준비", en: "Prep pilot" },
+            firstStep: { ko: "인원 기준", en: "Guest cap" },
+            secondStep: { ko: "행사 준비", en: "Prep event" },
           },
           impliedFeel: "conditional",
           impliedPlan: "check-first",
@@ -4390,10 +4391,10 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "p3-ask-again",
-          label: { ko: "질문 다시", en: "Reopen Qs" },
+          label: { ko: "질문 먼저 듣기", en: "Take questions" },
           trackVisual: {
-            firstStep: { ko: "질문 수렴", en: "Open Qs" },
-            secondStep: { ko: "흐름 확정", en: "Finalize UI" },
+            firstStep: { ko: "현장 질문 듣기", en: "Take questions" },
+            secondStep: { ko: "순서 마무리", en: "Then wrap up" },
           },
           impliedFeel: "unspoken",
           impliedPlan: "reopen",
@@ -4413,18 +4414,18 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
   "design-critique": {
     "topic-1": {
       dimension: "scope",
-      questionPrompt: { ko: "첫 화면 가이드는?", en: "First-screen guide plan?" },
+      questionPrompt: { ko: "상단 3단계 안내는?", en: "Top 3-step guide plan?" },
       altTrack: {
-        firstStep: { ko: "문구 점검", en: "Copy test" },
-        secondStep: { ko: "시안 반영", en: "Ship guide" },
+        firstStep: { ko: "문구 길이 점검", en: "Test short text" },
+        secondStep: { ko: "페이지 반영", en: "Publish guide" },
       },
       actionOptions: [
         {
           id: "c1-ship-as-is",
-          label: { ko: "그대로 적용", en: "Ship as-is" },
+          label: { ko: "그대로 게시", en: "Publish as-is" },
           trackVisual: {
-            firstStep: { ko: "3단계 반영", en: "Ship 3-step" },
-            secondStep: { ko: "배포", en: "Release" },
+            firstStep: { ko: "3단계 반영", en: "Add 3 steps" },
+            secondStep: { ko: "바로 게시", en: "Publish" },
           },
           impliedFeel: "settled",
           impliedPlan: "start-now",
@@ -4432,10 +4433,10 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "c1-trim-copy",
-          label: { ko: "문구 점검 후", en: "Check copy" },
+          label: { ko: "문구 점검 후", en: "Check length" },
           trackVisual: {
-            firstStep: { ko: "부담 점검", en: "Copy check" },
-            secondStep: { ko: "가이드 반영", en: "Ship guide" },
+            firstStep: { ko: "글 길이 점검", en: "Length check" },
+            secondStep: { ko: "페이지 반영", en: "Publish guide" },
           },
           impliedFeel: "conditional",
           impliedPlan: "check-first",
@@ -4443,9 +4444,9 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "c1-rethink",
-          label: { ko: "구성 재논의", en: "Rethink UI" },
+          label: { ko: "구성 재논의", en: "Rethink top" },
           trackVisual: {
-            firstStep: { ko: "대안 비교", en: "Compare UI" },
+            firstStep: { ko: "다른 배치 비교", en: "Compare layout" },
           },
           impliedFeel: "unspoken",
           impliedPlan: "reopen",
@@ -4463,18 +4464,18 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
     },
     "topic-2": {
       dimension: "timing",
-      questionPrompt: { ko: "알림 요청 시점은?", en: "When do alerts ask?" },
+      questionPrompt: { ko: "쿠폰 팝업 시점은?", en: "When does pop-up show?" },
       altTrack: {
-        firstStep: { ko: "전환 기준선", en: "Set cutoff" },
-        secondStep: { ko: "가입 직후", en: "Run test" },
+        firstStep: { ko: "바로 닫을 때 기준", en: "Set hold rule" },
+        secondStep: { ko: "팝업 시점 결정", en: "Pick timing" },
       },
       actionOptions: [
         {
           id: "c2-signup-now",
-          label: { ko: "가입 직후", en: "At sign-up" },
+          label: { ko: "열자마자 노출", en: "Show right away" },
           trackVisual: {
-            firstStep: { ko: "가입 직후", en: "At sign-up" },
-            secondStep: { ko: "수치 관찰", en: "Watch rate" },
+            firstStep: { ko: "첫 화면 쿠폰 팝업", en: "Pop-up right away" },
+            secondStep: { ko: "클릭 반응 확인", en: "Watch clicks" },
           },
           impliedFeel: "settled",
           impliedPlan: "start-now",
@@ -4482,10 +4483,10 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "c2-rollback-rule",
-          label: { ko: "기준선 먼저", en: "Set guard" },
+          label: { ko: "미룰 기준 먼저", en: "Set hold rule" },
           trackVisual: {
-            firstStep: { ko: "거부율 기준", en: "Opt-out cap" },
-            secondStep: { ko: "시점 실험", en: "Run prompt" },
+            firstStep: { ko: "바로 닫을 때 기준", en: "Set hold rule" },
+            secondStep: { ko: "팝업 시점 결정", en: "Pick timing" },
           },
           impliedFeel: "conditional",
           impliedPlan: "check-first",
@@ -4493,9 +4494,9 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "c2-after-task",
-          label: { ko: "시점 재논의", en: "After task" },
+          label: { ko: "둘러본 뒤 노출", en: "After one item" },
           trackVisual: {
-            firstStep: { ko: "첫 작업 뒤", en: "After task" },
+            firstStep: { ko: "상품 둘러본 뒤", en: "After one item" },
           },
           impliedFeel: "unspoken",
           impliedPlan: "reopen",
@@ -4513,18 +4514,18 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
     },
     "topic-3": {
       dimension: "owner",
-      questionPrompt: { ko: "세부 카피 담당은?", en: "Who shapes micro-copy?" },
+      questionPrompt: { ko: "문구·이미지 담당은?", en: "Who edits copy & art?" },
       altTrack: {
-        firstStep: { ko: "공동 리뷰", en: "Joint pass" },
-        secondStep: { ko: "최종 검수", en: "Final QA" },
+        firstStep: { ko: "초안 공유·수정", en: "Joint edit pass" },
+        secondStep: { ko: "최종 게시", en: "Publish" },
       },
       actionOptions: [
         {
           id: "c3-solo-draft",
-          label: { ko: "초안 단독", en: "Single draft" },
+          label: { ko: "초안 혼자 완성", en: "Single draft" },
           trackVisual: {
             firstStep: { ko: "초안 완료", en: "Full draft" },
-            secondStep: { ko: "QA 확인", en: "QA check" },
+            secondStep: { ko: "직전 확인", en: "Last check" },
           },
           impliedFeel: "settled",
           impliedPlan: "start-now",
@@ -4532,10 +4533,10 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "c3-mid-review",
-          label: { ko: "중간 공동수정", en: "Mid review" },
+          label: { ko: "중간 공동 수정", en: "Mid edit pass" },
           trackVisual: {
-            firstStep: { ko: "문구 조율", en: "Copy pass" },
-            secondStep: { ko: "QA 완료", en: "Final QA" },
+            firstStep: { ko: "문구·이미지 수정", en: "Edit pass" },
+            secondStep: { ko: "최종 게시", en: "Publish" },
           },
           impliedFeel: "conditional",
           impliedPlan: "check-first",
@@ -4543,7 +4544,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "c3-resplit",
-          label: { ko: "역할 재조정", en: "Re-split" },
+          label: { ko: "역할 다시 나누기", en: "Re-split roles" },
           trackVisual: {
             firstStep: { ko: "담당 재분배", en: "Split work" },
           },
@@ -4565,18 +4566,18 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
   "advisor-scope": {
     "topic-1": {
       dimension: "scope",
-      questionPrompt: { ko: "세 번째 조건 진행은?", en: "Third baseline plan?" },
+      questionPrompt: { ko: "저녁 퀴즈 진행은?", en: "Evening quiz plan?" },
       altTrack: {
-        firstStep: { ko: "모집 시산", en: "Size hours" },
-        secondStep: { ko: "범위 확정", en: "Lock scope" },
+        firstStep: { ko: "줄일 순서 합의", en: "Pick what to trim" },
+        secondStep: { ko: "퀴즈 분담 확정", en: "Split quiz prep" },
       },
       actionOptions: [
         {
           id: "a1-run-all-3",
-          label: { ko: "3조건 착수", en: "Run all 3" },
+          label: { ko: "퀴즈 바로 추가", en: "Add quiz now" },
           trackVisual: {
-            firstStep: { ko: "3조건 세팅", en: "Setup 3" },
-            secondStep: { ko: "바로 모집", en: "Recruit" },
+            firstStep: { ko: "저녁 퀴즈 추가", en: "Add evening quiz" },
+            secondStep: { ko: "전체 일정 진행", en: "Run full plan" },
           },
           impliedFeel: "settled",
           impliedPlan: "start-now",
@@ -4584,10 +4585,10 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "a1-trim-first",
-          label: { ko: "일정 계산 후", en: "Size first" },
+          label: { ko: "줄일 것 먼저", en: "Trim first" },
           trackVisual: {
-            firstStep: { ko: "시간 계산", en: "Check hours" },
-            secondStep: { ko: "조건 조정", en: "Trim scope" },
+            firstStep: { ko: "줄일 순서 합의", en: "Pick what to trim" },
+            secondStep: { ko: "퀴즈 분담 확정", en: "Split quiz prep" },
           },
           impliedFeel: "conditional",
           impliedPlan: "check-first",
@@ -4595,9 +4596,9 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "a1-keep-2",
-          label: { ko: "범위 재논의", en: "Reopen scope" },
+          label: { ko: "기존 일정만", en: "Reopen scope" },
           trackVisual: {
-            firstStep: { ko: "2조건 우선", en: "Keep 2" },
+            firstStep: { ko: "퀴즈 제외 검토", en: "Keep base plan" },
           },
           impliedFeel: "unspoken",
           impliedPlan: "reopen",
@@ -4615,17 +4616,17 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
     },
     "topic-2": {
       dimension: "scope",
-      questionPrompt: { ko: "인터뷰 분량 기준은?", en: "Interview length plan?" },
+      questionPrompt: { ko: "토론 질문 분량은?", en: "Discussion question plan?" },
       altTrack: {
-        firstStep: { ko: "시간 한도", en: "Cap length" },
-        secondStep: { ko: "금요 초안", en: "Fri draft" },
+        firstStep: { ko: "건너뛸 순서 정하기", en: "Rank skip order" },
+        secondStep: { ko: "금요 일정표 공유", en: "Share Fri draft" },
       },
       actionOptions: [
         {
           id: "a2-full-prompts",
-          label: { ko: "전 문항 유지", en: "Keep all Qs" },
+          label: { ko: "전 질문 유지", en: "Keep all Qs" },
           trackVisual: {
-            firstStep: { ko: "전 문항", en: "All prompts" },
+            firstStep: { ko: "전체 질문 유지", en: "All questions" },
             secondStep: { ko: "금요 공유", en: "Fri share" },
           },
           impliedFeel: "settled",
@@ -4634,10 +4635,10 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "a2-cap-time",
-          label: { ko: "시간 한도 먼저", en: "Set time cap" },
+          label: { ko: "건너뛸 순서 먼저", en: "Set skip order" },
           trackVisual: {
-            firstStep: { ko: "회당 한도", en: "Time cap" },
-            secondStep: { ko: "프로토콜", en: "Draft plan" },
+            firstStep: { ko: "질문 우선순위", en: "Skip priority" },
+            secondStep: { ko: "일정표 작성", en: "Draft schedule" },
           },
           impliedFeel: "conditional",
           impliedPlan: "check-first",
@@ -4645,9 +4646,9 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "a2-trim-qs",
-          label: { ko: "문항 재조정", en: "Trim Qs" },
+          label: { ko: "질문 수 줄이기", en: "Trim questions" },
           trackVisual: {
-            firstStep: { ko: "핵심 문항만", en: "Core Qs" },
+            firstStep: { ko: "핵심 질문만", en: "Core Qs only" },
           },
           impliedFeel: "unspoken",
           impliedPlan: "reopen",
@@ -4665,17 +4666,17 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
     },
     "topic-3": {
       dimension: "timing",
-      questionPrompt: { ko: "심사 지연 대비는?", en: "Approval delay plan?" },
+      questionPrompt: { ko: "강당 예약 지연 대비는?", en: "Hall delay plan?" },
       altTrack: {
-        firstStep: { ko: "기준일 합의", en: "Cutoff date" },
-        secondStep: { ko: "대안 전환", en: "Backup plan" },
+        firstStep: { ko: "대체 공간 기준일", en: "Backup cutoff" },
+        secondStep: { ko: "공간 전환", en: "Switch room" },
       },
       actionOptions: [
         {
           id: "a3-expedite-only",
-          label: { ko: "긴급 요청만", en: "Email only" },
+          label: { ko: "전화 요청만", en: "Call venue only" },
           trackVisual: {
-            firstStep: { ko: "긴급 메일", en: "Send email" },
+            firstStep: { ko: "대관처 전화", en: "Call venue" },
             secondStep: { ko: "원안 진행", en: "Keep plan" },
           },
           impliedFeel: "settled",
@@ -4684,10 +4685,10 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "a3-cutoff-date",
-          label: { ko: "기준일 먼저", en: "Set cutoff" },
+          label: { ko: "대체 공간 먼저", en: "Set backup room" },
           trackVisual: {
-            firstStep: { ko: "금요 기준일", en: "Fri cutoff" },
-            secondStep: { ko: "대안 전환", en: "Fallback" },
+            firstStep: { ko: "대체 공간 기준일", en: "Backup cutoff" },
+            secondStep: { ko: "강당 변경 대기", en: "Wait reply" },
           },
           impliedFeel: "conditional",
           impliedPlan: "check-first",
@@ -4695,9 +4696,9 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "a3-replan",
-          label: { ko: "일정 재논의", en: "Reopen plan" },
+          label: { ko: "일정 다시 짜기", en: "Reopen plan" },
           trackVisual: {
-            firstStep: { ko: "일정 재설계", en: "Re-scope" },
+            firstStep: { ko: "워크숍 일정 조정", en: "Adjust date" },
           },
           impliedFeel: "unspoken",
           impliedPlan: "reopen",
@@ -4717,18 +4718,18 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
   "incident-retro": {
     "topic-1": {
       dimension: "order",
-      questionPrompt: { ko: "장애 원인 점검 순서는?", en: "Root-cause check order?" },
+      questionPrompt: { ko: "원인 확인 순서는?", en: "Check order?" },
       altTrack: {
-        firstStep: { ko: "공통 한도", en: "Check limits" },
-        secondStep: { ko: "핫픽스", en: "Ship fix" },
+        firstStep: { ko: "박스·수거 확인", en: "Check box & pickup" },
+        secondStep: { ko: "마감 시간 변경", en: "Move cutoff" },
       },
       actionOptions: [
         {
           id: "i1-hotfix-only",
-          label: { ko: "핫픽스부터", en: "Hotfix first" },
+          label: { ko: "마감 변경부터", en: "Move cutoff first" },
           trackVisual: {
-            firstStep: { ko: "재시도 수정", en: "Retry fix" },
-            secondStep: { ko: "문서화", en: "Log notes" },
+            firstStep: { ko: "마감 시간 앞당김", en: "Move cutoff up" },
+            secondStep: { ko: "기록 정리", en: "Save notes" },
           },
           impliedFeel: "settled",
           impliedPlan: "start-now",
@@ -4736,10 +4737,10 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "i1-joint-check",
-          label: { ko: "지연·DB 같이", en: "Joint check" },
+          label: { ko: "창고까지 같이", en: "Check warehouse" },
           trackVisual: {
-            firstStep: { ko: "DB·지연 점검", en: "Pool check" },
-            secondStep: { ko: "재시도 수정", en: "Retry fix" },
+            firstStep: { ko: "박스·수거 확인", en: "Box & pickup check" },
+            secondStep: { ko: "마감 시간 변경", en: "Move cutoff" },
           },
           impliedFeel: "conditional",
           impliedPlan: "check-first",
@@ -4747,9 +4748,9 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "i1-reopen-cause",
-          label: { ko: "원인 재논의", en: "Reopen cause" },
+          label: { ko: "원인 다시 점검", en: "Reopen cause" },
           trackVisual: {
-            firstStep: { ko: "전체 타임라인", en: "Full review" },
+            firstStep: { ko: "전체 흐름 점검", en: "Full review" },
           },
           impliedFeel: "unspoken",
           impliedPlan: "reopen",
@@ -4767,18 +4768,18 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
     },
     "topic-2": {
       dimension: "scope",
-      questionPrompt: { ko: "이번 주 배포 범위는?", en: "What ships this week?" },
+      questionPrompt: { ko: "이번 주 할 일 범위는?", en: "What happens this week?" },
       altTrack: {
-        firstStep: { ko: "지연 알림", en: "Add alert" },
-        secondStep: { ko: "백오프 배포", en: "Ship guard" },
+        firstStep: { ko: "대량 주문 알림 합의", en: "Agree bulk alert" },
+        secondStep: { ko: "마감 변경 공지", en: "Post cutoff notice" },
       },
       actionOptions: [
         {
           id: "i2-backoff-only",
-          label: { ko: "백오프만", en: "Backoff only" },
+          label: { ko: "마감 안내만", en: "Notice only" },
           trackVisual: {
-            firstStep: { ko: "백오프 배포", en: "Ship guard" },
-            secondStep: { ko: "다음 주 쿼리", en: "Next sprint" },
+            firstStep: { ko: "마감 변경 바로 공지", en: "Post earlier cutoff" },
+            secondStep: { ko: "다음 달 알림 검토", en: "Alerts next month" },
           },
           impliedFeel: "settled",
           impliedPlan: "start-now",
@@ -4786,10 +4787,10 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "i2-add-alert",
-          label: { ko: "알림도 같이", en: "Plus alert" },
+          label: { ko: "알림도 같이", en: "Plus bulk alert" },
           trackVisual: {
-            firstStep: { ko: "8초 알림", en: "8s alert" },
-            secondStep: { ko: "백오프 배포", en: "Ship guard" },
+            firstStep: { ko: "대량 주문 알림 합의", en: "Agree bulk alert" },
+            secondStep: { ko: "마감 변경 공지", en: "Post cutoff notice" },
           },
           impliedFeel: "conditional",
           impliedPlan: "check-first",
@@ -4797,9 +4798,9 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "i2-reopen-scope",
-          label: { ko: "범위 재논의", en: "Reopen scope" },
+          label: { ko: "일정 다시 잡기", en: "Reopen plan" },
           trackVisual: {
-            firstStep: { ko: "튜닝 재배치", en: "Re-prioritize" },
+            firstStep: { ko: "알림 일정 재조정", en: "Re-schedule" },
           },
           impliedFeel: "unspoken",
           impliedPlan: "reopen",
@@ -4817,17 +4818,17 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
     },
     "topic-3": {
       dimension: "owner",
-      questionPrompt: { ko: "인프라 후속 조치는?", en: "Infra follow-up plan?" },
+      questionPrompt: { ko: "창고 후속 확인은?", en: "Warehouse follow-up?" },
       altTrack: {
-        firstStep: { ko: "한도 티켓", en: "Log ticket" },
-        secondStep: { ko: "회고 종료", en: "Close retro" },
+        firstStep: { ko: "창고 확인 예약", en: "Book box check" },
+        secondStep: { ko: "점검 종료", en: "Close review" },
       },
       actionOptions: [
         {
           id: "i3-close-now",
-          label: { ko: "이대로 종료", en: "Close as-is" },
+          label: { ko: "이대로 마무리", en: "Close as-is" },
           trackVisual: {
-            firstStep: { ko: "머지 공유", en: "Share merge" },
+            firstStep: { ko: "안내 공유", en: "Share notice" },
             secondStep: { ko: "종료", en: "Close" },
           },
           impliedFeel: "settled",
@@ -4836,10 +4837,10 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "i3-open-ticket",
-          label: { ko: "점검 티켓 추가", en: "Add ticket" },
+          label: { ko: "창고 확인 추가", en: "Add check" },
           trackVisual: {
-            firstStep: { ko: "한도 티켓", en: "Pool ticket" },
-            secondStep: { ko: "알람 점검", en: "Alert check" },
+            firstStep: { ko: "박스 재고 확인", en: "Box stock check" },
+            secondStep: { ko: "수거 시간 점검", en: "Pickup check" },
           },
           impliedFeel: "conditional",
           impliedPlan: "check-first",
@@ -4847,9 +4848,9 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         },
         {
           id: "i3-reopen-infra",
-          label: { ko: "인프라 재논의", en: "Reopen infra" },
+          label: { ko: "창고 재논의", en: "Reopen warehouse" },
           trackVisual: {
-            firstStep: { ko: "임계치 회의", en: "Review caps" },
+            firstStep: { ko: "창고 기준 회의", en: "Review pickup" },
           },
           impliedFeel: "unspoken",
           impliedPlan: "reopen",
@@ -4875,416 +4876,416 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "pilot-cond-1": [
     {
       id: "cf-pilot-1-precheck",
-      chipLabel: { ko: "+ 시작 전 검증", en: "+ Check first" },
+      chipLabel: { ko: "+ 확인 후 안내", en: "+ Check first" },
       patchLine: {
-        ko: "제안: 파일럿 시작 전 프롬프트 최소 통과 기준을 먼저 정하고 점검 후 착수 (확인 필요)",
-        en: "Proposal: agree on a minimum prompt pass check before starting next week's pilot (to confirm)",
+        ko: "제안: 초대 안내를 보내기 전 사내 라운지 좌석과 마이크를 먼저 점검하고 발송 (확인 필요)",
+        en: "Proposal: check lounge chairs and microphones before sending event invites (to confirm)",
       },
       followUpClause: {
-        ko: "파일럿 착수 전에 프롬프트 최소 통과 기준부터 먼저 맞추고 시작할 수 있을까요?",
-        en: "Could we agree on a quick minimum prompt check before starting next week's pilot?",
+        ko: "초대 안내를 보내기 전에 좌석 배치와 마이크 작동부터 먼저 확인하고 보낼 수 있을까요?",
+        en: "Could we quickly check the seating and microphones before sending out the invites?",
       },
       resolvedTrack: {
-        firstStep: { ko: "최소 검증", en: "Quick check" },
-        secondStep: { ko: "A안 구현", en: "Build A" },
+        firstStep: { ko: "좌석·마이크 확인", en: "Check room" },
+        secondStep: { ko: "안내 발송", en: "Send invites" },
       },
       effectBadge: { ko: "순서 충돌 해소 가능", en: "Can align order" },
-      sideCheckBadge: { ko: "시작 일정 재확인", en: "Re-check start" },
+      sideCheckBadge: { ko: "발송 시점 재확인", en: "Re-check timing" },
     },
     {
       id: "cf-pilot-1-parallel",
-      chipLabel: { ko: "+ 병행·기준만", en: "+ Parallel guard" },
+      chipLabel: { ko: "+ 병행·짧은 점검", en: "+ Quick parallel" },
       patchLine: {
-        ko: "제안: A안 구현은 바로 시작하되, 첫 테스트 직전 30분 기준 점검 게이트를 병행 배치 (확인 필요)",
-        en: "Proposal: start Option A now while pairing a 30-minute pass-criteria gate right before the first run (to confirm)",
+        ko: "제안: 안내 초안은 오늘 준비하되 발송 직전 30분 좌석·마이크 점검을 함께 배치 (확인 필요)",
+        en: "Proposal: draft invites today while scheduling a 30-minute chair and sound check right before sending (to confirm)",
       },
       followUpClause: {
-        ko: "A안 구현은 일정대로 진행하되, 첫 실행 직전 30분 기준 점검 게이트만 병행해서 잡아 둘까요?",
-        en: "If we start Option A right away, can we add a 30-minute criteria gate right before the first run?",
+        ko: "안내 문구는 오늘 먼저 준비하되, 실제로 보내기 직전 30분 점검 시간만 같이 잡아 둘까요?",
+        en: "If we draft invites today, can we add a 30-minute room and mic check right before sending?",
       },
       resolvedTrack: {
-        firstStep: { ko: "A안 병행", en: "Build A" },
-        secondStep: { ko: "30분 게이트", en: "30m gate" },
+        firstStep: { ko: "안내 초안", en: "Draft invite" },
+        secondStep: { ko: "30분 점검", en: "30m check" },
       },
-      effectBadge: { ko: "일정·기준 절충 가능", en: "Balances speed" },
+      effectBadge: { ko: "일정·확인 절충 가능", en: "Balances speed" },
       sideCheckBadge: { ko: "점검 담당 확인", en: "Confirm owner" },
     },
   ],
   "pilot-cond-2": [
     {
       id: "cf-pilot-2-halfday",
-      chipLabel: { ko: "+ 반나절 확보", en: "+ Book half-day" },
+      chipLabel: { ko: "+ 내일 오전 확보", en: "+ Book morning" },
       patchLine: {
-        ko: "제안: 이번 주 안에 더미 기록 점검용 반나절 슬롯을 먼저 확보 (일정 확인 필요)",
-        en: "Proposal: reserve a half-day slot this week for dummy-transcript validation (timing to confirm)",
+        ko: "제안: 내일 오전 두 시간 동안 좌석 배치와 음향 점검 시간을 먼저 확보 (일정 확인 필요)",
+        en: "Proposal: reserve two hours tomorrow morning for seating layout and microphone testing (timing to confirm)",
       },
       followUpClause: {
-        ko: "이번 주 일정 안에 더미 기록 점검용 반나절 시간을 먼저 비워 둘 수 있을까요?",
-        en: "Could we reserve a half-day slot this week to run dummy-transcript checks first?",
+        ko: "내일 오전 두 시간만 먼저 비워 두고 좌석과 마이크를 같이 확인해 볼 수 있을까요?",
+        en: "Could we reserve two hours tomorrow morning to check seating and test the microphones?",
       },
       resolvedTrack: {
-        firstStep: { ko: "더미 점검", en: "Dummy run" },
-        secondStep: { ko: "파일럿 착수", en: "Launch" },
+        firstStep: { ko: "오전 점검", en: "Morning check" },
+        secondStep: { ko: "안내 발송", en: "Send invites" },
       },
-      effectBadge: { ko: "검증 시간 확보 가능", en: "Secures check time" },
-      sideCheckBadge: { ko: "마감 여유 확인", en: "Check buffer" },
+      effectBadge: { ko: "점검 시간 확보 가능", en: "Secures check time" },
+      sideCheckBadge: { ko: "준비 여유 확인", en: "Check buffer" },
     },
     {
       id: "cf-pilot-2-micro",
-      chipLabel: { ko: "+ 1시간 축약", en: "+ 1-hour smoke" },
+      chipLabel: { ko: "+ 30분 약식 점검", en: "+ 30m quick check" },
       patchLine: {
-        ko: "제안: 반나절 대신 핵심 샘플 2건으로 1시간 내 약식 점검만 선행 (범위 확인 필요)",
-        en: "Proposal: run a compact 1-hour smoke check on two key samples instead of a full half-day (scope to confirm)",
+        ko: "제안: 두 시간이 부담스럽다면 의자 수와 마이크 소리만 30분 내로 먼저 점검 (범위 확인 필요)",
+        en: "Proposal: if two hours feels tight, run a 30-minute quick check on chair count and mic audio (scope to confirm)",
       },
       followUpClause: {
-        ko: "반나절이 부담스럽다면 핵심 샘플로 1시간 약식 점검만 먼저 돌려 보는 건 어떨까요?",
-        en: "If half a day is too tight, could we run a compact 1-hour smoke check before starting?",
+        ko: "두 시간이 빠듯하다면 의자 수와 마이크 소리만 30분 정도 짧게 확인하고 넘어가는 건 어떨까요?",
+        en: "If two hours is too tight, could we run a quick 30-minute check on chairs and mic sound first?",
       },
       resolvedTrack: {
-        firstStep: { ko: "1시간 점검", en: "1h smoke" },
-        secondStep: { ko: "A안 진행", en: "Run A" },
+        firstStep: { ko: "30분 점검", en: "30m check" },
+        secondStep: { ko: "안내 진행", en: "Send invites" },
       },
       effectBadge: { ko: "일정 부담 최소화", en: "Keeps timeline" },
-      sideCheckBadge: { ko: "샘플 선정 확인", en: "Pick samples" },
+      sideCheckBadge: { ko: "확인 목록 정리", en: "List checks" },
     },
   ],
   "pilot-cond-3": [
     {
       id: "cf-pilot-3-tag",
-      chipLabel: { ko: "+ A안 태그 분리", en: "+ Tag inside A" },
+      chipLabel: { ko: "+ 주차·길 안내 추가", en: "+ Add directions" },
       patchLine: {
-        ko: "제안: 백엔드 분기 없이 A안 로그에 비교 조건 태그만 추가해 데이터 구분 유지 (확인 필요)",
-        en: "Proposal: keep Option A's timeline while logging comparison tags so analysis stays separable (to confirm)",
+        ko: "제안: 사내 라운지 초대 안내에 주차 방법과 건물 출입구 약도를 함께 첨부 (확인 필요)",
+        en: "Proposal: keep the office lounge venue while adding parking tips and entrance directions to the invite (to confirm)",
       },
       followUpClause: {
-        ko: "백엔드 분기 대신 A안 로그에 비교 조건 태그만 넣어서 나중에 깔끔하게 나눌 수 있을까요?",
-        en: "Without adding a backend branch, could we log comparison tags inside Option A for clean analysis?",
+        ko: "사내 라운지로 안내할 때 손님들이 헤매지 않도록 주차 방법과 입구 안내를 같이 넣어 둘까요?",
+        en: "Could we include clear parking info and entrance directions in the office lounge invite?",
       },
       resolvedTrack: {
-        firstStep: { ko: "태그 추가", en: "Add tags" },
-        secondStep: { ko: "A안 진행", en: "Run A" },
+        firstStep: { ko: "주차·길 안내", en: "Add directions" },
+        secondStep: { ko: "라운지 공지", en: "Send invites" },
       },
-      effectBadge: { ko: "범위 충돌 해소 가능", en: "Can align scope" },
-      sideCheckBadge: { ko: "로그 형식 확인", en: "Confirm schema" },
+      effectBadge: { ko: "안내 누락 해소 가능", en: "Covers arrival" },
+      sideCheckBadge: { ko: "약도 최신 확인", en: "Check map" },
     },
     {
       id: "cf-pilot-3-phase2",
-      chipLabel: { ko: "+ 2차 실험 분리", en: "+ Split phase 2" },
+      chipLabel: { ko: "+ 전날 리마인드", en: "+ Day-before note" },
       patchLine: {
-        ko: "제안: 1차 파일럿은 A안 단일 구조로 진행하고 비교 조건 분리는 2차 일정으로 명시 (확인 필요)",
-        en: "Proposal: run Phase 1 purely on Option A and schedule separate comparison conditions for Phase 2 (to confirm)",
+        ko: "제안: 1차 초대엔 날짜와 장소만 보내고 주차·입구 안내는 행사 전날 별도 메시지로 발송 (확인 필요)",
+        en: "Proposal: send date and venue first, then follow up with parking and entrance tips the day before (to confirm)",
       },
       followUpClause: {
-        ko: "이번 파일럿은 A안 단일 구조로 가고, 비교 조건 분리는 2차 실험 범위로 명확히 남겨 둘까요?",
-        en: "Should we scope this pilot strictly to Option A and schedule separated conditions for Phase 2?",
+        ko: "첫 안내는 일정대로 먼저 보내고, 주차와 찾아오는 길은 행사 전날 안내 메시지로 따로 챙길까요?",
+        en: "Should we send the initial invite now and share parking and entrance directions the day before?",
       },
       resolvedTrack: {
-        firstStep: { ko: "1차 A안", en: "Phase 1 A" },
-        secondStep: { ko: "2차 비교", en: "Phase 2" },
+        firstStep: { ko: "일정 공지", en: "Send date" },
+        secondStep: { ko: "전날 길 안내", en: "Day-before note" },
       },
-      effectBadge: { ko: "단계별 범위 명확화", en: "Clarifies phases" },
-      sideCheckBadge: { ko: "분석 한계 공유", en: "Note limits" },
+      effectBadge: { ko: "발송 단계 명확화", en: "Clarifies steps" },
+      sideCheckBadge: { ko: "발송 시각 지정", en: "Set send time" },
     },
   ],
   "pilot-cond-4": [
     {
       id: "cf-pilot-4-screen",
-      chipLabel: { ko: "+ 모집 전 필터", en: "+ Screen rule" },
+      chipLabel: { ko: "+ 인원 제한 먼저", en: "+ Set guest cap" },
       patchLine: {
-        ko: "제안: 참가자 모집 시작 전 편향 점검 기준 2가지를 체크리스트 상단에 확정 (확인 필요)",
-        en: "Proposal: define a brief recruitment bias filter before sending participant invites (to confirm)",
+        ko: "제안: 신청 링크를 열기 전 사내 라운지 좌석 기준 선착순 인원 제한을 먼저 확정 (확인 필요)",
+        en: "Proposal: set a seat-based guest headcount cap before opening event sign-ups (to confirm)",
       },
       followUpClause: {
-        ko: "참가자 모집을 열기 전에 편향 방지 확인 기준부터 짧게 정해 두고 시작할까요?",
-        en: "Before opening participant sign-ups, could we agree on a short recruitment bias filter?",
+        ko: "신청을 받기 전에 사내 라운지 좌석 수에 맞춘 선착순 인원 제한부터 정해 두고 열까요?",
+        en: "Before opening sign-ups, could we agree on a guest headcount cap based on lounge seating?",
       },
       resolvedTrack: {
-        firstStep: { ko: "편향 기준", en: "Bias filter" },
-        secondStep: { ko: "참가자 모집", en: "Recruit" },
+        firstStep: { ko: "인원 제한", en: "Guest cap" },
+        secondStep: { ko: "신청 열기", en: "Open sign-ups" },
       },
-      effectBadge: { ko: "모집 리스크 예방", en: "Guards sampling" },
-      sideCheckBadge: { ko: "모집 시점 확인", en: "Check timing" },
+      effectBadge: { ko: "현장 혼잡 예방", en: "Avoids crowding" },
+      sideCheckBadge: { ko: "마감 기준 확인", en: "Check cutoff" },
     },
     {
       id: "cf-pilot-4-audit",
-      chipLabel: { ko: "+ 중간 표본 점검", en: "+ Mid-run check" },
+      chipLabel: { ko: "+ 중간 신청 확인", en: "+ Mid-way count" },
       patchLine: {
-        ko: "제안: 모집은 예정대로 열되 초반 응답 접수 직후 표본 치우침을 중간 점검 (확인 필요)",
-        en: "Proposal: open recruiting on schedule and run a quick balance check after the first batch (to confirm)",
+        ko: "제안: 신청은 일정대로 열되 첫날 접수 상황을 보고 추가 마감 여부를 중간 확인 (확인 필요)",
+        en: "Proposal: open sign-ups on schedule and check attendee count after day one to decide when to close (to confirm)",
       },
       followUpClause: {
-        ko: "모집은 일정대로 시작하되, 초반 응답이 모이면 표본 편향 여부를 중간에 한 번 점검해 볼까요?",
-        en: "If recruiting opens on schedule, can we run a quick sample-balance check after the first batch?",
+        ko: "신청은 바로 열되, 첫날 모인 인원을 보고 마감 시점을 중간에 한 번 맞춰 볼까요?",
+        en: "If sign-ups open on schedule, can we review the count after day one before deciding whether to close?",
       },
       resolvedTrack: {
-        firstStep: { ko: "모집 시작", en: "Open invites" },
-        secondStep: { ko: "중간 점검", en: "Balance check" },
+        firstStep: { ko: "신청 시작", en: "Open sign-ups" },
+        secondStep: { ko: "중간 확인", en: "Count check" },
       },
-      effectBadge: { ko: "일정·점검 균형 가능", en: "Keeps pace" },
-      sideCheckBadge: { ko: "점검 기준 확인", en: "Set rule" },
+      effectBadge: { ko: "일정·인원 균형 가능", en: "Keeps pace" },
+      sideCheckBadge: { ko: "확인 기준 정하기", en: "Set rule" },
     },
   ],
   "pilot-cond-5": [
     {
       id: "cf-pilot-5-async",
-      chipLabel: { ko: "+ 5분 비동기 질문", en: "+ 5m chat thread" },
+      chipLabel: { ko: "+ 5분 채팅 질문", en: "+ 5m chat thread" },
       patchLine: {
-        ko: "제안: 첫 화면 구현 착수 전 채널 스레드에서 못 다 한 화면 흐름 질문을 먼저 수렴 (확인 필요)",
-        en: "Proposal: collect remaining first-screen flow questions in a quick chat thread before building (to confirm)",
+        ko: "제안: 당일 순서표 확정 전 채팅 스레드에서 못 다 한 현장 진행 질문을 먼저 모으기 (확인 필요)",
+        en: "Proposal: gather remaining event-day floor questions in a quick chat thread before locking the plan (to confirm)",
       },
       followUpClause: {
-        ko: "첫 화면 구현에 들어가기 전에, 마무리 때 못 다 한 화면 흐름 질문을 스레드로 5분만 먼저 모아 볼까요?",
-        en: "Before locking the first-screen flow, could we open a quick thread for any remaining questions?",
+        ko: "진행 순서표를 확정하기 전에, 마무리 때 못 다 한 현장 질문을 채팅으로 5분만 먼저 모아 볼까요?",
+        en: "Before locking the event-day plan, could we open a quick thread for any remaining floor questions?",
       },
       resolvedTrack: {
-        firstStep: { ko: "질문 수렴", en: "Gather Qs" },
-        secondStep: { ko: "화면 구현", en: "Build flow" },
+        firstStep: { ko: "질문 모으기", en: "Gather questions" },
+        secondStep: { ko: "순서표 확정", en: "Set the order" },
       },
-      effectBadge: { ko: "누락 질문 회수 가능", en: "Catches open Qs" },
+      effectBadge: { ko: "누락 질문 회수 가능", en: "Catches open questions" },
       sideCheckBadge: { ko: "마감 시각 안내", en: "Set reply time" },
     },
     {
       id: "cf-pilot-5-walk",
-      chipLabel: { ko: "+ 목업 10분 점검", en: "+ 10m mockup pass" },
+      chipLabel: { ko: "+ 10분 질문 시간", en: "+ 10m walk-through" },
       patchLine: {
-        ko: "제안: 초안 목업 공유 시점에 10분간 첫 화면 흐름 의문점을 함께 확인 (확인 필요)",
-        en: "Proposal: include a 10-minute flow Q&A when the first mockup draft is shared (to confirm)",
+        ko: "제안: 현장 동선을 맞출 때 10분간 부스 안내와 질문 응대 의문점을 함께 확인 (확인 필요)",
+        en: "Proposal: set aside 10 minutes during room setup to walk through booth questions together (to confirm)",
       },
       followUpClause: {
-        ko: "첫 화면 목업 초안이 나올 때 10분 정도 흐름 관련 질문을 같이 짚고 넘어갈 수 있을까요?",
-        en: "When the initial mockup is ready, could we spend 10 minutes walking through open flow questions?",
+        ko: "현장 동선을 점검할 때 10분 정도 체험 부스 진행 질문을 같이 짚고 넘어갈 수 있을까요?",
+        en: "When we walk the lounge setup, could we spend 10 minutes on open floor questions?",
       },
       resolvedTrack: {
-        firstStep: { ko: "목업 공유", en: "Share draft" },
-        secondStep: { ko: "10분 Q&A", en: "10m Q&A" },
+        firstStep: { ko: "현장 동선 점검", en: "Walk lounge" },
+        secondStep: { ko: "10분 질문 시간", en: "10m check" },
       },
-      effectBadge: { ko: "시각 자료로 조율", en: "Aligns on visual" },
-      sideCheckBadge: { ko: "공유 시점 확인", en: "Set draft time" },
+      effectBadge: { ko: "현장 기준으로 조율", en: "Aligns on-site" },
+      sideCheckBadge: { ko: "점검 시각 확인", en: "Set walk time" },
     },
   ],
   "critique-cond-1": [
     {
       id: "cf-critique-1-light",
-      chipLabel: { ko: "+ 문구 경량 테스트", en: "+ Test light copy" },
+      chipLabel: { ko: "+ 짧은 문구 비교", en: "+ Test shorter copy" },
       patchLine: {
-        ko: "제안: 3단계 가이드를 유지하되 신규 사용자 부담을 줄인 짧은 문구 안을 먼저 비교 점검 (확인 필요)",
-        en: "Proposal: keep the 3-step guide and compare a lighter copy variant before finalizing (to confirm)",
+        ko: "제안: 3단계 안내는 유지하되 처음 보는 손님이 읽기 쉬운 짧은 문구 안을 먼저 비교 (확인 필요)",
+        en: "Proposal: keep the 3-step guide and compare a shorter wording version before publishing (to confirm)",
       },
       followUpClause: {
-        ko: "3단계 가이드 방향은 유지하되, 첫 화면 문구 부담을 줄인 짧은 안도 배포 전에 한 번 비교해 볼까요?",
-        en: "Keeping the 3-step guide, could we compare a lighter first-screen copy variant before shipping?",
+        ko: "3단계 안내는 유지하되, 상단 글이 길게 느껴지지 않게 더 짧은 문구 안도 올리기 전에 비교해 볼까요?",
+        en: "Keeping the 3-step guide, could we compare a shorter wording version before publishing?",
       },
       resolvedTrack: {
-        firstStep: { ko: "문구 비교", en: "Test copy" },
-        secondStep: { ko: "시안 확정", en: "Ship guide" },
+        firstStep: { ko: "문구 비교", en: "Compare copy" },
+        secondStep: { ko: "페이지 게시", en: "Publish" },
       },
-      effectBadge: { ko: "사용성 우려 반영 가능", en: "Addresses weight" },
+      effectBadge: { ko: "길이 걱정 반영 가능", en: "Addresses length" },
       sideCheckBadge: { ko: "일정 영향 확인", en: "Check timing" },
     },
     {
       id: "cf-critique-1-skip",
-      chipLabel: { ko: "+ 접기 버튼 추가", en: "+ Add skip link" },
+      chipLabel: { ko: "+ 접기 버튼 추가", en: "+ Add collapse link" },
       patchLine: {
-        ko: "제안: 첫 화면 3단계 가이드는 바로 적용하되 즉시 건너뛰기/접기 동선을 함께 배치 (확인 필요)",
-        en: "Proposal: ship the 3-step guide as planned while adding an immediate dismiss or skip option (to confirm)",
+        ko: "제안: 상단 3단계 안내는 그대로 넣되 바로 접거나 넘기는 버튼을 함께 배치 (확인 필요)",
+        en: "Proposal: publish the 3-step guide as planned while adding a quick hide or skip link (to confirm)",
       },
       followUpClause: {
-        ko: "3단계 가이드는 예정대로 넣되, 부담스러운 사용자가 바로 넘길 수 있는 건너뛰기 옵션만 함께 둘까요?",
-        en: "If we ship the 3-step guide as planned, could we include a clear skip option for users who want less text?",
+        ko: "3단계 안내는 예정대로 두되, 빠르게 둘러보고 싶은 손님이 바로 접을 수 있는 버튼만 함께 둘까요?",
+        en: "If we publish the 3-step guide as planned, could we include a simple link to collapse or skip it?",
       },
       resolvedTrack: {
-        firstStep: { ko: "가이드 반영", en: "Ship guide" },
-        secondStep: { ko: "건너뛰기 추가", en: "Add skip" },
+        firstStep: { ko: "안내 반영", en: "Add guide" },
+        secondStep: { ko: "접기 버튼", en: "Add collapse" },
       },
-      effectBadge: { ko: "지표·부담 균형 가능", en: "Balances metrics" },
-      sideCheckBadge: { ko: "동선 위치 확인", en: "Check placement" },
+      effectBadge: { ko: "가독·속도 균형 가능", en: "Balances clarity" },
+      sideCheckBadge: { ko: "버튼 위치 확인", en: "Check placement" },
     },
   ],
   "critique-cond-2": [
     {
       id: "cf-critique-2-threshold",
-      chipLabel: { ko: "+ 거부율 기준선", en: "+ Opt-out cutoff" },
+      chipLabel: { ko: "+ 바로 닫으면 늦추기", en: "+ Hold if closed" },
       patchLine: {
-        ko: "제안: 가입 직후 알림 요청을 먼저 적용하되 거부율 상한을 넘으면 첫 작업 뒤로 이동 (기준 확인 필요)",
-        en: "Proposal: start with post-signup prompts and move after first task if opt-outs cross a preset cutoff (to confirm)",
+        ko: "제안: 열자마자 쿠폰 팝업을 띄우되 바로 닫는 사람이 많으면 상품 둘러본 뒤로 이동 (기준 확인 필요)",
+        en: "Proposal: show the coupon pop-up on load first and move it after one item if visitors keep closing it right away (to confirm)",
       },
       followUpClause: {
-        ko: "가입 직후 요청으로 먼저 시작하되, 알림 거부율이 얼마를 넘으면 첫 작업 뒤로 옮길지 기준선을 미리 정해 둘까요?",
-        en: "If we start asking right after sign-up, can we set an opt-out threshold that triggers moving it after the first task?",
+        ko: "페이지 열자마자 먼저 띄우되, 바로 닫는 손님이 얼마나 많으면 상품 둘러본 뒤로 옮길지 기준을 미리 정해 둘까요?",
+        en: "If we show the pop-up right away, can we agree on when to hold it until after one item if visitors keep closing it?",
       },
       resolvedTrack: {
-        firstStep: { ko: "기준선 합의", en: "Set cutoff" },
-        secondStep: { ko: "가입 직후 실험", en: "Run prompt" },
+        firstStep: { ko: "미룰 기준 합의", en: "Set hold rule" },
+        secondStep: { ko: "첫 화면 노출", en: "Run pop-up" },
       },
       effectBadge: { ko: "시점 충돌 해소 가능", en: "Can align timing" },
-      sideCheckBadge: { ko: "점검 주기 확인", en: "Set review day" },
+      sideCheckBadge: { ko: "확인 주기 지정", en: "Set review day" },
     },
     {
       id: "cf-critique-2-ab",
-      chipLabel: { ko: "+ 두 시점 병행 비교", en: "+ Split timing test" },
+      chipLabel: { ko: "+ 두 시점 짧은 비교", en: "+ Compare both" },
       patchLine: {
-        ko: "제안: 가입 직후와 첫 작업 뒤 두 시점을 짧은 기간 병행 비교해 수치를 확인 (확인 필요)",
-        en: "Proposal: run a brief side-by-side comparison between post-signup and after-first-task timing (to confirm)",
+        ko: "제안: 열자마자 노출과 상품 둘러본 뒤 노출 두 가지를 짧게 비교해 클릭·닫기 반응 확인 (확인 필요)",
+        en: "Proposal: run a brief side-by-side comparison of immediate vs. after-one-item pop-ups (to confirm)",
       },
       followUpClause: {
-        ko: "가입 직후와 첫 작업 뒤 두 시점을 짧게 병행 비교해서 실제 수락률과 거부율을 같이 확인해 볼까요?",
-        en: "Could we briefly compare post-signup vs. after-first-task timing to check both opt-in and rejection?",
+        ko: "열자마자와 상품 둘러본 뒤 두 방식을 짧게 비교해서 클릭과 닫기 반응을 같이 확인해 볼까요?",
+        en: "Could we briefly compare showing it immediately vs. after one item to check both clicks and closes?",
       },
       resolvedTrack: {
-        firstStep: { ko: "병행 비교", en: "Run split" },
-        secondStep: { ko: "시점 선택", en: "Pick timing" },
+        firstStep: { ko: "두 방식 비교", en: "Run split" },
+        secondStep: { ko: "시점 확정", en: "Pick timing" },
       },
-      effectBadge: { ko: "근거 기반 결정 가능", en: "Data-backed pick" },
-      sideCheckBadge: { ko: "개발 공수 확인", en: "Check effort" },
+      effectBadge: { ko: "반응 보고 결정 가능", en: "Data-backed pick" },
+      sideCheckBadge: { ko: "준비 시간 확인", en: "Check effort" },
     },
   ],
   "critique-cond-3": [
     {
       id: "cf-critique-3-split",
-      chipLabel: { ko: "+ 초안·카피 분담", en: "+ Split flow & copy" },
+      chipLabel: { ko: "+ 흐름·문구 분담", en: "+ Split flow & copy" },
       patchLine: {
-        ko: "제안: 전체 흐름 초안과 첫 화면 세부 카피·움직임 담당을 QA 전 단계에서 명확히 분담 (확인 필요)",
-        en: "Proposal: split overall flow drafting and first-screen micro-copy ownership before final QA (to confirm)",
+        ko: "제안: 전체 구성 초안과 최종 안내 문구·이미지 수정 범위를 게시 전 단계에서 나눠 맡기 (확인 필요)",
+        en: "Proposal: split page flow drafting from final wording and image edits before publishing (to confirm)",
       },
       followUpClause: {
-        ko: "전체 흐름 초안과 첫 화면 세부 카피·마이크로인터랙션 담당을 QA 전 단계에서 나눠 맡는 건 어떨까요?",
-        en: "Could we divide overall flow drafting and first-screen micro-copy before final QA?",
+        ko: "전체 흐름 초안과 최종 안내 문구·이미지 편집을 올리기 전 단계에서 명확히 나눠 맡는 건 어떨까요?",
+        en: "Could we divide overall flow drafting from final wording and image editing before publishing?",
       },
       resolvedTrack: {
-        firstStep: { ko: "흐름·카피 분담", en: "Split work" },
-        secondStep: { ko: "합본 QA", en: "Joint QA" },
+        firstStep: { ko: "흐름·문구 분담", en: "Split work" },
+        secondStep: { ko: "최종 게시", en: "Publish" },
       },
       effectBadge: { ko: "담당 충돌 해소 가능", en: "Can align owners" },
-      sideCheckBadge: { ko: "마감 일정 확인", en: "Confirm handoff" },
+      sideCheckBadge: { ko: "공유 시각 확인", en: "Confirm handoff" },
     },
     {
       id: "cf-critique-3-checkpoint",
-      chipLabel: { ko: "+ 중간 카피 리뷰", en: "+ Mid-sprint pass" },
+      chipLabel: { ko: "+ 중간 함께 보기", en: "+ Mid edit pass" },
       patchLine: {
-        ko: "제안: 초안 담당은 유지하되 QA 이전 중간 시점에 세부 문구 공동 리뷰 슬롯을 추가 (확인 필요)",
-        en: "Proposal: keep single-owner drafting and add a mid-sprint joint copy polish checkpoint before QA (to confirm)",
+        ko: "제안: 초안 담당은 유지하되 올리기 직전이 아닌 중간 시점에 문구·이미지를 함께 수정 (확인 필요)",
+        en: "Proposal: keep single-owner drafting and add a mid-way shared edit pass before the final check (to confirm)",
       },
       followUpClause: {
-        ko: "초안 진행은 그대로 두되, QA 전에 세부 카피와 인터랙션을 함께 다듬는 중간 리뷰 시점을 하나 잡아 둘까요?",
-        en: "Keeping the draft plan as-is, could we schedule a mid-sprint copy polish pass before final QA?",
+        ko: "초안 작업은 그대로 두되, 올리기 직전이 아니라 중간에 문구와 이미지를 함께 다듬는 시간을 잡아 둘까요?",
+        en: "Keeping the draft plan as-is, could we add a mid-way editing pass before the final pre-publish check?",
       },
       resolvedTrack: {
-        firstStep: { ko: "초안 작성", en: "Draft flow" },
-        secondStep: { ko: "중간 리뷰", en: "Copy pass" },
+        firstStep: { ko: "초안 작성", en: "Draft page" },
+        secondStep: { ko: "중간 공동 수정", en: "Edit pass" },
       },
-      effectBadge: { ko: "협업 지점 확보 가능", en: "Adds polish pass" },
-      sideCheckBadge: { ko: "리뷰 날짜 확인", en: "Set review date" },
+      effectBadge: { ko: "함께 다듬을 틈 확보", en: "Adds edit pass" },
+      sideCheckBadge: { ko: "공유 날짜 확인", en: "Set review date" },
     },
   ],
   "advisor-cond-1": [
     {
       id: "cf-advisor-1-trade",
-      chipLabel: { ko: "+ 기존 항목 축소", en: "+ Trade scope" },
+      chipLabel: { ko: "+ 기존 순서 축소", en: "+ Trim old item" },
       patchLine: {
-        ko: "제안: 세 번째 조건을 포함하되 3주 마감을 맞추기 위해 줄일 기존 항목을 먼저 확정 (확인 필요)",
-        en: "Proposal: include the third condition only alongside an explicit scope trim to fit the 3-week deadline (to confirm)",
+        ko: "제안: 저녁 팀 퀴즈를 넣되 3주 안에 맞추기 위해 줄일 기존 일정과 담당을 먼저 확정 (확인 필요)",
+        en: "Proposal: add the evening quiz alongside an explicit schedule trim and clear prep owner (to confirm)",
       },
       followUpClause: {
-        ko: "세 번째 조건을 포함하려면 3주 안에 모집과 전처리가 맞도록 기존 계획에서 무엇을 줄일지 먼저 정해 볼까요?",
-        en: "To fit the third condition inside three weeks of recruiting, what part of the original scope can we trim?",
+        ko: "저녁 팀 퀴즈를 넣는다면, 3주 안에 준비가 맞도록 기존 순서 중 무엇을 줄이고 누가 맡을지 먼저 정해 볼까요?",
+        en: "To fit the evening quiz inside three weeks, who handles quiz prep and what existing item should shrink?",
       },
       resolvedTrack: {
-        firstStep: { ko: "범위 조정", en: "Trim scope" },
-        secondStep: { ko: "3조건 진행", en: "Run 3" },
+        firstStep: { ko: "줄일 순서 확정", en: "Trim plan" },
+        secondStep: { ko: "퀴즈 추가", en: "Add quiz" },
       },
-      effectBadge: { ko: "범위 충돌 해소 가능", en: "Can align scope" },
-      sideCheckBadge: { ko: "주간 공수 확인", en: "Check hours" },
+      effectBadge: { ko: "일정 충돌 해소 가능", en: "Can align scope" },
+      sideCheckBadge: { ko: "준비 시간 확인", en: "Check hours" },
     },
     {
       id: "cf-advisor-1-optional",
-      chipLabel: { ko: "+ 3조건 선택 배치", en: "+ Stage 3rd run" },
+      chipLabel: { ko: "+ 퀴즈 선택 진행", en: "+ Make quiz optional" },
       patchLine: {
-        ko: "제안: 핵심 두 조건을 우선 완료한 뒤 남은 일정이 확보될 때 세 번째 조건을 추가 (확인 필요)",
-        en: "Proposal: complete the first two conditions first and run the third condition if schedule remains (to confirm)",
+        ko: "제안: 숙소·식사 예약을 먼저 끝내고 준비 여유가 남을 때 저녁 팀 퀴즈를 추가 (확인 필요)",
+        en: "Proposal: lock lodging and meals first, and add the evening quiz if prep stays on track (to confirm)",
       },
       followUpClause: {
-        ko: "핵심 두 조건 데이터부터 먼저 확보하고, 남은 시간 안에 가능할 때 세 번째 조건을 이어서 붙이는 순서는 어떨까요?",
-        en: "Could we lock the first two conditions first and add the third baseline only if recruiting stays on schedule?",
+        ko: "숙소와 식사 예약부터 먼저 마무리하고, 남은 일정에 여유가 있을 때 저녁 퀴즈를 붙이는 순서는 어떨까요?",
+        en: "Could we lock lodging and meals first and add the evening quiz only if prep stays on schedule?",
       },
       resolvedTrack: {
-        firstStep: { ko: "2조건 우선", en: "Run core 2" },
-        secondStep: { ko: "여유 시 3조건", en: "Add 3rd" },
+        firstStep: { ko: "필수 예약 완료", en: "Lock basics" },
+        secondStep: { ko: "여유 시 퀴즈", en: "Add quiz" },
       },
-      effectBadge: { ko: "마감 리스크 완화", en: "Protects deadline" },
-      sideCheckBadge: { ko: "중간 판단일 확인", en: "Set check day" },
+      effectBadge: { ko: "마감 부담 완화", en: "Protects deadline" },
+      sideCheckBadge: { ko: "중간 점검일 확인", en: "Set check day" },
     },
   ],
   "advisor-cond-2": [
     {
       id: "cf-advisor-2-cap",
-      chipLabel: { ko: "+ 회당 시간 상한", en: "+ Cap session time" },
+      chipLabel: { ko: "+ 토론 시간 상한", en: "+ Cap time limit" },
       patchLine: {
-        ko: "제안: 인터뷰 문항은 유지하되 회당 진행 시간 상한과 표본 수를 현실적으로 고정 (확인 필요)",
-        en: "Proposal: keep all interview prompts while setting a strict per-session time cap and sample ceiling (to confirm)",
+        ko: "제안: 조별 토론 질문은 유지하되 조별 진행 시간 상한과 넘칠 때 규칙을 미리 고정 (확인 필요)",
+        en: "Proposal: keep all discussion questions while setting a strict time limit per table (to confirm)",
       },
       followUpClause: {
-        ko: "정성 인터뷰 문항을 모두 살린다면, 회당 진행 시간 상한과 목표 표본 수를 어디까지로 잡으면 현실적일까요?",
-        en: "If we keep every interview prompt, what strict per-session time cap and sample size keep the schedule realistic?",
+        ko: "조별 토론 질문을 모두 남긴다면, 한 조당 진행 시간 상한을 몇 분으로 잡아야 저녁 일정이 안 밀릴까요?",
+        en: "If we keep every discussion question, what strict time limit keeps the evening on schedule?",
       },
       resolvedTrack: {
         firstStep: { ko: "시간 상한", en: "Cap length" },
-        secondStep: { ko: "인터뷰 진행", en: "Run study" },
+        secondStep: { ko: "토론 진행", en: "Run session" },
       },
-      effectBadge: { ko: "깊이·일정 균형 가능", en: "Balances depth" },
+      effectBadge: { ko: "분량·시간 균형 가능", en: "Balances time" },
       sideCheckBadge: { ko: "금요 초안 반영", en: "Put in draft" },
     },
     {
       id: "cf-advisor-2-tier",
-      chipLabel: { ko: "+ 핵심·선택 구분", en: "+ Core vs optional" },
+      chipLabel: { ko: "+ 필수·선택 구분", en: "+ Core vs optional" },
       patchLine: {
-        ko: "제안: 인터뷰 질문지를 필수 핵심 문항과 시간 여유 시 묻는 선택 문항으로 이원화 (확인 필요)",
-        en: "Proposal: tag interview prompts into required core questions and optional follow-ups when time allows (to confirm)",
+        ko: "제안: 조별 토론 질문을 필수 질문과 시간 남을 때 묻는 선택 질문으로 미리 구분 (확인 필요)",
+        en: "Proposal: mark discussion questions into required core prompts and optional ones to skip if running late (to confirm)",
       },
       followUpClause: {
-        ko: "질문지 전체를 두되 필수 핵심 문항과 여유 시 묻는 선택 문항으로 나눠 프로토콜을 잡아 봐도 될까요?",
-        en: "Could we split the interview guide into required core prompts and optional follow-ups when sessions run tight?",
+        ko: "질문을 다 살리되 필수 질문과 시간 넘칠 때 건너뛸 선택 질문으로 나눠 일정표를 짜도 될까요?",
+        en: "Could we label core questions and optional ones to skip if afternoon discussion runs over?",
       },
       resolvedTrack: {
-        firstStep: { ko: "필수·선택 구분", en: "Tier prompts" },
+        firstStep: { ko: "필수·선택 구분", en: "Rank Qs" },
         secondStep: { ko: "금요 공유", en: "Share Fri" },
       },
       effectBadge: { ko: "진행 유연성 확보", en: "Adds flexibility" },
-      sideCheckBadge: { ko: "핵심 문항 확인", en: "Confirm core" },
+      sideCheckBadge: { ko: "필수 질문 확인", en: "Confirm core" },
     },
   ],
   "advisor-cond-3": [
     {
       id: "cf-advisor-3-cutoff",
-      chipLabel: { ko: "+ 금요 기준일 설정", en: "+ Friday cutoff" },
+      chipLabel: { ko: "+ 마감 기준일 설정", en: "+ Set cutoff date" },
       patchLine: {
-        ko: "제안: 긴급 심사 회신이 금요일까지 없을 경우 기존 승인 범위로 자동 전환하는 기준일 명시 (확인 필요)",
-        en: "Proposal: set Friday as the cutoff date to revert to the already-approved scope if amendment approval stalls (to confirm)",
+        ko: "제안: 특정 날짜까지 강당 변경 답이 없으면 대체 공간으로 전환하는 기준일 명시 (확인 필요)",
+        en: "Proposal: set a clear cutoff date to switch to a backup room if venue approval slips (to confirm)",
       },
       followUpClause: {
-        ko: "긴급 심사를 요청하되, 금요일까지 회신이 안 오면 기존 승인 범위로 진행한다는 기준선을 미리 정해 둘까요?",
-        en: "While requesting expedited review, can we set Friday as the cutoff to proceed with the already-approved scope?",
+        ko: "대관처에 전화해 보되, 정해진 날짜까지 답이 없으면 대체 공간으로 옮긴다는 기준을 미리 정해 둘까요?",
+        en: "While calling the venue office, can we set a cutoff date to move to a backup room if approval stalls?",
       },
       resolvedTrack: {
-        firstStep: { ko: "긴급 요청", en: "Expedite" },
-        secondStep: { ko: "금요 기준선", en: "Fri cutoff" },
+        firstStep: { ko: "전화 확인", en: "Call venue" },
+        secondStep: { ko: "전환 기준일", en: "Cutoff date" },
       },
       effectBadge: { ko: "지연 충돌 해소 가능", en: "Guards delay" },
-      sideCheckBadge: { ko: "전환 조건 확인", en: "Confirm rule" },
+      sideCheckBadge: { ko: "대체 공간 확인", en: "Check room" },
     },
     {
       id: "cf-advisor-3-prep",
-      chipLabel: { ko: "+ 기존 범위 선준비", en: "+ Prep base scope" },
+      chipLabel: { ko: "+ 기존 공간 병행 준비", en: "+ Prep backup room" },
       patchLine: {
-        ko: "제안: 심사 대기 동안 기존 승인된 조건으로 모집 준비를 병행해 일정 공백 방지 (확인 필요)",
-        en: "Proposal: prepare recruiting materials for the existing approved conditions while awaiting amendment sign-off (to confirm)",
+        ko: "제안: 강당 변경 답을 기다리는 동안 기존 예약 공간 기준으로 준비를 병행 (확인 필요)",
+        en: "Proposal: keep logistics ready for the current booked room while waiting on the hall change (to confirm)",
       },
       followUpClause: {
-        ko: "변경 심사 결과를 기다리는 동안 일정이 비지 않게 기존 승인 범위 기준으로 준비를 먼저 병행해 둘까요?",
-        en: "While waiting on the amendment reply, should we prep recruiting on the already-approved conditions in parallel?",
+        ko: "변경 결과를 기다리는 동안 일정이 비지 않게 기존 예약 공간 기준으로 자리 준비를 병행해 둘까요?",
+        en: "While waiting on the hall change reply, should we keep prep ready for the already-booked space in parallel?",
       },
       resolvedTrack: {
-        firstStep: { ko: "기존 범위 준비", en: "Prep base" },
-        secondStep: { ko: "심사 반영", en: "Add new" },
+        firstStep: { ko: "기존 공간 준비", en: "Prep current" },
+        secondStep: { ko: "변경 시 반영", en: "Update hall" },
       },
       effectBadge: { ko: "일정 공백 최소화", en: "Avoids idle wait" },
       sideCheckBadge: { ko: "안내 문안 확인", en: "Check notice" },
@@ -5293,115 +5294,115 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "incident-cond-1": [
     {
       id: "cf-incident-1-joint",
-      chipLabel: { ko: "+ 배포 전 합동점검", en: "+ Pre-fix check" },
+      chipLabel: { ko: "+ 창고 먼저 합동확인", en: "+ Check box stock" },
       patchLine: {
-        ko: "제안: 재시도 핫픽스 배포 직전 8초 응답 지연 원인과 DB 연결 상한·알람을 함께 점검 (확인 필요)",
-        en: "Proposal: check backend 8s latency alongside DB pool caps and alert thresholds before closing the fix (to confirm)",
+        ko: "제안: 주문 마감 시간을 바꾸기 전 창고 박스 재고와 택배 수거 시간을 함께 확인 (확인 필요)",
+        en: "Proposal: check packing box stock and courier pickup timing alongside early closing before changing the deadline (to confirm)",
       },
       followUpClause: {
-        ko: "재시도 핫픽스를 반영하기 전에 8초 지연 원인과 DB 연결 상한·알람 임계치를 짧게 합동 점검할 수 있을까요?",
-        en: "Before wrapping the retry hotfix, could we do a quick joint check on the 8s latency and DB pool limits?",
+        ko: "마감 시간을 앞당기기 전에 창고 박스 재고와 택배 수거 시간도 짧게 같이 확인해 볼 수 있을까요?",
+        en: "Before moving up the order cutoff, could we quickly check packing box stock and courier pickup timing too?",
       },
       resolvedTrack: {
-        firstStep: { ko: "DB·지연 점검", en: "Check limits" },
-        secondStep: { ko: "핫픽스 배포", en: "Ship fix" },
+        firstStep: { ko: "박스·수거 확인", en: "Check stock" },
+        secondStep: { ko: "마감 변경", en: "Move cutoff" },
       },
       effectBadge: { ko: "순서 충돌 해소 가능", en: "Can align order" },
-      sideCheckBadge: { ko: "점검 시각 확인", en: "Set check time" },
+      sideCheckBadge: { ko: "확인 시각 정하기", en: "Set check time" },
     },
     {
       id: "cf-incident-1-follow",
-      chipLabel: { ko: "+ 핫픽스 후 즉시점검", en: "+ Fix then audit" },
+      chipLabel: { ko: "+ 변경 후 당일 점검", en: "+ Same-day check" },
       patchLine: {
-        ko: "제안: 재시도 핫픽스를 먼저 배포하되 직후 당일 내로 지연·DB 상한 합동 확인 슬롯을 고정 (확인 필요)",
-        en: "Proposal: ship the retry hotfix first and lock a same-day follow-up audit on latency and DB pool limits (to confirm)",
+        ko: "제안: 마감 변경 안내를 먼저 올리되 당일 안에 창고 박스·택배 수거 시간 확인을 고정 (확인 필요)",
+        en: "Proposal: post the cutoff update first and lock a same-day check on box stock and courier pickup times (to confirm)",
       },
       followUpClause: {
-        ko: "급한 재시도 핫픽스부터 먼저 나가되, 바로 이어서 오늘 안에 지연과 DB 연결 상한을 점검할 시간을 잡아 둘까요?",
-        en: "If we ship the retry hotfix first, can we book a same-day check on latency and DB pool caps right after?",
+        ko: "급한 마감 안내부터 먼저 올리되, 오늘 안에 창고 박스 재고와 수거 시간을 같이 확인할 시간을 잡아 둘까요?",
+        en: "If we post the deadline update first, can we book a same-day check on box stock and pickup times right after?",
       },
       resolvedTrack: {
-        firstStep: { ko: "핫픽스 우선", en: "Hotfix now" },
-        secondStep: { ko: "당일 합동점검", en: "Same-day audit" },
+        firstStep: { ko: "마감 변경 우선", en: "Post notice" },
+        secondStep: { ko: "당일 창고 확인", en: "Same-day check" },
       },
-      effectBadge: { ko: "긴급 대응·점검 병행", en: "Keeps urgency" },
+      effectBadge: { ko: "긴급 대응·확인 병행", en: "Keeps urgency" },
       sideCheckBadge: { ko: "담당·시각 확인", en: "Set owner" },
     },
   ],
   "incident-cond-2": [
     {
       id: "cf-incident-2-alert",
-      chipLabel: { ko: "+ 8초 알림만 선반영", en: "+ Ship 8s alert" },
+      chipLabel: { ko: "+ 간단한 알림 병행", en: "+ Add quick alert" },
       patchLine: {
-        ko: "제안: 슬로우 쿼리 튜닝은 다음 스프린트로 두되 결제 승인 8초 지연 알림만 이번 주 함께 반영 (확인 필요)",
-        en: "Proposal: keep full query tuning in backlog while shipping a lightweight 8s checkout delay alert this week (to confirm)",
+        ko: "제안: 정식 알림 규칙은 다음 달로 두되 대량 주문 시 간단한 미리 알림만 이번 주 함께 반영 (확인 필요)",
+        en: "Proposal: keep full alert rules for next month while adding a simple bulk-order heads-up this week (to confirm)",
       },
       followUpClause: {
-        ko: "무거운 쿼리 튜닝은 다음 스프린트로 빼더라도, 이번 주 백오프 배포 때 8초 지연 알림 한 줄만 같이 넣을 수 있을까요?",
-        en: "Keeping heavy query tuning for next sprint, could we add a lightweight 8s delay alert alongside backoff this week?",
+        ko: "정식 알림 규칙은 다음 달로 빼더라도, 이번 주에 대량 주문 미리 알림 한 줄만 같이 합의해 둘 수 있을까요?",
+        en: "Keeping full alert rules for next month, could we agree on a simple bulk-order heads-up message this week?",
       },
       resolvedTrack: {
-        firstStep: { ko: "백오프+알림", en: "Guard+alert" },
-        secondStep: { ko: "다음 주 튜닝", en: "Tune later" },
+        firstStep: { ko: "마감+알림 합의", en: "Notice+alert" },
+        secondStep: { ko: "다음 달 정식화", en: "Automate later" },
       },
       effectBadge: { ko: "범위 충돌 해소 가능", en: "Can align scope" },
-      sideCheckBadge: { ko: "알림 임계치 확인", en: "Set threshold" },
+      sideCheckBadge: { ko: "알림 기준 확인", en: "Set batch size" },
     },
     {
       id: "cf-incident-2-dash",
-      chipLabel: { ko: "+ 대시보드 일일확인", en: "+ Daily watch" },
+      chipLabel: { ko: "+ 하루 한 번 확인", en: "+ Daily check-in" },
       patchLine: {
-        ko: "제안: 이번 주는 백오프만 배포하되 다음 스프린트 튜닝 전까지 결제 지연 대시보드 일일 점검 지정 (확인 필요)",
-        en: "Proposal: ship backoff only this week with an explicit daily latency dashboard check until tuning starts (to confirm)",
+        ko: "제안: 이번 주는 마감 안내만 바꾸되 다음 달 알림 전까지 오후 주문량 매일 확인 (확인 필요)",
+        en: "Proposal: change only the cutoff notice this week with a daily afternoon bulk-order check until next month (to confirm)",
       },
       followUpClause: {
-        ko: "이번 주 일정상 알림 추가가 어렵다면, 다음 스프린트 튜닝 전까지 결제 지연 지표를 매일 확인할 기준만 정해 둘까요?",
-        en: "If adding an alert slips this week's schedule, could we agree on a daily latency check until next sprint's tuning?",
+        ko: "이번 주 일정상 알림 추가가 어렵다면, 다음 달 적용 전까지 오후 대량 주문 여부를 매일 확인할 기준만 정해 둘까요?",
+        en: "If alert rules push this week's schedule, could we agree on a quick daily afternoon check until next month?",
       },
       resolvedTrack: {
-        firstStep: { ko: "백오프 배포", en: "Ship guard" },
-        secondStep: { ko: "일일 모니터링", en: "Daily check" },
+        firstStep: { ko: "마감 안내 변경", en: "Post notice" },
+        secondStep: { ko: "매일 주문 확인", en: "Daily check" },
       },
-      effectBadge: { ko: "일정 보호·감시 보완", en: "Protects sprint" },
+      effectBadge: { ko: "일정 보호·확인 보완", en: "Protects week" },
       sideCheckBadge: { ko: "확인 담당 지정", en: "Assign check" },
     },
   ],
   "incident-cond-3": [
     {
       id: "cf-incident-3-ticket",
-      chipLabel: { ko: "+ 한도 점검 티켓", en: "+ Open cap ticket" },
+      chipLabel: { ko: "+ 창고 확인 추가", en: "+ Add check task" },
       patchLine: {
-        ko: "제안: 회고 후속 목록에 DB 커넥션 풀 상한 및 경보 임계치 점검 티켓을 별도 등록 (확인 필요)",
-        en: "Proposal: log a dedicated follow-up ticket to verify DB connection pool caps and alert thresholds (to confirm)",
+        ko: "제안: 점검 후속 목록에 창고 박스 재고와 택배 수거 시간 확인 할 일을 별도 등록 (확인 필요)",
+        en: "Proposal: add a separate follow-up task to check packing box stock and courier pickup time (to confirm)",
       },
       followUpClause: {
-        ko: "회고 후속 항목에 DB 커넥션 상한과 알람 임계치를 점검하는 별도 티켓 하나만 같이 올려 둘까요?",
-        en: "Should we add a dedicated follow-up ticket to verify DB pool caps and alert thresholds?",
+        ko: "후속 할 일에 창고 박스 재고와 택배 수거 시간을 확인하는 항목 하나만 같이 올려 둘까요?",
+        en: "Should we add a separate follow-up task to verify packing box stock and courier pickup windows?",
       },
       resolvedTrack: {
-        firstStep: { ko: "티켓 등록", en: "Log ticket" },
-        secondStep: { ko: "임계치 점검", en: "Audit caps" },
+        firstStep: { ko: "할 일 등록", en: "Add task" },
+        secondStep: { ko: "재고·수거 확인", en: "Check stock" },
       },
-      effectBadge: { ko: "누락 안전장치 보완", en: "Covers blind spot" },
+      effectBadge: { ko: "누락 확인 사항 보완", en: "Covers blind spot" },
       sideCheckBadge: { ko: "목표 기한 확인", en: "Set due date" },
     },
     {
       id: "cf-incident-3-review",
-      chipLabel: { ko: "+ 다음 주 점검 예약", en: "+ Next-week check" },
+      chipLabel: { ko: "+ 다음 주 확인 예약", en: "+ Next-week check" },
       patchLine: {
-        ko: "제안: 핫픽스 안정화 직후 다음 주 정기 점검 안건 첫 줄에 인프라 임계치 확인을 추가 (확인 필요)",
-        en: "Proposal: place DB pool and alert threshold review at the top of next week's check-in once the hotfix stabilizes (to confirm)",
+        ko: "제안: 마감 안내 공유 뒤 다음 주 정기 점검 첫 안건으로 창고 박스·수거 시간 확인을 예약 (확인 필요)",
+        en: "Proposal: put box stock and courier pickup time review at the top of next week's check-in (to confirm)",
       },
       followUpClause: {
-        ko: "핫픽스가 안정화된 뒤 다음 주 정기 점검 첫 안건으로 인프라 연결 한도와 알람 기준을 확인해 볼까요?",
-        en: "Once the hotfix settles, could we put DB pool and alert thresholds at the top of next week's check-in?",
+        ko: "안내 변경이 자리 잡은 뒤 다음 주 정기 점검 첫 순서로 창고 박스 재고와 수거 시간을 같이 확인해 볼까요?",
+        en: "Once the updated notice settles, could we put box stock and pickup times at the top of next week's check-in?",
       },
       resolvedTrack: {
-        firstStep: { ko: "핫픽스 안정화", en: "Stabilize" },
-        secondStep: { ko: "차주 점검", en: "Next review" },
+        firstStep: { ko: "안내 반영", en: "Post notice" },
+        secondStep: { ko: "다음 주 확인", en: "Next check-in" },
       },
-      effectBadge: { ko: "후속 추적 경로 확보", en: "Tracks follow-up" },
-      sideCheckBadge: { ko: "회의 안건 반영", en: "Add to agenda" },
+      effectBadge: { ko: "후속 확인 경로 확보", en: "Tracks follow-up" },
+      sideCheckBadge: { ko: "안건 목록 반영", en: "Add to agenda" },
     },
   ],
 };
@@ -5584,11 +5585,11 @@ function buildCustomCounterfactualsForCondition(
         posture: "parallel",
         chipLabel: ko ? "+ 병행 검증 추가" : "+ Add parallel check",
         patchLine: ko
-          ? `제안: 작업은 예정대로 진행하되 '${shortLabel}' 병행 검증 체크리스트를 추가 (확인 필요)`
-          : `Proposal: proceed as planned while attaching a parallel verification checklist for '${shortLabel}' (to confirm)`,
+          ? `제안: 작업은 예정대로 진행하되 '${shortLabel}'을 함께 확인할 목록을 추가 (확인 필요)`
+          : `Proposal: proceed as planned while attaching a shared list to check '${shortLabel}' together (to confirm)`,
         followUpClause: ko
-          ? `일정대로 진행하면서 '${shortLabel}'을 함께 점검할 병행 검증 체크리스트만 먼저 붙여 둘까요?`
-          : `While moving ahead on schedule, can we attach a parallel check list for '${shortLabel}'?`,
+          ? `일정대로 진행하면서 '${shortLabel}'을 함께 확인할 목록만 먼저 붙여 둘까요?`
+          : `While moving ahead on schedule, can we attach a shared list to check '${shortLabel}' together?`,
         resolvedTrack: {
           firstStep: ko ? "작업 병행" : "Start work",
           secondStep: ko ? "병행 검증" : "Parallel check",
@@ -6435,13 +6436,15 @@ export function maskLockedSpeakerNamesInText(
     }
 
     const enTitleMatch = sp.match(
-      /^(?:Prof\.?|Professor|Dr\.?|Mr\.?|Ms\.?|Mrs\.?)\s+([A-Za-z][\w-]*)$/i,
+      /^(?:Prof\.?|Professor|Dr\.?|Mr\.?|Ms\.?|Mrs\.?|Manager|Mgr\.?)\s+([A-Za-z][\w-]*)$/i,
     );
     if (enTitleMatch) {
       const surname = enTitleMatch[1];
       pushVariant(`Professor ${surname}`, alias);
       pushVariant(`Prof. ${surname}`, alias);
       pushVariant(`Prof ${surname}`, alias);
+      pushVariant(`Manager ${surname}`, alias);
+      pushVariant(`Mgr. ${surname}`, alias);
       if (surname.length >= 2) {
         pushVariant(surname, alias);
       }
@@ -6648,10 +6651,6 @@ export function getRowProofQuotes(params: {
     windowTurns.find((t) => !picked.has(t.id) && isQuestionTurn(t));
   if (questionCandidate) {
     pickTurn(questionCandidate, "question");
-    const ansId = answeredTurnIds.get(questionCandidate.id);
-    if (ansId) {
-      pickTurn(turnsById.get(ansId), "answer");
-    }
   }
 
   // 3. Closure / affirmative decision turn strictly inside this chapter window
@@ -6673,6 +6672,14 @@ export function getRowProofQuotes(params: {
     ) ?? closureCandidates[0];
   if (closureTurn) {
     pickTurn(closureTurn, "closure");
+  }
+
+  // 3b. If the picked question was answered and a slot remains, include the answer turn
+  if (questionCandidate && picked.size < 3) {
+    const ansId = answeredTurnIds.get(questionCandidate.id);
+    if (ansId) {
+      pickTurn(turnsById.get(ansId), "answer");
+    }
   }
 
   // 4. Concern / evidence turns from evidenceTurns (never mislabeling polite sign-offs as concern)
@@ -6784,6 +6791,7 @@ export function getRowProofQuotes(params: {
       roleLabel: proofRoleLabel(role, lang),
       excerpt,
       truncated,
+      ...(role === "question" ? { answered: answeredTurnIds.has(turn.id) } : {}),
     };
   });
 
@@ -7270,15 +7278,15 @@ const PRESET_STATED_SLOTS: Record<
         id: "pilot-1-stated-what",
         kind: "what",
         label: { ko: "결정 내용", en: "Decision" },
-        value: { ko: "A안을 기본 트랙으로 고정", en: "Lock Option A as primary track" },
+        value: { ko: "사내 라운지로 장소 확정", en: "Hold event in the office lounge" },
         evidenceTurnIds: ["turn-6"],
       },
       {
         id: "pilot-1-stated-timing",
         kind: "timing",
-        label: { ko: "시작 시점", en: "Start timing" },
-        value: { ko: "다음 주 초 파일럿 테스트 착수", en: "Start pilot testing early next week" },
-        evidenceTurnIds: ["turn-1"],
+        label: { ko: "진행 시점", en: "Start timing" },
+        value: { ko: "오늘 확정 후 초대 안내 바로 발송", en: "Send invites right after locking venue" },
+        evidenceTurnIds: ["turn-1", "turn-6"],
       },
     ],
     "topic-2": [
@@ -7286,15 +7294,15 @@ const PRESET_STATED_SLOTS: Record<
         id: "pilot-2-stated-what",
         kind: "what",
         label: { ko: "결정 내용", en: "Decision" },
-        value: { ko: "백엔드 분기 없이 A안으로 진행", en: "Proceed with Option A without a B branch" },
-        evidenceTurnIds: ["turn-9"],
+        value: { ko: "외부 카페 대신 사내 라운지로 진행", en: "Keep office lounge instead of outside cafe" },
+        evidenceTurnIds: ["turn-10"],
       },
       {
         id: "pilot-2-stated-timing",
         kind: "timing",
         label: { ko: "일정 기준", en: "Schedule anchor" },
-        value: { ko: "지도교수 보고 기준 다음 주 시작", en: "Next-week start already reported to advisor" },
-        evidenceTurnIds: ["turn-9"],
+        value: { ko: "임원진 공유 기준 다음 주 수요일 행사", en: "Next Wednesday date already shared" },
+        evidenceTurnIds: ["turn-10"],
       },
     ],
     "topic-3": [
@@ -7302,15 +7310,15 @@ const PRESET_STATED_SLOTS: Record<
         id: "pilot-3-stated-what",
         kind: "what",
         label: { ko: "결정 내용", en: "Decision" },
-        value: { ko: "첫 화면 분석→결과 카드 흐름으로 정리", en: "Input straight into analysis cards" },
-        evidenceTurnIds: ["turn-12", "turn-14"],
+        value: { ko: "입장 후 바로 체험 부스로 안내하는 순서", en: "Guide guests straight to hands-on booths" },
+        evidenceTurnIds: ["turn-13", "turn-15"],
       },
       {
         id: "pilot-3-stated-timing",
         kind: "timing",
         label: { ko: "후속 시점", en: "Follow-up" },
-        value: { ko: "남은 이슈는 다음 주 셋업에서 반영", en: "Track remaining setup details next week" },
-        evidenceTurnIds: ["turn-15", "turn-17"],
+        value: { ko: "남은 준비 사항은 다음 주 준비 목록에 반영", en: "Track remaining details in next week's prep list" },
+        evidenceTurnIds: ["turn-16", "turn-18"],
       },
     ],
   },
@@ -7320,14 +7328,14 @@ const PRESET_STATED_SLOTS: Record<
         id: "critique-1-stated-what",
         kind: "what",
         label: { ko: "결정 내용", en: "Decision" },
-        value: { ko: "첫 화면에 3단계 온보딩 가이드 배치", en: "Place 3-step onboarding guide on first screen" },
+        value: { ko: "이벤트 페이지 맨 위에 3단계 참여 안내 배치", en: "Place 3-step guide at the top of sale page" },
         evidenceTurnIds: ["turn-1", "turn-4"],
       },
       {
         id: "critique-1-stated-scope",
         kind: "scope",
         label: { ko: "적용 범위", en: "Scope" },
-        value: { ko: "신규 사용자 첫 행동 단축용 3줄 안내", en: "Three-line guide to lift first action" },
+        value: { ko: "참여 방법 안내용 짧은 3줄 구성", en: "Three short lines explaining how to join" },
         evidenceTurnIds: ["turn-4"],
       },
     ],
@@ -7336,14 +7344,14 @@ const PRESET_STATED_SLOTS: Record<
         id: "critique-2-stated-what",
         kind: "what",
         label: { ko: "결정 내용", en: "Decision" },
-        value: { ko: "알림 권한 요청을 가입 직후에 배치", en: "Ask for notifications right after sign-up" },
+        value: { ko: "페이지 열자마자 할인 쿠폰 팝업 노출", en: "Show coupon pop-up right on page load" },
         evidenceTurnIds: ["turn-8"],
       },
       {
         id: "critique-2-stated-timing",
         kind: "timing",
         label: { ko: "확인 방식", en: "Check timing" },
-        value: { ko: "가입 직후 배치 후 온보딩 수치 확인", en: "Ship after sign-up and inspect completion data" },
+        value: { ko: "열자마자 띄운 뒤 첫 화면 클릭 반응 확인", en: "Watch first-screen clicks after launch" },
         evidenceTurnIds: ["turn-8"],
       },
     ],
@@ -7352,14 +7360,14 @@ const PRESET_STATED_SLOTS: Record<
         id: "critique-3-stated-what",
         kind: "what",
         label: { ko: "결정 내용", en: "Decision" },
-        value: { ko: "전체 흐름·세부 카피 초안 일괄 작성", en: "Draft full flow and copy pass then share" },
+        value: { ko: "문구와 이미지 초안 전체를 한 번에 작성 후 공유", en: "Draft full wording and images then share" },
         evidenceTurnIds: ["turn-12"],
       },
       {
         id: "critique-3-stated-owner",
         kind: "owner",
         label: { ko: "진행 순서", en: "Handoff" },
-        value: { ko: "초안 공유 후 QA 단계에서 리뷰", en: "Review after initial draft during QA" },
+        value: { ko: "초안 공유 후 올리기 직전 최종 확인", en: "Quick check right before publishing" },
         evidenceTurnIds: ["turn-12", "turn-14"],
       },
     ],
@@ -7370,14 +7378,14 @@ const PRESET_STATED_SLOTS: Record<
         id: "advisor-1-stated-what",
         kind: "what",
         label: { ko: "결정 내용", en: "Decision" },
-        value: { ko: "세 번째 베이스라인 조건 포함해 3조건 진행", en: "Aim to run all three baseline conditions" },
+        value: { ko: "저녁 일정에 팀 퀴즈 게임 추가", en: "Add evening team quiz game to offsite" },
         evidenceTurnIds: ["turn-4"],
       },
       {
         id: "advisor-1-stated-timing",
         kind: "timing",
-        label: { ko: "마감 시점", en: "Deadline" },
-        value: { ko: "학회 마감 3주 내 완료 목표", en: "Three weeks remaining to deadline" },
+        label: { ko: "남은 기간", en: "Deadline" },
+        value: { ko: "워크숍까지 3주 일정 내 준비 목표", en: "Three weeks left before the offsite" },
         evidenceTurnIds: ["turn-2"],
       },
     ],
@@ -7386,14 +7394,14 @@ const PRESET_STATED_SLOTS: Record<
         id: "advisor-2-stated-what",
         kind: "what",
         label: { ko: "결정 내용", en: "Decision" },
-        value: { ko: "정성 인터뷰 문항 세트 유지", en: "Keep qualitative interview prompt set intact" },
+        value: { ko: "오후 조별 토론 질문 모두 유지", en: "Keep every group discussion question" },
         evidenceTurnIds: ["turn-8"],
       },
       {
         id: "advisor-2-stated-timing",
         kind: "timing",
         label: { ko: "중간 마감", en: "Milestone" },
-        value: { ko: "이번 주 금요일 랩미팅 프로토콜 초안 공유", en: "Bring updated protocol draft to Friday lab meeting" },
+        value: { ko: "이번 주 금요일 회의 때 바뀐 일정표 초안 공유", en: "Bring updated schedule draft to Friday check-in" },
         evidenceTurnIds: ["turn-11"],
       },
     ],
@@ -7402,14 +7410,14 @@ const PRESET_STATED_SLOTS: Record<
         id: "advisor-3-stated-what",
         kind: "what",
         label: { ko: "결정 내용", en: "Decision" },
-        value: { ko: "3주 범위 확정 및 변경 심사 긴급 요청", en: "Lock 3-week scope and request expedited review" },
+        value: { ko: "워크숍 일정 정리 및 대관처 직접 전화 요청", en: "Lock plan and call venue office directly" },
         evidenceTurnIds: ["turn-13", "turn-16"],
       },
       {
         id: "advisor-3-stated-timing",
         kind: "timing",
         label: { ko: "실행 시점", en: "Action timing" },
-        value: { ko: "오늘 중 행정실 긴급 심사 메일 발송", en: "Send expedited review request email today" },
+        value: { ko: "오늘 중 대관 담당자에게 직접 전화", en: "Call venue office today" },
         evidenceTurnIds: ["turn-16"],
       },
     ],
@@ -7420,14 +7428,14 @@ const PRESET_STATED_SLOTS: Record<
         id: "incident-1-stated-what",
         kind: "what",
         label: { ko: "결정 내용", en: "Decision" },
-        value: { ko: "프론트 재시도 루프 핫픽스 우선 적용", en: "Hotfix frontend retry loop first" },
+        value: { ko: "주문 마감 시간 앞당김 우선 적용", en: "Move up the order cutoff first" },
         evidenceTurnIds: ["turn-6"],
       },
       {
         id: "incident-1-stated-scope",
         kind: "scope",
         label: { ko: "기록 작업", en: "Documentation" },
-        value: { ko: "양쪽 로그 타임스탬프를 회고 문서에 첨부", en: "Attach metric timestamps to postmortem doc" },
+        value: { ko: "양쪽 시간 기록을 공유 문서에 정리", en: "Attach order timestamps to review notes" },
         evidenceTurnIds: ["turn-8"],
       },
     ],
@@ -7436,14 +7444,14 @@ const PRESET_STATED_SLOTS: Record<
         id: "incident-2-stated-what",
         kind: "what",
         label: { ko: "결정 내용", en: "Decision" },
-        value: { ko: "지수 백오프 핫픽스 우선 배포", en: "Ship exponential backoff hotfix today" },
+        value: { ko: "마감 변경 안내 오늘 우선 공지", en: "Post earlier cutoff notice today" },
         evidenceTurnIds: ["turn-10", "turn-13"],
       },
       {
         id: "incident-2-stated-timing",
         kind: "timing",
         label: { ko: "후속 배치", en: "Deferral" },
-        value: { ko: "슬로우 쿼리 작업은 다음 스프린트 티켓으로 이동", en: "Push slow-query tuning to next sprint backlog" },
+        value: { ko: "대량 주문 알림 규칙은 다음 달 계획으로 이동", en: "Move bulk-order alert to next month's list" },
         evidenceTurnIds: ["turn-11", "turn-13"],
       },
     ],
@@ -7452,7 +7460,7 @@ const PRESET_STATED_SLOTS: Record<
         id: "incident-3-stated-what",
         kind: "what",
         label: { ko: "결정 내용", en: "Decision" },
-        value: { ko: "핫픽스 머지 후 채널 공유 및 회고 마무리", en: "Ping channel after hotfix merge and close retro" },
+        value: { ko: "바뀐 마감 안내 공유 및 오늘 점검 종료", en: "Share notice update and close review" },
         evidenceTurnIds: ["turn-16", "turn-17"],
       },
     ],
@@ -7465,59 +7473,59 @@ const PRESET_CONDITION_SLOT_META: Record<
 > = {
   "pilot-cond-1": {
     kind: "criteria",
-    label: { ko: "프롬프트 통과 기준", en: "Prompt pass criteria" },
+    label: { ko: "좌석·마이크 확인 시점", en: "Seat & mic check timing" },
   },
   "pilot-cond-2": {
     kind: "timing",
-    label: { ko: "선행 검증 시점", en: "Pre-check timing" },
+    label: { ko: "오전 사전 점검 시간", en: "Morning check slot" },
   },
   "pilot-cond-3": {
     kind: "scope",
-    label: { ko: "비교 데이터 분리 방식", en: "Comparison data split" },
+    label: { ko: "주차·길 안내 기준", en: "Parking & directions" },
   },
   "pilot-cond-4": {
     kind: "criteria",
-    label: { ko: "참가자 모집 편향 기준", en: "Recruitment bias check" },
+    label: { ko: "선착순 인원 제한 기준", en: "Guest headcount cap" },
   },
   "pilot-cond-5": {
     kind: "scope",
-    label: { ko: "첫 화면 미완료 질문", en: "Open first-screen question" },
+    label: { ko: "못 다 한 현장 질문", en: "Guest question left unasked" },
   },
   "critique-cond-1": {
     kind: "criteria",
-    label: { ko: "신규 사용자 문구 부담 기준", en: "First-screen copy weight" },
+    label: { ko: "글 길이·줄일 기준", en: "Text length limit" },
   },
   "critique-cond-2": {
     kind: "criteria",
-    label: { ko: "알림 거부율 전환 기준선", en: "Opt-out shift threshold" },
+    label: { ko: "팝업 바로 닫을 때 기준", en: "Pop-up hold rule" },
   },
   "critique-cond-3": {
     kind: "owner",
-    label: { ko: "세부 카피 협업·검토 시점", en: "Copy ownership & handoff" },
+    label: { ko: "초안 공유·수정 범위", en: "Handoff & edit scope" },
   },
   "advisor-cond-1": {
     kind: "scope",
-    label: { ko: "3주 마감 범위 조정", en: "3-week scope trade-off" },
+    label: { ko: "퀴즈 분담·줄일 순서", en: "Quiz owner & scope trim" },
   },
   "advisor-cond-2": {
     kind: "criteria",
-    label: { ko: "인터뷰 시간·표본 상한", en: "Session cap & sample size" },
+    label: { ko: "건너뛸 질문 우선순위", en: "Discussion skip order" },
   },
   "advisor-cond-3": {
     kind: "precondition",
-    label: { ko: "심사 지연 시 전환 기준일", en: "Approval delay fallback" },
+    label: { ko: "대체 공간·마감 기준일", en: "Backup room & cutoff" },
   },
   "incident-cond-1": {
     kind: "precondition",
-    label: { ko: "8초 지연·DB 상한 합동 점검", en: "Joint 8s latency & DB cap check" },
+    label: { ko: "박스·수거 시간 공동 확인", en: "Box stock & pickup check" },
   },
   "incident-cond-2": {
     kind: "criteria",
-    label: { ko: "백로그 전 지연 알림 기준", en: "Interim latency alert guard" },
+    label: { ko: "이번 주 대량 주문 알림", en: "Interim bulk-order alert" },
   },
   "incident-cond-3": {
     kind: "owner",
-    label: { ko: "인프라 임계치 점검 담당", en: "Infra threshold audit owner" },
+    label: { ko: "창고 별도 확인 일정", en: "Warehouse follow-up" },
   },
 };
 
@@ -7574,10 +7582,10 @@ function isHardCutoffTurn(turn: TranscriptTurn): boolean {
 }
 
 const CLOSURE_OR_COMMITMENT_CUE_RE =
-  /(?:고정하고\s*가죠|목표\s*잡아|부터\s*막아야|꼭\s*필요했|바로\s*넣겠|우선\s*배포|적용하|확정하겠|마무리하겠|마무리합시다|그대로\s*가죠|넣고\s*수치\s*보죠|초안까지\s*한\s*번에|보고가\s*들어갔|바로\s*적어둘게요|긴급\s*심사로\s*요청하면|살려두는\s*게\s*안전|다\s*가져가야지|딱\s*맞겠네요|\b(?:let's\s+aim\s+to|we\s+have\s+to\s+hotfix|hotfix\s+.*\s+first|let's\s+place\s+it|i'll\s+draft|let's\s+lock|ships?\s+first|so\s+we\s+are\s+aligned|drop\s+them\s+an\s+email|keep\s+the\s+qualitative\s+depth|won't\s+feel\s+heavy|already\s+committed\s+to\s+starting|add\s+that\s+to\s+the\s+setup\s+checklist|push\s+that\s+into\s+next\s+sprint|what\s+sell\s+this\s+venue|timeline\s+lines\s+up)\b)/i;
+  /(?:고정하고\s*가죠|목표\s*잡아|부터\s*(?:막아야|앞당겨야)|꼭\s*필요했|바로\s*(?:넣겠|올리겠|적어둘게요|안내\s*보내죠)|우선\s*(?:배포|올리고)|적용하|확정하겠|확정합시다|마무리하겠|마무리합시다|그대로\s*가죠|띄우고\s*반응\s*보죠|초안까지\s*한\s*번에|보고가\s*들어갔|직접\s*전화하면|전화\s*한\s*통\s*넣어|살려두는\s*게\s*(?:안전|좋)|다\s*가져가야(?:지|죠)|딱\s*맞겠네요|다음\s*달\s*계획으로\s*빼고\s*가죠|\b(?:let's\s+aim\s+to|move\s+up\s+the\s+order\s+cutoff\s+first|let's\s+show\s+it\s+right\s+away|i'll\s+draft|let's\s+lock|goes?\s+out\s+first|ships?\s+first|so\s+we(?:'ve|\s+are)\s+(?:aligned|agreed)|give\s+them\s+a\s+call|keep\s+the\s+group\s+discussion|keep\s+all\s+of\s+them|won't\s+feel\s+heavy|already\s+shared\s+.+\s+with\s+leadership|add\s+that\s+to\s+next\s+week's\s+(?:event\s+checklist|prep\s+list)|push\s+that\s+into\s+next\s+month|heart\s+of\s+this\s+offsite|timeline\s+lines\s+up|let's\s+close\s+the\s+review)\b)/i;
 
 const AUDIT_CONCERN_CUE_RE =
-  /(?:느끼지는\s*않을까|어쩔\s*수\s*없을까요|치솟았잖아요|같이\s*잡아야|메리트가\s*있다고|분리되어\s*있으니까|걸리긴\s*하는데|기준\s*없이\s*바로\s*돌리면|반나절이면\s*윤곽|빠듯해서\s*3주\s*안에|1주일\s*넘게\s*걸려서|부담은|조금\s*줄—|\b(?:could\s+a\s+brand-new\s+user\s+feel|fits\s+the\s+context\s+better|spiked\s+past|only\s+holds\s+if|still\s+think\s+option\s+b|separates\s+the\s+comparison|slightly\s+uneasy|bit\s+worried|takes\s+over\s+a\s+week|skip\s+checks\s+again|take\s+about\s+half\s+a\s+day|already\s+tight\s+with\s+only\s+three\s+weeks)\b)/i;
+  /(?:느끼지는\s*않을까|어쩔\s*수\s*없을까요|먼저\s*닫았잖아요|같이\s*잡아야|장점이\s*크다고\s*봐요|훨씬\s*좋거든요|훨씬\s*편하니까요|걸리긴\s*하는데|확인\s*없이\s*바로\s*보내면|오전\s*두\s*시간이면|빠듯해서\s*3주\s*안에|1주일\s*넘게\s*걸려서|조금\s*줄—|\b(?:(?:could\s+a\s+)?first-time\s+visitor\s+(?:might\s+)?feel|feels\s+less\s+pushy|closed\s+label\s+printing\s+at|only\s+holds\s+if|still\s+think\s+an\s+outside\s+cafe|much\s+easier\s+for\s+visitors|slightly\s+uneasy|bit\s+worried|takes\s+over\s+a\s+week|without\s+checking\s+space|two\s+hours\s+tomorrow\s+morning|already\s+tight\s+with\s+only\s+three\s+weeks)\b)/i;
 
 const SAME_TURN_CONDITIONAL_GATE_RE =
   /(?:대신\s*.+?(?:같이|함께|먼저|해야|잡아야)|같이\s*잡아야|먼저\s*확인해야|전제로|조건으로|\b(?:only\s+holds\s+if|only\s+if|provided\s+that|as\s+long\s+as|contingent\s+on|needs\s+to\s+also)\b)/i;
@@ -7619,23 +7627,23 @@ function buildReadingBasisLabel(
   }
   if (basis === "closure") {
     return ko
-      ? `${tsPrefix}닫는 발언 기준`.trim()
+      ? `${tsPrefix}마지막 정리 말 기준`.trim()
       : timestamp
-        ? `Based on ${timestamp} closing remark`
-        : "Based on closing remark";
+        ? `Based on ${timestamp} wrap-up`
+        : "Based on wrap-up remark";
   }
   if (basis === "cutoff") {
     return ko
-      ? `${tsPrefix}말 끊긴 발언 기준`.trim()
+      ? `${tsPrefix}말이 끊긴 순간 기준`.trim()
       : timestamp
-        ? `Based on ${timestamp} cut-off remark`
+        ? `Based on ${timestamp} cut-off`
         : "Based on cut-off remark";
   }
   if (basis === "concern") {
     return ko
-      ? `${tsPrefix}우려·조건 발언 기준`.trim()
+      ? `${tsPrefix}걱정한 말 기준`.trim()
       : timestamp
-        ? `Based on ${timestamp} concern raised`
+        ? `Based on ${timestamp} concern`
         : "Based on concern raised";
   }
   if (basis === "question") {
@@ -8134,54 +8142,54 @@ const PRESET_CARD_SUMMARIES: Record<
 > = {
   "pilot-direction": {
     situationLabel: { ko: "결정 회의", en: "Decision meeting" },
-    title: { ko: "마감 앞두고 급하게 정한 파일럿 방향", en: "Rushed pilot track decision" },
+    title: { ko: "다음 주 고객 체험 행사 준비", en: "Planning next week's open demo event" },
     recordedLine: {
-      ko: "A안을 기본 트랙으로 고정하고 다음 주 초 파일럿 착수",
-      en: "Lock Option A as primary track and start pilot early next week",
+      ko: "다음 주 행사는 사내 라운지에서 열기로 정함",
+      en: "Hold next week's event in the office lounge",
     },
-    missingSlotLabel: { ko: "선행 검증 시점", en: "Pre-check timing" },
+    missingSlotLabel: { ko: "좌석·마이크 확인", en: "Chair & mic check" },
     missingLine: {
-      ko: "프롬프트 최소 통과 기준과 반나절 더미 점검 시점이 비어 있음",
-      en: "Minimum prompt pass bar and half-day dummy check timing stayed unset",
+      ko: "안내 보내기 전 좌석·마이크 확인 시점과 인원 제한 기준이 비어 있음",
+      en: "Checking seats and sound before invites and guest cap stayed unset",
     },
   },
   "design-critique": {
-    situationLabel: { ko: "디자인 리뷰", en: "Design review" },
-    title: { ko: "걱정을 질문으로 돌린 온보딩 시안 리뷰", en: "Onboarding critique with softened worries" },
+    situationLabel: { ko: "이벤트 기획", en: "Event planning" },
+    title: { ko: "봄맞이 할인 이벤트 안내 정하기", en: "Planning the spring sale announcement" },
     recordedLine: {
-      ko: "첫 화면 3단계 가이드와 가입 직후 알림 요청으로 시안 확정",
-      en: "Lock 3-step first-screen guide and post-signup notification prompt",
+      ko: "상단 3단계 참여 안내와 열자마자 쿠폰 팝업 노출로 확정",
+      en: "Show 3-step top guide and immediate coupon pop-up on page load",
     },
-    missingSlotLabel: { ko: "거부율 기준선", en: "Opt-out cutoff" },
+    missingSlotLabel: { ko: "바로 닫을 때 기준", en: "Pop-up hold rule" },
     missingLine: {
-      ko: "신규 사용자 문구 부담 기준과 알림 시점 전환 기준선이 비어 있음",
-      en: "Copy weight bar and opt-out threshold to shift alert timing stayed open",
+      ko: "글 길이 줄일 기준과 팝업을 바로 닫는 사람이 많을 때 미룰 기준이 비어 있음",
+      en: "Rule to shorten text and when to delay the pop-up if visitors keep closing it stayed open",
     },
   },
   "advisor-scope": {
-    situationLabel: { ko: "연구 미팅", en: "Research meeting" },
-    title: { ko: "마감 3주 전 실험 범위가 커진 랩미팅", en: "Lab meeting with expanding study scope" },
+    situationLabel: { ko: "워크숍 준비", en: "Offsite prep" },
+    title: { ko: "팀장님 아이디어로 커진 팀 워크숍", en: "When the manager's ideas grew the team offsite" },
     recordedLine: {
-      ko: "세 번째 베이스라인과 전체 인터뷰 문항을 모두 포함해 진행",
-      en: "Include third baseline condition and keep full interview prompt set",
+      ko: "저녁 팀 퀴즈를 더하고 오후 조별 토론 질문은 모두 유지",
+      en: "Add evening team quiz and keep all afternoon discussion questions",
     },
-    missingSlotLabel: { ko: "3주 범위 조정", en: "3-week scope trim" },
+    missingSlotLabel: { ko: "줄일 순서·대체 공간", en: "Trim order & backup" },
     missingLine: {
-      ko: "3주 마감 내 줄일 기존 항목과 변경 심사 지연 시 대안이 비어 있음",
-      en: "Scope trade-off for 3-week fit and ethics approval fallback stayed unset",
+      ko: "기존 일정 중 줄일 순서와 강당 변경 지연 시 대체 공간이 비어 있음",
+      en: "What to trim and which backup room applies if venue approval slips stayed unset",
     },
   },
   "incident-retro": {
-    situationLabel: { ko: "장애 회고", en: "Outage review" },
-    title: { ko: "책임 공방 사이 인프라 점검이 끊긴 회고", en: "Outage retro where infra check got cut off" },
+    situationLabel: { ko: "문제 점검", en: "Issue review" },
+    title: { ko: "배송 지연 뒤 서로 탓하다 끝난 점검", en: "A late-delivery review that turned into blame" },
     recordedLine: {
-      ko: "프론트 백오프 핫픽스를 먼저 배포하고 쿼리 튜닝은 백로그로 이동",
-      en: "Ship frontend backoff hotfix first and move query tuning to backlog",
+      ko: "주문 마감 안내부터 먼저 바꾸고 대량 주문 알림은 다음 달로 이동",
+      en: "Post earlier cutoff notice first and move bulk-order alerts to next month",
     },
-    missingSlotLabel: { ko: "인프라 합동 점검", en: "Infra cap check" },
+    missingSlotLabel: { ko: "창고·수거 확인", en: "Warehouse check" },
     missingLine: {
-      ko: "8초 응답 지연 원인과 DB 커넥션 상한·알람 임계치 점검 시점이 비어 있음",
-      en: "Joint check on 8s latency and DB pool/alert caps stayed unscheduled",
+      ko: "창고 박스 재고와 택배 수거 시간 확인 일정이 비어 있음",
+      en: "When to check packing box stock and courier pickup time stayed unscheduled",
     },
   },
 };
