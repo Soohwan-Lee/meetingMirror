@@ -1,4 +1,8 @@
 import { computeCadencePhases } from "./cadence";
+import {
+  evaluateLiveMinutesRewrite,
+  extractConciseRewriteValue,
+} from "./continuity";
 import type {
   AnalysisResult,
   Moment,
@@ -158,6 +162,7 @@ export type FollowUpDraftOptions = {
   channel: FollowUpChannel;
   includeContestedReason?: boolean;
   selectedCounterfactuals?: Record<string, string>;
+  customMinutesRewrites?: Record<string, string>;
   attendeeNames?: string[];
   parsedTranscript?: ParsedTranscript;
   lang: "en" | "ko";
@@ -3169,11 +3174,51 @@ export function buildMinutesPatch(params: {
   rows: DecisionLedgerRow[];
   brief: MeetingBrief;
   selectedCounterfactuals?: Record<string, string>;
+  customMinutesRewrites?: Record<string, string>;
+  attendeeNames?: string[];
   lang: "en" | "ko";
 }): MinutesPatchOutput {
-  const { rows, brief, selectedCounterfactuals, lang } = params;
+  const {
+    rows,
+    brief,
+    selectedCounterfactuals,
+    customMinutesRewrites,
+    attendeeNames = [],
+    lang,
+  } = params;
   const ko = lang === "ko";
   const hasCounterfactualFilter = selectedCounterfactuals !== undefined;
+  const presetSpecForPatch = PRESET_META_MAP[brief.presetId];
+  const patchSpeakerNames = Array.from(
+    new Set([
+      ...attendeeNames,
+      ...(presetSpecForPatch
+        ? presetSpecForPatch.attendees.flatMap((a) => [a.koName, a.enName])
+        : []),
+      ...(PRESET_SPEAKER_VARIANTS[brief.presetId] ?? []),
+    ]),
+  );
+  const buildSafeRewriteLine = (row: DecisionLedgerRow): string | null => {
+    const rawDraft = customMinutesRewrites?.[row.id];
+    if (!rawDraft || !rawDraft.trim()) return null;
+    const redline = evaluateLiveMinutesRewrite({
+      presetId: brief.presetId,
+      row,
+      draftText: rawDraft,
+      lang,
+    });
+    if (!redline.isEdited || !redline.addedDeltaText) return null;
+    let safeText = redline.addedDeltaText;
+    if (!validateRepairTextSafety(safeText, patchSpeakerNames).safe) {
+      safeText = scrubUnsafeRepairText(safeText, patchSpeakerNames, lang);
+    }
+    if (!safeText || !validateRepairTextSafety(safeText, patchSpeakerNames).safe) {
+      safeText = ko
+        ? "실행 전 확인 기준을 직접 보완함"
+        : "Pre-check detail edited directly";
+    }
+    return ko ? `직접 수정: ${safeText}` : `Edited: ${safeText}`;
+  };
 
   const blocks: MinutesPatchBlock[] = [];
 
@@ -3194,6 +3239,10 @@ export function buildMinutesPatch(params: {
           chosenLines.push(opt.patchLine);
         }
       }
+      const rewriteLine = buildSafeRewriteLine(row);
+      if (rewriteLine) {
+        chosenLines.push(rewriteLine);
+      }
       if (chosenLines.length === 0) continue;
       blocks.push({
         rowId: row.id,
@@ -3202,17 +3251,26 @@ export function buildMinutesPatch(params: {
           row.recordedAs ||
           (ko ? "기존 회의록 결정 요약" : "Existing minutes summary"),
         addedConditions: chosenLines,
-        statusLabel: ko ? "선택한 보완 제안" : "Selected proposal",
+        statusLabel: rewriteLine
+          ? ko
+            ? "직접 보완됨"
+            : "Rewritten"
+          : ko
+            ? "선택한 보완 제안"
+            : "Selected proposal",
       });
     }
   } else {
     const targetRows = rows.filter(
       (r) =>
         r.resolution.status !== "resolved" &&
-        (r.openConditions.length > 0 || r.ledgerStatus !== "settled"),
+        (r.openConditions.length > 0 ||
+          r.ledgerStatus !== "settled" ||
+          Boolean(customMinutesRewrites?.[r.id]?.trim())),
     );
 
     for (const row of targetRows) {
+      const rewriteLine = buildSafeRewriteLine(row);
       const addedConditions =
         row.openConditions.length > 0
           ? row.openConditions.map((c) => c.label)
@@ -3221,6 +3279,9 @@ export function buildMinutesPatch(params: {
                 ? "실행 전 기준과 확인 시점 재확인"
                 : "Re-confirm criteria and timing before starting",
             ];
+      if (rewriteLine) {
+        addedConditions.push(rewriteLine);
+      }
 
       const statusLabel =
         row.ledgerStatus === "contested"
@@ -3446,6 +3507,7 @@ export function buildRoleFollowUpClauses(
     channel,
     includeContestedReason = false,
     selectedCounterfactuals,
+    customMinutesRewrites,
     attendeeNames = [],
     parsedTranscript,
     lang,
@@ -3454,10 +3516,23 @@ export function buildRoleFollowUpClauses(
   const isLead = focusProfile.roleType === "lead";
   const isGentle = tone === "gentle";
   const hasCounterfactualFilter = selectedCounterfactuals !== undefined;
+  const presetSpecForFollowUp = PRESET_META_MAP[brief.presetId];
+  const allKnownSpeakers: string[] = Array.from(
+    new Set([
+      ...attendeeNames,
+      ...(parsedTranscript?.speakers.map((s) => s.name) ?? []),
+      focusProfile.name,
+      ...(presetSpecForFollowUp
+        ? presetSpecForFollowUp.attendees.flatMap((a) => [a.koName, a.enName])
+        : []),
+      ...(PRESET_SPEAKER_VARIANTS[brief.presetId] ?? []),
+    ]),
+  );
 
   const selectedPatchClauses: FollowUpClauseItem[] = [];
+  const rewriteRowIds = new Set<string>();
+  const seenClauses = new Set<string>();
   if (hasCounterfactualFilter) {
-    const seenClauses = new Set<string>();
     for (const row of rows) {
       if (row.resolution.status === "resolved") continue;
       for (const cond of row.openConditions) {
@@ -3493,6 +3568,67 @@ export function buildRoleFollowUpClauses(
     }
   }
 
+  if (customMinutesRewrites) {
+    for (const row of rows) {
+      if (row.resolution.status === "resolved") continue;
+      const rawDraft = customMinutesRewrites[row.id];
+      if (!rawDraft || !rawDraft.trim()) continue;
+      const redline = evaluateLiveMinutesRewrite({
+        presetId: brief.presetId,
+        row,
+        draftText: rawDraft,
+        lang,
+      });
+      if (!redline.isEdited || !redline.addedDeltaText) continue;
+
+      const satisfiedConds = redline.checks
+        .filter((c) => c.satisfied && c.conditionId)
+        .map((c) => c.conditionId as string);
+      const targetCondIds =
+        satisfiedConds.length > 0
+          ? satisfiedConds
+          : row.openConditions.map((c) => c.id);
+
+      let safeDelta = redline.addedDeltaText;
+      if (!validateRepairTextSafety(safeDelta, allKnownSpeakers).safe) {
+        safeDelta = scrubUnsafeRepairText(safeDelta, allKnownSpeakers, lang);
+      }
+      if (!safeDelta || !validateRepairTextSafety(safeDelta, allKnownSpeakers).safe) {
+        safeDelta = ko
+          ? "실행 전 확인 기준을 한 줄 더 분명히 맞추는 방향"
+          : "tightening the pre-check detail in one line before kickoff";
+      }
+      const clauseText = ko
+        ? isGentle
+          ? `회의록 문장은 "${safeDelta}"로 맞춰 두면 어떨지 한 번 확인 부탁드려요.`
+          : `회의록 문장을 "${safeDelta}"로 보완해 기준을 맞추고 진행하겠습니다.`
+        : isGentle
+          ? `Could we confirm updating the note line to "${safeDelta}" before we start?`
+          : `I would like to update the note line to "${safeDelta}" so our check criteria stay aligned.`;
+      if (seenClauses.has(clauseText)) continue;
+      seenClauses.add(clauseText);
+
+      const linkedCond =
+        row.openConditions.find(
+          (c) => targetCondIds.includes(c.id) && !selectedCounterfactuals?.[c.id],
+        ) ??
+        row.openConditions.find((c) => targetCondIds.includes(c.id)) ??
+        row.openConditions[0];
+      rewriteRowIds.add(row.id);
+      selectedPatchClauses.push({
+        id: `clause-rewrite-${row.id}`,
+        rowId: row.id,
+        rowOrder: row.order,
+        conditionId: linkedCond?.id ?? null,
+        cfId: null,
+        text: clauseText,
+        timestamps: linkedCond ? [...linkedCond.timestamps] : [],
+        turnIds: linkedCond ? [...linkedCond.evidenceTurnIds] : [],
+        tone: "patch",
+      });
+    }
+  }
+
   const unresolvedOpenRows = rows.filter(
     (r) =>
       r.resolution.status !== "resolved" &&
@@ -3501,8 +3637,7 @@ export function buildRoleFollowUpClauses(
         r.ledgerStatus === "contested"),
   );
   const allTrulyResolved = unresolvedOpenRows.length === 0;
-  const hasSelectedPatches =
-    hasCounterfactualFilter && selectedPatchClauses.length > 0;
+  const hasSelectedPatches = selectedPatchClauses.length > 0;
 
   if (allTrulyResolved) {
     let opener = "";
@@ -3580,7 +3715,8 @@ export function buildRoleFollowUpClauses(
     ? rows.filter(
         (r) =>
           r.resolution.status !== "resolved" &&
-          r.openConditions.some((c) => Boolean(selectedCounterfactuals?.[c.id])),
+          (rewriteRowIds.has(r.id) ||
+            r.openConditions.some((c) => Boolean(selectedCounterfactuals?.[c.id]))),
       )
     : unresolvedOpenRows;
 
@@ -3637,16 +3773,6 @@ export function buildRoleFollowUpClauses(
       (r) => r.ledgerStatus === "contested" && r.myCounterReason.trim().length > 0,
     );
     if (contestedRow) {
-      const presetSpec = PRESET_META_MAP[brief.presetId];
-      const allKnownSpeakers: string[] = [
-        ...attendeeNames,
-        ...(parsedTranscript?.speakers.map((s) => s.name) ?? []),
-        focusProfile.name,
-        ...(presetSpec
-          ? presetSpec.attendees.flatMap((a) => [a.koName, a.enName])
-          : []),
-        ...(PRESET_SPEAKER_VARIANTS[brief.presetId] ?? []),
-      ];
       const reason = sanitizeContestedReasonForFollowUp(
         contestedRow.myCounterReason,
         allKnownSpeakers,
@@ -7684,6 +7810,7 @@ export function getRowExecutionAudit(params: {
   attendeeProfiles?: AttendeeProfile[];
   topicActionChoices?: Record<string, string>;
   selectedCounterfactuals?: Record<string, string>;
+  customMinutesRewrites?: Record<string, string>;
   peerPackets?: BlindPinPacket[];
   focusPerson?: string;
   allowTeamReadings?: boolean;
@@ -7699,6 +7826,7 @@ export function getRowExecutionAudit(params: {
     attendeeProfiles = [],
     topicActionChoices = {},
     selectedCounterfactuals = {},
+    customMinutesRewrites = {},
     peerPackets = [],
     focusPerson = "",
     allowTeamReadings = false,
@@ -7826,13 +7954,72 @@ export function getRowExecutionAudit(params: {
     return !matchQuestionAnswerInChapter(chapterTurns, idx, cat).answered;
   });
 
-  const allConditionsRepaired =
+  const rawRewriteDraft = row ? customMinutesRewrites[row.id] : undefined;
+  const liveRedline =
+    row && rawRewriteDraft && rawRewriteDraft.trim().length > 0
+      ? evaluateLiveMinutesRewrite({
+          presetId: effectivePresetId,
+          row,
+          slots,
+          draftText: rawRewriteDraft,
+          lang,
+        })
+      : null;
+  const satisfiedSlotIds = new Set<string>();
+  const satisfiedConditionIds = new Set<string>();
+  if (liveRedline?.isEdited && liveRedline.hasAnyClosed && row) {
+    const checkBySlotId = new Map(
+      liveRedline.checks.map((c) => [c.slotId, c]),
+    );
+    const checkByConditionId = new Map(
+      liveRedline.checks
+        .filter((c) => Boolean(c.conditionId))
+        .map((c) => [c.conditionId as string, c]),
+    );
+    for (const c of liveRedline.checks) {
+      if (!c.satisfied) continue;
+      satisfiedSlotIds.add(c.slotId);
+      if (c.conditionId) {
+        satisfiedConditionIds.add(c.conditionId);
+      }
+    }
+    for (const slot of slots) {
+      if (
+        satisfiedSlotIds.has(slot.id) ||
+        (slot.conditionId && satisfiedConditionIds.has(slot.conditionId))
+      ) {
+        const matchedCheck =
+          checkBySlotId.get(slot.id) ??
+          (slot.conditionId
+            ? checkByConditionId.get(slot.conditionId)
+            : undefined);
+        slot.state = "stated";
+        slot.value = extractConciseRewriteValue(
+          liveRedline.addedDeltaText,
+          row.recordedAs,
+          matchedCheck?.matchedCue,
+          36,
+        );
+      }
+    }
+  }
+
+  const allConditionsCovered =
     row?.resolution.status === "resolved" ||
-    (openConditions.length > 0 &&
-      openConditions.every((c) => Boolean(selectedCounterfactuals[c.id])));
+    (openConditions.length > 0
+      ? openConditions.every(
+          (c) =>
+            Boolean(selectedCounterfactuals[c.id]) ||
+            satisfiedConditionIds.has(c.id),
+        )
+      : Boolean(liveRedline?.isEdited && liveRedline.allClosed));
+  const repairedByRewrite =
+    allConditionsCovered &&
+    satisfiedConditionIds.size > 0 &&
+    row?.resolution.status !== "resolved";
 
   let verdict: MinutesExecutionAudit["verdict"];
-  if (allConditionsRepaired) {
+  if (allConditionsCovered) {
     verdict = "repaired";
   } else if (openConditions.length === 0) {
     verdict = "executable";
@@ -7844,9 +8031,13 @@ export function getRowExecutionAudit(params: {
 
   const verdictLabel =
     verdict === "repaired"
-      ? ko
-        ? "보완 제안 반영됨"
-        : "Patch proposal added"
+      ? repairedByRewrite
+        ? ko
+          ? "직접 보완됨"
+          : "Rewritten"
+        : ko
+          ? "보완 제안 반영됨"
+          : "Patch proposal added"
       : verdict === "executable"
         ? ko
           ? "바로 실행 가능"
@@ -8349,6 +8540,7 @@ export function getDivergenceHero(params: {
   attendeeProfiles?: AttendeeProfile[];
   topicActionChoices?: Record<string, string>;
   selectedCounterfactuals?: Record<string, string>;
+  customMinutesRewrites?: Record<string, string>;
   peerPackets?: BlindPinPacket[];
   focusPerson?: string;
   allowTeamReadings?: boolean;
@@ -8364,6 +8556,7 @@ export function getDivergenceHero(params: {
     attendeeProfiles = [],
     topicActionChoices = {},
     selectedCounterfactuals = {},
+    customMinutesRewrites = {},
     peerPackets = [],
     focusPerson = "",
     allowTeamReadings = false,
@@ -8391,6 +8584,7 @@ export function getDivergenceHero(params: {
       attendeeProfiles,
       topicActionChoices,
       selectedCounterfactuals,
+      customMinutesRewrites,
       peerPackets,
       focusPerson,
       allowTeamReadings,
