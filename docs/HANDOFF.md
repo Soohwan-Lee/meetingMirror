@@ -1,6 +1,6 @@
 # MeetingMirror — Engineering Handoff Guide
 
-Use this document to orient any coding agent or contributor before changing code in `meetingMirror`. Every symbol, route, constraint, and verification command below reflects the current production `Ver.16.0` (**Minutes Execution Audit & Clear Glass Counterfactual Agreement Repair**) baseline.
+Use this document to orient any coding agent or contributor before changing code in `meetingMirror`. Every symbol, route, constraint, and verification command below reflects the current production `Ver.17.0` (**Minutes Execution Audit, Tomorrow Simulator, Live Redline & Session Continuity Map**) baseline.
 
 ---
 
@@ -8,7 +8,7 @@ Use this document to orient any coding agent or contributor before changing code
 
 | Property | Value |
 | --- | --- |
-| **Canonical Concept** | `Ver.16.0` Minutes Execution Audit & Counterfactual Agreement Repair (*"The notes are right. Tomorrow can still go two ways."*) |
+| **Canonical Concept** | `Ver.17.0` Minutes Execution Audit, Tomorrow Simulator & Continuity Map (*"The notes are right. Tomorrow can still go two ways."*) |
 | **Production URL** | `https://meeting-training.vercel.app` (Vercel, auto-deploys on push to `main`) |
 | **Framework Stack** | Next.js `16.2.6` (App Router, Turbopack), React `19.2.4`, TypeScript `5`, Tailwind CSS `v4` |
 | **LLM Integration** | OpenAI Responses API (`gpt-5.4-mini`, `text.format.type = "json_schema"`, `strict: true`) |
@@ -66,15 +66,16 @@ Use this document to orient any coding agent or contributor before changing code
 | `src/lib/cadence.ts` | `detectTranscriptFormat()`, `normalizeTranscript()`, `computeCadencePhases()`, `computeCadenceBeats()`, `computeSpeakerShares()`, `CadencePhase`, `CadenceBeat`, `SpeakerShare` |
 | `src/lib/rashomon.ts` | `BlindPinPacket`, `ReactionFeel`, `MediatedOverride`, `DivergenceHotspot`, `ScenarioRashomonPack`, `getHotspotCounts()`, `isHotspotSplit()`, `isHotspotRevisit()`, `computeTranscriptHash()`, `createBlindPinPacket()`, `encodePacketCode()`, `decodeBlindPinPacket()`, `createSamplePeerPackets()`, `buildMergedRashomonPack()`, `getRashomonPack()`, `computeRashomonSummary()` |
 | `src/lib/ledger.ts` | `MeetingBrief`, `AttendeeProfile`, `TopicChapter`, `TopicActionOption`, `CounterfactualOption`, `ProofQuoteItem`, `ExecutionSlot`, `RoleReading`, `MinutesExecutionAudit`, `PresetCardSummary`, `DivergenceHeroSpec`, `RowRepairEvaluation`, `FollowUpClauseSpec`, `RowCollisionResult`, `DecisionLedgerRow`, `MinutesPatchOutput`, `getPresetCardSummary()`, `getPresetDemoXray()`, `getTopicExecutionSpec()`, `getSeatDefaultActionChoices()`, `getMyPlanTrack()`, `getRowProofQuotes()`, `getRowExecutionAudit()`, `getDivergenceHero()`, `matchQuestionAnswerInChapter()`, `getRowCounterfactuals()`, `evaluateRowRepairState()`, `computeRowCollisions()`, `buildDecisionLedger()`, `buildMinutesPatch()`, `buildRoleFollowUpClauses()`, `buildRoleFollowUpDraft()`, `buildLockedSpeakerAliasMap()`, `maskLockedSpeakerNamesInText()`, `sanitizeContestedReasonForFollowUp()`, `validateRepairTextSafety()`, `sanitizeStudyExportFields()` |
+| `src/lib/continuity.ts` | `TomorrowBeat`, `TomorrowStoryboard`, `LiveSlotCheck`, `LiveRedlineEvaluation`, `RealityCheckOutcome`, `DriftItemStatus`, `DecisionDriftItem`, `NextMeetingDriftReport`, `SessionContinuityRecord`, `RecurringPatternItem`, `TeamBlindSpotMap`, `buildTomorrowStoryboard()`, `evaluateLiveMinutesRewrite()`, `getSuggestedQuickRewrite()`, `FOLLOW_UP_SERIES_PRESETS`, `getWeek2DemoPreset()`, `analyzeNextMeetingDrift()`, `getSampleTeamSeries()`, `buildCurrentContinuityRecord()`, `buildTeamBlindSpotMap()` |
 | `src/lib/meetingmirror.ts` | `AnalysisResult`, `Moment`, `OneLineMirror`, `CollaboratorPortrait`, `NextMoveTrigger`, `UserPrediction`, `FollowUpReport`, `computeCalibrationGap()`, `createMockAnalysis()`, `extractCitationTimestamps()`, `stripCitationTokens()`, `isLowEffortRationale()`, strict JSON schemas |
-| `src/context/MeetingMirrorProvider.tsx` | Client provider (`STORAGE_KEY = "meetingmirror:v5"`, `v4`/`v3` fallback), `isHydrated`, `isResearchMode`, `topicActionChoices`, `setTopicActionChoice`, `rowCollisions`, `orderedRowCollisions`, `selectedCounterfactuals`, `selectCounterfactual`, `toggleCounterfactual`, `activePatchCount`, `inspectorSelection`, `decisionResolutions`, `followUpDraftOverrides`, `recordXrayDemoToggled`, `recordExampleSkimOpened`, `recordRepairCopy`, `StudyTelemetryExport` |
+| `src/context/MeetingMirrorProvider.tsx` | Client provider (`STORAGE_KEY = "meetingmirror:v5"`, `v4`/`v3` fallback, `sessionStorage` only — never `localStorage`), `isHydrated`, `isResearchMode`, `topicActionChoices`, `setTopicActionChoice`, `rowCollisions`, `orderedRowCollisions`, `selectedCounterfactuals`, `selectCounterfactual`, `toggleCounterfactual`, `customMinutesRewrites`, `setCustomMinutesRewrite`, `realityChecks`, `setRealityCheck`, `nextMeetingDrift`, `loadWeek2Demo`, `runNextMeetingDrift`, `sessionHistory`, `saveCurrentMeetingToSessionHistory`, `activePatchCount`, `inspectorSelection`, `decisionResolutions`, `followUpDraftOverrides`, `StudyTelemetryExport` |
 | `src/app/api/analyze/route.ts` | `POST /api/analyze` — numbered `[turn-N]` analysis via `gpt-5.4-mini` or deterministic mock |
 | `src/app/api/mediate/route.ts` | `POST /api/mediate` — speaker- and headcount-anonymized mediation + `bridgeQuestion` (`createMockMediation()`) |
 | `src/app/api/refine/route.ts` | `POST /api/refine` — `refine-moment` (`confirmed` / `intent-gap` / `contested`) & `recompose-portrait` |
 | `src/app/api/follow-up/route.ts` | `POST /api/follow-up` — later-transcript cue detection |
-| `src/components/meetingmirror/` | `HeaderNav`, `SetupView`, `ShowcaseWindow`, `ScenarioBento`, `PredictView`, `MirrorView`, `GapCard`, `SummaryDocument`, `InspectorSheet`, `TakeawayView`, `NoteSheet`, `MessageComposer`, `MeetingScoreTimeline`, `TeamPacketPanel`, `primitives`, `icons`, `lib` |
+| `src/components/meetingmirror/` | `HeaderNav`, `SetupView`, `ShowcaseWindow`, `ScenarioBento`, `PredictView`, `MirrorView`, `GapCard`, `TomorrowWorkbench`, `SummaryDocument`, `InspectorSheet`, `TakeawayView`, `NoteSheet`, `MessageComposer`, `ContinuityPanel`, `MeetingScoreTimeline`, `TeamPacketPanel`, `primitives`, `icons`, `lib` |
 | `src/i18n/messages.ts` | Complete `en` and `ko` message dictionaries (`MessageKey`, 1:1 placeholder and key parity, 0 unused keys) |
-| `scripts/verify-zero-key.mjs` | Cross-platform zero-key API + packet protocol + format normalization + P0 sealing + Decision Ledger + Counterfactual causal sensitivity + Verbatim Provenance + R7 Minutes Execution Audit & Role Readings suite (`npm run verify`, S1–S19) |
+| `scripts/verify-zero-key.mjs` | Cross-platform zero-key API + packet protocol + format normalization + P0 sealing + Decision Ledger + Counterfactual causal sensitivity + Verbatim Provenance + Minutes Execution Audit + Ver.17.0 Tomorrow Simulator / Live Redline / Continuity suite (`npm run verify`, S1–S20) |
 | `scripts/aggregate-study-logs.mjs` | Zero-dependency CLI aggregator converting `mm-study-v1` JSON logs to a 59-column flat CSV (`npm run study:csv`) |
 
 ### Key Serialization Formats
@@ -126,7 +127,7 @@ Run all checks after edits (note: in Windows PowerShell 5.1, chain with `; if ($
 ```bash
 npm run lint      # ESLint (React 19 + Next.js rules; excludes archive/)
 npm run build     # Production build + TypeScript strict check (16 routes)
-npm run verify    # Starts production Next server with OPENAI_API_KEY="" and runs S1–S19
+npm run verify    # Starts production Next server with OPENAI_API_KEY="" and runs S1–S20
 npm run study:csv # Converts exported mm-study-v1 JSON logs to flat analysis CSV
 ```
 
