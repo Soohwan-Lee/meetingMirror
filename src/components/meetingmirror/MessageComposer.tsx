@@ -36,7 +36,16 @@ export function MessageComposer({ anchor, onAnchor }: ProvAnchorProps) {
     followUpDraftOverrides,
     setFollowUpDraftOverride,
     recordRepairCopy,
+    customMinutesRewrites,
+    isResearchMode,
+    studyCondition,
   } = useMeetingMirror();
+  const generalMode = !isResearchMode && studyCondition === null;
+  // Direct minutes rewrites from /mirror flow into the message (never in study sessions).
+  const rewrites = useMemo(
+    () => (generalMode ? customMinutesRewrites : undefined),
+    [generalMode, customMinutesRewrites],
+  );
 
   const [audience, setAudience] = useState<FollowUpAudience>(() => getDefaultFollowUpAudience(focusProfile.roleType));
   const [tone, setTone] = useState<FollowUpTone>("gentle");
@@ -54,6 +63,12 @@ export function MessageComposer({ anchor, onAnchor }: ProvAnchorProps) {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => `${k}=${v}`)
     .join(",");
+  const rwSignature = fnv32Hex(
+    Object.entries(rewrites ?? {})
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${k}=${v}`)
+      .join("\n"),
+  );
 
   const out = useMemo(
     () =>
@@ -66,6 +81,7 @@ export function MessageComposer({ anchor, onAnchor }: ProvAnchorProps) {
         channel,
         includeContestedReason: withReason,
         selectedCounterfactuals,
+        customMinutesRewrites: rewrites,
         attendeeNames: attendeeProfiles.map((a) => a.name),
         parsedTranscript,
         lang,
@@ -79,13 +95,14 @@ export function MessageComposer({ anchor, onAnchor }: ProvAnchorProps) {
       channel,
       withReason,
       selectedCounterfactuals,
+      rewrites,
       attendeeProfiles,
       parsedTranscript,
       lang,
     ],
   );
 
-  const key = `${lang}:${audience}:${tone}:${channel}:${withReason ? 1 : 0}:${cfSignature}:${fnv32Hex(out.plainText)}`;
+  const key = `${lang}:${audience}:${tone}:${channel}:${withReason ? 1 : 0}:${cfSignature}:${rwSignature}:${fnv32Hex(out.plainText)}`;
   const hasOverride = Object.prototype.hasOwnProperty.call(followUpDraftOverrides, key);
   const editing = editKey === key || hasOverride;
   const editText = hasOverride ? followUpDraftOverrides[key] : out.plainText;

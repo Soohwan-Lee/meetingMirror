@@ -8,6 +8,7 @@ import { stripCitationTokens, type EvidenceBullet } from "@/lib/meetingmirror";
 import { buildMinutesPatch } from "@/lib/ledger";
 import { NoteSheet } from "./NoteSheet";
 import { MessageComposer } from "./MessageComposer";
+import { ContinuityPanel } from "./ContinuityPanel";
 import type { ProvAnchor } from "./lib";
 import {
   ArrowLeftIcon,
@@ -87,6 +88,8 @@ export function TakeawayView() {
     setPostProbeItem,
     buildStudyTelemetryExport,
     resetSession,
+    customMinutesRewrites,
+    attendeeProfiles,
   } = useMeetingMirror();
 
   const [format, setFormat] = useState<"md" | "text">("md");
@@ -100,11 +103,20 @@ export function TakeawayView() {
     if (isHydrated && !analysis) router.replace("/");
   }, [isHydrated, analysis, router]);
 
+  const generalMode = !isResearchMode && studyCondition === null;
   const rowsById = useMemo(() => new Map(decisionLedger.map((r) => [r.id, r])), [decisionLedger]);
 
   const patch = useMemo(
-    () => buildMinutesPatch({ rows: decisionLedger, brief: meetingBrief, selectedCounterfactuals, lang }),
-    [decisionLedger, meetingBrief, selectedCounterfactuals, lang],
+    () =>
+      buildMinutesPatch({
+        rows: decisionLedger,
+        brief: meetingBrief,
+        selectedCounterfactuals,
+        customMinutesRewrites: generalMode ? customMinutesRewrites : undefined,
+        attendeeNames: attendeeProfiles.map((a) => a.name),
+        lang,
+      }),
+    [decisionLedger, meetingBrief, selectedCounterfactuals, generalMode, customMinutesRewrites, attendeeProfiles, lang],
   );
 
   const contestedItems = useMemo(() => {
@@ -225,6 +237,8 @@ export function TakeawayView() {
           <MessageComposer anchor={anchor} onAnchor={setAnchor} />
         </div>
       </div>
+
+      {generalMode ? <ContinuityPanel /> : null}
 
       <section className="mm-done-more" aria-label={t("done.moreAria")}>
         <Fold

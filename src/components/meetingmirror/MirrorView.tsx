@@ -15,11 +15,19 @@ import {
   maskLockedSpeakerNamesInText,
   type ProofQuoteItem,
 } from "@/lib/ledger";
+import {
+  buildTomorrowStoryboard,
+  evaluateLiveMinutesRewrite,
+  getSuggestedQuickRewrite,
+} from "@/lib/continuity";
 import { MeetingScoreTimeline, type FlowMarker, type FlowReaction } from "./MeetingScoreTimeline";
 import { InspectorSheet } from "./InspectorSheet";
 import { TeamPacketPanel } from "./TeamPacketPanel";
 import { DivergenceHero, GapCard, makePeopleDisplay, type DisplayQuote, type InlineChoice } from "./GapCard";
-import { conditionViews, quoteText } from "./SummaryDocument";
+import { conditionViews, quoteText, rowTitle } from "./SummaryDocument";
+import type { TomorrowWorkbenchData } from "./TomorrowWorkbench";
+
+const NO_REWRITES: Record<string, string> = {};
 import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, EyeIcon, RefreshIcon, UsersIcon } from "./icons";
 import { Avatar, Button, DocLine, Fold, GlassBar, RoleTag } from "./primitives";
 import { isSameName, whoTone, type ProvAnchor } from "./lib";
@@ -67,6 +75,8 @@ export function MirrorView() {
     reflections,
     updateReflection,
     startDirectAudit,
+    customMinutesRewrites,
+    setCustomMinutesRewrite,
   } = useMeetingMirror();
 
   const [expandedOverride, setExpandedOverride] = useState<Record<string, boolean>>({});
@@ -96,6 +106,8 @@ export function MirrorView() {
   const showTeam = mirrorMode === "rashomon" && studyCondition !== "C1";
   const generalMode = !isResearchMode && studyCondition === null;
   const me = analysis?.focusPerson || focusPerson;
+  // Direct rewrites only count outside study conditions, so C0/C1/C2 stay faithful.
+  const rewrites = generalMode ? customMinutesRewrites : NO_REWRITES;
 
   const rowsById = useMemo(() => new Map(decisionLedger.map((r) => [r.id, r])), [decisionLedger]);
   const turnById = useMemo(() => new Map(turns.map((tr) => [tr.id, tr])), [turns]);
@@ -153,6 +165,7 @@ export function MirrorView() {
           attendeeProfiles,
           topicActionChoices,
           selectedCounterfactuals,
+          customMinutesRewrites: rewrites,
           peerPackets: validTeamPackets,
           focusPerson: me,
           allowTeamReadings: showTeam && !isProtected,
@@ -170,7 +183,65 @@ export function MirrorView() {
         }).items.map((q, i) => toDisplayQuote(q, i + 1));
         const evaluation = evaluateRowRepairState({ row, collision: c, selectedCounterfactuals, lang });
         const views = conditionViews(row, c, selectedCounterfactuals);
-        return { c, row, audit, quotes, evaluation, views };
+
+        let workbench: TomorrowWorkbenchData | null = null;
+        let composed = evaluation.composedTrack;
+        if (generalMode && row) {
+          const rewrite = rewrites[row.id]?.trim() ? rewrites[row.id] : null;
+          // Score the draft against the line's slots as they were before any rewrite.
+          const baseSlots = rewrite
+            ? getRowExecutionAudit({
+                presetId,
+                row,
+                collision: c,
+                turns,
+                topics,
+                attendeeProfiles,
+                topicActionChoices,
+                selectedCounterfactuals,
+                peerPackets: validTeamPackets,
+                focusPerson: me,
+                allowTeamReadings: showTeam && !isProtected,
+                protectSpeakerNames: namesLocked,
+                lang,
+              }).slots
+            : audit.slots;
+          const original = row.recordedAs || rowTitle(c);
+          const liveEval = evaluateLiveMinutesRewrite({
+            presetId,
+            row,
+            slots: baseSlots,
+            draftText: rewrite ?? original,
+            lang,
+          });
+          const storyboard = buildTomorrowStoryboard({
+            presetId,
+            row,
+            collision: c,
+            audit,
+            evaluation,
+            customRewrite: rewrite,
+            liveRedline: rewrite ? liveEval : null,
+            turns,
+            protectSpeakerNames: namesLocked,
+            lang,
+          });
+          const rowId = row.id;
+          workbench = {
+            storyboard,
+            liveEval,
+            rewrite,
+            original,
+            sample: getSuggestedQuickRewrite({ presetId, row, lang }),
+            onRewrite: (text) => setCustomMinutesRewrite(rowId, text),
+          };
+          // A direct rewrite that closes an item lines both lanes up on the replayed morning.
+          if (!composed && liveEval.isEdited && liveEval.hasAnyClosed && storyboard.mode === "repaired") {
+            const [first, second] = storyboard.beats;
+            if (first) composed = { firstStep: first.action, ...(second ? { secondStep: second.action } : {}) };
+          }
+        }
+        return { c, row, audit, quotes, evaluation, views, workbench, composed };
       }),
     [
       rowCollisions,
@@ -181,6 +252,9 @@ export function MirrorView() {
       attendeeProfiles,
       topicActionChoices,
       selectedCounterfactuals,
+      rewrites,
+      generalMode,
+      setCustomMinutesRewrite,
       validTeamPackets,
       me,
       showTeam,
@@ -202,6 +276,7 @@ export function MirrorView() {
         attendeeProfiles,
         topicActionChoices,
         selectedCounterfactuals,
+        customMinutesRewrites: rewrites,
         peerPackets: validTeamPackets,
         focusPerson: me,
         allowTeamReadings: showTeam && !isProtected,
@@ -217,6 +292,7 @@ export function MirrorView() {
       attendeeProfiles,
       topicActionChoices,
       selectedCounterfactuals,
+      rewrites,
       validTeamPackets,
       me,
       showTeam,
@@ -451,7 +527,7 @@ export function MirrorView() {
       {hero && heroCard ? (
         <DivergenceHero
           hero={hero}
-          composed={heroCard.evaluation.composedTrack}
+          composed={heroCard.composed}
           people={people}
           causeQuote={heroCause}
           onSeeTalk={() => revealRow(hero.rowId)}
@@ -494,7 +570,7 @@ export function MirrorView() {
           <span className="mm-t-ts">{t("gap.cardsMeta", { n: collided.length, total: rowCollisions.length })}</span>
         </div>
         <div className="space-y-3">
-          {cards.map(({ c, row, audit, quotes, evaluation, views }) => {
+          {cards.map(({ c, row, audit, quotes, evaluation, views, workbench, composed }) => {
             const spec = specs.get(c.topicId);
             const choice: InlineChoice | null =
               generalMode && !namesLocked && spec
@@ -518,6 +594,8 @@ export function MirrorView() {
                 people={people}
                 choice={choice}
                 showTeam={showTeam}
+                composed={composed}
+                workbench={workbench}
                 onToggle={() => toggleRow(c.rowId)}
                 onInspect={inspect}
                 anchor={anchor}

@@ -9,8 +9,9 @@ import {
   type DecisionResolutionStatus,
   type RowCollisionResult,
 } from "@/lib/ledger";
+import { evaluateLiveMinutesRewrite } from "@/lib/continuity";
 import { CfToggles, conditionViews, rowTitle } from "./SummaryDocument";
-import { CheckIcon, PlusLineIcon } from "./icons";
+import { CheckIcon, EditPenIcon, PlusLineIcon } from "./icons";
 import { AvatarStack, Chip } from "./primitives";
 import {
   anchorHandlers,
@@ -53,7 +54,13 @@ export function NoteSheet({
     selectedCounterfactuals,
     decisionResolutions,
     setDecisionResolution,
+    customMinutesRewrites,
+    setCustomMinutesRewrite,
+    presetId,
+    isResearchMode,
+    studyCondition,
   } = useMeetingMirror();
+  const generalMode = !isResearchMode && studyCondition === null;
 
   const roster = attendeeProfiles.map((a) => a.name);
   const people = attendeeProfiles.map((a) => ({
@@ -101,6 +108,12 @@ export function NoteSheet({
             const hasWork = !aligned && views.length > 0;
             const rowLit = Boolean(anchor && anchor.rowId === c.rowId && !anchor.cfId);
             const choosable = views.filter((v) => v.options.length > 0);
+            const rawRewrite = generalMode && row ? customMinutesRewrites[row.id] : undefined;
+            const rewrite =
+              row && rawRewrite?.trim() &&
+              evaluateLiveMinutesRewrite({ presetId, row, draftText: rawRewrite, lang }).isEdited
+                ? rawRewrite.trim()
+                : null;
             return (
               <li key={c.rowId} className="mm-done-row" data-resolved={resolved ? "true" : undefined}>
                 <div className="mm-done-row-head">
@@ -133,8 +146,29 @@ export function NoteSheet({
                   </span>
                 </div>
 
-                {evaluation.activePatches.length > 0 || (hasWork && !resolved) ? (
+                {evaluation.activePatches.length > 0 || rewrite || (hasWork && !resolved) ? (
                   <div className="mm-done-body">
+                    {rewrite ? (
+                      <div
+                        className="mm-done-add mm-done-edit"
+                        data-anchor={`row:${c.rowId}`}
+                        data-lit={lit(rowLit)}
+                        data-struck={resolved ? "true" : undefined}
+                      >
+                        <EditPenIcon className="mm-done-add-icon h-4 w-4" />
+                        <span className="min-w-0">
+                          <span className="mm-done-add-label">{t("done.editedLabel")}</span> {rewrite}
+                        </span>
+                        <button
+                          type="button"
+                          className="mm-done-edit-clear"
+                          onClick={() => setCustomMinutesRewrite(c.rowId, null)}
+                          aria-label={`${c.order} · ${t("done.editedLabel")} · ${t("done.editedClear")}`}
+                        >
+                          {t("done.editedClear")}
+                        </button>
+                      </div>
+                    ) : null}
                     {evaluation.activePatches.map((p) => {
                       const cfId = p.selectedOption.id;
                       const target: ProvAnchor = { turnIds: p.turnId ? [p.turnId] : [], rowId: c.rowId, cfId };

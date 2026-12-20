@@ -191,7 +191,7 @@ export function Segmented<T extends string>({
   className = "",
 }: {
   value: T;
-  options: { value: T; label: string; title?: string }[];
+  options: { value: T; label: string; title?: string; disabled?: boolean }[];
   onChange: (value: T) => void;
   label: string;
   size?: "sm" | "md";
@@ -203,11 +203,15 @@ export function Segmented<T extends string>({
     options.findIndex((o) => o.value === value),
   );
   function onKey(e: KeyboardEvent<HTMLButtonElement>, i: number) {
-    let next: number | null = null;
-    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (i + 1) % options.length;
-    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (i - 1 + options.length) % options.length;
-    if (next === null) return;
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
     e.preventDefault();
+    let next = i;
+    for (let k = 0; k < options.length; k++) {
+      next = (next + step + options.length) % options.length;
+      if (!options[next].disabled) break;
+    }
+    if (next === i || options[next].disabled) return;
     onChange(options[next].value);
     refs.current[next]?.focus();
   }
@@ -224,7 +228,10 @@ export function Segmented<T extends string>({
           aria-checked={opt.value === value}
           tabIndex={i === idx ? 0 : -1}
           title={opt.title}
-          onClick={() => onChange(opt.value)}
+          disabled={opt.disabled}
+          onClick={() => {
+            if (!opt.disabled) onChange(opt.value);
+          }}
           onKeyDown={(e) => onKey(e, i)}
         >
           {opt.label}
@@ -232,6 +239,78 @@ export function Segmented<T extends string>({
       ))}
     </div>
   );
+}
+
+/* ---------------- Underlined tabs ---------------- */
+
+/**
+ * Quiet underlined tab row (true tab semantics, same look as Segmented).
+ * Panels must carry id `${idBase}-panel-${value}` and aria-labelledby
+ * `${idBase}-tab-${value}`; use `tabPanelProps()` for that.
+ */
+export function Tabs<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  idBase,
+  size = "sm",
+  className = "",
+}: {
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+  label: string;
+  idBase: string;
+  size?: "sm" | "md";
+  className?: string;
+}) {
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  function onKey(e: KeyboardEvent<HTMLButtonElement>, i: number) {
+    let next: number | null = null;
+    if (e.key === "ArrowRight") next = (i + 1) % options.length;
+    else if (e.key === "ArrowLeft") next = (i - 1 + options.length) % options.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = options.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    onChange(options[next].value);
+    refs.current[next]?.focus();
+  }
+  return (
+    <div role="tablist" aria-label={label} className={`mm-segmented mm-tabs ${className}`} data-size={size}>
+      {options.map((opt, i) => {
+        const on = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            type="button"
+            role="tab"
+            id={`${idBase}-tab-${opt.value}`}
+            aria-selected={on}
+            aria-controls={`${idBase}-panel-${opt.value}`}
+            tabIndex={on ? 0 : -1}
+            onClick={() => onChange(opt.value)}
+            onKeyDown={(e) => onKey(e, i)}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function tabPanelProps(idBase: string, value: string) {
+  return {
+    role: "tabpanel" as const,
+    id: `${idBase}-panel-${value}`,
+    "aria-labelledby": `${idBase}-tab-${value}`,
+    tabIndex: 0,
+  };
 }
 
 /* ---------------- Option card ---------------- */

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import type {
@@ -33,10 +33,15 @@ import {
   FlowLane,
   OptionCard,
   Pills,
+  Tabs,
+  tabPanelProps,
   type ChipTone,
   type FlowStep,
 } from "./primitives";
 import { anchorHandlers, anchorHitsTurns, lit, whoTone, type ProvAnchor, type ProvAnchorProps, type WhoTone } from "./lib";
+import { RewriteDesk, TomorrowReplay, type TomorrowWorkbenchData } from "./TomorrowWorkbench";
+
+type TomorrowTab = "order" | "replay" | "edit";
 
 /*
  * Step 3 building blocks.
@@ -319,6 +324,8 @@ export function GapCard({
   people,
   choice,
   showTeam,
+  composed: composedOverride,
+  workbench = null,
   onToggle,
   onInspect,
   anchor,
@@ -335,6 +342,10 @@ export function GapCard({
   people: PeopleDisplay;
   choice: InlineChoice | null;
   showTeam: boolean;
+  /** Shared order once the line is repaired (proposal or direct rewrite). */
+  composed?: { firstStep: string; secondStep?: string } | null;
+  /** Tomorrow replay + live rewrite. Null in study conditions so they stay pure. */
+  workbench?: TomorrowWorkbenchData | null;
   onToggle: () => void;
   onInspect: (rowId: string, turnId?: string | null) => void;
 } & ProvAnchorProps) {
@@ -343,7 +354,10 @@ export function GapCard({
   const aligned = isRowExecutableAligned(c, audit);
   const status = statusChip(c, audit, t);
   const pair = audit.primaryPair;
-  const composed = evaluation.composedTrack;
+  const composed = composedOverride ?? evaluation.composedTrack;
+  const [tab, setTab] = useState<TomorrowTab>("order");
+  const activeTab: TomorrowTab = workbench ? tab : "order";
+  const tabBase = `tmr-${c.rowId}`;
   const contestedReason =
     row && row.ledgerStatus === "contested" && row.myCounterReason.trim().length >= 8 ? row.myCounterReason : "";
   const altHidden = !showTeam && c.altTrack?.source === "team";
@@ -439,21 +453,51 @@ export function GapCard({
             </section>
           ) : null}
 
-          {!aligned && (pair || (c.myTrack && c.altTrack && !altHidden)) ? (
+          {!aligned && (pair || (c.myTrack && c.altTrack && !altHidden) || workbench) ? (
             <section className="mm-gap-sec">
-              <h3 className="mm-gap-label">
-                <ForkIcon className="h-4 w-4" />
-                {t("gap.tomorrow")}
-                {composed ? (
-                  <Chip tone="added" icon={<CheckIcon className="h-3 w-3" />} className="ml-1">
-                    {t("gap.snapped")}
-                  </Chip>
-                ) : pair && (pair.mine.firstStep ?? "") !== (pair.counterpart.firstStep ?? "") ? (
-                  <Chip tone="cut" className="ml-1">
-                    {t("gap.stepDiffers")}
-                  </Chip>
+              <div className="mm-gap-sec-head">
+                <h3 className="mm-gap-label">
+                  <ForkIcon className="h-4 w-4" />
+                  {t("gap.tomorrow")}
+                  {composed ? (
+                    <Chip tone="added" icon={<CheckIcon className="h-3 w-3" />} className="ml-1">
+                      {t("gap.snapped")}
+                    </Chip>
+                  ) : pair && (pair.mine.firstStep ?? "") !== (pair.counterpart.firstStep ?? "") ? (
+                    <Chip tone="cut" className="ml-1">
+                      {t("gap.stepDiffers")}
+                    </Chip>
+                  ) : null}
+                </h3>
+                {workbench ? (
+                  <Tabs<TomorrowTab>
+                    idBase={tabBase}
+                    label={t("gap.tabsAria")}
+                    value={activeTab}
+                    onChange={setTab}
+                    options={[
+                      { value: "order", label: t("gap.tabOrder") },
+                      { value: "replay", label: t("gap.tabReplay") },
+                      { value: "edit", label: t("gap.tabEdit") },
+                    ]}
+                  />
                 ) : null}
-              </h3>
+              </div>
+
+              {workbench && activeTab === "replay" ? (
+                <div {...tabPanelProps(tabBase, "replay")} className="mm-tab-panel">
+                  <TomorrowReplay storyboard={workbench.storyboard} />
+                </div>
+              ) : null}
+
+              {workbench && activeTab === "edit" ? (
+                <div {...tabPanelProps(tabBase, "edit")} className="mm-tab-panel">
+                  <RewriteDesk rowId={c.rowId} data={workbench} onSeeReplay={() => setTab("replay")} />
+                </div>
+              ) : null}
+
+              {activeTab === "order" ? (
+              <div {...(workbench ? tabPanelProps(tabBase, "order") : {})} className="mm-tab-panel">
               {pair ? (
                 <>
                   <ForkLanes mine={pair.mine} counterpart={pair.counterpart} composed={composed} people={people} />
@@ -520,6 +564,8 @@ export function GapCard({
                     }))}
                   />
                 </div>
+              ) : null}
+              </div>
               ) : null}
             </section>
           ) : null}
