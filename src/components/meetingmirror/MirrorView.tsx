@@ -454,7 +454,10 @@ export function MirrorView() {
   const collided = cards
     .filter(({ c, audit }) => c.kind !== "aligned" && !(audit.verdict === "executable" && c.kind !== "plan-split"))
     .map(({ c }) => c);
-  const defaultOpenId = collided[0]?.rowId ?? null;
+  const defaultOpenId =
+    (hero?.rowId && collided.some((c) => c.rowId === hero.rowId) ? hero.rowId : null) ??
+    collided[0]?.rowId ??
+    null;
   const isOpen = (rowId: string) => expandedOverride[rowId] ?? rowId === defaultOpenId;
   const topicById = new Map(topics.map((tp) => [tp.id, tp]));
 

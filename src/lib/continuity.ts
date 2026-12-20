@@ -156,11 +156,11 @@ const PRESET_CONDITION_RULES: Record<string, PresetConditionRule> = {
     },
   },
   "pilot-cond-2": {
-    ko: /(?:내일\s*오전|오전\s*(?:두|2)\s*시간|오전\s*점검|30분\s*(?:약식\s*)?점검|2시간\s*점검|점검\s*시간|먼저\s*확인|보내기\s*전[에]?)/,
-    en: /(?:tomorrow\s+morning|two\s+hours?|2[\s-]*hours?|30[\s-]*min(?:ute)?|morning\s+check|check\s+slot|before\s+sending|check.{0,20}first)/i,
+    ko: /(?:내일\s*오전|오전\s*(?:두|2)\s*시간|오전\s*점검|(?:30분|2시간|두\s*시간|1시간|한\s*시간)[^,.]{0,10}(?:점검|확인|만)|점검\s*시간|확인\s*시간)/,
+    en: /(?:tomorrow\s+morning|two\s+hours?|2[\s-]*hours?|30[\s-]*min(?:ute)?|1[\s-]*hour|morning\s+check|check\s+slot)/i,
     hint: {
-      ko: "예: '내일 오전 2시간 점검 후 발송', '30분 약식 점검'",
-      en: "e.g., '2-hour morning check', '30-minute check before sending'",
+      ko: "예: '내일 오전 2시간 점검 후 발송', '30분만 빠르게 확인'",
+      en: "e.g., '2-hour morning check', 'quick 30-min check'",
     },
   },
   "pilot-cond-3": {
@@ -354,7 +354,7 @@ const QUICK_REWRITES: Record<string, Record<string, LocalizedText>> = {
       en: "Keep the discussion questions, skip the last 2 questions if discussion runs over, and share the draft Friday.",
     },
     "topic-3": {
-      ko: "대관처에 오늘 전화하되, 금요일까지 승인 답이 없으면 기존 예약 공간이나 대체 공간으로 전환한다.",
+      ko: "강당 담당 사무실에 오늘 전화하되, 금요일까지 승인 답이 없으면 기존 예약 공간이나 대체 공간으로 전환한다.",
       en: "Call the venue office today, and switch to a backup room if approval slips past Friday.",
     },
   },
@@ -1388,7 +1388,7 @@ const PRESET_STORYBOARDS: Record<string, Record<string, StoryboardPairSpec>> = {
             time: "09:00",
             actor: { ko: "서연", en: "Seoyeon" },
             action: {
-              ko: "대관처에 전화를 걸었지만 내부 결재가 필요하다는 답만 받고 대기함",
+              ko: "강당 담당 사무실에 전화를 걸었지만 내부 결재가 필요하다는 답만 받고 대기함",
               en: "Calls the venue office and waits on internal approval with no deadline",
             },
           },
@@ -1428,7 +1428,7 @@ const PRESET_STORYBOARDS: Record<string, Record<string, StoryboardPairSpec>> = {
             time: "09:00",
             actor: { ko: "서연", en: "Seoyeon" },
             action: {
-              ko: "대관처 전화 확인과 함께 기존 예약 공간을 계속 유지해 둠",
+              ko: "강당 담당 사무실 전화 확인과 함께 기존 예약 공간을 계속 유지해 둠",
               en: "Calls the venue while holding the already-booked space ready",
             },
           },

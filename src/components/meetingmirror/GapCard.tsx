@@ -541,11 +541,32 @@ export function GapCard({
                     }))}
                   />
                   <span className="min-w-0">
-                    <span className="font-medium text-ink-2">{audit.unknownReaders.map((r) => r.speaker).join(", ")}</span>
-                    {" · "}
-                    {audit.unknownReaders.every((r) => r.basis === "minimal-only")
-                      ? t("gap.unknown")
-                      : audit.unknownReaders[0].basisLabel}
+                    {audit.unknownReaders.every((r) => r.basis === "minimal-only") ||
+                    audit.unknownReaders.every((r) => r.basis === "question") ? (
+                      <>
+                        <span className="font-medium text-ink-2">
+                          {audit.unknownReaders.map((r) => r.speaker).join(", ")}
+                        </span>
+                        {" · "}
+                        {audit.unknownReaders[0].basis === "minimal-only"
+                          ? t("gap.unknown")
+                          : audit.unknownReaders[0].basisLabel}
+                      </>
+                    ) : (
+                      <>
+                        {audit.unknownReaders.map((r, idx) => (
+                          <span key={r.speaker}>
+                            {idx > 0 ? " · " : null}
+                            <span className="font-medium text-ink-2">{r.speaker}</span>
+                            {" ("}
+                            {r.basis === "question" ? t("gap.unknownQShort") : t("gap.unknownBriefShort")}
+                            {")"}
+                          </span>
+                        ))}
+                        {" — "}
+                        {t("gap.unknownMixed")}
+                      </>
+                    )}
                   </span>
                 </p>
               ) : null}

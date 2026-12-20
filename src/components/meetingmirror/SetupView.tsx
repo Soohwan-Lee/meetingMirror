@@ -475,16 +475,6 @@ export function SetupView() {
                 {t("home.ctaOwn")}
               </button>
             </div>
-            <ol className="mm-home-rail mm-rise" style={{ ["--i" as string]: 4 }}>
-              {(["home.rail1", "home.rail2", "home.rail3"] as const).map((key, idx) => (
-                <li key={key}>
-                  <span className="mm-home-rail-num" aria-hidden="true">
-                    {String(idx + 1).padStart(2, "0")}
-                  </span>
-                  <span>{t(key)}</span>
-                </li>
-              ))}
-            </ol>
           </div>
           <ShowcaseWindow presetId={heroPreset.id} focus={heroFocus} />
         </section>

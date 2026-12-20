@@ -7665,12 +7665,20 @@ Alex: We can monitor staging right after deploy.`;
         const cond1Check = cueEval.checks.find(
           (c) => c.conditionId === "pilot-cond-1",
         );
+        const cond2Check = cueEval.checks.find(
+          (c) => c.conditionId === "pilot-cond-2",
+        );
         if (
           !cond1Check?.satisfied ||
           !cond1Check.matchedCue?.includes("좌석과 마이크를 먼저 확인")
         ) {
           throw new Error(
             `[S20/pilot-cond1-cue] unexpected matchedCue: ${JSON.stringify(cond1Check)}`,
+          );
+        }
+        if (cond2Check?.satisfied) {
+          throw new Error(
+            `[S20/pilot-cond2-cross-trigger] order-only draft must not fill timing cond-2: ${JSON.stringify(cond2Check)}`,
           );
         }
       }

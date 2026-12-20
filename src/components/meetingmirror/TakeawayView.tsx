@@ -176,7 +176,7 @@ export function TakeawayView() {
         value={format}
         onChange={setFormat}
         options={[
-          { value: "md", label: "Markdown" },
+          { value: "md", label: t("takeaway.formatted") },
           { value: "text", label: t("takeaway.text") },
         ]}
       />
@@ -325,6 +325,7 @@ export function TakeawayView() {
           </div>
         </Fold>
 
+        {!generalMode ? (
         <Fold title={t("more.checkin")} icon={<ClockIcon className="h-4 w-4" />}>
           <div className="space-y-6">
             <div className="space-y-2">
@@ -387,6 +388,7 @@ export function TakeawayView() {
             </div>
           </div>
         </Fold>
+        ) : null}
 
         {isResearchMode ? (
           <Fold title={t("research.after")} icon={<SlidersIcon className="h-4 w-4" />} defaultOpen={studyCondition !== null}>

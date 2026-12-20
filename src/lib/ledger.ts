@@ -4802,7 +4802,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
           id: "a3-expedite-only",
           label: { ko: "전화 요청만", en: "Call venue only" },
           trackVisual: {
-            firstStep: { ko: "대관처 전화", en: "Call venue" },
+            firstStep: { ko: "사무실 전화", en: "Call venue" },
             secondStep: { ko: "원안 진행", en: "Keep plan" },
           },
           impliedFeel: "settled",
@@ -5015,12 +5015,12 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
         firstStep: { ko: "좌석·마이크 확인", en: "Check room" },
         secondStep: { ko: "안내 발송", en: "Send invites" },
       },
-      effectBadge: { ko: "순서 충돌 해소 가능", en: "Can align order" },
+      effectBadge: { ko: "모두 같은 순서로 시작해요", en: "Everyone starts the same way" },
       sideCheckBadge: { ko: "발송 시점 재확인", en: "Re-check timing" },
     },
     {
       id: "cf-pilot-1-parallel",
-      chipLabel: { ko: "+ 병행·짧은 점검", en: "+ Quick parallel" },
+      chipLabel: { ko: "+ 보내면서 10분만 확인", en: "+ Send + 10-min check" },
       patchLine: {
         ko: "제안: 안내 초안은 오늘 준비하되 발송 직전 30분 좌석·마이크 점검을 함께 배치 (확인 필요)",
         en: "Proposal: draft invites today while scheduling a 30-minute chair and sound check right before sending (to confirm)",
@@ -5033,7 +5033,7 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
         firstStep: { ko: "안내 초안", en: "Draft invite" },
         secondStep: { ko: "30분 점검", en: "30m check" },
       },
-      effectBadge: { ko: "일정·확인 절충 가능", en: "Balances speed" },
+      effectBadge: { ko: "일정도 지키고 확인도 해요", en: "Keeps the date, still checks" },
       sideCheckBadge: { ko: "점검 담당 확인", en: "Confirm owner" },
     },
   ],
@@ -5053,12 +5053,12 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
         firstStep: { ko: "오전 점검", en: "Morning check" },
         secondStep: { ko: "안내 발송", en: "Send invites" },
       },
-      effectBadge: { ko: "점검 시간 확보 가능", en: "Secures check time" },
+      effectBadge: { ko: "점검할 시간을 미리 잡아요", en: "Secures check time" },
       sideCheckBadge: { ko: "준비 여유 확인", en: "Check buffer" },
     },
     {
       id: "cf-pilot-2-micro",
-      chipLabel: { ko: "+ 30분 약식 점검", en: "+ 30m quick check" },
+      chipLabel: { ko: "+ 30분만 빠르게 확인", en: "+ Quick 30-min check" },
       patchLine: {
         ko: "제안: 두 시간이 부담스럽다면 의자 수와 마이크 소리만 30분 내로 먼저 점검 (범위 확인 필요)",
         en: "Proposal: if two hours feels tight, run a 30-minute quick check on chair count and mic audio (scope to confirm)",
@@ -5091,7 +5091,7 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
         firstStep: { ko: "주차·길 안내", en: "Add directions" },
         secondStep: { ko: "라운지 공지", en: "Send invites" },
       },
-      effectBadge: { ko: "안내 누락 해소 가능", en: "Covers arrival" },
+      effectBadge: { ko: "손님이 길 찾다 헤매지 않아요", en: "Covers arrival" },
       sideCheckBadge: { ko: "약도 최신 확인", en: "Check map" },
     },
     {
@@ -5167,7 +5167,7 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
         firstStep: { ko: "질문 모으기", en: "Gather questions" },
         secondStep: { ko: "순서표 확정", en: "Set the order" },
       },
-      effectBadge: { ko: "누락 질문 회수 가능", en: "Catches open questions" },
+      effectBadge: { ko: "못 다 한 질문을 챙겨요", en: "Picks up leftover questions" },
       sideCheckBadge: { ko: "마감 시각 안내", en: "Set reply time" },
     },
     {
@@ -5243,7 +5243,7 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
         firstStep: { ko: "미룰 기준 합의", en: "Set hold rule" },
         secondStep: { ko: "첫 화면 노출", en: "Run pop-up" },
       },
-      effectBadge: { ko: "시점 충돌 해소 가능", en: "Can align timing" },
+      effectBadge: { ko: "언제 바꿀지 미리 맞춰요", en: "Agrees when to change" },
       sideCheckBadge: { ko: "확인 주기 지정", en: "Set review day" },
     },
     {
@@ -5281,7 +5281,7 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
         firstStep: { ko: "흐름·문구 분담", en: "Split work" },
         secondStep: { ko: "최종 게시", en: "Publish" },
       },
-      effectBadge: { ko: "담당 충돌 해소 가능", en: "Can align owners" },
+      effectBadge: { ko: "누가 어디까지 맡는지 분명해져요", en: "Makes roles clear" },
       sideCheckBadge: { ko: "공유 시각 확인", en: "Confirm handoff" },
     },
     {
@@ -5319,7 +5319,7 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
         firstStep: { ko: "줄일 순서 확정", en: "Trim plan" },
         secondStep: { ko: "퀴즈 추가", en: "Add quiz" },
       },
-      effectBadge: { ko: "일정 충돌 해소 가능", en: "Can align scope" },
+      effectBadge: { ko: "일정이 넘치지 않게 맞춰요", en: "Keeps the schedule realistic" },
       sideCheckBadge: { ko: "준비 시간 확인", en: "Check hours" },
     },
     {
@@ -5388,14 +5388,14 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
         en: "Proposal: set a clear cutoff date to switch to a backup room if venue approval slips (to confirm)",
       },
       followUpClause: {
-        ko: "대관처에 전화해 보되, 정해진 날짜까지 답이 없으면 대체 공간으로 옮긴다는 기준을 미리 정해 둘까요?",
+        ko: "강당 담당 사무실에 전화해 보되, 정해진 날짜까지 답이 없으면 대체 공간으로 옮긴다는 기준을 미리 정해 둘까요?",
         en: "While calling the venue office, can we set a cutoff date to move to a backup room if approval stalls?",
       },
       resolvedTrack: {
         firstStep: { ko: "전화 확인", en: "Call venue" },
         secondStep: { ko: "전환 기준일", en: "Cutoff date" },
       },
-      effectBadge: { ko: "지연 충돌 해소 가능", en: "Guards delay" },
+      effectBadge: { ko: "답이 늦어도 다음 할 일이 정해져요", en: "A plan B if the reply is late" },
       sideCheckBadge: { ko: "대체 공간 확인", en: "Check room" },
     },
     {
@@ -5433,7 +5433,7 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
         firstStep: { ko: "박스·수거 확인", en: "Check stock" },
         secondStep: { ko: "마감 변경", en: "Move cutoff" },
       },
-      effectBadge: { ko: "순서 충돌 해소 가능", en: "Can align order" },
+      effectBadge: { ko: "모두 같은 순서로 시작해요", en: "Everyone starts the same way" },
       sideCheckBadge: { ko: "확인 시각 정하기", en: "Set check time" },
     },
     {
@@ -5471,7 +5471,7 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
         firstStep: { ko: "마감+알림 합의", en: "Notice+alert" },
         secondStep: { ko: "다음 달 정식화", en: "Automate later" },
       },
-      effectBadge: { ko: "범위 충돌 해소 가능", en: "Can align scope" },
+      effectBadge: { ko: "이번 주 할 일을 딱 맞춰요", en: "Aligns this week's scope" },
       sideCheckBadge: { ko: "알림 기준 확인", en: "Set batch size" },
     },
     {
@@ -5568,18 +5568,18 @@ function buildCustomCounterfactualsForCondition(
         id: `cf-${cond.id}-lock-timing`,
         conditionId: cond.id,
         posture: "gate",
-        chipLabel: ko ? "+ 착수 전 일정 확정" : "+ Lock timing first",
+        chipLabel: ko ? "+ 시작 전 일정 확정" : "+ Lock timing first",
         patchLine: ko
-          ? `제안: 실행 전 '${shortLabel}'의 구체적 날짜·마감 시점을 먼저 확정 (확인 필요)`
+          ? `제안: 시작 전 '${shortLabel}'의 구체적 날짜·마감 시점을 먼저 확정 (확인 필요)`
           : `Proposal: lock the exact date and timing for '${shortLabel}' before kickoff (to confirm)`,
         followUpClause: ko
           ? `작업을 시작하기 전에 '${shortLabel}'의 정확한 진행 날짜와 마감 시점부터 확정할 수 있을까요?`
           : `Before kicking off, could we lock the exact date and deadline for '${shortLabel}'?`,
         resolvedTrack: {
           firstStep: ko ? "일정 확정" : "Lock timing",
-          secondStep: ko ? "실행 착수" : "Start work",
+          secondStep: ko ? "바로 시작" : "Start work",
         },
-        effectBadge: ko ? "일정 충돌 해소 가능" : "Aligns schedule",
+        effectBadge: ko ? "일정이 어긋나지 않게 맞춰요" : "Aligns schedule",
         sideCheckBadge: ko ? "마감 여유 확인" : "Check buffer",
       },
       {
@@ -5594,10 +5594,10 @@ function buildCustomCounterfactualsForCondition(
           ? `준비는 바로 진행하되 '${shortLabel}' 일정을 확정할 중간 점검 날짜만 먼저 지정해 둘까요?`
           : `Can we move ahead now while pinning a checkpoint date to lock '${shortLabel}'?`,
         resolvedTrack: {
-          firstStep: ko ? "작업 착수" : "Start work",
+          firstStep: ko ? "바로 시작" : "Start work",
           secondStep: ko ? "점검일 확인" : "Checkpoint",
         },
-        effectBadge: ko ? "속도·일정 절충 가능" : "Balances timing",
+        effectBadge: ko ? "일정도 지키고 확인도 해요" : "Keeps the date, still checks",
         sideCheckBadge: ko ? "점검 주체 확인" : "Confirm host",
       },
     ];
@@ -5611,34 +5611,34 @@ function buildCustomCounterfactualsForCondition(
         posture: "gate",
         chipLabel: ko ? "+ 담당 먼저 지정" : "+ Assign owner first",
         patchLine: ko
-          ? `제안: 착수 전 '${shortLabel}'을 맡을 주 담당자와 확인 시점을 먼저 지정 (확인 필요)`
+          ? `제안: 시작 전 '${shortLabel}'을 맡을 주 담당자와 확인 시점을 먼저 지정 (확인 필요)`
           : `Proposal: assign a primary owner for '${shortLabel}' before work starts (to confirm)`,
         followUpClause: ko
           ? `시작 전에 '${shortLabel}'을 챙길 담당자와 확인 시점을 먼저 정해 두고 갈까요?`
           : `Before starting, could we assign a clear owner for '${shortLabel}'?`,
         resolvedTrack: {
           firstStep: ko ? "담당 지정" : "Assign owner",
-          secondStep: ko ? "실행 착수" : "Start work",
+          secondStep: ko ? "바로 시작" : "Start work",
         },
-        effectBadge: ko ? "담당 공백 해소 가능" : "Clarifies owner",
+        effectBadge: ko ? "누가 맡는지 분명해져요" : "Makes ownership clear",
         sideCheckBadge: ko ? "업무 여력 확인" : "Check capacity",
       },
       {
         id: `cf-${cond.id}-shared-check`,
         conditionId: cond.id,
         posture: "parallel",
-        chipLabel: ko ? "+ 공동 확인 창구" : "+ Shared check-in",
+        chipLabel: ko ? "+ 같이 확인하는 10분" : "+ Quick 10-min sync",
         patchLine: ko
-          ? `제안: 각자 준비를 진행하되 '${shortLabel}' 확인용 짧은 공동 점검 창구를 지정 (확인 필요)`
-          : `Proposal: proceed in parallel and set a brief shared check-in for '${shortLabel}' (to confirm)`,
+          ? `제안: 각자 준비를 진행하되 '${shortLabel}'을 함께 확인하는 짧은 시간을 지정 (확인 필요)`
+          : `Proposal: proceed in parallel and set a quick 10-minute sync for '${shortLabel}' (to confirm)`,
         followUpClause: ko
-          ? `각자 맡은 준비를 시작하면서 '${shortLabel}'을 함께 확인할 짧은 체크인 창구를 잡아 둘까요?`
-          : `While we start preparing, could we schedule a brief shared check-in to cover '${shortLabel}'?`,
+          ? `각자 맡은 준비를 시작하면서 '${shortLabel}'을 함께 확인할 짧게 맞춰 보는 10분을 잡아 둘까요?`
+          : `While we start preparing, could we schedule a quick 10-minute sync to cover '${shortLabel}'?`,
         resolvedTrack: {
           firstStep: ko ? "준비 병행" : "Start prep",
           secondStep: ko ? "공동 점검" : "Shared check",
         },
-        effectBadge: ko ? "누락 방지 가능" : "Prevents drop",
+        effectBadge: ko ? "빠지는 일 없이 챙겨요" : "Prevents drops",
         sideCheckBadge: ko ? "창구 시점 확인" : "Confirm slot",
       },
     ];
@@ -5652,16 +5652,16 @@ function buildCustomCounterfactualsForCondition(
         posture: "gate",
         chipLabel: ko ? "+ 포함 범위 확정" : "+ Lock scope first",
         patchLine: ko
-          ? `제안: 착수 전 '${shortLabel}'의 포함·제외 항목을 한 줄로 먼저 확정 (확인 필요)`
+          ? `제안: 시작 전 '${shortLabel}'의 포함·제외 항목을 한 줄로 먼저 확정 (확인 필요)`
           : `Proposal: write down exact in-scope and out-of-scope bounds for '${shortLabel}' before starting (to confirm)`,
         followUpClause: ko
           ? `시작 전에 '${shortLabel}'에서 이번에 포함할 항목과 뺄 항목부터 한 줄로 맞춰 둘까요?`
           : `Before starting, could we confirm what is in and out of scope for '${shortLabel}'?`,
         resolvedTrack: {
           firstStep: ko ? "범위 확정" : "Lock scope",
-          secondStep: ko ? "실행 착수" : "Start work",
+          secondStep: ko ? "바로 시작" : "Start work",
         },
-        effectBadge: ko ? "범위 어긋남 방지" : "Aligns scope",
+        effectBadge: ko ? "어디까지 할지 딱 맞춰요" : "Aligns scope",
         sideCheckBadge: ko ? "제외 항목 기록" : "Log exclusions",
       },
       {
@@ -5700,16 +5700,16 @@ function buildCustomCounterfactualsForCondition(
           : `Before diving in, could we align on the minimum pass criteria for '${shortLabel}'?`,
         resolvedTrack: {
           firstStep: ko ? "기준 확정" : "Set criteria",
-          secondStep: ko ? "실행 착수" : "Start work",
+          secondStep: ko ? "바로 시작" : "Start work",
         },
-        effectBadge: ko ? "검증 공백 해소 가능" : "Closes check gap",
-        sideCheckBadge: ko ? "검증 일정 확인" : "Check timing",
+        effectBadge: ko ? "확인 기준을 미리 맞춰요" : "Closes check gap",
+        sideCheckBadge: ko ? "확인 일정 잡기" : "Check timing",
       },
       {
         id: `cf-${cond.id}-parallel-qa`,
         conditionId: cond.id,
         posture: "parallel",
-        chipLabel: ko ? "+ 병행 검증 추가" : "+ Add parallel check",
+        chipLabel: ko ? "+ 확인 목록 붙이기" : "+ Add check list",
         patchLine: ko
           ? `제안: 작업은 예정대로 진행하되 '${shortLabel}'을 함께 확인할 목록을 추가 (확인 필요)`
           : `Proposal: proceed as planned while attaching a shared list to check '${shortLabel}' together (to confirm)`,
@@ -5718,9 +5718,9 @@ function buildCustomCounterfactualsForCondition(
           : `While moving ahead on schedule, can we attach a shared list to check '${shortLabel}' together?`,
         resolvedTrack: {
           firstStep: ko ? "작업 병행" : "Start work",
-          secondStep: ko ? "병행 검증" : "Parallel check",
+          secondStep: ko ? "함께 확인" : "Shared check",
         },
-        effectBadge: ko ? "속도·품질 절충 가능" : "Balances speed",
+        effectBadge: ko ? "일정도 지키고 확인도 해요" : "Keeps the date, still checks",
         sideCheckBadge: ko ? "체크 담당 확인" : "Confirm owner",
       },
     ];
@@ -5741,16 +5741,16 @@ function buildCustomCounterfactualsForCondition(
           : `Could we briefly revisit the point cut short around '${shortLabel}' before we start?`,
         resolvedTrack: {
           firstStep: ko ? "안건 재확인" : "Reopen point",
-          secondStep: ko ? "실행 착수" : "Start work",
+          secondStep: ko ? "바로 시작" : "Start work",
         },
-        effectBadge: ko ? "묻힌 우려 회수 가능" : "Recovers concern",
+        effectBadge: ko ? "못 다 한 걱정을 챙겨요" : "Picks up missed concerns",
         sideCheckBadge: ko ? "재확인 시점 지정" : "Pick check slot",
       },
       {
         id: `cf-${cond.id}-async-note`,
         conditionId: cond.id,
         posture: "parallel",
-        chipLabel: ko ? "+ 비동기 메모 수집" : "+ Collect async note",
+        chipLabel: ko ? "+ 채팅으로 마저 듣기" : "+ Collect chat note",
         patchLine: ko
           ? `제안: 작업을 유지하되 '${shortLabel}'의 남은 의견을 스레드 메모로 먼저 취합 (확인 필요)`
           : `Proposal: keep momentum while collecting remaining concerns from '${shortLabel}' in a thread note (to confirm)`,
@@ -5759,9 +5759,9 @@ function buildCustomCounterfactualsForCondition(
           : `While keeping momentum, could we collect any unfinished notes on '${shortLabel}' in a quick thread?`,
         resolvedTrack: {
           firstStep: ko ? "작업 유지" : "Keep pace",
-          secondStep: ko ? "메모 취합" : "Async note",
+          secondStep: ko ? "의견 모으기" : "Chat note",
         },
-        effectBadge: ko ? "부담 없이 회수 가능" : "Low-friction sync",
+        effectBadge: ko ? "부담 없이 의견을 모아요" : "Low-friction sync",
         sideCheckBadge: ko ? "마감 시간 공지" : "Set cutoff time",
       },
     ];
@@ -5774,23 +5774,23 @@ function buildCustomCounterfactualsForCondition(
       posture: "gate",
       chipLabel: ko ? "+ 시작 전 확인" : "+ Check first",
       patchLine: ko
-        ? `제안: 실행 착수 전 '${shortLabel}' 기준과 담당을 먼저 확인 (확인 필요)`
+        ? `제안: 시작 전 '${shortLabel}' 기준과 담당을 먼저 확인 (확인 필요)`
         : `Proposal: confirm '${shortLabel}' criteria and owner before starting work (to confirm)`,
       followUpClause: ko
         ? `본격적으로 시작하기 전에 '${shortLabel}' 기준과 담당부터 먼저 맞춰 볼 수 있을까요?`
         : `Before kicking off, could we align on the criteria and owner for '${shortLabel}'?`,
       resolvedTrack: {
         firstStep: ko ? "기준 확인" : "Confirm rule",
-        secondStep: ko ? "실행 착수" : "Start work",
+        secondStep: ko ? "바로 시작" : "Start work",
       },
-      effectBadge: ko ? "선행 충돌 해소 가능" : "Can align order",
-      sideCheckBadge: ko ? "착수 시점 확인" : "Check timing",
+      effectBadge: ko ? "모두 같은 순서로 시작해요" : "Everyone starts the same way",
+      sideCheckBadge: ko ? "시작 시점 확인" : "Check timing",
     },
     {
       id: `cf-${cond.id}-parallel`,
       conditionId: cond.id,
       posture: "parallel",
-      chipLabel: ko ? "+ 병행·기준만" : "+ Guard in parallel",
+      chipLabel: ko ? "+ 진행하며 확인" : "+ Guard in parallel",
       patchLine: ko
         ? `제안: 예정된 작업은 진행하되 '${shortLabel}' 중간 점검 시점을 병행 지정 (확인 필요)`
         : `Proposal: proceed on schedule while pairing a checkpoint for '${shortLabel}' (to confirm)`,
@@ -5801,7 +5801,7 @@ function buildCustomCounterfactualsForCondition(
         firstStep: ko ? "작업 병행" : "Start work",
         secondStep: ko ? "중간 점검" : "Checkpoint",
       },
-      effectBadge: ko ? "일정·확인 절충 가능" : "Balances pace",
+      effectBadge: ko ? "일정도 지키고 확인도 해요" : "Keeps the date, still checks",
       sideCheckBadge: ko ? "점검 담당 확인" : "Confirm owner",
     },
   ];
@@ -5885,10 +5885,10 @@ export function getTopicExecutionSpec(params: {
     actionOptions: [
       {
         id: `${topic.id}-proceed`,
-        label: ko ? "바로 착수" : "Start now",
+        label: ko ? "바로 시작" : "Start now",
         trackVisual: {
-          firstStep: ko ? "바로 착수" : "Start now",
-          secondStep: ko ? "추후 보완" : "Adjust later",
+          firstStep: ko ? "바로 시작" : "Start now",
+          secondStep: ko ? "나중에 다듬기" : "Adjust later",
         },
         impliedFeel: "settled",
         impliedPlan: "start-now",
@@ -5899,7 +5899,7 @@ export function getTopicExecutionSpec(params: {
         label: ko ? "기준 확인 후" : "Check first",
         trackVisual: {
           firstStep: ko ? "기준 확인" : "Check rule",
-          secondStep: ko ? "실행 착수" : "Start work",
+          secondStep: ko ? "바로 시작" : "Start work",
         },
         impliedFeel: "conditional",
         impliedPlan: "check-first",
@@ -6299,7 +6299,7 @@ export function computeRowCollisions(params: {
     let teamSignalLabel = "";
     if (hasVerifiedPeers) {
       if (peerOpposesSelf || row.teamSignal === "split") {
-        teamSignalLabel = ko ? "팀 계획 갈림" : "Team plans split";
+        teamSignalLabel = ko ? "사람마다 계획이 달라요" : "Plans differ";
       } else if (row.teamSignal === "revisit") {
         teamSignalLabel = ko ? "다시 확인 필요" : "Worth revisiting";
       } else if (peerAllCompatibleWithSelf || row.teamSignal === "matched") {
@@ -7536,7 +7536,7 @@ const PRESET_STATED_SLOTS: Record<
         id: "advisor-3-stated-what",
         kind: "what",
         label: { ko: "결정 내용", en: "Decision" },
-        value: { ko: "워크숍 일정 정리 및 대관처 직접 전화 요청", en: "Lock plan and call venue office directly" },
+        value: { ko: "워크숍 일정 정리 및 강당 담당 사무실 전화 요청", en: "Lock plan and call venue office directly" },
         evidenceTurnIds: ["turn-13", "turn-16"],
       },
       {
@@ -8282,10 +8282,10 @@ export function getRowExecutionAudit(params: {
         counterpart.polarity === "proceed");
     const rawSplitReason = opposes
       ? ko
-        ? "한쪽은 바로 착수할 준비로, 다른 쪽은 선행 확인 후 진행으로 읽었어요."
-        : "One reading starts immediately while the other expects a check before starting."
+        ? "한쪽은 바로 시작할 준비로, 다른 쪽은 먼저 확인하고 시작하는 순서로 읽었어요."
+        : "One reading starts right away while the other expects a check first."
       : ko
-        ? "같은 방향이라도 세부 선행 조건과 확인 시점이 아직 비어 있어요."
+        ? "같은 방향이라도 먼저 확인할 조건과 시점이 아직 비어 있어요."
         : "Even on a shared track, concrete criteria and timing still remain open.";
     primaryPair = {
       mine,
