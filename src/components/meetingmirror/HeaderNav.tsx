@@ -5,8 +5,15 @@ import { usePathname, useRouter } from "next/navigation";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import { BrandMark, CheckIcon, GearIcon, LockIcon } from "./icons";
-import { STEPS } from "./lib";
+import { STEPS, type StepDef } from "./lib";
 import { Chip, Segmented } from "./primitives";
+import type { MessageKey } from "@/i18n/messages";
+
+const GENERAL_LABELS: Record<string, MessageKey> = {
+  "/": "nav.gSetup",
+  "/mirror": "nav.gMirror",
+  "/takeaway": "nav.gTakeaway",
+};
 
 /**
  * Clear Glass header — one 56px row at every width.
@@ -66,13 +73,20 @@ export function HeaderNav() {
     };
   }, [menuOpen]);
 
-  const steps =
-    studyCondition === "C0"
+  const isStudy = isResearchMode || studyCondition !== null;
+  // General mode: a crisp 3-step flow (the optional read check stays reachable, just not as a ghost step).
+  const simpleFlow = !isStudy && pathname !== "/predict";
+  const steps: StepDef[] = simpleFlow
+    ? STEPS.filter((s) => s.route !== "/predict").map((s, i) => ({
+        ...s,
+        n: i + 1,
+        labelKey: GENERAL_LABELS[s.route] ?? s.labelKey,
+      }))
+    : studyCondition === "C0"
       ? STEPS.filter((s) => s.route !== "/predict").map((s, i) => ({ ...s, n: i + 1 }))
       : STEPS;
 
   const activeIndex = steps.findIndex((s) => (s.route === "/" ? pathname === "/" : pathname.startsWith(s.route)));
-  const isStudy = isResearchMode || studyCondition !== null;
   const blindProtocol = studyCondition === "C1" || studyCondition === "C2";
   const hasOwnRead = Object.keys(topicActionChoices ?? {}).length > 0;
 

@@ -21,6 +21,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   DocLineIcon,
+  EditPenIcon,
   ForkIcon,
   PlusLineIcon,
 } from "./icons";
@@ -41,7 +42,8 @@ import {
 import { anchorHandlers, anchorHitsTurns, lit, whoTone, type ProvAnchor, type ProvAnchorProps, type WhoTone } from "./lib";
 import { RewriteDesk, TomorrowReplay, type TomorrowWorkbenchData } from "./TomorrowWorkbench";
 
-type TomorrowTab = "order" | "replay" | "edit";
+type TomorrowTab = "order" | "replay";
+type FixMode = "pick" | "edit";
 
 /*
  * Step 3 building blocks.
@@ -324,6 +326,9 @@ export function GapCard({
   people,
   choice,
   showTeam,
+  hasMergedTeamPackets = false,
+  openTotal = 0,
+  openRemaining = 0,
   composed: composedOverride,
   workbench = null,
   onToggle,
@@ -342,6 +347,12 @@ export function GapCard({
   people: PeopleDisplay;
   choice: InlineChoice | null;
   showTeam: boolean;
+  /** True once at least one teammate packet has been merged (general mode only shows team signals then). */
+  hasMergedTeamPackets?: boolean;
+  /** Open conditions on this line (0 when resolved). */
+  openTotal?: number;
+  /** Open conditions not yet covered by a picked line or a direct rewrite. */
+  openRemaining?: number;
   /** Shared order once the line is repaired (proposal or direct rewrite). */
   composed?: { firstStep: string; secondStep?: string } | null;
   /** Tomorrow replay + live rewrite. Null in study conditions so they stay pure. */
@@ -352,10 +363,17 @@ export function GapCard({
   const { t } = useLang();
   const { selectCounterfactual } = useMeetingMirror();
   const aligned = isRowExecutableAligned(c, audit);
-  const status = statusChip(c, audit, t);
+  const status =
+    workbench && openTotal > 0
+      ? audit.verdict === "repaired" || openRemaining === 0
+        ? { tone: "added" as ChipTone, label: t("gap.chipFilled"), icon: <CheckIcon className="h-3 w-3" /> }
+        : { tone: "gap" as ChipTone, label: t("gap.chipOpenN", { n: openRemaining }), icon: undefined }
+      : statusChip(c, audit, t);
   const pair = audit.primaryPair;
   const composed = composedOverride ?? evaluation.composedTrack;
-  const [tab, setTab] = useState<TomorrowTab>("order");
+  const [tab, setTab] = useState<TomorrowTab>("replay");
+  const [fixMode, setFixMode] = useState<FixMode>("pick");
+  const editing = Boolean(workbench) && fixMode === "edit";
   const activeTab: TomorrowTab = workbench ? tab : "order";
   const tabBase = `tmr-${c.rowId}`;
   const contestedReason =
@@ -373,6 +391,33 @@ export function GapCard({
       }))
     : [];
   const bodyId = `gap-body-${c.rowId}`;
+
+  const isRowResolved = row?.resolution.status === "resolved";
+  const visibleSlots = workbench
+    ? audit.slots
+        .filter((s) => s.conditionId !== null || s.state === "raised-unsettled")
+        .flatMap((s) => {
+          if (s.state !== "raised-unsettled") return [s];
+          const patch = s.conditionId
+            ? evaluation.activePatches.find((p) => p.conditionId === s.conditionId)
+            : undefined;
+          if (patch) {
+            return [
+              {
+                ...s,
+                state: "stated" as const,
+                value: patch.selectedOption.chipLabel.replace(/^\+\s*/, "").trim(),
+              },
+            ];
+          }
+          if (isRowResolved) return [];
+          return [s];
+        })
+    : audit.slots;
+  const rowFilled =
+    isRowResolved || audit.verdict === "repaired" || (Boolean(workbench) && openTotal > 0 && openRemaining === 0);
+  const showSlotsBand = visibleSlots.length > 0 || (!open && !aligned && !rowFilled);
+  const hasActiveRewrite = Boolean(workbench?.rewrite && workbench.liveEval.isEdited);
 
   return (
     <article
@@ -403,10 +448,12 @@ export function GapCard({
         </span>
       </button>
 
-      <div className="mm-gapcard-slots">
-        <SlotStrip slots={audit.slots} rowId={c.rowId} onInspect={onInspect} anchor={anchor} onAnchor={onAnchor} />
-        {!open && !aligned ? <p className="mm-gapcard-hint">{c.headline}</p> : null}
-      </div>
+      {showSlotsBand ? (
+        <div className="mm-gapcard-slots">
+          <SlotStrip slots={visibleSlots} rowId={c.rowId} onInspect={onInspect} anchor={anchor} onAnchor={onAnchor} />
+          {!open && !aligned && !rowFilled ? <p className="mm-gapcard-hint">{c.headline}</p> : null}
+        </div>
+      ) : null}
 
       {open ? (
         <div id={bodyId} className="mm-gapcard-body">
@@ -414,7 +461,7 @@ export function GapCard({
             <section className="mm-gap-sec">
               <h3 className="mm-gap-label">
                 <BubbleIcon className="h-4 w-4" />
-                {t("gap.said")}
+                {workbench ? t("gap.saidMissing") : t("gap.said")}
               </h3>
               <ol className="mm-thread">
                 {quotes.map((d) => {
@@ -458,7 +505,7 @@ export function GapCard({
               <div className="mm-gap-sec-head">
                 <h3 className="mm-gap-label">
                   <ForkIcon className="h-4 w-4" />
-                  {t("gap.tomorrow")}
+                  {workbench ? t("gap.tomorrowIfLeft") : t("gap.tomorrow")}
                   {composed ? (
                     <Chip tone="added" icon={<CheckIcon className="h-3 w-3" />} className="ml-1">
                       {t("gap.snapped")}
@@ -476,9 +523,8 @@ export function GapCard({
                     value={activeTab}
                     onChange={setTab}
                     options={[
-                      { value: "order", label: t("gap.tabOrder") },
                       { value: "replay", label: t("gap.tabReplay") },
-                      { value: "edit", label: t("gap.tabEdit") },
+                      { value: "order", label: t("gap.tabOrder") },
                     ]}
                   />
                 ) : null}
@@ -487,12 +533,6 @@ export function GapCard({
               {workbench && activeTab === "replay" ? (
                 <div {...tabPanelProps(tabBase, "replay")} className="mm-tab-panel">
                   <TomorrowReplay storyboard={workbench.storyboard} />
-                </div>
-              ) : null}
-
-              {workbench && activeTab === "edit" ? (
-                <div {...tabPanelProps(tabBase, "edit")} className="mm-tab-panel">
-                  <RewriteDesk rowId={c.rowId} data={workbench} onSeeReplay={() => setTab("replay")} />
                 </div>
               ) : null}
 
@@ -570,7 +610,7 @@ export function GapCard({
                   </span>
                 </p>
               ) : null}
-              {choice && choice.options.length > 0 ? (
+              {!workbench && choice && choice.options.length > 0 ? (
                 <div className="mm-inline-choice">
                   <span className="mm-inline-choice-label" id={`choice-${c.rowId}`}>
                     {t("gap.myStart")}
@@ -591,13 +631,41 @@ export function GapCard({
             </section>
           ) : null}
 
-          {!aligned && choosable.length > 0 ? (
-            <section className="mm-gap-sec">
-              <h3 className="mm-gap-label">
-                <PlusLineIcon className="h-4 w-4" />
-                {t("gap.addLine")}
-              </h3>
-              {choosable.map((v) => {
+          {!aligned && (choosable.length > 0 || (workbench && openTotal > 0)) ? (
+            <section className="mm-gap-sec" data-fix-zone={workbench ? "true" : undefined}>
+              {workbench ? (
+                <div className="mm-gap-sec-head">
+                  <h3 className="mm-gap-label">
+                    <PlusLineIcon className="h-4 w-4" />
+                    {t("gap.fixZone")}
+                  </h3>
+                  <button
+                    type="button"
+                    className="mm-fix-mode"
+                    aria-expanded={editing}
+                    aria-controls={`fix-${c.rowId}`}
+                    onClick={() => setFixMode(editing ? "pick" : "edit")}
+                  >
+                    {!editing && hasActiveRewrite ? (
+                      <span className="mm-fix-mode-dot" aria-hidden="true" />
+                    ) : null}
+                    {editing ? t("gap.fixPick") : t("gap.fixWrite")}
+                    {!editing && hasActiveRewrite ? (
+                      <span className="sr-only"> · {t("gap.rewriteActive")}</span>
+                    ) : null}
+                  </button>
+                </div>
+              ) : (
+                <h3 className="mm-gap-label">
+                  <PlusLineIcon className="h-4 w-4" />
+                  {t("gap.addLine")}
+                </h3>
+              )}
+              <div id={workbench ? `fix-${c.rowId}` : undefined} className={workbench ? "mm-fix-body" : "contents"}>
+              {workbench && editing ? (
+                <RewriteDesk rowId={c.rowId} data={workbench} onSeeReplay={() => setTab("replay")} />
+              ) : null}
+              {!editing ? choosable.map((v) => {
                 const ts = v.cond.timestamps[0];
                 const turnId = v.cond.evidenceTurnIds[0] ?? null;
                 return (
@@ -630,12 +698,16 @@ export function GapCard({
                             onSelect={() => selectCounterfactual(v.cond.id, on ? null : opt.id)}
                             title={opt.chipLabel.replace(/^\+\s*/, "")}
                             desc={
-                              <>
-                                <span className="font-medium text-ink-2">{t("gap.ifAdded")}</span> {opt.effectBadge}
-                              </>
+                              workbench ? (
+                                opt.effectBadge
+                              ) : (
+                                <>
+                                  <span className="font-medium text-ink-2">{t("gap.ifAdded")}</span> {opt.effectBadge}
+                                </>
+                              )
                             }
                             foot={
-                              opt.sideCheckBadge ? (
+                              !workbench && opt.sideCheckBadge ? (
                                 <span className="mm-side-check">
                                   <span aria-hidden="true">↳</span> {t("gap.check")}{" "}
                                   {opt.sideCheckBadge.replace(/^↳\s*/, "")}
@@ -651,15 +723,27 @@ export function GapCard({
                     </div>
                   </div>
                 );
-              })}
+              }) : null}
 
-              {evaluation.hasInternalOrderConflict ? (
+              {!editing && evaluation.hasInternalOrderConflict ? (
                 <p className="mm-conflict" role="note">
                   {evaluation.conflictNotice || t("mirror.conflictNote")}
                 </p>
               ) : null}
 
-              {evaluation.activePatches.length > 0 ? (
+              {!editing && hasActiveRewrite && workbench?.rewrite ? (
+                <div className="mm-rewrite-pill">
+                  <EditPenIcon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="min-w-0">
+                    <span className="mm-rewrite-pill-label">{t("gap.rewriteActive")}</span> {workbench.rewrite}
+                  </span>
+                  <button type="button" className="mm-rewrite-pill-act" onClick={() => setFixMode("edit")}>
+                    {t("gap.rewriteOpen")}
+                  </button>
+                </div>
+              ) : null}
+
+              {!editing && evaluation.activePatches.length > 0 ? (
                 <div className="mm-preview" aria-live="polite">
                   <p className="mm-t-xs">{t("gap.preview")}</p>
                   <div className="mm-docline">
@@ -700,13 +784,18 @@ export function GapCard({
                   })}
                 </div>
               ) : null}
+              </div>
             </section>
           ) : null}
 
           {contestedReason ? <p className="mm-margin-note">{contestedReason}</p> : null}
 
           <div className="mm-gapcard-foot">
-            {showTeam && c.teamSignalLabel ? <span className="mm-help">{c.teamSignalLabel}</span> : <span />}
+            {showTeam && c.teamSignalLabel && (!workbench || hasMergedTeamPackets) ? (
+              <span className="mm-help">{c.teamSignalLabel}</span>
+            ) : (
+              <span />
+            )}
             <button type="button" onClick={() => onInspect(c.rowId, null)} className="mm-textlink text-[13px]">
               {t("gap.evidence")}
               <ArrowRightIcon className="h-3.5 w-3.5" />

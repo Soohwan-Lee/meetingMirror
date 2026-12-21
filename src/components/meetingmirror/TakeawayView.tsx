@@ -6,6 +6,7 @@ import { useMeetingMirror, type CheckInState, type PostProbeState } from "@/cont
 import { useLang } from "@/i18n/LanguageProvider";
 import { stripCitationTokens, type EvidenceBullet } from "@/lib/meetingmirror";
 import { buildMinutesPatch } from "@/lib/ledger";
+import { evaluateLiveMinutesRewrite } from "@/lib/continuity";
 import { NoteSheet } from "./NoteSheet";
 import { MessageComposer } from "./MessageComposer";
 import { ContinuityPanel } from "./ContinuityPanel";
@@ -15,6 +16,7 @@ import {
   BubbleIcon,
   ClockIcon,
   DownloadIcon,
+  PlusLineIcon,
   RefreshIcon,
   RotateCcwIcon,
   SlidersIcon,
@@ -90,6 +92,10 @@ export function TakeawayView() {
     resetSession,
     customMinutesRewrites,
     attendeeProfiles,
+    activePatchCount,
+    applyRecommendedFixes,
+    clearAllFixes,
+    presetId,
   } = useMeetingMirror();
 
   const [format, setFormat] = useState<"md" | "text">("md");
@@ -118,6 +124,30 @@ export function TakeawayView() {
       }),
     [decisionLedger, meetingBrief, selectedCounterfactuals, generalMode, customMinutesRewrites, attendeeProfiles, lang],
   );
+
+  // General mode: is any open condition still uncovered by a picked line or a direct rewrite?
+  const hasUncovered = useMemo(() => {
+    if (!generalMode) return false;
+    return decisionLedger.some((row) => {
+      if (row.resolution.status === "resolved" || row.openConditions.length === 0) return false;
+      const draft = customMinutesRewrites[row.id];
+      const redline = draft?.trim() ? evaluateLiveMinutesRewrite({ presetId, row, draftText: draft, lang }) : null;
+      return row.openConditions.some(
+        (cond) =>
+          !selectedCounterfactuals[cond.id] &&
+          !(redline?.isEdited && redline.checks.some((ck) => ck.conditionId === cond.id && ck.satisfied)),
+      );
+    });
+  }, [generalMode, decisionLedger, customMinutesRewrites, selectedCounterfactuals, presetId, lang]);
+  const hasActiveRewrite = useMemo(() => {
+    if (!generalMode) return false;
+    return decisionLedger.some((row) => {
+      if (row.resolution.status === "resolved") return false;
+      const draft = customMinutesRewrites[row.id];
+      return Boolean(draft?.trim()) && evaluateLiveMinutesRewrite({ presetId, row, draftText: draft, lang }).isEdited;
+    });
+  }, [generalMode, decisionLedger, customMinutesRewrites, presetId, lang]);
+  const hasAnyFix = activePatchCount > 0 || hasActiveRewrite;
 
   const contestedItems = useMemo(() => {
     if (!analysis) return [];
@@ -170,6 +200,16 @@ export function TakeawayView() {
 
   const toolbar = (
     <>
+      {generalMode && hasUncovered ? (
+        <Button variant="secondary" size="sm" leading={<PlusLineIcon className="h-4 w-4" />} onClick={applyRecommendedFixes}>
+          {t("done.fillAll")}
+        </Button>
+      ) : null}
+      {generalMode && hasAnyFix ? (
+        <Button variant="quiet" size="sm" leading={<RotateCcwIcon className="h-3.5 w-3.5" />} onClick={clearAllFixes}>
+          {t("gap.clearAll")}
+        </Button>
+      ) : null}
       <Segmented<"md" | "text">
         size="sm"
         label={t("takeaway.format")}
@@ -188,6 +228,86 @@ export function TakeawayView() {
         onClick={() => void copyPatch()}
       />
     </>
+  );
+
+  const bridgesBody = (
+    <div className="space-y-5">
+      {carriedBridges.length > 0 ? (
+        <ol className="space-y-2">
+          {carriedBridges.map((b, i) => (
+            <li key={b.hotspotId} className="flex items-start gap-3 text-[15px] leading-6 text-ink">
+              <span className="mm-num w-4 shrink-0 pt-0.5">{i + 1}</span>
+              <span className="flex-1">{b.text}</span>
+              <button
+                type="button"
+                onClick={() => removeCarriedBridge(b.hotspotId)}
+                aria-label={t("common.remove")}
+                className="mm-icon-btn !h-8 !w-8"
+              >
+                <XIcon className="h-3.5 w-3.5" />
+              </button>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="mm-help">{t("more.bridgesEmpty")}</p>
+      )}
+      {analysis.triggers.length > 0 ? (
+        <div className="space-y-2">
+          <p className="mm-label">{t("more.cue")}</p>
+          <div role="radiogroup" aria-label={t("more.cue")} className="space-y-2">
+            {analysis.triggers.map((tr) => (
+              <button
+                key={tr.id}
+                type="button"
+                role="radio"
+                aria-checked={chosenTriggerId === tr.id}
+                onClick={() => selectTrigger(chosenTriggerId === tr.id ? null : tr.id)}
+                className="mm-cue"
+              >
+                <span className="font-medium text-ink">{tr.whenCue}</span>
+                <span aria-hidden="true" className="text-faint">
+                  →
+                </span>
+                <span>{tr.thenMove}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block space-y-1.5">
+          <span className="mm-label">{t("more.when")}</span>
+          <input value={whenCue} onChange={(e) => setCustomWhenCue(e.target.value)} className="mm-field !text-[14px]" />
+        </label>
+        <label className="block space-y-1.5">
+          <span className="mm-label">{t("more.then")}</span>
+          <input value={thenMove} onChange={(e) => setCustomThenMove(e.target.value)} className="mm-field !text-[14px]" />
+        </label>
+      </div>
+    </div>
+  );
+
+  const habitsBody = (
+    <div className="space-y-4">
+      <p className="text-[15px] leading-7 text-ink">{portrait.headline}</p>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <BulletList title={t("more.strengths")} bullets={portrait.strengths} />
+        <BulletList title={t("more.pressures")} bullets={portrait.pressures} />
+        <BulletList title={t("more.blindSpots")} bullets={portrait.blindSpots} />
+      </div>
+      {touchedSinceCompose.size >= 1 ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={isRecomposing}
+          leading={<RotateCcwIcon className={`h-3.5 w-3.5 ${isRecomposing ? "animate-spin" : ""}`} />}
+          onClick={() => void recomposePortrait()}
+        >
+          {t("more.recompose")}
+        </Button>
+      ) : null}
+    </div>
   );
 
   const auditFold = (
@@ -218,8 +338,17 @@ export function TakeawayView() {
   return (
     <div className="mx-auto max-w-[1200px] pb-8">
       <header className="mm-done-head">
-        <h1 className="mm-t-h1">{t("done.title")}</h1>
-        <p className="mm-t-body mm-prose">{t("done.sub")}</p>
+        {generalMode && !hasAnyFix ? (
+          <>
+            <h1 className="mm-t-h1">{t("done.emptyTitle")}</h1>
+            <p className="mm-t-body mm-prose">{t("done.emptySub")}</p>
+          </>
+        ) : (
+          <>
+            <h1 className="mm-t-h1">{t("done.title")}</h1>
+            <p className="mm-t-body mm-prose">{t("done.sub")}</p>
+          </>
+        )}
       </header>
 
       <div className="mm-done-grid">
@@ -241,89 +370,42 @@ export function TakeawayView() {
       {generalMode ? <ContinuityPanel /> : null}
 
       <section className="mm-done-more" aria-label={t("done.moreAria")}>
-        <Fold
-          title={t("more.bridges")}
-          icon={<SparkIcon className="h-4 w-4" />}
-          meta={carriedBridges.length > 0 ? <span className="mm-num">{carriedBridges.length}</span> : null}
-        >
-          <div className="space-y-5">
-            {carriedBridges.length > 0 ? (
-              <ol className="space-y-2">
-                {carriedBridges.map((b, i) => (
-                  <li key={b.hotspotId} className="flex items-start gap-3 text-[15px] leading-6 text-ink">
-                    <span className="mm-num w-4 shrink-0 pt-0.5">{i + 1}</span>
-                    <span className="flex-1">{b.text}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeCarriedBridge(b.hotspotId)}
-                      aria-label={t("common.remove")}
-                      className="mm-icon-btn !h-8 !w-8"
-                    >
-                      <XIcon className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="mm-help">{t("more.bridgesEmpty")}</p>
-            )}
-            {analysis.triggers.length > 0 ? (
-              <div className="space-y-2">
-                <p className="mm-label">{t("more.cue")}</p>
-                <div role="radiogroup" aria-label={t("more.cue")} className="space-y-2">
-                  {analysis.triggers.map((tr) => (
-                    <button
-                      key={tr.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={chosenTriggerId === tr.id}
-                      onClick={() => selectTrigger(chosenTriggerId === tr.id ? null : tr.id)}
-                      className="mm-cue"
-                    >
-                      <span className="font-medium text-ink">{tr.whenCue}</span>
-                      <span aria-hidden="true" className="text-faint">
-                        →
-                      </span>
-                      <span>{tr.thenMove}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block space-y-1.5">
-                <span className="mm-label">{t("more.when")}</span>
-                <input value={whenCue} onChange={(e) => setCustomWhenCue(e.target.value)} className="mm-field !text-[14px]" />
-              </label>
-              <label className="block space-y-1.5">
-                <span className="mm-label">{t("more.then")}</span>
-                <input value={thenMove} onChange={(e) => setCustomThenMove(e.target.value)} className="mm-field !text-[14px]" />
-              </label>
+        {generalMode ? (
+          <Fold
+            title={t("more.reflect")}
+            icon={<SparkIcon className="h-4 w-4" />}
+            meta={<span className="mm-help hidden sm:inline">{t("more.reflectMeta")}</span>}
+          >
+            <div className="mm-reflect">
+              <section className="mm-reflect-sec" aria-labelledby="reflect-bridges">
+                <h3 id="reflect-bridges" className="mm-reflect-h">
+                  {t("more.bridges")}
+                </h3>
+                {bridgesBody}
+              </section>
+              <section className="mm-reflect-sec" aria-labelledby="reflect-habits">
+                <h3 id="reflect-habits" className="mm-reflect-h">
+                  {t("more.habits")}
+                </h3>
+                {habitsBody}
+              </section>
             </div>
-          </div>
-        </Fold>
+          </Fold>
+        ) : (
+          <>
+            <Fold
+              title={t("more.bridges")}
+              icon={<SparkIcon className="h-4 w-4" />}
+              meta={carriedBridges.length > 0 ? <span className="mm-num">{carriedBridges.length}</span> : null}
+            >
+              {bridgesBody}
+            </Fold>
 
-        <Fold title={t("more.habits")} icon={<BubbleIcon className="h-4 w-4" />}>
-          <div className="space-y-4">
-            <p className="text-[15px] leading-7 text-ink">{portrait.headline}</p>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <BulletList title={t("more.strengths")} bullets={portrait.strengths} />
-              <BulletList title={t("more.pressures")} bullets={portrait.pressures} />
-              <BulletList title={t("more.blindSpots")} bullets={portrait.blindSpots} />
-            </div>
-            {touchedSinceCompose.size >= 1 ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={isRecomposing}
-                leading={<RotateCcwIcon className={`h-3.5 w-3.5 ${isRecomposing ? "animate-spin" : ""}`} />}
-                onClick={() => void recomposePortrait()}
-              >
-                {t("more.recompose")}
-              </Button>
-            ) : null}
-          </div>
-        </Fold>
+            <Fold title={t("more.habits")} icon={<BubbleIcon className="h-4 w-4" />}>
+              {habitsBody}
+            </Fold>
+          </>
+        )}
 
         {!generalMode ? (
         <Fold title={t("more.checkin")} icon={<ClockIcon className="h-4 w-4" />}>

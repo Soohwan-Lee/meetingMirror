@@ -51,6 +51,9 @@ export function MessageComposer({ anchor, onAnchor }: ProvAnchorProps) {
   const [tone, setTone] = useState<FollowUpTone>("gentle");
   const [channel, setChannel] = useState<FollowUpChannel>("slack");
   const [includeReason, setIncludeReason] = useState(false);
+  // General mode sends the check as a neutral "notes check" by default (face-saving framing).
+  const [neutralFrame, setNeutralFrame] = useState(generalMode);
+  const neutral = generalMode && neutralFrame;
   const [editKey, setEditKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -80,6 +83,7 @@ export function MessageComposer({ anchor, onAnchor }: ProvAnchorProps) {
         tone,
         channel,
         includeContestedReason: withReason,
+        neutralMirrorFrame: neutral,
         selectedCounterfactuals,
         customMinutesRewrites: rewrites,
         attendeeNames: attendeeProfiles.map((a) => a.name),
@@ -94,6 +98,7 @@ export function MessageComposer({ anchor, onAnchor }: ProvAnchorProps) {
       tone,
       channel,
       withReason,
+      neutral,
       selectedCounterfactuals,
       rewrites,
       attendeeProfiles,
@@ -102,7 +107,7 @@ export function MessageComposer({ anchor, onAnchor }: ProvAnchorProps) {
     ],
   );
 
-  const key = `${lang}:${audience}:${tone}:${channel}:${withReason ? 1 : 0}:${cfSignature}:${rwSignature}:${fnv32Hex(out.plainText)}`;
+  const key = `${lang}:${audience}:${tone}:${channel}:${withReason ? 1 : 0}:${neutral ? 1 : 0}:${cfSignature}:${rwSignature}:${fnv32Hex(out.plainText)}`;
   const hasOverride = Object.prototype.hasOwnProperty.call(followUpDraftOverrides, key);
   const editing = editKey === key || hasOverride;
   const editText = hasOverride ? followUpDraftOverrides[key] : out.plainText;
@@ -143,47 +148,57 @@ export function MessageComposer({ anchor, onAnchor }: ProvAnchorProps) {
         </header>
 
         <div className="mm-msgr-controls">
-          <div className="mm-msgr-control">
-            <span className="mm-msgr-control-label">{t("composer.channel")}</span>
-            <Segmented<FollowUpChannel>
-              size="sm"
-              label={t("composer.channel")}
-              value={channel}
-              onChange={setChannel}
-              options={[
-                { value: "slack", label: t("composer.slack") },
-                { value: "email", label: t("composer.email") },
-                { value: "spoken", label: t("composer.spoken") },
-              ]}
-            />
+          <div className="mm-msgr-row">
+            <div className="mm-msgr-control">
+              <span className="mm-msgr-control-label">{t("composer.channel")}</span>
+              <Segmented<FollowUpChannel>
+                size="sm"
+                label={t("composer.channel")}
+                value={channel}
+                onChange={setChannel}
+                options={[
+                  { value: "slack", label: t("composer.slack") },
+                  { value: "email", label: t("composer.email") },
+                  { value: "spoken", label: t("composer.spoken") },
+                ]}
+              />
+            </div>
+            <div className="mm-msgr-control">
+              <span className="mm-msgr-control-label">{t("composer.tone")}</span>
+              <Segmented<FollowUpTone>
+                size="sm"
+                label={t("composer.tone")}
+                value={tone}
+                onChange={setTone}
+                options={[
+                  { value: "gentle", label: t("composer.gentle") },
+                  { value: "clear", label: t("composer.clear") },
+                ]}
+              />
+            </div>
           </div>
-          <div className="mm-msgr-control">
-            <span className="mm-msgr-control-label">{t("composer.audience")}</span>
-            <Segmented<FollowUpAudience>
-              size="sm"
-              label={t("composer.audience")}
-              value={audience}
-              onChange={setAudience}
-              options={[
-                { value: "team-channel", label: t("composer.team") },
-                { value: "lead-1on1", label: t("composer.lead") },
-                { value: "owner-peer", label: t("composer.owner") },
-              ]}
-            />
+          <div className="mm-msgr-row">
+            <div className="mm-msgr-control">
+              <span className="mm-msgr-control-label">{t("composer.audience")}</span>
+              <Segmented<FollowUpAudience>
+                size="sm"
+                label={t("composer.audience")}
+                value={audience}
+                onChange={setAudience}
+                options={[
+                  { value: "team-channel", label: t("composer.team") },
+                  { value: "lead-1on1", label: t("composer.lead") },
+                  { value: "owner-peer", label: t("composer.owner") },
+                ]}
+              />
+            </div>
           </div>
-          <div className="mm-msgr-control">
-            <span className="mm-msgr-control-label">{t("composer.tone")}</span>
-            <Segmented<FollowUpTone>
-              size="sm"
-              label={t("composer.tone")}
-              value={tone}
-              onChange={setTone}
-              options={[
-                { value: "gentle", label: t("composer.gentle") },
-                { value: "clear", label: t("composer.clear") },
-              ]}
-            />
-          </div>
+          {generalMode ? (
+            <label className="mm-check mm-msgr-neutral">
+              <input type="checkbox" checked={neutralFrame} onChange={(e) => setNeutralFrame(e.target.checked)} />
+              <span>{t("composer.neutral")}</span>
+            </label>
+          ) : null}
         </div>
 
         <div className="mm-msgr-post">

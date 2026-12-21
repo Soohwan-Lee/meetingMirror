@@ -29,7 +29,10 @@ const TAB_BASE = "cont";
 
 export function ContinuityPanel() {
   const { t } = useLang();
-  const [tab, setTab] = useState<ContTab>("check");
+  const { presetId, parsedTranscript } = useMeetingMirror();
+  const isCustom = resolveEffectivePresetId(presetId, parsedTranscript) === "custom";
+  // Built-in examples open on the Week-2 comparison so the sample next meeting is one click away.
+  const [tab, setTab] = useState<ContTab>(() => (isCustom ? "check" : "diff"));
 
   return (
     <section className="mm-shell mm-cont" aria-labelledby="cont-title">
@@ -47,11 +50,19 @@ export function ContinuityPanel() {
             value={tab}
             onChange={setTab}
             size="md"
-            options={[
-              { value: "check", label: t("cont.tabCheck") },
-              { value: "diff", label: t("cont.tabDiff") },
-              { value: "map", label: t("cont.tabMap") },
-            ]}
+            options={
+              isCustom
+                ? [
+                    { value: "check", label: t("cont.tabCheck") },
+                    { value: "diff", label: t("cont.tabDiff") },
+                    { value: "map", label: t("cont.tabMap") },
+                  ]
+                : [
+                    { value: "diff", label: t("cont.tabDiff") },
+                    { value: "check", label: t("cont.tabCheck") },
+                    { value: "map", label: t("cont.tabMap") },
+                  ]
+            }
           />
         </div>
         <div {...tabPanelProps(TAB_BASE, tab)} className="mm-cont-panel">

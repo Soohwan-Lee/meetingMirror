@@ -1104,4 +1104,159 @@
   .mm-redline-cue::after {
     content: "\201D";
   }
+
+  /* ================================================================
+     General mode: 1-band progress header + 3-block gap card
+     ================================================================ */
+  .mm-gap-band {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px 24px;
+    padding: 24px 0 20px;
+    border-bottom: 1px solid var(--hair-2);
+  }
+  .mm-gap-band-main {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 360px;
+  }
+  .mm-gap-band-main > .mm-t-xs {
+    margin: 0;
+  }
+  .mm-gap-band-title {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 650;
+    line-height: 32px;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+  .mm-gap-band-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--gap);
+  }
+  .mm-gap-band-progress[data-done="true"] {
+    color: var(--added);
+  }
+  .mm-gap-band-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    min-width: 0;
+  }
+  .mm-band-link {
+    min-height: 40px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-3);
+    text-decoration: underline;
+    text-decoration-color: var(--hair-2);
+    text-underline-offset: 4px;
+    transition:
+      color var(--d-1) var(--ease-out),
+      text-decoration-color var(--d-1) var(--ease-out);
+  }
+  .mm-band-link:hover,
+  .mm-band-link[aria-expanded="true"] {
+    color: var(--accent);
+    text-decoration-color: currentColor;
+  }
+  .mm-gap-band + .mm-gap-strip {
+    margin-top: 24px;
+  }
+  .mm-gap-band ~ .mm-gap-list {
+    margin-top: 24px;
+  }
+  @media (max-width: 639px) {
+    .mm-gap-band {
+      padding-top: 16px;
+    }
+    .mm-gap-band-title {
+      font-size: 20px;
+      line-height: 28px;
+    }
+    .mm-gap-band-tools {
+      width: 100%;
+    }
+  }
+
+  /* Block 3 — one fix zone: quick picks or a direct rewrite */
+  .mm-fix-mode {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-3);
+    text-decoration: underline;
+    text-decoration-color: var(--hair-2);
+    text-underline-offset: 4px;
+    transition:
+      color var(--d-1) var(--ease-out),
+      text-decoration-color var(--d-1) var(--ease-out);
+  }
+  .mm-fix-mode:hover,
+  .mm-fix-mode[aria-expanded="true"] {
+    color: var(--accent);
+    text-decoration-color: currentColor;
+  }
+  .mm-fix-mode-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--added);
+  }
+  .mm-fix-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .mm-rewrite-pill {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-left: 2px solid var(--added);
+    border-radius: 0 var(--r-xs) var(--r-xs) 0;
+    background: var(--added-tint);
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--ink);
+    animation: mm-fade var(--d-3) var(--ease-out) both;
+  }
+  .mm-rewrite-pill > svg {
+    margin-top: 4px;
+    color: var(--added);
+  }
+  .mm-rewrite-pill > .min-w-0 {
+    flex: 1 1 auto;
+  }
+  .mm-rewrite-pill-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--added);
+  }
+  .mm-rewrite-pill-act {
+    flex-shrink: 0;
+    min-height: 24px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--added);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }

@@ -11,7 +11,6 @@ import {
   getDivergenceHero,
   getRowExecutionAudit,
   getRowProofQuotes,
-  getTopicExecutionSpec,
   maskLockedSpeakerNamesInText,
   type ProofQuoteItem,
 } from "@/lib/ledger";
@@ -23,12 +22,21 @@ import {
 import { MeetingScoreTimeline, type FlowMarker, type FlowReaction } from "./MeetingScoreTimeline";
 import { InspectorSheet } from "./InspectorSheet";
 import { TeamPacketPanel } from "./TeamPacketPanel";
-import { DivergenceHero, GapCard, makePeopleDisplay, type DisplayQuote, type InlineChoice } from "./GapCard";
+import { DivergenceHero, GapCard, makePeopleDisplay, type DisplayQuote } from "./GapCard";
 import { conditionViews, quoteText, rowTitle } from "./SummaryDocument";
 import type { TomorrowWorkbenchData } from "./TomorrowWorkbench";
 
 const NO_REWRITES: Record<string, string> = {};
-import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, EyeIcon, RefreshIcon, UsersIcon } from "./icons";
+import {
+  ArrowLeftIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  EyeIcon,
+  PlusLineIcon,
+  RefreshIcon,
+  RotateCcwIcon,
+  UsersIcon,
+} from "./icons";
 import { Avatar, Button, DocLine, Fold, GlassBar, RoleTag } from "./primitives";
 import { isSameName, whoTone, type ProvAnchor } from "./lib";
 
@@ -60,9 +68,9 @@ export function MirrorView() {
     activePatchCount,
     selectedCounterfactuals,
     topicActionChoices,
-    setTopicActionChoice,
     inspectorSelection,
     setInspectorSelection,
+    meetingBrief,
     rashomonPack,
     mirrorMode,
     mediationMode,
@@ -77,10 +85,13 @@ export function MirrorView() {
     startDirectAudit,
     customMinutesRewrites,
     setCustomMinutesRewrite,
+    applyRecommendedFixes,
+    clearAllFixes,
   } = useMeetingMirror();
 
   const [expandedOverride, setExpandedOverride] = useState<Record<string, boolean>>({});
   const [anchor, setAnchor] = useState<ProvAnchor>(null);
+  const [timelineOpen, setTimelineOpen] = useState(false);
 
   const c2ScopeKey = `${studyCondition ?? "free"}:${participantId.trim()}`;
   const [c2PreviewBypass, setC2PreviewBypass] = useState(false);
@@ -241,7 +252,17 @@ export function MirrorView() {
             if (first) composed = { firstStep: first.action, ...(second ? { secondStep: second.action } : {}) };
           }
         }
-        return { c, row, audit, quotes, evaluation, views, workbench, composed };
+        const openConds = row && row.resolution.status !== "resolved" ? row.openConditions : [];
+        const byRewrite = new Set(
+          workbench?.liveEval.isEdited
+            ? workbench.liveEval.checks.filter((ck) => ck.satisfied && ck.conditionId).map((ck) => ck.conditionId as string)
+            : [],
+        );
+        const isCovered = (id: string) => Boolean(selectedCounterfactuals[id]) || byRewrite.has(id);
+        const openTotal = openConds.length;
+        const openRemaining = openConds.filter((cond) => !isCovered(cond.id)).length;
+        const fillable = openTotal > 0 && views.some((v) => v.options.length > 0 && !isCovered(v.cond.id));
+        return { c, row, audit, quotes, evaluation, views, workbench, composed, openTotal, openRemaining, fillable };
       }),
     [
       rowCollisions,
@@ -300,14 +321,6 @@ export function MirrorView() {
       namesLocked,
       lang,
     ],
-  );
-
-  const specs = useMemo(
-    () =>
-      new Map(
-        topics.map((topic) => [topic.id, getTopicExecutionSpec({ presetId, parsedTranscript, topic, lang })]),
-      ),
-    [topics, presetId, parsedTranscript, lang],
   );
 
   if (!isHydrated) return null;
@@ -454,10 +467,26 @@ export function MirrorView() {
   const collided = cards
     .filter(({ c, audit }) => c.kind !== "aligned" && !(audit.verdict === "executable" && c.kind !== "plan-split"))
     .map(({ c }) => c);
-  const defaultOpenId =
-    (hero?.rowId && collided.some((c) => c.rowId === hero.rowId) ? hero.rowId : null) ??
-    collided[0]?.rowId ??
-    null;
+  const defaultOpenId = generalMode
+    ? collided[0]?.rowId ?? cards[0]?.c.rowId ?? null
+    : (hero?.rowId && collided.some((c) => c.rowId === hero.rowId) ? hero.rowId : null) ??
+      collided[0]?.rowId ??
+      null;
+  const gapRows = cards.filter((x) => x.openTotal > 0);
+  const filledRows = gapRows.filter((x) => x.openRemaining === 0).length;
+  const readyRows = cards.filter((x) => x.openRemaining === 0).length;
+  const openLeft = gapRows.reduce((sum, x) => sum + x.openRemaining, 0);
+  const canFillAll = cards.some((x) => x.fillable);
+  const hasAnyFix =
+    activePatchCount > 0 || cards.some((x) => Boolean(x.workbench?.liveEval.isEdited));
+  const progressLine =
+    gapRows.length === 0
+      ? t("gap.subNone")
+      : openLeft === 0
+        ? t("gap.progressDone")
+        : filledRows === 0
+          ? t("gap.progressNone", { total: cards.length, n: gapRows.length })
+          : t("gap.progressSome", { total: gapRows.length, n: filledRows, open: openLeft });
   const isOpen = (rowId: string) => expandedOverride[rowId] ?? rowId === defaultOpenId;
   const topicById = new Map(topics.map((tp) => [tp.id, tp]));
 
@@ -509,6 +538,47 @@ export function MirrorView() {
 
   return (
     <div className="mx-auto max-w-[960px] pb-8">
+      {generalMode ? (
+        <header className="mm-gap-band" aria-labelledby="gap-band-title">
+          <div className="mm-gap-band-main">
+            <p className="mm-t-xs">{t("gap.bandEyebrow")}</p>
+            <h1 id="gap-band-title" className="mm-gap-band-title">
+              {meetingBrief.title}
+            </h1>
+            <p className="mm-gap-band-progress" data-done={gapRows.length > 0 && openLeft === 0 ? "true" : undefined} aria-live="polite">
+              {gapRows.length > 0 && openLeft === 0 ? <CheckIcon className="h-3.5 w-3.5 shrink-0" /> : null}
+              <span>{progressLine}</span>
+            </p>
+          </div>
+          <div className="mm-gap-band-tools">
+            {!namesLocked && attendeeProfiles.length > 0 ? (
+              <SeatSwitcher
+                current={me}
+                seats={attendeeProfiles.map((a) => ({ name: a.name, roleTag: a.roleTag }))}
+                onPick={switchSeat}
+              />
+            ) : null}
+            <button
+              type="button"
+              className="mm-band-link"
+              aria-expanded={timelineOpen}
+              aria-controls="gap-strip"
+              onClick={() => setTimelineOpen((v) => !v)}
+            >
+              {timelineOpen ? t("gap.timelineHide") : t("gap.timelineShow")}
+            </button>
+            {canFillAll ? (
+              <Button variant="secondary" size="sm" leading={<PlusLineIcon className="h-4 w-4" />} onClick={applyRecommendedFixes}>
+                {t("gap.fillAll")}
+              </Button>
+            ) : hasAnyFix ? (
+              <Button variant="quiet" size="sm" leading={<RotateCcwIcon className="h-3.5 w-3.5" />} onClick={clearAllFixes}>
+                {t("gap.clearAll")}
+              </Button>
+            ) : null}
+          </div>
+        </header>
+      ) : (
       <header className="mm-gap-head">
         <div className="min-w-0 space-y-2">
           <h1 className="mm-t-h1">{t("gap.title")}</h1>
@@ -526,8 +596,9 @@ export function MirrorView() {
           />
         ) : null}
       </header>
+      )}
 
-      {hero && heroCard ? (
+      {!generalMode && hero && heroCard ? (
         <DivergenceHero
           hero={hero}
           composed={heroCard.composed}
@@ -537,7 +608,8 @@ export function MirrorView() {
         />
       ) : null}
 
-      <section className="mm-gap-strip" aria-labelledby="strip-title">
+      {!generalMode || timelineOpen ? (
+      <section id="gap-strip" className="mm-gap-strip" aria-labelledby="strip-title">
         <div className="mm-sec-head">
           <h2 id="strip-title" className="mm-t-h3">
             {t("gap.stripTitle")}
@@ -564,6 +636,7 @@ export function MirrorView() {
           }}
         />
       </section>
+      ) : null}
 
       <section className="mm-gap-list" aria-labelledby="cards-title">
         <div className="mm-sec-head">
@@ -573,16 +646,7 @@ export function MirrorView() {
           <span className="mm-t-ts">{t("gap.cardsMeta", { n: collided.length, total: rowCollisions.length })}</span>
         </div>
         <div className="space-y-3">
-          {cards.map(({ c, row, audit, quotes, evaluation, views, workbench, composed }) => {
-            const spec = specs.get(c.topicId);
-            const choice: InlineChoice | null =
-              generalMode && !namesLocked && spec
-                ? {
-                    options: spec.actionOptions,
-                    value: topicActionChoices[c.topicId] ?? null,
-                    onChange: (id) => setTopicActionChoice(c.topicId, id),
-                  }
-                : null;
+          {cards.map(({ c, row, audit, quotes, evaluation, views, workbench, composed, openTotal, openRemaining }) => {
             return (
               <GapCard
                 key={c.rowId}
@@ -595,8 +659,11 @@ export function MirrorView() {
                 open={isOpen(c.rowId)}
                 selected={inspectorSelection?.rowId === c.rowId}
                 people={people}
-                choice={choice}
+                choice={null}
                 showTeam={showTeam}
+                hasMergedTeamPackets={validTeamPackets.length > 0}
+                openTotal={openTotal}
+                openRemaining={openRemaining}
                 composed={composed}
                 workbench={workbench}
                 onToggle={() => toggleRow(c.rowId)}
@@ -625,13 +692,18 @@ export function MirrorView() {
               <span className="sr-only sm:not-sr-only">{t("common.back")}</span>
             </Button>
             <span className="truncate text-[13px] tabular-nums text-ink-3">
-              {t("gap.bar", { n: collided.length, m: activePatchCount })}
+              {generalMode
+                ? t("gap.barFilled", {
+                    total: gapRows.length > 0 ? gapRows.length : cards.length,
+                    n: gapRows.length > 0 ? filledRows : readyRows,
+                  })
+                : t("gap.bar", { n: collided.length, m: activePatchCount })}
             </span>
           </>
         }
         right={
           <Button orb onClick={() => router.push("/takeaway")}>
-            {t("gap.cta")}
+            {generalMode ? t("gap.ctaCopy") : t("gap.cta")}
           </Button>
         }
       />
