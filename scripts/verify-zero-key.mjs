@@ -7974,8 +7974,193 @@ Alex: We can monitor staging right after deploy.`;
       }
     }
 
+    // (g) Neutral mirror-check follow-up frame & sharp preset card summaries
+    let neutralFrameChecks = 0;
+    for (const presetId of ["pilot-direction", "advisor-scope"]) {
+      const presetObj = TRANSCRIPT_PRESETS.find((p) => p.id === presetId);
+      if (!presetObj) {
+        throw new Error(`[S20/neutral-frame] missing preset ${presetId}`);
+      }
+      for (const lang of ["ko", "en"]) {
+        const parsed = parseTranscript(
+          lang === "ko" ? presetObj.transcriptKo : presetObj.transcriptEn,
+        );
+        const allSpeakers = parsed.speakers.map((s) => s.name);
+        const bundle = getPresetBriefBundle(presetObj.id, lang);
+        const topics = extractNeutralTopics({
+          presetId: presetObj.id,
+          parsedTranscript: parsed,
+          lang,
+        });
+        const rowsLedger = buildDecisionLedger({
+          presetId: presetObj.id,
+          topics,
+          parsedTranscript: parsed,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson:
+            lang === "ko" ? presetObj.defaultFocusKo : presetObj.defaultFocusEn,
+          prediction: s20EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+        const focusProfile = bundle.attendees[0];
+        const row0 = rowsLedger[0];
+        const row0Cfs = getRowCounterfactuals({
+          presetId: presetObj.id,
+          parsedTranscript: parsed,
+          row: row0,
+          lang,
+        });
+        const cf0 = row0Cfs.find(
+          (opt) => opt.conditionId === row0.openConditions[0]?.id,
+        );
+        if (!cf0) {
+          throw new Error(
+            `[S20/neutral-frame] missing cf0 for ${presetObj.id}/${lang}`,
+          );
+        }
+        const selectedCounterfactuals = { [cf0.conditionId]: cf0.id };
+        const expectedEmailSubject =
+          lang === "ko"
+            ? `제목: [${bundle.brief.title}] 회의록 점검 · 시작 전 확인 항목`
+            : `Subject: [${bundle.brief.title}] Notes check before kickoff`;
+
+        for (const tone of ["gentle", "clear"]) {
+          for (const channel of ["slack", "email", "spoken"]) {
+            const commonOpts = {
+              rows: rowsLedger,
+              brief: bundle.brief,
+              focusProfile,
+              audience: "team-channel",
+              tone,
+              channel,
+              selectedCounterfactuals,
+              attendeeNames: bundle.attendees.map((a) => a.name),
+              parsedTranscript: parsed,
+              lang,
+            };
+            const omittedOut = buildRoleFollowUpClauses(commonOpts);
+            const baseOut = buildRoleFollowUpClauses({
+              ...commonOpts,
+              neutralMirrorFrame: false,
+            });
+            const neutralOut = buildRoleFollowUpClauses({
+              ...commonOpts,
+              neutralMirrorFrame: true,
+            });
+            const neutralDraft = buildRoleFollowUpDraft({
+              ...commonOpts,
+              neutralMirrorFrame: true,
+            });
+
+            if (
+              omittedOut.plainText !== baseOut.plainText ||
+              omittedOut.opener !== baseOut.opener ||
+              omittedOut.closer !== baseOut.closer
+            ) {
+              throw new Error(
+                `[S20/neutral-frame] default output changed for ${presetObj.id}/${lang}/${tone}/${channel}`,
+              );
+            }
+            if (neutralDraft !== neutralOut.plainText) {
+              throw new Error(
+                `[S20/neutral-frame] draft wrapper mismatch for ${presetObj.id}/${lang}/${tone}/${channel}`,
+              );
+            }
+            if (neutralOut.isAllResolved || !neutralOut.hasSelectedPatches) {
+              throw new Error(
+                `[S20/neutral-frame] unexpected resolution flags for ${presetObj.id}/${lang}/${tone}/${channel}`,
+              );
+            }
+            if (
+              !neutralOut.opener.trim() ||
+              neutralOut.opener === baseOut.opener ||
+              !neutralOut.closer.trim() ||
+              neutralOut.closer === baseOut.closer
+            ) {
+              throw new Error(
+                `[S20/neutral-frame] opener/closer not distinct for ${presetObj.id}/${lang}/${tone}/${channel}`,
+              );
+            }
+            const cleanClause = cf0.followUpClause.trim();
+            if (
+              !neutralOut.clauses.some(
+                (c) => c.cfId === cf0.id && c.text === cleanClause,
+              ) ||
+              !neutralOut.plainText.includes(cleanClause)
+            ) {
+              throw new Error(
+                `[S20/neutral-frame] selected patch clause missing for ${presetObj.id}/${lang}/${tone}/${channel}`,
+              );
+            }
+            if (channel === "email") {
+              const firstLine = neutralOut.plainText.split("\n")[0];
+              if (firstLine !== expectedEmailSubject) {
+                throw new Error(
+                  `[S20/neutral-frame] email subject mismatch for ${presetObj.id}/${lang}/${tone}: "${firstLine}"`,
+                );
+              }
+            }
+            const safety = validateRepairTextSafety(
+              neutralOut.plainText,
+              allSpeakers,
+            );
+            if (!safety.safe) {
+              throw new Error(
+                `[S20/neutral-frame] safety leak for ${presetObj.id}/${lang}/${tone}/${channel}: ${safety.violations.join(",")}`,
+              );
+            }
+            neutralFrameChecks += 1;
+          }
+        }
+      }
+    }
+
+    let cardSummaryChecks = 0;
+    for (const presetObj of TRANSCRIPT_PRESETS) {
+      for (const lang of ["ko", "en"]) {
+        const parsed = parseTranscript(
+          lang === "ko" ? presetObj.transcriptKo : presetObj.transcriptEn,
+        );
+        const allSpeakers = parsed.speakers.map((s) => s.name);
+        const card = getPresetCardSummary(presetObj.id, lang);
+        if (
+          !card.title.trim() ||
+          !card.recordedLine.trim() ||
+          !card.missingSlotLabel.trim() ||
+          !card.missingLine.trim()
+        ) {
+          throw new Error(
+            `[S20/card-summary] empty field for ${presetObj.id}/${lang}: ${JSON.stringify(card)}`,
+          );
+        }
+        const cardSafety = validateRepairTextSafety(
+          [
+            card.title,
+            card.recordedLine,
+            card.missingSlotLabel,
+            card.missingLine,
+          ].join(" "),
+          allSpeakers,
+        );
+        if (!cardSafety.safe) {
+          throw new Error(
+            `[S20/card-summary] safety leak for ${presetObj.id}/${lang}: ${cardSafety.violations.join(",")}`,
+          );
+        }
+        cardSummaryChecks += 1;
+      }
+    }
+
     rows.push(
-      `[PASS] S20 (v17-tomorrow-simulator-redline-and-continuity) storyboards=${storyboardChecks}/24 redlines=${redlineChecks}/24 prompt_cases=${promptRewriteCases.length} drift_presets=${driftPresetChecks}/8 regressions=6/6 blind_spot=OK no_localStorage=OK`,
+      `[PASS] S20 (v17-tomorrow-simulator-redline-and-continuity) storyboards=${storyboardChecks}/24 redlines=${redlineChecks}/24 prompt_cases=${promptRewriteCases.length} drift_presets=${driftPresetChecks}/8 regressions=7/7 neutral_frame=${neutralFrameChecks}/24 cards=${cardSummaryChecks}/8 blind_spot=OK no_localStorage=OK`,
     );
   }
 

@@ -57,6 +57,7 @@ import {
   extractNeutralTopics,
   getAttendeeProfiles,
   getPresetBriefBundle,
+  getRowCounterfactuals,
   getTopicExecutionSpec,
   sanitizeStudyExportFields,
   shouldResetOnIdentitySwitch,
@@ -527,6 +528,8 @@ type MeetingMirrorContextValue = {
     conditionId: string,
     counterfactualId: string,
   ) => void;
+  applyRecommendedFixes: () => void;
+  clearAllFixes: () => void;
   activePatchCount: number;
   inspectorSelection: { rowId: string; turnId?: string | null } | null;
   setInspectorSelection: (
@@ -2388,6 +2391,76 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     [selectCounterfactual],
   );
 
+  const applyRecommendedFixes = useCallback(() => {
+    const allowRewrites = !isResearchMode && studyCondition === null;
+    const additions: Record<string, string> = {};
+    let addedCount = 0;
+
+    for (const row of decisionLedger) {
+      if (row.resolution.status === "resolved") continue;
+      if (row.openConditions.length === 0) continue;
+
+      const satisfiedByRewrite = new Set<string>();
+      if (allowRewrites) {
+        const rawDraft = customMinutesRewrites[row.id];
+        if (rawDraft && rawDraft.trim()) {
+          const redline = evaluateLiveMinutesRewrite({
+            presetId,
+            row,
+            draftText: rawDraft,
+            lang,
+          });
+          if (redline.isEdited) {
+            for (const chk of redline.checks) {
+              if (chk.satisfied && chk.conditionId) {
+                satisfiedByRewrite.add(chk.conditionId);
+              }
+            }
+          }
+        }
+      }
+
+      const options = getRowCounterfactuals({
+        presetId,
+        parsedTranscript,
+        row,
+        lang,
+      });
+
+      for (const cond of row.openConditions) {
+        if (selectedCounterfactuals[cond.id]) continue;
+        if (satisfiedByRewrite.has(cond.id)) continue;
+        if (additions[cond.id]) continue;
+        const firstOpt = options.find((opt) => opt.conditionId === cond.id);
+        if (!firstOpt) continue;
+        additions[cond.id] = firstOpt.id;
+        addedCount += 1;
+      }
+    }
+
+    if (addedCount === 0) return;
+
+    setSelectedCounterfactuals((cur) => ({ ...cur, ...additions }));
+    setTelemetry((t) => ({
+      ...t,
+      patchToggledCount: t.patchToggledCount + addedCount,
+    }));
+  }, [
+    decisionLedger,
+    selectedCounterfactuals,
+    customMinutesRewrites,
+    presetId,
+    parsedTranscript,
+    lang,
+    isResearchMode,
+    studyCondition,
+  ]);
+
+  const clearAllFixes = useCallback(() => {
+    setSelectedCounterfactuals({});
+    setCustomMinutesRewrites({});
+  }, []);
+
   const setDecisionResolution = useCallback(
     (rowId: string, patch: Partial<DecisionResolutionRecord>) => {
       if (!rowId) return;
@@ -3720,6 +3793,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     selectedCounterfactuals,
     selectCounterfactual,
     toggleCounterfactual,
+    applyRecommendedFixes,
+    clearAllFixes,
     activePatchCount,
     inspectorSelection,
     setInspectorSelection,

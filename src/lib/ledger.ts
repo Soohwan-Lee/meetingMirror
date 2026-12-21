@@ -161,6 +161,7 @@ export type FollowUpDraftOptions = {
   tone: FollowUpTone;
   channel: FollowUpChannel;
   includeContestedReason?: boolean;
+  neutralMirrorFrame?: boolean;
   selectedCounterfactuals?: Record<string, string>;
   customMinutesRewrites?: Record<string, string>;
   attendeeNames?: string[];
@@ -3506,6 +3507,7 @@ export function buildRoleFollowUpClauses(
     tone,
     channel,
     includeContestedReason = false,
+    neutralMirrorFrame = false,
     selectedCounterfactuals,
     customMinutesRewrites,
     attendeeNames = [],
@@ -3850,6 +3852,23 @@ export function buildRoleFollowUpClauses(
                 ? `As we coordinate next steps from "${brief.title}", could we quickly align on a couple of details so nothing slips between us?`
                 : `Before kicking off next steps from "${brief.title}", let's align on these specific checks and timing.`;
 
+  const neutralOpenerKo = isGentle
+    ? `오늘 "${brief.title}" 회의록을 정리해 보니, 시작 전에 아래 항목만 같이 맞춰 두면 내일 엇갈림을 줄일 수 있어 공유드려요.`
+    : `오늘 "${brief.title}" 회의록 점검 결과, 실행 전 아래 항목의 순서와 기준만 확정하면 바로 진행할 수 있습니다.`;
+  const neutralCloserKo = isGentle
+    ? "시작 전에 한 번만 훑어보고 의견 주시면 바로 반영해 둘게요."
+    : "오늘 중 확인 주시면 확정본으로 정리해 두겠습니다.";
+
+  const neutralOpenerEn = isGentle
+    ? `Sharing a quick notes check from "${brief.title}" — lining up these details before we start will help us avoid mixed next steps tomorrow.`
+    : `Notes check from "${brief.title}": locking these open conditions before kickoff will keep tomorrow's work aligned.`;
+  const neutralCloserEn = isGentle
+    ? "Take a quick look before kickoff and reply if anything should be adjusted."
+    : "Please confirm these details today so we can finalize the notes.";
+
+  const effectiveOpenerKo = neutralMirrorFrame ? neutralOpenerKo : openerKo;
+  const effectiveOpenerEn = neutralMirrorFrame ? neutralOpenerEn : openerEn;
+
   const selectedTexts = selectedPatchClauses.map((c) => c.text);
 
   const askKo = hasSelectedPatches
@@ -3865,14 +3884,20 @@ export function buildRoleFollowUpClauses(
       : `Specifically, let's lock clear criteria and timing for ${conditionsPhrase} before kickoff.`;
 
   if (channel === "spoken") {
-    const opener = ko ? openerKo : openerEn;
-    const plainText = ko
-      ? `${openerKo} ${askKo}${contestedAddendum}`
-      : `${openerEn} ${askEn}${contestedAddendum}`;
+    const opener = ko ? effectiveOpenerKo : effectiveOpenerEn;
+    const closer = neutralMirrorFrame
+      ? ko
+        ? neutralCloserKo
+        : neutralCloserEn
+      : "";
+    const baseSpoken = ko
+      ? `${effectiveOpenerKo} ${askKo}${contestedAddendum}`
+      : `${effectiveOpenerEn} ${askEn}${contestedAddendum}`;
+    const plainText = closer ? `${baseSpoken} ${closer}` : baseSpoken;
     return {
       opener,
       clauses,
-      closer: "",
+      closer,
       plainText,
       isAllResolved: false,
       hasSelectedPatches,
@@ -3881,7 +3906,9 @@ export function buildRoleFollowUpClauses(
 
   if (channel === "email") {
     if (ko) {
-      const subject = `제목: [${brief.title}] 실행 전 확인이 필요한 기준 안내`;
+      const subject = neutralMirrorFrame
+        ? `제목: [${brief.title}] 회의록 점검 · 시작 전 확인 항목`
+        : `제목: [${brief.title}] 실행 전 확인이 필요한 기준 안내`;
       const greeting =
         audience === "team-channel" ? "안녕하세요, 팀 여러분." : "안녕하세요.";
       const bullets = hasSelectedPatches
@@ -3889,14 +3916,16 @@ export function buildRoleFollowUpClauses(
         : conditionLabels.length > 0
           ? conditionLabels.map((item) => `- ${item}`).join("\n")
           : `- ${conditionsPhrase}`;
-      const closingAsk = isGentle
-        ? "바쁘시겠지만 시작 전에 위 항목의 기준과 확인 시점을 짧게 맞춰 볼 수 있으면 좋겠습니다."
-        : "실행 일정이 어긋나지 않도록 위 항목의 기준과 시점을 오늘 중 확인 부탁드립니다.";
+      const closingAsk = neutralMirrorFrame
+        ? neutralCloserKo
+        : isGentle
+          ? "바쁘시겠지만 시작 전에 위 항목의 기준과 확인 시점을 짧게 맞춰 볼 수 있으면 좋겠습니다."
+          : "실행 일정이 어긋나지 않도록 위 항목의 기준과 시점을 오늘 중 확인 부탁드립니다.";
       const plainText = [
         subject,
         "",
         greeting,
-        openerKo,
+        effectiveOpenerKo,
         "",
         bullets,
         contestedAddendum ? contestedAddendum.trim() : "",
@@ -3907,7 +3936,7 @@ export function buildRoleFollowUpClauses(
         .filter((line, idx, arr) => !(line === "" && arr[idx - 1] === ""))
         .join("\n");
       return {
-        opener: openerKo,
+        opener: effectiveOpenerKo,
         clauses,
         closer: closingAsk,
         plainText,
@@ -3916,21 +3945,25 @@ export function buildRoleFollowUpClauses(
       };
     }
 
-    const subject = `Subject: [${brief.title}] Quick check on open execution criteria`;
+    const subject = neutralMirrorFrame
+      ? `Subject: [${brief.title}] Notes check before kickoff`
+      : `Subject: [${brief.title}] Quick check on open execution criteria`;
     const greeting = audience === "team-channel" ? "Hi everyone," : "Hi,";
     const bullets = hasSelectedPatches
       ? selectedTexts.map((item) => `- ${item}`).join("\n")
       : conditionLabels.length > 0
         ? conditionLabels.map((item) => `- ${item}`).join("\n")
         : `- ${conditionsPhrase}`;
-    const closingAsk = isGentle
-      ? "Could we confirm the check criteria and timing for the items above before starting?"
-      : "Please let me know what criteria and timing we should lock for the items above before kickoff.";
+    const closingAsk = neutralMirrorFrame
+      ? neutralCloserEn
+      : isGentle
+        ? "Could we confirm the check criteria and timing for the items above before starting?"
+        : "Please let me know what criteria and timing we should lock for the items above before kickoff.";
     const plainText = [
       subject,
       "",
       greeting,
-      openerEn,
+      effectiveOpenerEn,
       "",
       bullets,
       contestedAddendum ? contestedAddendum.trim() : "",
@@ -3941,7 +3974,7 @@ export function buildRoleFollowUpClauses(
       .filter((line, idx, arr) => !(line === "" && arr[idx - 1] === ""))
       .join("\n");
     return {
-      opener: openerEn,
+      opener: effectiveOpenerEn,
       clauses,
       closer: closingAsk,
       plainText,
@@ -3957,11 +3990,13 @@ export function buildRoleFollowUpClauses(
       : conditionLabels.length > 0
         ? conditionLabels.map((item) => `• ${item}`).join("\n")
         : `• ${conditionsPhrase}`;
-    const tail = isGentle
-      ? "시작 전에 위 기준과 시점만 짧게 맞춰 볼 수 있을까요?"
-      : "실행 전에 위 항목 기준과 확인 시점만 확정하고 넘어가시죠.";
+    const tail = neutralMirrorFrame
+      ? neutralCloserKo
+      : isGentle
+        ? "시작 전에 위 기준과 시점만 짧게 맞춰 볼 수 있을까요?"
+        : "실행 전에 위 항목 기준과 확인 시점만 확정하고 넘어가시죠.";
     const plainText = [
-      openerKo,
+      effectiveOpenerKo,
       bulletBlock,
       contestedAddendum ? contestedAddendum.trim() : "",
       tail,
@@ -3969,7 +4004,7 @@ export function buildRoleFollowUpClauses(
       .filter(Boolean)
       .join("\n");
     return {
-      opener: openerKo,
+      opener: effectiveOpenerKo,
       clauses,
       closer: tail,
       plainText,
@@ -3983,11 +4018,13 @@ export function buildRoleFollowUpClauses(
     : conditionLabels.length > 0
       ? conditionLabels.map((item) => `- ${item}`).join("\n")
       : `- ${conditionsPhrase}`;
-  const tail = isGentle
-    ? "Could we align briefly on the criteria and timing for these before we start?"
-    : "Let's lock criteria and timing on these items before starting.";
+  const tail = neutralMirrorFrame
+    ? neutralCloserEn
+    : isGentle
+      ? "Could we align briefly on the criteria and timing for these before we start?"
+      : "Let's lock criteria and timing on these items before starting.";
   const plainText = [
-    openerEn,
+    effectiveOpenerEn,
     bulletBlock,
     contestedAddendum ? contestedAddendum.trim() : "",
     tail,
@@ -3995,7 +4032,7 @@ export function buildRoleFollowUpClauses(
     .filter(Boolean)
     .join("\n");
   return {
-    opener: openerEn,
+    opener: effectiveOpenerEn,
     clauses,
     closer: tail,
     plainText,
@@ -8325,7 +8362,6 @@ const PRESET_CARD_SUMMARIES: Record<
   string,
   {
     situationLabel: LocalizedText;
-    title: LocalizedText;
     recordedLine: LocalizedText;
     missingSlotLabel: LocalizedText;
     missingLine: LocalizedText;
@@ -8333,54 +8369,50 @@ const PRESET_CARD_SUMMARIES: Record<
 > = {
   "pilot-direction": {
     situationLabel: { ko: "결정 회의", en: "Decision meeting" },
-    title: { ko: "다음 주 고객 체험 행사 준비", en: "Planning next week's open demo event" },
     recordedLine: {
-      ko: "다음 주 행사는 사내 라운지에서 열기로 정함",
+      ko: "사내 라운지에서 열기로 정함",
       en: "Hold next week's event in the office lounge",
     },
     missingSlotLabel: { ko: "좌석·마이크 확인", en: "Chair & mic check" },
     missingLine: {
-      ko: "안내 보내기 전 좌석·마이크 확인 시점과 인원 제한 기준이 비어 있음",
-      en: "Checking seats and sound before invites and guest cap stayed unset",
+      ko: "초대 보내기 전에 의자·마이크부터 확인할지 비어 있음",
+      en: "Whether to check chairs and mics before sending invites is unset",
     },
   },
   "design-critique": {
     situationLabel: { ko: "이벤트 기획", en: "Event planning" },
-    title: { ko: "봄맞이 할인 이벤트 안내 정하기", en: "Planning the spring sale announcement" },
     recordedLine: {
-      ko: "상단 3단계 참여 안내와 열자마자 쿠폰 팝업 노출로 확정",
-      en: "Show 3-step top guide and immediate coupon pop-up on page load",
+      ko: "열자마자 쿠폰 팝업을 띄우기로 함",
+      en: "Show the coupon pop-up right when the page opens",
     },
-    missingSlotLabel: { ko: "바로 닫을 때 기준", en: "Pop-up hold rule" },
+    missingSlotLabel: { ko: "바로 닫을 때 기준", en: "When people close it" },
     missingLine: {
-      ko: "글 길이 줄일 기준과 팝업을 바로 닫는 사람이 많을 때 미룰 기준이 비어 있음",
-      en: "Rule to shorten text and when to delay the pop-up if visitors keep closing it stayed open",
+      ko: "손님이 바로 닫으면 언제 뒤로 미룰지 비어 있음",
+      en: "When to delay the pop-up if visitors close it right away is unset",
     },
   },
   "advisor-scope": {
     situationLabel: { ko: "워크숍 준비", en: "Offsite prep" },
-    title: { ko: "팀장님 아이디어로 커진 팀 워크숍", en: "When the manager's ideas grew the team offsite" },
     recordedLine: {
-      ko: "저녁 팀 퀴즈를 더하고 오후 조별 토론 질문은 모두 유지",
-      en: "Add evening team quiz and keep all afternoon discussion questions",
+      ko: "저녁 퀴즈를 넣고 오후 토론은 그대로 유지",
+      en: "Add an evening quiz and keep all afternoon discussions",
     },
-    missingSlotLabel: { ko: "줄일 순서·대체 공간", en: "Trim order & backup" },
+    missingSlotLabel: { ko: "줄일 순서·대체 공간", en: "What to cut & backup room" },
     missingLine: {
-      ko: "기존 일정 중 줄일 순서와 강당 변경 지연 시 대체 공간이 비어 있음",
-      en: "What to trim and which backup room applies if venue approval slips stayed unset",
+      ko: "시간이 모자라면 뭘 줄일지, 강당이 안 될 때 대안이 비어 있음",
+      en: "What gets trimmed if time runs short and the backup room are unset",
     },
   },
   "incident-retro": {
     situationLabel: { ko: "문제 점검", en: "Issue review" },
-    title: { ko: "배송 지연 뒤 서로 탓하다 끝난 점검", en: "A late-delivery review that turned into blame" },
     recordedLine: {
-      ko: "주문 마감 안내부터 먼저 바꾸고 대량 주문 알림은 다음 달로 이동",
-      en: "Post earlier cutoff notice first and move bulk-order alerts to next month",
+      ko: "주문 마감 시간부터 앞당기기로 함",
+      en: "Move the daily order cutoff earlier first",
     },
-    missingSlotLabel: { ko: "창고·수거 확인", en: "Warehouse check" },
+    missingSlotLabel: { ko: "창고·수거 확인", en: "Boxes & pickup time" },
     missingLine: {
-      ko: "창고 박스 재고와 택배 수거 시간 확인 일정이 비어 있음",
-      en: "When to check packing box stock and courier pickup time stayed unscheduled",
+      ko: "창고 박스 재고와 택배 수거 시간을 언제 확인할지 비어 있음",
+      en: "When to check box stock and courier pickup time is unset",
     },
   },
 };
@@ -8404,7 +8436,7 @@ export function getPresetCardSummary(
     situationLabel: cardSpec.situationLabel[lang],
     durationLabel:
       PRESET_SHORT_DURATION[resolvedId]?.[lang] ?? spec.durationLabel[lang],
-    title: cardSpec.title[lang],
+    title: spec.title[lang],
     recordedLine: cardSpec.recordedLine[lang],
     missingSlotLabel: cardSpec.missingSlotLabel[lang],
     missingLine: cardSpec.missingLine[lang],
