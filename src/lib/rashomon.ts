@@ -13,6 +13,12 @@ export type PacketNextActionPlan =
   | "check-first"
   | "reopen"
   | "custom";
+export type PacketPhase = "initial" | "recheck";
+export type ConditionalActionStance =
+  | "proceed"
+  | "gate"
+  | "clarify"
+  | "out-of-scope";
 
 export type BlindPinPacket = {
   version: "mm-packet-v1";
@@ -31,6 +37,11 @@ export type BlindPinPacket = {
   topicFeels?: Record<string, PacketTopicFeel>;
   topicActions?: Record<string, PacketActionPolarity>;
   nextActionPlan?: PacketNextActionPlan;
+  packetPhase?: PacketPhase;
+  conditionalProbes?: Record<string, ConditionalActionStance>;
+  recheckProbes?: Record<string, ConditionalActionStance>;
+  recheckSignature?: string;
+  rowRecheckSignatures?: Record<string, string>;
 };
 
 export type MediatedOverride = {
@@ -1170,6 +1181,57 @@ export function computeTranscriptHash(turns: TranscriptTurn[]): string {
   return hash.toString(16).padStart(8, "0");
 }
 
+export function computeRecheckSignature(
+  selectedCounterfactuals: Record<string, string>,
+  customMinutesRewrites: Record<string, string>,
+): string {
+  const cfParts = Object.entries(selectedCounterfactuals)
+    .filter(([k, v]) => k.trim().length > 0 && v.trim().length > 0)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `cf:${k.trim()}=${v.trim()}`);
+  const rwParts = Object.entries(customMinutesRewrites)
+    .filter(([k, v]) => k.trim().length > 0 && v.trim().length > 0)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `rw:${k.trim()}=${v.trim().replace(/\s+/g, " ")}`);
+  if (cfParts.length === 0 && rwParts.length === 0) return "";
+  const basis = [...cfParts, ...rwParts].join("\n");
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < basis.length; i += 1) {
+    hash ^= basis.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
+export function computeRowRecheckSignature(
+  rowId: string,
+  conditionIds: string[],
+  selectedCounterfactuals: Record<string, string>,
+  customMinutesRewrites: Record<string, string>,
+): string {
+  const cleanRowId = rowId.trim();
+  const condSet = new Set(conditionIds.map((c) => c.trim()).filter(Boolean));
+  const cfParts = Array.from(condSet)
+    .sort((a, b) => a.localeCompare(b))
+    .map((cid) => {
+      const val = selectedCounterfactuals[cid]?.trim();
+      return val ? `cf:${cid}=${val}` : "";
+    })
+    .filter(Boolean);
+  const rawRewrite = cleanRowId ? customMinutesRewrites[cleanRowId]?.trim() : "";
+  const rwPart = rawRewrite
+    ? [`rw:${cleanRowId}=${rawRewrite.replace(/\s+/g, " ")}`]
+    : [];
+  if (cfParts.length === 0 && rwPart.length === 0) return "";
+  const basis = [`row:${cleanRowId}`, ...cfParts, ...rwPart].join("\n");
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < basis.length; i += 1) {
+    hash ^= basis.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
 function sanitizePacketTopicFeels(
   raw: unknown,
 ): Record<string, PacketTopicFeel> | undefined {
@@ -1225,6 +1287,54 @@ function sanitizePacketNextActionPlan(
   return undefined;
 }
 
+function sanitizePacketPhase(raw: unknown): PacketPhase | undefined {
+  if (raw === "initial" || raw === "recheck") return raw;
+  return undefined;
+}
+
+function sanitizePacketConditionalProbes(
+  raw: unknown,
+): Record<string, ConditionalActionStance> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, ConditionalActionStance> = {};
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    const cleanKey = key.trim();
+    if (!cleanKey || cleanKey.length > 64) continue;
+    if (
+      val === "proceed" ||
+      val === "gate" ||
+      val === "clarify" ||
+      val === "out-of-scope"
+    ) {
+      out[cleanKey] = val;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function sanitizeRecheckSignature(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!/^[a-zA-Z0-9_-]{4,32}$/.test(trimmed)) return undefined;
+  return trimmed;
+}
+
+function sanitizeRowRecheckSignatures(
+  raw: unknown,
+): Record<string, string> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    const cleanKey = key.trim();
+    if (!cleanKey || cleanKey.length > 64) continue;
+    const cleanSig = sanitizeRecheckSignature(val);
+    if (cleanSig) {
+      out[cleanKey] = cleanSig;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export function createBlindPinPacket(params: {
   turns: TranscriptTurn[];
   speaker: string;
@@ -1233,6 +1343,11 @@ export function createBlindPinPacket(params: {
   topicActions?: Record<string, string>;
   nextActionPlan?: PacketNextActionPlan;
   includeIntendedNote?: boolean;
+  packetPhase?: PacketPhase;
+  conditionalProbes?: Record<string, string>;
+  recheckProbes?: Record<string, string>;
+  recheckSignature?: string;
+  rowRecheckSignatures?: Record<string, string>;
 }): BlindPinPacket {
   const transcriptHash = computeTranscriptHash(params.turns);
   const validTurnIds = new Set(params.turns.map((t) => t.id));
@@ -1260,6 +1375,19 @@ export function createBlindPinPacket(params: {
   const cleanTopicFeels = sanitizePacketTopicFeels(params.topicFeels);
   const cleanTopicActions = sanitizePacketTopicActions(params.topicActions);
   const cleanPlan = sanitizePacketNextActionPlan(params.nextActionPlan);
+  const cleanPhase = sanitizePacketPhase(params.packetPhase);
+  const cleanConditionalProbes = sanitizePacketConditionalProbes(
+    params.conditionalProbes,
+  );
+  const cleanRecheckProbes = sanitizePacketConditionalProbes(
+    params.recheckProbes,
+  );
+  const cleanRecheckSignature = sanitizeRecheckSignature(
+    params.recheckSignature,
+  );
+  const cleanRowRecheckSignatures = sanitizeRowRecheckSignatures(
+    params.rowRecheckSignatures,
+  );
 
   const packet: BlindPinPacket = {
     version: "mm-packet-v1",
@@ -1285,6 +1413,21 @@ export function createBlindPinPacket(params: {
   }
   if (cleanPlan && cleanPlan !== "unset") {
     packet.nextActionPlan = cleanPlan;
+  }
+  if (cleanPhase) {
+    packet.packetPhase = cleanPhase;
+  }
+  if (cleanConditionalProbes) {
+    packet.conditionalProbes = cleanConditionalProbes;
+  }
+  if (cleanRecheckProbes) {
+    packet.recheckProbes = cleanRecheckProbes;
+  }
+  if (cleanRecheckSignature) {
+    packet.recheckSignature = cleanRecheckSignature;
+  }
+  if (cleanRowRecheckSignatures) {
+    packet.rowRecheckSignatures = cleanRowRecheckSignatures;
   }
   return packet;
 }
@@ -1386,6 +1529,17 @@ export function decodeBlindPinPacket(
   const cleanTopicFeels = sanitizePacketTopicFeels(obj.topicFeels);
   const cleanTopicActions = sanitizePacketTopicActions(obj.topicActions);
   const cleanPlan = sanitizePacketNextActionPlan(obj.nextActionPlan);
+  const cleanPhase = sanitizePacketPhase(obj.packetPhase);
+  const cleanConditionalProbes = sanitizePacketConditionalProbes(
+    obj.conditionalProbes,
+  );
+  const cleanRecheckProbes = sanitizePacketConditionalProbes(
+    obj.recheckProbes,
+  );
+  const cleanRecheckSignature = sanitizeRecheckSignature(obj.recheckSignature);
+  const cleanRowRecheckSignatures = sanitizeRowRecheckSignatures(
+    obj.rowRecheckSignatures,
+  );
 
   const packet: BlindPinPacket = {
     version: "mm-packet-v1",
@@ -1421,6 +1575,21 @@ export function decodeBlindPinPacket(
   }
   if (cleanPlan) {
     packet.nextActionPlan = cleanPlan;
+  }
+  if (cleanPhase) {
+    packet.packetPhase = cleanPhase;
+  }
+  if (cleanConditionalProbes) {
+    packet.conditionalProbes = cleanConditionalProbes;
+  }
+  if (cleanRecheckProbes) {
+    packet.recheckProbes = cleanRecheckProbes;
+  }
+  if (cleanRecheckSignature) {
+    packet.recheckSignature = cleanRecheckSignature;
+  }
+  if (cleanRowRecheckSignatures) {
+    packet.rowRecheckSignatures = cleanRowRecheckSignatures;
   }
 
   return { ok: true, packet };

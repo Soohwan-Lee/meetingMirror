@@ -2,6 +2,7 @@ import { computeCadencePhases } from "./cadence";
 import {
   evaluateLiveMinutesRewrite,
   extractConciseRewriteValue,
+  type LiveRedlineEvaluation,
 } from "./continuity";
 import type {
   AnalysisResult,
@@ -16,12 +17,14 @@ import {
   isHotspotRevisit,
   isHotspotSplit,
   type BlindPinPacket,
+  type ConditionalActionStance,
   type DivergenceHotspot,
   type MirrorMode,
   type PacketActionPolarity,
   type PinFeel,
   type ScenarioRashomonPack,
 } from "./rashomon";
+export type { ConditionalActionStance };
 import {
   matchExactPresetId,
   parseTranscript,
@@ -8725,4 +8728,1606 @@ export function getDivergenceHero(params: {
     totalRows: rows.length,
     splitRowCount,
   };
+}
+
+/* ==========================================================================
+ * Ver.20.0 — Turn Dot Map, Conditional Execution Probe, Execution
+ * Compatibility & Strict 3-State Verification
+ * ========================================================================== */
+
+export type TurnDotState = "kept" | "dropped" | "waiting" | "passed";
+
+export type TurnDotItem = {
+  turnId: string;
+  turnIndex: number;
+  timestamp: string;
+  topicId: string;
+  rowId: string;
+  rowOrder: number;
+  state: TurnDotState;
+  conditionId: string | null;
+  label: string | null;
+  excerpt: string;
+  isMinimal: boolean;
+  isCutoff: boolean;
+};
+
+export type TopicDotGroup = {
+  rowId: string;
+  topicId: string;
+  order: number;
+  recordedLine: string;
+  dots: TurnDotItem[];
+  keptCount: number;
+  droppedCount: number;
+  waitingCount: number;
+  passedCount: number;
+};
+
+export type MeetingDotMap = {
+  totalTurns: number;
+  keptCount: number;
+  droppedCount: number;
+  waitingCount: number;
+  passedCount: number;
+  groups: TopicDotGroup[];
+};
+
+export type EvidenceSourceKind =
+  | "observed-team"
+  | "observed-self"
+  | "sample-simulation"
+  | "inferred-transcript";
+
+export type VerificationStage = "open" | "model-aligned" | "recheck-verified";
+
+export type ConditionalProbeOption = {
+  stance: ConditionalActionStance;
+  label: string;
+  shortLabel: string;
+  description: string;
+};
+
+export type TopicConditionalProbe = {
+  rowId: string;
+  topicId: string;
+  order: number;
+  minutesLine: string;
+  vignette: string;
+  question: string;
+  options: ConditionalProbeOption[];
+};
+
+export type ExecutionCompatibilityResult = {
+  rowId: string;
+  status: "incompatible" | "compatible" | "insufficient-data";
+  source: EvidenceSourceKind;
+  observedCount: number;
+  proceedCount: number;
+  gateCount: number;
+  clarifyCount: number;
+  outOfScopeCount: number;
+  headline: string;
+  detail: string;
+  protectsParticipantCounts: boolean;
+};
+
+export type RowVerificationState = {
+  rowId: string;
+  stage: VerificationStage;
+  lineUpdated: boolean;
+  modelAligned: boolean;
+  teamRechecked: boolean;
+  source: EvidenceSourceKind;
+  statusLabel: string;
+  detailLabel: string;
+  canMarkVerified: boolean;
+};
+
+const PRESET_DOT_ANCHOR_TURN: Record<string, string> = {
+  "pilot-cond-1": "turn-2",
+  "pilot-cond-2": "turn-4",
+  "pilot-cond-3": "turn-9",
+  "pilot-cond-4": "turn-17",
+  "pilot-cond-5": "turn-14",
+  "critique-cond-1": "turn-3",
+  "critique-cond-2": "turn-7",
+  "critique-cond-3": "turn-11",
+  "advisor-cond-1": "turn-2",
+  "advisor-cond-2": "turn-6",
+  "advisor-cond-3": "turn-15",
+  "incident-cond-1": "turn-5",
+  "incident-cond-2": "turn-10",
+  "incident-cond-3": "turn-14",
+};
+
+function cleanDotExcerpt(text: string, maxLen = 110): string {
+  const clean = text.replace(/\r?\n/g, " ").replace(/\s+/g, " ").trim();
+  if (clean.length <= maxLen) return clean;
+  return `${clean.slice(0, Math.max(1, maxLen - 1)).trim()}…`;
+}
+
+export function buildTurnDotMap(params: {
+  presetId: string;
+  parsedTranscript: ParsedTranscript;
+  topics: TopicChapter[];
+  rows: DecisionLedgerRow[];
+  audits?: Record<string, MinutesExecutionAudit>;
+  selectedCounterfactuals?: Record<string, string>;
+  customMinutesRewrites?: Record<string, string>;
+  rowVerificationStates?: Record<string, RowVerificationState>;
+  protectSpeakerNames?: boolean;
+  lang: "en" | "ko";
+}): MeetingDotMap {
+  const {
+    presetId,
+    parsedTranscript,
+    topics,
+    rows,
+    audits = {},
+    selectedCounterfactuals = {},
+    customMinutesRewrites = {},
+    rowVerificationStates = {},
+    protectSpeakerNames = false,
+    lang,
+  } = params;
+
+  const turns = parsedTranscript.turns;
+  if (rows.length === 0) {
+    return {
+      totalTurns: turns.length,
+      keptCount: 0,
+      droppedCount: 0,
+      waitingCount: 0,
+      passedCount: turns.length,
+      groups: [],
+    };
+  }
+
+  const effectivePresetId = resolveEffectivePresetId(presetId, parsedTranscript);
+  const allSpeakers = turns.map((t) => t.speaker);
+  const lockedAliasMap = protectSpeakerNames
+    ? buildLockedSpeakerAliasMap(allSpeakers, lang)
+    : {};
+  const mask = (text: string): string =>
+    protectSpeakerNames
+      ? maskLockedSpeakerNamesInText(text, allSpeakers, lang, lockedAliasMap)
+      : text;
+
+  const turnsById = new Map<string, TranscriptTurn>(
+    turns.map((t) => [t.id, t]),
+  );
+
+  const rowByTopicIndex = rows.map((row) => {
+    const matchedTopic =
+      topics.find((t) => t.id === row.topicId) ??
+      topics.find((t) => t.order === row.order) ??
+      null;
+    return { row, topic: matchedTopic };
+  });
+
+  // Partition every turn into exactly one row bucket
+  const assignedRowByTurnId = new Map<string, number>();
+  rowByTopicIndex.forEach(({ topic }, rIdx) => {
+    if (!topic) return;
+    for (const tid of topic.turnIds) {
+      if (turnsById.has(tid) && !assignedRowByTurnId.has(tid)) {
+        assignedRowByTurnId.set(tid, rIdx);
+      }
+    }
+  });
+
+  for (const turn of turns) {
+    if (assignedRowByTurnId.has(turn.id)) continue;
+    let bestIdx = 0;
+    let bestDist = Number.POSITIVE_INFINITY;
+    rowByTopicIndex.forEach(({ topic }, rIdx) => {
+      if (!topic) return;
+      const start = topic.startTurnIndex;
+      const end = topic.endTurnIndex;
+      const dist =
+        turn.index < start
+          ? start - turn.index
+          : turn.index > end
+            ? turn.index - end
+            : 0;
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = rIdx;
+      }
+    });
+    if (!Number.isFinite(bestDist)) {
+      bestIdx = Math.min(
+        rows.length - 1,
+        Math.floor((turn.index / Math.max(1, turns.length)) * rows.length),
+      );
+    }
+    assignedRowByTurnId.set(turn.id, bestIdx);
+  }
+
+  const bucketTurnsByRowIdx: TranscriptTurn[][] = rows.map(() => []);
+  for (const turn of turns) {
+    const rIdx = assignedRowByTurnId.get(turn.id) ?? 0;
+    bucketTurnsByRowIdx[rIdx].push(turn);
+  }
+
+  let totalKept = 0;
+  let totalDropped = 0;
+  let totalWaiting = 0;
+  let totalPassed = 0;
+
+  const groups: TopicDotGroup[] = rowByTopicIndex.map(({ row }, rIdx) => {
+    const groupTurns = bucketTurnsByRowIdx[rIdx];
+    const groupTurnIdSet = new Set(groupTurns.map((t) => t.id));
+
+    // Evaluate custom rewrite satisfaction for this row's open conditions
+    const satisfiedConditionIds = new Set<string>();
+    const rawDraft = customMinutesRewrites[row.id];
+    if (rawDraft && rawDraft.trim().length > 0) {
+      const redline = evaluateLiveMinutesRewrite({
+        presetId: effectivePresetId,
+        row,
+        slots: audits[row.id]?.slots,
+        draftText: rawDraft,
+        lang,
+      });
+      if (redline.isEdited) {
+        for (const chk of redline.checks) {
+          if (chk.satisfied && chk.conditionId) {
+            satisfiedConditionIds.add(chk.conditionId);
+          }
+        }
+      }
+    }
+
+    const isRowVerified =
+      row.resolution.status === "resolved" ||
+      rowVerificationStates[row.id]?.stage === "recheck-verified";
+
+    // Assign exactly one anchor turn per open condition on this row
+    const anchorByTurnId = new Map<
+      string,
+      { conditionId: string; label: string; state: TurnDotState }
+    >();
+    const usedAnchorTurnIds = new Set<string>();
+
+    for (const cond of row.openConditions) {
+      let pickedTurn: TranscriptTurn | null = null;
+
+      if (effectivePresetId !== "custom") {
+        const presetAnchorId = PRESET_DOT_ANCHOR_TURN[cond.id];
+        if (presetAnchorId && !usedAnchorTurnIds.has(presetAnchorId)) {
+          const candidate = turnsById.get(presetAnchorId);
+          if (
+            candidate &&
+            groupTurnIdSet.has(candidate.id) &&
+            !candidate.isMinimalResponse
+          ) {
+            pickedTurn = candidate;
+          }
+        }
+      }
+
+      if (!pickedTurn) {
+        for (const tid of cond.evidenceTurnIds) {
+          if (usedAnchorTurnIds.has(tid)) continue;
+          const candidate = turnsById.get(tid);
+          if (
+            candidate &&
+            groupTurnIdSet.has(candidate.id) &&
+            !candidate.isMinimalResponse
+          ) {
+            pickedTurn = candidate;
+            break;
+          }
+        }
+      }
+
+      if (!pickedTurn) {
+        for (const tid of cond.evidenceTurnIds) {
+          if (usedAnchorTurnIds.has(tid)) continue;
+          const candidate = turnsById.get(tid);
+          if (candidate && !candidate.isMinimalResponse) {
+            pickedTurn = candidate;
+            break;
+          }
+        }
+      }
+
+      if (!pickedTurn) {
+        const unusedNonMinimal = groupTurns.filter(
+          (t) => !usedAnchorTurnIds.has(t.id) && !t.isMinimalResponse,
+        );
+        pickedTurn =
+          unusedNonMinimal.find((t) => isHardCutoffTurn(t)) ??
+          unusedNonMinimal.find((t) => isAuditConcernTurn(t)) ??
+          unusedNonMinimal.find((t) => isQuestionTurn(t)) ??
+          unusedNonMinimal[0] ??
+          null;
+      }
+
+      if (!pickedTurn) continue;
+      usedAnchorTurnIds.add(pickedTurn.id);
+
+      let state: TurnDotState;
+      if (isRowVerified) {
+        state = "kept";
+      } else if (
+        selectedCounterfactuals[cond.id] ||
+        satisfiedConditionIds.has(cond.id)
+      ) {
+        state = "waiting";
+      } else {
+        state = "dropped";
+      }
+      if (pickedTurn.isMinimalResponse && state === "dropped") {
+        state = "passed";
+      }
+
+      anchorByTurnId.set(pickedTurn.id, {
+        conditionId: cond.id,
+        label: mask(cond.label),
+        state,
+      });
+    }
+
+    // Collect non-condition stated execution slot turn IDs
+    const statedTurnIds = new Set<string>();
+    if (effectivePresetId !== "custom") {
+      const presetStated =
+        PRESET_STATED_SLOTS[effectivePresetId]?.[row.topicId] ??
+        PRESET_STATED_SLOTS[effectivePresetId]?.[`topic-${row.order}`] ??
+        [];
+      for (const spec of presetStated) {
+        for (const tid of spec.evidenceTurnIds) {
+          statedTurnIds.add(tid);
+        }
+      }
+    }
+    const rowAudit = audits[row.id];
+    if (rowAudit) {
+      for (const slot of rowAudit.slots) {
+        if (slot.state === "stated" && !slot.conditionId) {
+          for (const tid of slot.evidenceTurnIds) {
+            statedTurnIds.add(tid);
+          }
+        }
+      }
+    }
+
+    let keptCount = 0;
+    let droppedCount = 0;
+    let waitingCount = 0;
+    let passedCount = 0;
+
+    const dots: TurnDotItem[] = groupTurns.map((turn) => {
+      const anchor = anchorByTurnId.get(turn.id);
+      let state: TurnDotState;
+      let conditionId: string | null = null;
+      let label: string | null = null;
+
+      if (anchor) {
+        state = anchor.state;
+        conditionId = anchor.conditionId;
+        label = anchor.label;
+      } else if (
+        statedTurnIds.has(turn.id) ||
+        (!turn.isMinimalResponse &&
+          !isBriefAcknowledgementOnly(turn) &&
+          isAffirmativeDecisionUtterance(turn.text))
+      ) {
+        state = "kept";
+      } else {
+        state = "passed";
+      }
+
+      if (turn.isMinimalResponse && state === "dropped") {
+        state = "passed";
+      }
+
+      if (state === "kept") keptCount += 1;
+      else if (state === "dropped") droppedCount += 1;
+      else if (state === "waiting") waitingCount += 1;
+      else passedCount += 1;
+
+      return {
+        turnId: turn.id,
+        turnIndex: turn.index,
+        timestamp: turn.timestamp,
+        topicId: row.topicId,
+        rowId: row.id,
+        rowOrder: row.order,
+        state,
+        conditionId,
+        label,
+        excerpt: mask(cleanDotExcerpt(turn.text)),
+        isMinimal: Boolean(turn.isMinimalResponse),
+        isCutoff: isHardCutoffTurn(turn),
+      };
+    });
+
+    totalKept += keptCount;
+    totalDropped += droppedCount;
+    totalWaiting += waitingCount;
+    totalPassed += passedCount;
+
+    return {
+      rowId: row.id,
+      topicId: row.topicId,
+      order: row.order,
+      recordedLine: mask(row.recordedAs),
+      dots,
+      keptCount,
+      droppedCount,
+      waitingCount,
+      passedCount,
+    };
+  });
+
+  return {
+    totalTurns: turns.length,
+    keptCount: totalKept,
+    droppedCount: totalDropped,
+    waitingCount: totalWaiting,
+    passedCount: totalPassed,
+    groups,
+  };
+}
+
+type ConditionalProbeOptionSpec = {
+  stance: ConditionalActionStance;
+  label: LocalizedText;
+  shortLabel: LocalizedText;
+  description: LocalizedText;
+};
+
+type PresetConditionalProbeSpec = {
+  vignette: LocalizedText;
+  question: LocalizedText;
+  options: [
+    ConditionalProbeOptionSpec,
+    ConditionalProbeOptionSpec,
+    ConditionalProbeOptionSpec,
+    ConditionalProbeOptionSpec,
+  ];
+};
+
+const PRESET_CONDITIONAL_PROBES: Record<
+  string,
+  Record<string, PresetConditionalProbeSpec>
+> = {
+  "pilot-direction": {
+    "topic-1": {
+      vignette: {
+        ko: "내일 오전 9시예요. 아직 사내 라운지 좌석·마이크 확인 결과가 나오지 않았어요.",
+        en: "It is 9 AM tomorrow, and the office lounge chair and mic check is not finished yet.",
+      },
+      question: {
+        ko: "이 상황에서 가장 먼저 무엇을 하실래요?",
+        en: "What would you do first in this situation?",
+      },
+      options: [
+        {
+          stance: "proceed",
+          label: { ko: "초대 메일부터 바로 보내요", en: "Send the invites right away" },
+          shortLabel: { ko: "바로 보내요", en: "Send now" },
+          description: {
+            ko: "장소는 정해졌으니 일정이 밀리지 않게 먼저 안내를 보내요.",
+            en: "The venue is picked, so send invites now to keep the schedule moving.",
+          },
+        },
+        {
+          stance: "gate",
+          label: {
+            ko: "좌석·마이크 확인 끝날 때까지 멈춰요",
+            en: "Hold invites until the room check finishes",
+          },
+          shortLabel: { ko: "확인 뒤 보내요", en: "Check first" },
+          description: {
+            ko: "현장 문제가 생기지 않게 좌석과 음향을 먼저 확인한 뒤 발송해요.",
+            en: "Pause invites until seating and sound checks are confirmed ready.",
+          },
+        },
+        {
+          stance: "clarify",
+          label: {
+            ko: "담당자에게 먼저 확인해 봐요",
+            en: "Check with the owner first",
+          },
+          shortLabel: { ko: "먼저 물어봐요", en: "Ask first" },
+          description: {
+            ko: "점검을 언제 마칠 수 있는지 담당자에게 짧게 확인하고 정해요.",
+            en: "Ask when the quick check can finish before deciding to send.",
+          },
+        },
+        {
+          stance: "out-of-scope",
+          label: {
+            ko: "내 역할이 아니거나 잘 모르겠어요",
+            en: "Not my call or not sure",
+          },
+          shortLabel: { ko: "내 역할 아님", en: "Not my call" },
+          description: {
+            ko: "초대 발송 시점은 직접 결정할 범위가 아니에요.",
+            en: "Deciding invite timing sits outside my role here.",
+          },
+        },
+      ],
+    },
+    "topic-2": {
+      vignette: {
+        ko: "사내 라운지 초대 메일을 보내기 직전이에요. 아직 주차 위치와 출입구 안내가 초안에 빠져 있어요.",
+        en: "The office lounge invite is ready to send, and parking plus entrance directions are still missing.",
+      },
+      question: {
+        ko: "이 상황에서 가장 먼저 무엇을 하실래요?",
+        en: "What would you do first in this situation?",
+      },
+      options: [
+        {
+          stance: "proceed",
+          label: {
+            ko: "장소 이름만 적힌 안내를 바로 보내요",
+            en: "Send the invite with just the lounge name",
+          },
+          shortLabel: { ko: "바로 보내요", en: "Send now" },
+          description: {
+            ko: "날짜가 급하니 오시는 길 안내는 나중에 따로 챙겨요.",
+            en: "Send the date and venue now, and handle arrival notes later.",
+          },
+        },
+        {
+          stance: "gate",
+          label: {
+            ko: "주차·출입구 안내를 붙일 때까지 기다려요",
+            en: "Wait until parking and door info are attached",
+          },
+          shortLabel: { ko: "붙인 뒤 보내요", en: "Attach first" },
+          description: {
+            ko: "손님이 헷갈리지 않게 약도와 주차 안내를 함께 넣어 한 번에 보내요.",
+            en: "Attach parking and entrance directions so guests get one clear email.",
+          },
+        },
+        {
+          stance: "clarify",
+          label: {
+            ko: "추가 안내를 함께 보낼지 먼저 맞춰요",
+            en: "Check if directions should go in the first send",
+          },
+          shortLabel: { ko: "먼저 맞춰요", en: "Ask first" },
+          description: {
+            ko: "초대장에 바로 넣을지 전날 문자로 보낼지 짧게 확인해요.",
+            en: "Confirm whether to bundle directions now or send a reminder later.",
+          },
+        },
+        {
+          stance: "out-of-scope",
+          label: {
+            ko: "내 역할이 아니거나 잘 모르겠어요",
+            en: "Not my call or not sure",
+          },
+          shortLabel: { ko: "내 역할 아님", en: "Not my call" },
+          description: {
+            ko: "안내문 구성이나 길 안내는 내가 맡는 일이 아니에요.",
+            en: "Guest directions sit outside what I decide or own.",
+          },
+        },
+      ],
+    },
+    "topic-3": {
+      vignette: {
+        ko: "행사 신청 링크를 열 시간이에요. 아직 선착순 인원 제한과 현장 질문 시간이 정해지지 않았어요.",
+        en: "It is time to open the sign-up link, and the guest cap and Q&A slot are still blank.",
+      },
+      question: {
+        ko: "이 상황에서 가장 먼저 무엇을 하실래요?",
+        en: "What would you do first in this situation?",
+      },
+      options: [
+        {
+          stance: "proceed",
+          label: {
+            ko: "인원 제한 없이 신청 링크부터 열어요",
+            en: "Open the sign-up link without a cap",
+          },
+          shortLabel: { ko: "바로 열어요", en: "Open now" },
+          description: {
+            ko: "일단 신청을 받고 남은 세부 사항은 다음 주 준비 때 정해요.",
+            en: "Collect sign-ups now and sort out the limit in next week's prep.",
+          },
+        },
+        {
+          stance: "gate",
+          label: {
+            ko: "정원 상한을 걸 때까지 신청을 멈춰요",
+            en: "Hold sign-ups until a seat cap is set",
+          },
+          shortLabel: { ko: "정원 정하고 열어요", en: "Set cap first" },
+          description: {
+            ko: "자리가 넘치지 않게 좌석 상한부터 정한 뒤 링크를 공개해요.",
+            en: "Lock a seat-based limit first so the room does not overbook.",
+          },
+        },
+        {
+          stance: "clarify",
+          label: {
+            ko: "빠진 질문과 마감 기준을 먼저 확인해요",
+            en: "Check the closing rule and unasked question first",
+          },
+          shortLabel: { ko: "먼저 확인해요", en: "Ask first" },
+          description: {
+            ko: "몇 석까지 받을지와 못 다 한 현장 질문을 메신저로 먼저 맞춰요.",
+            en: "Confirm the seat cap and any leftover floor question before opening.",
+          },
+        },
+        {
+          stance: "out-of-scope",
+          label: {
+            ko: "내 역할이 아니거나 잘 모르겠어요",
+            en: "Not my call or not sure",
+          },
+          shortLabel: { ko: "내 역할 아님", en: "Not my call" },
+          description: {
+            ko: "신청 폼 공개나 인원 기준은 내가 정하는 범위가 아니에요.",
+            en: "Opening registration sits outside my role here.",
+          },
+        },
+      ],
+    },
+  },
+  "design-critique": {
+    "topic-1": {
+      vignette: {
+        ko: "할인 페이지를 올릴 시점이에요. 모바일 첫 화면에서 상단 안내 문구를 줄일 기준이 아직 없어요.",
+        en: "The sale page is ready to post, and there is still no rule for trimming the top guide on mobile.",
+      },
+      question: {
+        ko: "이 상황에서 가장 먼저 무엇을 하실래요?",
+        en: "What would you do first in this situation?",
+      },
+      options: [
+        {
+          stance: "proceed",
+          label: {
+            ko: "현재 상단 안내 그대로 바로 올려요",
+            en: "Publish the top guide as drafted",
+          },
+          shortLabel: { ko: "바로 올려요", en: "Publish now" },
+          description: {
+            ko: "참여 방법을 놓치지 않는 게 우선이니 지금 문구로 먼저 게시해요.",
+            en: "Keep the full three steps live so visitors see how to join.",
+          },
+        },
+        {
+          stance: "gate",
+          label: {
+            ko: "짧은 문구 안을 비교할 때까지 멈춰요",
+            en: "Hold until we compare a shorter version",
+          },
+          shortLabel: { ko: "줄여 보고 올려요", en: "Trim first" },
+          description: {
+            ko: "휴대폰 화면에서 상품이 잘 보이는지 짧은 안을 먼저 확인해요.",
+            en: "Compare a lighter mobile layout before pushing the page live.",
+          },
+        },
+        {
+          stance: "clarify",
+          label: {
+            ko: "문구를 줄일 기준부터 같이 정해요",
+            en: "Agree on when to shorten the wording first",
+          },
+          shortLabel: { ko: "기준부터 맞춰요", en: "Ask first" },
+          description: {
+            ko: "어느 정도 반응이면 접기 버튼이나 짧은 문구로 바꿀지 먼저 맞춰요.",
+            en: "Confirm what drop-off or scroll cue triggers shorter text.",
+          },
+        },
+        {
+          stance: "out-of-scope",
+          label: {
+            ko: "내 역할이 아니거나 잘 모르겠어요",
+            en: "Not my call or not sure",
+          },
+          shortLabel: { ko: "내 역할 아님", en: "Not my call" },
+          description: {
+            ko: "상단 안내 구성이나 게시 시점은 내가 정하는 범위가 아니에요.",
+            en: "Page copy length sits outside my role here.",
+          },
+        },
+      ],
+    },
+    "topic-2": {
+      vignette: {
+        ko: "봄맞이 할인 페이지가 막 열렸어요. 첫 화면 쿠폰 팝업을 바로 닫는 손님이 늘고 있지만 미룰 기준은 비어 있어요.",
+        en: "The spring sale page just went live, immediate pop-up closes are climbing, and there is no hold rule yet.",
+      },
+      question: {
+        ko: "이 상황에서 가장 먼저 무엇을 하실래요?",
+        en: "What would you do first in this situation?",
+      },
+      options: [
+        {
+          stance: "proceed",
+          label: {
+            ko: "열자마자 띄우는 설정을 그대로 유지해요",
+            en: "Keep the pop-up showing right on load",
+          },
+          shortLabel: { ko: "그대로 둬요", en: "Keep live" },
+          description: {
+            ko: "첫 화면 클릭 목표를 지켜야 하니 우선 그대로 두고 더 봐요.",
+            en: "Leave immediate timing on while watching first-screen clicks.",
+          },
+        },
+        {
+          stance: "gate",
+          label: {
+            ko: "기준이 정해질 때까지 노출을 미뤄요",
+            en: "Delay the pop-up until a hold rule is set",
+          },
+          shortLabel: { ko: "잠깐 미뤄요", en: "Delay first" },
+          description: {
+            ko: "손님 이탈을 막으려고 상품 둘러본 뒤로 잠시 옮겨 둬요.",
+            en: "Shift it after browsing one item until the team sets a clear rule.",
+          },
+        },
+        {
+          stance: "clarify",
+          label: {
+            ko: "전환 기준부터 담당자들과 먼저 맞춰요",
+            en: "Confirm the trigger for changing timing first",
+          },
+          shortLabel: { ko: "기준 확인해요", en: "Ask first" },
+          description: {
+            ko: "얼마나 닫히면 시점을 옮길지 홍보 요청과 함께 짧게 다시 확인해요.",
+            en: "Align on what close pattern flips timing from load to post-browse.",
+          },
+        },
+        {
+          stance: "out-of-scope",
+          label: {
+            ko: "내 역할이 아니거나 잘 모르겠어요",
+            en: "Not my call or not sure",
+          },
+          shortLabel: { ko: "내 역할 아님", en: "Not my call" },
+          description: {
+            ko: "쿠폰 팝업 노출 시점은 내 결정 범위가 아니에요.",
+            en: "Pop-up timing sits outside what I decide.",
+          },
+        },
+      ],
+    },
+    "topic-3": {
+      vignette: {
+        ko: "초안 작업이 시작됐어요. 그런데 최종 문구와 이미지를 어디까지 함께 고칠지, 언제 넘길지가 아직 정해지지 않았어요.",
+        en: "Drafting has started, and the handoff time and edit scope for wording and images are still unset.",
+      },
+      question: {
+        ko: "이 상황에서 가장 먼저 무엇을 하실래요?",
+        en: "What would you do first in this situation?",
+      },
+      options: [
+        {
+          stance: "proceed",
+          label: {
+            ko: "초안 전체를 끝까지 만들어 바로 넘겨요",
+            en: "Finish the full draft solo before sharing",
+          },
+          shortLabel: { ko: "끝까지 만들어요", en: "Draft all now" },
+          description: {
+            ko: "속도를 맞추려고 일단 한 번에 완성한 뒤 올리기 직전에 확인받아요.",
+            en: "Complete everything in one pass and review right before launch.",
+          },
+        },
+        {
+          stance: "gate",
+          label: {
+            ko: "수정 범위·중간 공유 시점부터 먼저 나눠요",
+            en: "Pause until handoff timing and edits are split",
+          },
+          shortLabel: { ko: "범위부터 나눠요", en: "Split first" },
+          description: {
+            ko: "막판 재작업이 없도록 문구와 이미지 편집 역할을 먼저 구분해요.",
+            en: "Set who edits wording and images before going deeper into the draft.",
+          },
+        },
+        {
+          stance: "clarify",
+          label: {
+            ko: "어디까지 고쳐도 되는지 먼저 물어봐요",
+            en: "Ask what can be edited at the mid-way check",
+          },
+          shortLabel: { ko: "먼저 물어봐요", en: "Ask first" },
+          description: {
+            ko: "최종 확인에서 단순 오타만 보는지 표현까지 손봐도 되는지 맞춰요.",
+            en: "Confirm whether the review covers typos only or full wording edits.",
+          },
+        },
+        {
+          stance: "out-of-scope",
+          label: {
+            ko: "내 역할이 아니거나 잘 모르겠어요",
+            en: "Not my call or not sure",
+          },
+          shortLabel: { ko: "내 역할 아님", en: "Not my call" },
+          description: {
+            ko: "초안 작성과 편집 역할 분담은 내가 정할 일이 아니에요.",
+            en: "Dividing draft and image edits sits outside my role.",
+          },
+        },
+      ],
+    },
+  },
+  "advisor-scope": {
+    "topic-1": {
+      vignette: {
+        ko: "워크숍 준비 주간이 시작됐어요. 저녁 팀 퀴즈는 들어갔지만 기존 일정 중 무엇을 줄일지는 아직 비어 있어요.",
+        en: "Offsite prep week has started, the evening quiz is on the list, and nothing has been trimmed yet.",
+      },
+      question: {
+        ko: "이 상황에서 가장 먼저 무엇을 하실래요?",
+        en: "What would you do first in this situation?",
+      },
+      options: [
+        {
+          stance: "proceed",
+          label: {
+            ko: "기존 일정과 저녁 퀴즈를 모두 진행해요",
+            en: "Run both the full plan and the new quiz",
+          },
+          shortLabel: { ko: "다 같이 준비해요", en: "Keep all now" },
+          description: {
+            ko: "자료가 있으니 기존 순서는 그대로 두고 퀴즈까지 함께 준비해요.",
+            en: "Start prepping everything as listed without cutting existing items.",
+          },
+        },
+        {
+          stance: "gate",
+          label: {
+            ko: "줄일 일정과 담당이 정해질 때까지 퀴즈를 보류해요",
+            en: "Hold quiz prep until scope and owner are set",
+          },
+          shortLabel: { ko: "정리 뒤 추가해요", en: "Trim first" },
+          description: {
+            ko: "예약 일정이 밀리지 않게 퀴즈 담당과 축소 항목부터 먼저 확정해요.",
+            en: "Pause quiz extras until an owner and one trimmed slot are locked.",
+          },
+        },
+        {
+          stance: "clarify",
+          label: {
+            ko: "우선순위와 지원 범위를 먼저 물어봐요",
+            en: "Check priorities and slide support scope first",
+          },
+          shortLabel: { ko: "먼저 확인해요", en: "Ask first" },
+          description: {
+            ko: "자료 전달 외에 당일 진행과 수정까지 맡아 줄지 먼저 맞춰요.",
+            en: "Clarify whether help covers only slides or full quiz prep too.",
+          },
+        },
+        {
+          stance: "out-of-scope",
+          label: {
+            ko: "내 역할이 아니거나 잘 모르겠어요",
+            en: "Not my call or not sure",
+          },
+          shortLabel: { ko: "내 역할 아님", en: "Not my call" },
+          description: {
+            ko: "워크숍 순서 조정은 내가 결정하는 범위가 아니에요.",
+            en: "Setting the offsite agenda sits outside my role.",
+          },
+        },
+      ],
+    },
+    "topic-2": {
+      vignette: {
+        ko: "워크숍 오후 조별 토론 시간이 계획보다 늦어졌어요. 아직 건너뛸 질문 우선순위는 정해지지 않았어요.",
+        en: "The afternoon group discussion is running behind, and there is no skip order for remaining questions.",
+      },
+      question: {
+        ko: "이 상황에서 가장 먼저 무엇을 하실래요?",
+        en: "What would you do first in this situation?",
+      },
+      options: [
+        {
+          stance: "proceed",
+          label: {
+            ko: "남은 질문을 빠짐없이 다 이어 가요",
+            en: "Keep going through every question",
+          },
+          shortLabel: { ko: "다 진행해요", en: "Keep all" },
+          description: {
+            ko: "핵심 순서니 시간이 조금 늦어져도 질문을 모두 다뤄요.",
+            en: "Finish every planned question even if the evening slides late.",
+          },
+        },
+        {
+          stance: "gate",
+          label: {
+            ko: "미리 정한 상한에서 선택 질문을 건너뛰어요",
+            en: "Stop at the time cap and skip lower-priority prompts",
+          },
+          shortLabel: { ko: "일부 건너뛰어요", en: "Cap & skip" },
+          description: {
+            ko: "저녁 일정이 밀리지 않게 시간 한도에 맞춰 마지막 질문은 빼요.",
+            en: "Protect dinner and evening slots by cutting optional prompts.",
+          },
+        },
+        {
+          stance: "clarify",
+          label: {
+            ko: "어느 질문부터 뺄지 먼저 확인해요",
+            en: "Check which questions are core vs optional first",
+          },
+          shortLabel: { ko: "순서부터 맞춰요", en: "Ask first" },
+          description: {
+            ko: "금요일 일정표 공유 전에 필수 질문과 선택 질문을 먼저 구분해요.",
+            en: "Agree on priority order before printing Friday's schedule draft.",
+          },
+        },
+        {
+          stance: "out-of-scope",
+          label: {
+            ko: "내 역할이 아니거나 잘 모르겠어요",
+            en: "Not my call or not sure",
+          },
+          shortLabel: { ko: "내 역할 아님", en: "Not my call" },
+          description: {
+            ko: "토론 시간 조정이나 질문 축소는 내 역할이 아니에요.",
+            en: "Trimming discussion prompts sits outside my role.",
+          },
+        },
+      ],
+    },
+    "topic-3": {
+      vignette: {
+        ko: "강당 예약 변경 전화 뒤 아직 승인 답이 오지 않았어요. 대체 공간으로 옮길 마감 기준일도 아직 없어요.",
+        en: "No approval reply has come back from the venue office yet, and there is no cutoff date to switch rooms.",
+      },
+      question: {
+        ko: "이 상황에서 가장 먼저 무엇을 하실래요?",
+        en: "What would you do first in this situation?",
+      },
+      options: [
+        {
+          stance: "proceed",
+          label: {
+            ko: "강당 승인 답이 올 때까지 계속 기다려요",
+            en: "Keep waiting on the hall approval reply",
+          },
+          shortLabel: { ko: "계속 기다려요", en: "Keep waiting" },
+          description: {
+            ko: "직접 전화했으니 곧 나올 거라 보고 기존 준비를 그대로 이어 가요.",
+            en: "Proceed assuming the direct call will clear approval in time.",
+          },
+        },
+        {
+          stance: "gate",
+          label: {
+            ko: "마감 기준일을 잡고 대체 공간을 준비해요",
+            en: "Lock a cutoff date and hold a backup room",
+          },
+          shortLabel: { ko: "대체 공간 잡아요", en: "Hold backup" },
+          description: {
+            ko: "승인이 늦어져도 워크숍 장소가 비지 않게 예비 공간을 같이 챙겨요.",
+            en: "Keep a fallback room ready if approval slips past the cutoff.",
+          },
+        },
+        {
+          stance: "clarify",
+          label: {
+            ko: "언제까지 기다릴지 기준일부터 확인해요",
+            en: "Confirm how long to wait before switching rooms",
+          },
+          shortLabel: { ko: "기준일 물어봐요", en: "Ask first" },
+          description: {
+            ko: "대관 담당자에게 답 예정일을 다시 묻고 전환 기준일을 맞춰요.",
+            en: "Check the expected reply date and lock when to pivot.",
+          },
+        },
+        {
+          stance: "out-of-scope",
+          label: {
+            ko: "내 역할이 아니거나 잘 모르겠어요",
+            en: "Not my call or not sure",
+          },
+          shortLabel: { ko: "내 역할 아님", en: "Not my call" },
+          description: {
+            ko: "강당 대관 전환 결정은 내가 맡는 범위가 아니에요.",
+            en: "Booking or switching the venue sits outside my role.",
+          },
+        },
+      ],
+    },
+  },
+  "incident-retro": {
+    "topic-1": {
+      vignette: {
+        ko: "바뀐 주문 마감 시간을 바로 적용할 시점이에요. 아직 창고 박스 재고와 택배 수거 시간은 확인되지 않았어요.",
+        en: "The earlier order cutoff is ready to apply, and packing box stock and courier pickup time are still unchecked.",
+      },
+      question: {
+        ko: "이 상황에서 가장 먼저 무엇을 하실래요?",
+        en: "What would you do first in this situation?",
+      },
+      options: [
+        {
+          stance: "proceed",
+          label: {
+            ko: "주문 마감 시간부터 바로 앞당겨요",
+            en: "Apply the earlier order cutoff right away",
+          },
+          shortLabel: { ko: "바로 앞당겨요", en: "Move cutoff now" },
+          description: {
+            ko: "급한 지연부터 막도록 마감 시간 변경을 먼저 시작해요.",
+            en: "Move the deadline up first to stop afternoon jams quickly.",
+          },
+        },
+        {
+          stance: "gate",
+          label: {
+            ko: "박스 재고·수거 시간을 본 뒤 적용해요",
+            en: "Check box stock and pickup time before changing cutoff",
+          },
+          shortLabel: { ko: "창고 먼저 봐요", en: "Check stock first" },
+          description: {
+            ko: "다른 원인이 남지 않게 창고 병목부터 확인한 뒤 기준을 확정해요.",
+            en: "Verify real warehouse constraints so the new cutoff actually holds.",
+          },
+        },
+        {
+          stance: "clarify",
+          label: {
+            ko: "공동 확인 일정을 먼저 맞춰 봐요",
+            en: "Line up a quick joint check time first",
+          },
+          shortLabel: { ko: "일정부터 맞춰요", en: "Ask first" },
+          description: {
+            ko: "언제 양측 시간 기록과 창고 상황을 같이 볼지 짧게 정해요.",
+            en: "Confirm when timestamps and warehouse checks can be reviewed together.",
+          },
+        },
+        {
+          stance: "out-of-scope",
+          label: {
+            ko: "내 역할이 아니거나 잘 모르겠어요",
+            en: "Not my call or not sure",
+          },
+          shortLabel: { ko: "내 역할 아님", en: "Not my call" },
+          description: {
+            ko: "주문 마감 기준 변경은 내가 정하는 범위가 아니에요.",
+            en: "Changing order cutoffs sits outside my role here.",
+          },
+        },
+      ],
+    },
+    "topic-2": {
+      vignette: {
+        ko: "오늘 마감 변경 안내가 올라갔어요. 하지만 이번 주에 쓸 간단한 대량 주문 미리 알림은 아직 정해지지 않았어요.",
+        en: "The earlier cutoff notice is posted, while a quick bulk-order heads-up for this week is still undecided.",
+      },
+      question: {
+        ko: "이 상황에서 가장 먼저 무엇을 하실래요?",
+        en: "What would you do first in this situation?",
+      },
+      options: [
+        {
+          stance: "proceed",
+          label: {
+            ko: "변경 안내만 두고 알림은 다음 달에 봐요",
+            en: "Keep only the notice and defer alerts to next month",
+          },
+          shortLabel: { ko: "안내만 둬요", en: "Notice only" },
+          description: {
+            ko: "다른 배송 일정이 밀리지 않게 알림 규칙은 다음 달 계획에 둬요.",
+            en: "Avoid extra rules this week and handle alerts next month.",
+          },
+        },
+        {
+          stance: "gate",
+          label: {
+            ko: "간단한 미리 알림을 이번 주에 함께 켜요",
+            en: "Pair the notice with a quick heads-up alert this week",
+          },
+          shortLabel: { ko: "임시 알림 넣어요", en: "Add quick alert" },
+          description: {
+            ko: "정식 규칙 전까지 대량 주문이 들어오면 채팅으로 먼저 알려요.",
+            en: "Use a lightweight chat ping this week to prevent surprise batches.",
+          },
+        },
+        {
+          stance: "clarify",
+          label: {
+            ko: "어느 규모부터 미리 알릴지 먼저 맞춰요",
+            en: "Agree on what counts as a bulk order first",
+          },
+          shortLabel: { ko: "기준부터 확인해요", en: "Ask first" },
+          description: {
+            ko: "번거롭지 않게 어떤 주문만 미리 공유할지 짧게 기준을 정해요.",
+            en: "Check the minimum batch size worth pinging before setting a habit.",
+          },
+        },
+        {
+          stance: "out-of-scope",
+          label: {
+            ko: "내 역할이 아니거나 잘 모르겠어요",
+            en: "Not my call or not sure",
+          },
+          shortLabel: { ko: "내 역할 아님", en: "Not my call" },
+          description: {
+            ko: "대량 주문 알림 규칙은 내 담당 범위가 아니에요.",
+            en: "Setting bulk-order alerts sits outside my role.",
+          },
+        },
+      ],
+    },
+    "topic-3": {
+      vignette: {
+        ko: "점검 회의가 막 끝났어요. 초반에 말이 끊긴 창고 박스·수거 확인은 아직 할 일 목록에 없어요.",
+        en: "The review just wrapped up, and the cut-off box stock and pickup check is still not on the task list.",
+      },
+      question: {
+        ko: "이 상황에서 가장 먼저 무엇을 하실래요?",
+        en: "What would you do first in this situation?",
+      },
+      options: [
+        {
+          stance: "proceed",
+          label: {
+            ko: "추가 항목 없이 점검을 그대로 닫아요",
+            en: "Close the review with no extra tasks",
+          },
+          shortLabel: { ko: "그대로 닫아요", en: "Close as is" },
+          description: {
+            ko: "이미 마감 안내를 올리기로 했으니 필요하면 다음 점검 때 봐요.",
+            en: "Leave the task list as-is and revisit only if issues return.",
+          },
+        },
+        {
+          stance: "gate",
+          label: {
+            ko: "창고 별도 확인 할 일을 바로 등록해요",
+            en: "Log a separate warehouse follow-up check right away",
+          },
+          shortLabel: { ko: "할 일에 넣어요", en: "Log task first" },
+          description: {
+            ko: "조용히 지나간 원인이 재발하지 않도록 다음 확인 일정을 잡아요.",
+            en: "Schedule the box and pickup check so the gap does not slip twice.",
+          },
+        },
+        {
+          stance: "clarify",
+          label: {
+            ko: "놓친 창고 얘기가 있는지 먼저 물어봐요",
+            en: "Ask directly if any warehouse risk stayed unlogged",
+          },
+          shortLabel: { ko: "먼저 물어봐요", en: "Ask first" },
+          description: {
+            ko: "회의 끝에서 짧게 지나간 확인 항목을 메시지로 한 번 더 물어요.",
+            en: "Follow up briefly to capture the cut-off warehouse point.",
+          },
+        },
+        {
+          stance: "out-of-scope",
+          label: {
+            ko: "내 역할이 아니거나 잘 모르겠어요",
+            en: "Not my call or not sure",
+          },
+          shortLabel: { ko: "내 역할 아님", en: "Not my call" },
+          description: {
+            ko: "창고 후속 할 일 등록은 내가 결정하는 범위가 아니에요.",
+            en: "Managing warehouse tasks sits outside my role.",
+          },
+        },
+      ],
+    },
+  },
+};
+
+export function getTopicConditionalProbe(params: {
+  presetId: string;
+  row: DecisionLedgerRow;
+  lang: "en" | "ko";
+}): TopicConditionalProbe {
+  const { presetId, row, lang } = params;
+  const ko = lang === "ko";
+  const resolvedId = PRESET_CONDITIONAL_PROBES[presetId] ? presetId : "custom";
+  const presetSpec =
+    resolvedId !== "custom"
+      ? PRESET_CONDITIONAL_PROBES[resolvedId]?.[row.topicId] ??
+        PRESET_CONDITIONAL_PROBES[resolvedId]?.[`topic-${row.order}`]
+      : undefined;
+
+  if (presetSpec) {
+    return {
+      rowId: row.id,
+      topicId: row.topicId,
+      order: row.order,
+      minutesLine: row.recordedAs,
+      vignette: presetSpec.vignette[lang],
+      question: presetSpec.question[lang],
+      options: presetSpec.options.map((opt) => ({
+        stance: opt.stance,
+        label: opt.label[lang],
+        shortLabel: opt.shortLabel[lang],
+        description: opt.description[lang],
+      })),
+    };
+  }
+
+  const openConditionLabel =
+    row.openConditions[0]?.label?.trim() ||
+    row.displayTitle?.trim() ||
+    (ko ? "확인 기준" : "open check details");
+  const topicSubject =
+    row.displayTitle?.trim() || (ko ? "이 결정" : "this decision");
+
+  return {
+    rowId: row.id,
+    topicId: row.topicId,
+    order: row.order,
+    minutesLine: row.recordedAs,
+    vignette: ko
+      ? `실행을 시작할 시간이에요. '${topicSubject}'에서 '${openConditionLabel}' 결과가 아직 나오지 않았어요.`
+      : `It is time to start '${topicSubject}', and '${openConditionLabel}' is not settled yet.`,
+    question: ko
+      ? "이 상황에서 가장 먼저 무엇을 하실래요?"
+      : "What would you do first in this situation?",
+    options: [
+      {
+        stance: "proceed",
+        label: ko ? "결정된 내용부터 바로 진행해요" : "Start as written right away",
+        shortLabel: ko ? "바로 진행해요" : "Start now",
+        description: ko
+          ? "일정이 늦어지지 않게 회의록 문장대로 먼저 움직여요."
+          : "Keep momentum going by starting from the minutes line as written.",
+      },
+      {
+        stance: "gate",
+        label: ko
+          ? "확인 끝날 때까지 멈추고 기다려요"
+          : "Hold until the open check finishes",
+        shortLabel: ko ? "확인 뒤 시작해요" : "Check first",
+        description: ko
+          ? "다시 고치는 일이 없도록 빠진 기준을 먼저 확인하고 시작해요."
+          : "Wait until the unsettled check is confirmed to avoid rework.",
+      },
+      {
+        stance: "clarify",
+        label: ko ? "관련 담당자에게 먼저 확인해 봐요" : "Check with the owner first",
+        shortLabel: ko ? "먼저 물어봐요" : "Ask first",
+        description: ko
+          ? "바로 시작해도 괜찮은지 짧게 물어본 뒤 순서를 맞춰요."
+          : "Ask briefly whether starting now is safe before moving ahead.",
+      },
+      {
+        stance: "out-of-scope",
+        label: ko
+          ? "내 역할이 아니거나 잘 모르겠어요"
+          : "Not my call or not sure",
+        shortLabel: ko ? "내 역할 아님" : "Not my call",
+        description: ko
+          ? "이 결정의 실행 순서는 내가 정하는 범위가 아니에요."
+          : "Choosing when to start this sits outside my role here.",
+      },
+    ],
+  };
+}
+
+function isConditionalActionStance(
+  val: unknown,
+): val is ConditionalActionStance {
+  return (
+    val === "proceed" ||
+    val === "gate" ||
+    val === "clarify" ||
+    val === "out-of-scope"
+  );
+}
+
+export function evaluateExecutionCompatibility(params: {
+  rowId: string;
+  selfChoice?: ConditionalActionStance | null;
+  peerChoices?: Array<ConditionalActionStance | null | undefined>;
+  sourceHint?: EvidenceSourceKind;
+  protectSmallTeam?: boolean;
+  lang: "en" | "ko";
+}): ExecutionCompatibilityResult {
+  const {
+    rowId,
+    selfChoice = null,
+    peerChoices = [],
+    sourceHint,
+    protectSmallTeam = true,
+    lang,
+  } = params;
+  const ko = lang === "ko";
+
+  const validSelf = isConditionalActionStance(selfChoice) ? selfChoice : null;
+  const validPeers = peerChoices.filter(isConditionalActionStance);
+  const allChoices = validSelf ? [validSelf, ...validPeers] : [...validPeers];
+
+  let proceedCount = 0;
+  let gateCount = 0;
+  let clarifyCount = 0;
+  let outOfScopeCount = 0;
+
+  for (const choice of allChoices) {
+    if (choice === "proceed") proceedCount += 1;
+    else if (choice === "gate") gateCount += 1;
+    else if (choice === "clarify") clarifyCount += 1;
+    else outOfScopeCount += 1;
+  }
+
+  // out-of-scope is NEVER counted as conflict AND NEVER counted as agreement
+  const observedCount = proceedCount + gateCount + clarifyCount;
+
+  let source: EvidenceSourceKind;
+  if (sourceHint === "sample-simulation") {
+    source = "sample-simulation";
+  } else if (sourceHint === "observed-team") {
+    source =
+      validPeers.length > 0
+        ? "observed-team"
+        : validSelf
+          ? "observed-self"
+          : "inferred-transcript";
+  } else if (sourceHint === "observed-self" || sourceHint === "inferred-transcript") {
+    source = sourceHint;
+  } else if (validPeers.length > 0) {
+    source = "observed-team";
+  } else if (validSelf) {
+    source = "observed-self";
+  } else {
+    source = "inferred-transcript";
+  }
+
+  let status: ExecutionCompatibilityResult["status"];
+  if (observedCount < 2) {
+    status = "insufficient-data";
+  } else if (proceedCount >= 1 && (gateCount >= 1 || clarifyCount >= 1)) {
+    status = "incompatible";
+  } else {
+    status = "compatible";
+  }
+
+  let headline: string;
+  let detail: string;
+
+  if (status === "incompatible") {
+    if (gateCount >= 1 && clarifyCount >= 1) {
+      headline = ko
+        ? "같은 상황에서 바로 진행하려는 쪽과 확인·조율을 먼저 하려는 쪽이 엇갈려요"
+        : "Under the same trigger, moving ahead clashes with holding or checking first";
+    } else if (gateCount >= 1) {
+      headline = ko
+        ? "같은 상황에서 바로 진행하려는 쪽과 확인 후 진행하려는 쪽이 엇갈려요"
+        : "Under the same trigger, moving ahead clashes with waiting for a check";
+    } else {
+      headline = ko
+        ? "같은 상황에서 바로 진행하려는 쪽과 먼저 물어보려는 쪽이 엇갈려요"
+        : "Under the same trigger, moving ahead clashes with checking in first";
+    }
+    detail =
+      source === "sample-simulation"
+        ? ko
+          ? "예시 비교 결과예요. 실제 팀 응답을 모으면 같은 상황에서 엇갈리는지 다시 확인할 수 있어요."
+          : "This uses sample simulation answers. Collect real team replies to verify whether actions actually clash."
+        : ko
+          ? "누구의 느낌이나 성향 문제가 아니라, 지금 바로 시작할지 먼저 확인할지 실행 순서가 어긋나 있어요."
+          : "This is not about feelings or style — the execution order itself splits between starting now and checking first.";
+  } else if (status === "compatible") {
+    if (proceedCount >= 2 && gateCount === 0 && clarifyCount === 0) {
+      headline = ko
+        ? "같은 상황에서 바로 진행하는 쪽으로 실행 순서가 맞아요"
+        : "Under the same trigger, execution order lines up on moving ahead";
+    } else {
+      headline = ko
+        ? "같은 상황에서 확인을 먼저 하는 쪽으로 실행 순서가 맞아요"
+        : "Under the same trigger, execution order lines up on checking before starting";
+    }
+    detail =
+      source === "sample-simulation"
+        ? ko
+          ? "예시 비교 기준으로는 순서가 맞지만, 실제 팀 재확인은 아직 남아 있어요."
+          : "Order lines up in the sample simulation, though independent team recheck is still needed."
+        : ko
+          ? "같은 조건 아래 서로 부딪히는 행동 선택이 없었어요."
+          : "No incompatible action order appeared under the same trigger.";
+  } else {
+    headline = ko
+      ? "실행 순서가 맞는지 보기엔 아직 응답이 모자라요"
+      : "More independent answers are needed to check execution compatibility";
+    detail =
+      outOfScopeCount > 0 && observedCount === 0
+        ? ko
+          ? "역할 밖이거나 보류한 응답은 충돌이나 합의로 치지 않아요. 담당하는 쪽의 독립 응답을 더 모아 주세요."
+          : "Out-of-scope answers do not count as conflict or agreement. Gather answers from roles involved in this step."
+        : ko
+          ? "독립적인 행동 선택이 더 모여야 실제로 엇갈리는지 알 수 있어요. 역할 밖 응답은 계산에서 빠져요."
+          : "We need more independent action choices before calling alignment or conflict. Out-of-scope answers are excluded.";
+  }
+
+  return {
+    rowId,
+    status,
+    source,
+    observedCount,
+    proceedCount,
+    gateCount,
+    clarifyCount,
+    outOfScopeCount,
+    headline,
+    detail,
+    protectsParticipantCounts: Boolean(protectSmallTeam),
+  };
+}
+
+export function buildRowVerificationState(params: {
+  row: DecisionLedgerRow;
+  evaluation?: RowRepairEvaluation | null;
+  liveRedline?: LiveRedlineEvaluation | null;
+  initialCompatibility?: ExecutionCompatibilityResult | null;
+  recheckCompatibility?: ExecutionCompatibilityResult | null;
+  hasRealPeers?: boolean;
+  lang: "en" | "ko";
+}): RowVerificationState {
+  const {
+    row,
+    evaluation = null,
+    liveRedline = null,
+    initialCompatibility = null,
+    recheckCompatibility = null,
+    hasRealPeers = false,
+    lang,
+  } = params;
+  const ko = lang === "ko";
+
+  const coveredByPatch = new Set(
+    (evaluation?.activePatches ?? []).map((p) => p.conditionId),
+  );
+  const coveredByRedline = new Set(
+    liveRedline?.isEdited
+      ? liveRedline.checks
+          .filter((c) => c.satisfied && c.conditionId)
+          .map((c) => c.conditionId as string)
+      : [],
+  );
+
+  const lineUpdated =
+    (evaluation?.activePatches.length ?? 0) > 0 ||
+    Boolean(liveRedline?.isEdited && liveRedline.hasAnyClosed);
+
+  const modelAligned =
+    row.openConditions.length > 0
+      ? row.openConditions.every(
+          (c) => coveredByPatch.has(c.id) || coveredByRedline.has(c.id),
+        )
+      : true;
+
+  const hasObservedTeamRecheck = Boolean(
+    modelAligned &&
+      recheckCompatibility?.status === "compatible" &&
+      recheckCompatibility.source === "observed-team" &&
+      recheckCompatibility.observedCount >= 2 &&
+      hasRealPeers !== false,
+  );
+  const teamRechecked =
+    hasObservedTeamRecheck || row.resolution.status === "resolved";
+
+  const stage: VerificationStage = teamRechecked
+    ? "recheck-verified"
+    : modelAligned
+      ? "model-aligned"
+      : "open";
+
+  let source: EvidenceSourceKind;
+  if (
+    recheckCompatibility &&
+    (recheckCompatibility.observedCount > 0 ||
+      recheckCompatibility.source === "observed-team")
+  ) {
+    source = recheckCompatibility.source;
+  } else if (
+    initialCompatibility &&
+    (initialCompatibility.observedCount > 0 ||
+      initialCompatibility.source === "sample-simulation")
+  ) {
+    source = initialCompatibility.source;
+  } else if (hasRealPeers) {
+    source = "observed-team";
+  } else {
+    source = "inferred-transcript";
+  }
+
+  let statusLabel: string;
+  let detailLabel: string;
+
+  if (stage === "recheck-verified") {
+    statusLabel = ko ? "팀 재확인까지 끝났어요" : "Re-verified by team";
+    detailLabel = hasObservedTeamRecheck
+      ? ko
+        ? "조건을 바꾼 뒤 같은 상황에서 다시 확인해 서로 부딪히는 순서가 없음을 봤어요."
+        : "Independent recheck under the same trigger confirmed no conflicting execution order."
+      : ko
+        ? "팀에서 확인 완료로 표시해 회의록에 반영된 상태예요."
+        : "Marked confirmed by the team and reflected in the updated line.";
+  } else if (stage === "model-aligned") {
+    statusLabel = ko
+      ? "조건을 넣었어요 · 팀 재확인 전"
+      : "Line updated · awaiting team recheck";
+    detailLabel =
+      recheckCompatibility?.status === "incompatible"
+        ? ko
+          ? "문장은 채웠지만 재확인 응답에서 아직 실행 순서가 엇갈려요. 조건을 한 번 더 다듬어 주세요."
+          : "The line is updated, yet recheck answers still clash. Refine the condition before closing."
+        : ko
+          ? "빠진 조건 문장은 채웠어요. 실제로 같은 순서로 움직이는지 팀 재확인이 아직 필요해요."
+          : "The missing condition is written in. Independent team recheck is still needed before marking verified.";
+  } else {
+    statusLabel = ko ? "아직 비어 있어요" : "Still open";
+    detailLabel = lineUpdated
+      ? ko
+        ? "일부 조건은 채웠지만 아직 비어 있는 확인 기준이 남아 있어요."
+        : "Some checks are filled, though at least one open condition still remains."
+      : ko
+        ? "회의록 문장만으로는 시작 전 확인 기준이나 순서가 비어 있어요."
+        : "The minutes line alone leaves pre-check timing or conditions open.";
+  }
+
+  return {
+    rowId: row.id,
+    stage,
+    lineUpdated,
+    modelAligned,
+    teamRechecked,
+    source,
+    statusLabel,
+    detailLabel,
+    canMarkVerified: modelAligned || teamRechecked,
+  };
+}
+
+const SAMPLE_PEER_PROBE_STANCES: Record<
+  string,
+  Record<string, ConditionalActionStance[]>
+> = {
+  "pilot-direction": {
+    "topic-1": ["proceed", "gate", "gate"],
+    "topic-2": ["proceed", "gate", "clarify"],
+    "topic-3": ["proceed", "gate", "out-of-scope"],
+  },
+  "design-critique": {
+    "topic-1": ["proceed", "gate"],
+    "topic-2": ["proceed", "gate"],
+    "topic-3": ["proceed", "clarify"],
+  },
+  "advisor-scope": {
+    "topic-1": ["proceed", "gate"],
+    "topic-2": ["proceed", "gate"],
+    "topic-3": ["proceed", "clarify"],
+  },
+  "incident-retro": {
+    "topic-1": ["proceed", "gate", "clarify"],
+    "topic-2": ["proceed", "gate", "out-of-scope"],
+    "topic-3": ["proceed", "gate", "clarify"],
+  },
+};
+
+export function getSamplePeerProbeStances(
+  presetId: string,
+  row: DecisionLedgerRow,
+  selfChoice?: ConditionalActionStance | null,
+): ConditionalActionStance[] {
+  const map = SAMPLE_PEER_PROBE_STANCES[presetId];
+  if (!map) return [];
+  const raw = map[row.topicId] ?? map[`topic-${row.order}`] ?? [];
+  if (raw.length === 0) return [];
+  if (!selfChoice || selfChoice === "out-of-scope") return [...raw];
+  // Remove one matching entry when simulating the user's own seat so demo stays balanced
+  const copy = [...raw];
+  const idx = copy.indexOf(selfChoice);
+  if (idx >= 0 && copy.length > 1) {
+    copy.splice(idx, 1);
+  }
+  return copy;
 }

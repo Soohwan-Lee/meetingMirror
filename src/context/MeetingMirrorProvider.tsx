@@ -34,12 +34,16 @@ import {
 import {
   buildMergedRashomonPack,
   computeRashomonSummary,
+  computeRecheckSignature,
+  computeRowRecheckSignature,
   computeTranscriptHash,
   createBlindPinPacket,
   createSamplePeerPackets,
   decodeBlindPinPacket,
+  encodePacketCode,
   getRashomonPack,
   type BlindPinPacket,
+  type ConditionalActionStance,
   type MediatedOverride,
   type MediationMode,
   type MirrorMode,
@@ -51,13 +55,18 @@ import {
 import {
   buildDecisionLedger,
   buildMeetingBrief,
+  buildRowVerificationState,
+  buildTurnDotMap,
   computeRowCollisions,
   computeSessionStartTelemetryCount,
   computeTranscriptSwitchPatch,
+  evaluateExecutionCompatibility,
+  evaluateRowRepairState,
   extractNeutralTopics,
   getAttendeeProfiles,
   getPresetBriefBundle,
   getRowCounterfactuals,
+  getSamplePeerProbeStances,
   getTopicExecutionSpec,
   sanitizeStudyExportFields,
   shouldResetOnIdentitySwitch,
@@ -67,17 +76,26 @@ import {
   type CustomAttendeeRoleInput,
   type DecisionLedgerRow,
   type DecisionResolutionRecord,
+  type EvidenceSourceKind,
+  type ExecutionCompatibilityResult,
   type MeetingBrief,
+  type MeetingDotMap,
   type NextActionPlan,
   type RowCollisionKind,
   type RowCollisionResult,
+  type RowVerificationState,
   type SanitizedStudyAuditItem,
   type SanitizedStudyCheckIn,
   type SanitizedStudyReflection,
   type SanitizedStudyTrigger,
   type TopicActionOption,
   type TopicChapter,
+  type TopicConditionalProbe,
+  type TopicDotGroup,
   type TopicFeel,
+  type TurnDotItem,
+  type TurnDotState,
+  type VerificationStage,
 } from "@/lib/ledger";
 import {
   analyzeNextMeetingDrift,
@@ -93,20 +111,30 @@ import { useLang } from "@/i18n/LanguageProvider";
 export type {
   AttendeeProfile,
   CollisionDimension,
+  ConditionalActionStance,
   CounterfactualOption,
   CustomAttendeeRoleInput,
   DecisionLedgerRow,
   DecisionResolutionRecord,
+  EvidenceSourceKind,
+  ExecutionCompatibilityResult,
   MeetingBrief,
+  MeetingDotMap,
   NextActionPlan,
   NextMeetingDriftReport,
   RealityCheckOutcome,
   RowCollisionKind,
   RowCollisionResult,
+  RowVerificationState,
   SessionContinuityRecord,
   TopicActionOption,
   TopicChapter,
+  TopicConditionalProbe,
+  TopicDotGroup,
   TopicFeel,
+  TurnDotItem,
+  TurnDotState,
+  VerificationStage,
 };
 
 export type MomentReflection = {
@@ -194,6 +222,12 @@ export type StudyTelemetry = {
   counterfactualSwitchedCount: number;
 };
 
+export type ExecutionVerificationTelemetry = {
+  observedConflictCount: number;
+  recheckResolvedCount: number;
+  executionConflictRate: number | null;
+};
+
 export type StudyTelemetryExport = {
   exportedAt: string;
   version: "mm-study-v1";
@@ -220,11 +254,37 @@ export type StudyTelemetryExport = {
   postProbe: PostProbeState;
   withinModeProbe: WithinModeProbeState;
   telemetry: StudyTelemetry;
+  executionVerification?: ExecutionVerificationTelemetry;
 };
 
-const STORAGE_KEY = "meetingmirror:v5";
+const STORAGE_KEY = "meetingmirror:v6";
+const LEGACY_STORAGE_KEY_V5 = "meetingmirror:v5";
 const LEGACY_STORAGE_KEY_V4 = "meetingmirror:v4";
 const LEGACY_STORAGE_KEY_V3 = "meetingmirror:v3";
+
+function isConditionalActionStanceValue(
+  v: unknown,
+): v is ConditionalActionStance {
+  return (
+    v === "proceed" ||
+    v === "gate" ||
+    v === "clarify" ||
+    v === "out-of-scope"
+  );
+}
+
+function sanitizeStoredProbeMap(
+  raw: unknown,
+): Record<string, ConditionalActionStance> {
+  const out: Record<string, ConditionalActionStance> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (k.trim() && isConditionalActionStanceValue(v)) {
+      out[k] = v;
+    }
+  }
+  return out;
+}
 
 function createInitialPostProbe(): PostProbeState {
   return { G1: null, G2: null, G3: null };
@@ -402,6 +462,10 @@ type PersistShape = {
   nextMeetingDriftActive: boolean;
   sessionHistory: SessionContinuityRecord[];
   showSampleTeamHistory: boolean;
+  conditionalProbes: Record<string, ConditionalActionStance>;
+  recheckProbes: Record<string, ConditionalActionStance>;
+  recheckPackets: BlindPinPacket[];
+  samplePeerProbesActive: boolean;
 };
 
 type MeetingMirrorContextValue = {
@@ -558,6 +622,47 @@ type MeetingMirrorContextValue = {
   clearSessionHistory: () => void;
   showSampleTeamHistory: boolean;
   setShowSampleTeamHistory: (on: boolean) => void;
+  conditionalProbes: Record<string, ConditionalActionStance>;
+  setConditionalProbe: (
+    rowId: string,
+    stance: ConditionalActionStance | null,
+  ) => void;
+  recheckProbes: Record<string, ConditionalActionStance>;
+  setRecheckProbe: (
+    rowId: string,
+    stance: ConditionalActionStance | null,
+  ) => void;
+  recheckPackets: BlindPinPacket[];
+  validRecheckPackets: BlindPinPacket[];
+  importRecheckPacketCode: (
+    code: string,
+  ) =>
+    | {
+        ok: true;
+        speaker: string;
+        hashMismatch: boolean;
+        signatureMismatch: boolean;
+      }
+    | {
+        ok: false;
+        error: string;
+        selfDuplicate?: boolean;
+        emptyRecheck?: boolean;
+        speaker?: string;
+      };
+  clearRecheckPackets: () => void;
+  exportRecheckPacketCode: () => string;
+  samplePeerProbesActive: boolean;
+  setSamplePeerProbesActive: (on: boolean) => void;
+  dotMap: MeetingDotMap;
+  rowVerificationStates: Record<string, RowVerificationState>;
+  rowCompatibilities: Record<
+    string,
+    {
+      initial: ExecutionCompatibilityResult;
+      recheck: ExecutionCompatibilityResult | null;
+    }
+  >;
   activeMomentId: string | null;
   setActiveMomentId: (id: string | null) => void;
   activeMoment: Moment | null;
@@ -728,6 +833,15 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   >([]);
   const [showSampleTeamHistory, setShowSampleTeamHistory] =
     useState<boolean>(false);
+  const [conditionalProbes, setConditionalProbes] = useState<
+    Record<string, ConditionalActionStance>
+  >({});
+  const [recheckProbes, setRecheckProbes] = useState<
+    Record<string, ConditionalActionStance>
+  >({});
+  const [recheckPackets, setRecheckPackets] = useState<BlindPinPacket[]>([]);
+  const [samplePeerProbesActive, setSamplePeerProbesActiveState] =
+    useState<boolean>(false);
   const [inspectorSelection, setInspectorSelection] = useState<{
     rowId: string;
     turnId?: string | null;
@@ -753,6 +867,10 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setNextMeetingDraftState("");
     setNextMeetingIsDemo(false);
     setNextMeetingDriftActive(false);
+    setConditionalProbes({});
+    setRecheckProbes({});
+    setRecheckPackets([]);
+    setSamplePeerProbesActiveState(false);
     setInspectorSelection(null);
     setTelemetry((t) => ({
       ...t,
@@ -794,6 +912,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     try {
       const raw =
         sessionStorage.getItem(STORAGE_KEY) ??
+        sessionStorage.getItem(LEGACY_STORAGE_KEY_V5) ??
         sessionStorage.getItem(LEGACY_STORAGE_KEY_V4) ??
         sessionStorage.getItem(LEGACY_STORAGE_KEY_V3);
       if (raw) {
@@ -1116,6 +1235,30 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         if (typeof saved.showSampleTeamHistory === "boolean") {
           setShowSampleTeamHistory(saved.showSampleTeamHistory);
         }
+        if (saved.conditionalProbes) {
+          setConditionalProbes(sanitizeStoredProbeMap(saved.conditionalProbes));
+        }
+        if (saved.recheckProbes) {
+          setRecheckProbes(sanitizeStoredProbeMap(saved.recheckProbes));
+        }
+        if (Array.isArray(saved.recheckPackets)) {
+          setRecheckPackets(
+            saved.recheckPackets.filter(
+              (p): p is BlindPinPacket =>
+                Boolean(p) &&
+                typeof p === "object" &&
+                (p as Partial<BlindPinPacket>).version === "mm-packet-v1" &&
+                typeof (p as Partial<BlindPinPacket>).speaker === "string",
+            ),
+          );
+        }
+        if (
+          typeof saved.samplePeerProbesActive === "boolean" &&
+          !savedIsResearchMode &&
+          savedCondition === null
+        ) {
+          setSamplePeerProbesActiveState(saved.samplePeerProbesActive);
+        }
         if (saved.telemetry && typeof saved.telemetry === "object") {
           const base = createInitialTelemetry(savedTeamId);
           const rawTel = saved.telemetry;
@@ -1298,6 +1441,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
 
     if (hasResearchParam || urlCond !== null) {
       setIsResearchMode(true);
+      setSamplePeerProbesActiveState(false);
     }
     if (urlCond) {
       setStudyConditionState(urlCond);
@@ -1489,6 +1633,10 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         nextMeetingDriftActive,
         sessionHistory,
         showSampleTeamHistory,
+        conditionalProbes,
+        recheckProbes,
+        recheckPackets,
+        samplePeerProbesActive,
       };
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
@@ -1550,6 +1698,10 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     nextMeetingDriftActive,
     sessionHistory,
     showSampleTeamHistory,
+    conditionalProbes,
+    recheckProbes,
+    recheckPackets,
+    samplePeerProbesActive,
   ]);
 
   const parsedTranscript = useMemo(
@@ -1911,6 +2063,273 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     [orderedRowCollisions],
   );
 
+  const validRecheckPackets = useMemo(
+    () =>
+      recheckPackets.filter(
+        (pkt) =>
+          pkt.transcriptHash === transcriptHash &&
+          pkt.packetPhase === "recheck" &&
+          Boolean(
+            pkt.recheckProbes && Object.keys(pkt.recheckProbes).length > 0,
+          ) &&
+          (!focusPerson.trim() || !isSameSpeakerName(pkt.speaker, focusPerson)),
+      ),
+    [recheckPackets, transcriptHash, focusPerson],
+  );
+
+  const rowCompatibilities = useMemo(() => {
+    const out: Record<
+      string,
+      {
+        initial: ExecutionCompatibilityResult;
+        recheck: ExecutionCompatibilityResult | null;
+      }
+    > = {};
+    const allowSamplePeers =
+      samplePeerProbesActive &&
+      !isResearchMode &&
+      studyCondition === null &&
+      presetId !== "custom";
+    const allowRewrites = !isResearchMode && studyCondition === null;
+    const activeRewrites = allowRewrites ? customMinutesRewrites : {};
+    const currentGlobalSig = computeRecheckSignature(
+      selectedCounterfactuals,
+      activeRewrites,
+    );
+    const protectSmallTeam =
+      isResearchMode ||
+      studyCondition !== null ||
+      parsedTranscript.speakers.length <= 5;
+    const realInitialPackets = teamPacketsSimulated ? [] : validTeamPackets;
+
+    for (const row of decisionLedger) {
+      const selfInitial =
+        conditionalProbes[row.id] ?? conditionalProbes[row.topicId] ?? null;
+
+      // Real initial peer probes (never mixed with sample simulation)
+      const realPeerInitialMap = new Map<string, ConditionalActionStance>();
+      for (const pkt of realInitialPackets) {
+        const key = pkt.speaker.trim().toLowerCase();
+        const stance =
+          pkt.conditionalProbes?.[row.id] ??
+          pkt.conditionalProbes?.[row.topicId] ??
+          null;
+        if (key && stance) {
+          realPeerInitialMap.set(key, stance);
+        }
+      }
+      for (const pkt of validRecheckPackets) {
+        const key = pkt.speaker.trim().toLowerCase();
+        if (!key || realPeerInitialMap.has(key)) continue;
+        const stance =
+          pkt.conditionalProbes?.[row.id] ??
+          pkt.conditionalProbes?.[row.topicId] ??
+          null;
+        if (stance) {
+          realPeerInitialMap.set(key, stance);
+        }
+      }
+      const realPeerInitialChoices = Array.from(realPeerInitialMap.values());
+
+      let initial: ExecutionCompatibilityResult;
+      if (realPeerInitialChoices.length > 0) {
+        initial = evaluateExecutionCompatibility({
+          rowId: row.id,
+          selfChoice: selfInitial,
+          peerChoices: realPeerInitialChoices,
+          sourceHint: "observed-team",
+          protectSmallTeam,
+          lang,
+        });
+      } else if (allowSamplePeers) {
+        const samplePeers = getSamplePeerProbeStances(
+          presetId,
+          row,
+          selfInitial,
+        );
+        initial = evaluateExecutionCompatibility({
+          rowId: row.id,
+          selfChoice: selfInitial,
+          peerChoices: samplePeers,
+          sourceHint: "sample-simulation",
+          protectSmallTeam,
+          lang,
+        });
+      } else {
+        initial = evaluateExecutionCompatibility({
+          rowId: row.id,
+          selfChoice: selfInitial,
+          peerChoices: [],
+          sourceHint: selfInitial ? "observed-self" : "inferred-transcript",
+          protectSmallTeam,
+          lang,
+        });
+      }
+
+      // Independent recheck compatibility (strictly real observed packets matching THIS row's current fix signature)
+      const currentRowSig = computeRowRecheckSignature(
+        row.id,
+        row.openConditions.map((c) => c.id),
+        selectedCounterfactuals,
+        activeRewrites,
+      );
+      const matchesRowRecheck = (pkt: BlindPinPacket): boolean => {
+        if (pkt.packetPhase !== "recheck") return false;
+        if (!currentRowSig) return false;
+        const pktRowSig =
+          pkt.rowRecheckSignatures?.[row.id] ??
+          pkt.rowRecheckSignatures?.[row.topicId] ??
+          "";
+        if (pktRowSig) {
+          return pktRowSig === currentRowSig;
+        }
+        return Boolean(
+          pkt.recheckSignature &&
+            currentGlobalSig &&
+            pkt.recheckSignature === currentGlobalSig,
+        );
+      };
+
+      const selfRecheck =
+        recheckProbes[row.id] ?? recheckProbes[row.topicId] ?? null;
+      const peerRecheckMap = new Map<string, ConditionalActionStance>();
+      for (const pkt of realInitialPackets) {
+        if (!matchesRowRecheck(pkt)) continue;
+        const key = pkt.speaker.trim().toLowerCase();
+        const stance =
+          pkt.recheckProbes?.[row.id] ?? pkt.recheckProbes?.[row.topicId] ?? null;
+        if (key && stance) {
+          peerRecheckMap.set(key, stance);
+        }
+      }
+      for (const pkt of validRecheckPackets) {
+        if (!matchesRowRecheck(pkt)) continue;
+        const key = pkt.speaker.trim().toLowerCase();
+        const stance =
+          pkt.recheckProbes?.[row.id] ?? pkt.recheckProbes?.[row.topicId] ?? null;
+        if (key && stance) {
+          peerRecheckMap.set(key, stance);
+        }
+      }
+      const peerRecheckChoices = Array.from(peerRecheckMap.values());
+      const recheck =
+        selfRecheck || peerRecheckChoices.length > 0
+          ? evaluateExecutionCompatibility({
+              rowId: row.id,
+              selfChoice: selfRecheck,
+              peerChoices: peerRecheckChoices,
+              sourceHint:
+                peerRecheckChoices.length > 0
+                  ? "observed-team"
+                  : "observed-self",
+              protectSmallTeam,
+              lang,
+            })
+          : null;
+
+      out[row.id] = { initial, recheck };
+    }
+    return out;
+  }, [
+    decisionLedger,
+    conditionalProbes,
+    recheckProbes,
+    selectedCounterfactuals,
+    customMinutesRewrites,
+    validTeamPackets,
+    teamPacketsSimulated,
+    validRecheckPackets,
+    samplePeerProbesActive,
+    isResearchMode,
+    studyCondition,
+    presetId,
+    parsedTranscript.speakers.length,
+    lang,
+  ]);
+
+  const rowVerificationStates = useMemo(() => {
+    const out: Record<string, RowVerificationState> = {};
+    const allowRewrites = !isResearchMode && studyCondition === null;
+    const hasRealPeers =
+      (!teamPacketsSimulated && validTeamPackets.length > 0) ||
+      validRecheckPackets.length > 0;
+    const collisionByRowId = new Map(
+      orderedRowCollisions.map((c) => [c.rowId, c]),
+    );
+
+    for (const row of decisionLedger) {
+      const collision = collisionByRowId.get(row.id);
+      const evaluation = collision
+        ? evaluateRowRepairState({
+            row,
+            collision,
+            selectedCounterfactuals,
+            lang,
+          })
+        : null;
+      const rawDraft = allowRewrites ? customMinutesRewrites[row.id] : undefined;
+      const liveRedline =
+        rawDraft && rawDraft.trim().length > 0
+          ? evaluateLiveMinutesRewrite({
+              presetId,
+              row,
+              draftText: rawDraft,
+              lang,
+            })
+          : null;
+      const compat = rowCompatibilities[row.id];
+      out[row.id] = buildRowVerificationState({
+        row,
+        evaluation,
+        liveRedline,
+        initialCompatibility: compat?.initial ?? null,
+        recheckCompatibility: compat?.recheck ?? null,
+        hasRealPeers,
+        lang,
+      });
+    }
+    return out;
+  }, [
+    decisionLedger,
+    orderedRowCollisions,
+    selectedCounterfactuals,
+    customMinutesRewrites,
+    rowCompatibilities,
+    isResearchMode,
+    studyCondition,
+    teamPacketsSimulated,
+    validTeamPackets.length,
+    validRecheckPackets.length,
+    presetId,
+    lang,
+  ]);
+
+  const dotMap = useMemo(() => {
+    const allowRewrites = !isResearchMode && studyCondition === null;
+    return buildTurnDotMap({
+      presetId,
+      parsedTranscript,
+      topics,
+      rows: decisionLedger,
+      selectedCounterfactuals,
+      customMinutesRewrites: allowRewrites ? customMinutesRewrites : {},
+      rowVerificationStates,
+      protectSpeakerNames: isResearchMode && studyCondition === "C2",
+      lang,
+    });
+  }, [
+    presetId,
+    parsedTranscript,
+    topics,
+    decisionLedger,
+    selectedCounterfactuals,
+    customMinutesRewrites,
+    rowVerificationStates,
+    isResearchMode,
+    studyCondition,
+    lang,
+  ]);
+
   const activePatchCount = useMemo(() => {
     let count = 0;
     const allowRewrites = !isResearchMode && studyCondition === null;
@@ -2020,6 +2439,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       resetR3Progress();
       setTeamPackets([]);
       setTeamPacketsSimulated(false);
+      setRecheckPackets([]);
+      setSamplePeerProbesActiveState(false);
       setMediatedOverrides({});
       setMediatedRoomIllusion(null);
       analyzeSeqRef.current += 1;
@@ -2083,6 +2504,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       setFollowUpReport(null);
       setTeamPackets([]);
       setTeamPacketsSimulated(false);
+      setRecheckPackets([]);
+      setSamplePeerProbesActiveState(false);
       setMediatedOverrides({});
       setMediatedRoomIllusion(null);
       setTelemetry(createInitialTelemetry(nextTeamId.trim()));
@@ -2182,6 +2605,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       setStudyConditionState(cond);
       if (cond !== null) {
         setIsResearchMode(true);
+        setSamplePeerProbesActiveState(false);
       } else {
         const { hasResearchParam } = readUrlStudyParams();
         setIsResearchMode(hasResearchParam);
@@ -2619,6 +3043,191 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setSessionHistory([]);
   }, []);
 
+  const setConditionalProbe = useCallback(
+    (rowId: string, stance: ConditionalActionStance | null) => {
+      if (!rowId) return;
+      setConditionalProbes((cur) => {
+        if (stance === null) {
+          if (!(rowId in cur)) return cur;
+          const next = { ...cur };
+          delete next[rowId];
+          return next;
+        }
+        return { ...cur, [rowId]: stance };
+      });
+    },
+    [],
+  );
+
+  const setRecheckProbe = useCallback(
+    (rowId: string, stance: ConditionalActionStance | null) => {
+      if (!rowId) return;
+      setRecheckProbes((cur) => {
+        if (stance === null) {
+          if (!(rowId in cur)) return cur;
+          const next = { ...cur };
+          delete next[rowId];
+          return next;
+        }
+        return { ...cur, [rowId]: stance };
+      });
+    },
+    [],
+  );
+
+  const setSamplePeerProbesActive = useCallback(
+    (on: boolean) => {
+      if (on && (isResearchMode || studyCondition !== null)) return;
+      setSamplePeerProbesActiveState(on);
+    },
+    [isResearchMode, studyCondition],
+  );
+
+  const importRecheckPacketCode = useCallback(
+    (code: string) => {
+      const decoded = decodeBlindPinPacket(code);
+      if (!decoded.ok) return decoded;
+      const pkt = decoded.packet;
+      if (focusPerson.trim() && isSameSpeakerName(pkt.speaker, focusPerson)) {
+        return {
+          ok: false as const,
+          error: "self-duplicate",
+          selfDuplicate: true,
+          speaker: pkt.speaker,
+        };
+      }
+      const hasRecheckAnswers = Boolean(
+        pkt.packetPhase === "recheck" &&
+          pkt.recheckProbes &&
+          Object.keys(pkt.recheckProbes).length > 0,
+      );
+      if (!hasRecheckAnswers) {
+        return {
+          ok: false as const,
+          error: "empty-recheck",
+          emptyRecheck: true,
+          speaker: pkt.speaker,
+        };
+      }
+      const hashMismatch = pkt.transcriptHash !== transcriptHash;
+      const allowRewrites = !isResearchMode && studyCondition === null;
+      const activeRewrites = allowRewrites ? customMinutesRewrites : {};
+      const currentGlobalSig = computeRecheckSignature(
+        selectedCounterfactuals,
+        activeRewrites,
+      );
+      let anyRowMatches = false;
+      if (!hashMismatch) {
+        for (const row of decisionLedger) {
+          const hasProbeForRow = Boolean(
+            pkt.recheckProbes?.[row.id] ?? pkt.recheckProbes?.[row.topicId],
+          );
+          if (!hasProbeForRow) continue;
+          const currentRowSig = computeRowRecheckSignature(
+            row.id,
+            row.openConditions.map((c) => c.id),
+            selectedCounterfactuals,
+            activeRewrites,
+          );
+          if (!currentRowSig) continue;
+          const pktRowSig =
+            pkt.rowRecheckSignatures?.[row.id] ??
+            pkt.rowRecheckSignatures?.[row.topicId] ??
+            "";
+          if (
+            (pktRowSig && pktRowSig === currentRowSig) ||
+            (!pktRowSig &&
+              pkt.recheckSignature &&
+              currentGlobalSig &&
+              pkt.recheckSignature === currentGlobalSig)
+          ) {
+            anyRowMatches = true;
+            break;
+          }
+        }
+      }
+      const signatureMismatch = !hashMismatch && !anyRowMatches;
+      setRecheckPackets((cur) => {
+        const key = pkt.speaker.trim().toLowerCase();
+        const filtered = cur.filter(
+          (p) => p.speaker.trim().toLowerCase() !== key,
+        );
+        return [...filtered, pkt];
+      });
+      setSamplePeerProbesActiveState(false);
+      return {
+        ok: true as const,
+        speaker: pkt.speaker,
+        hashMismatch,
+        signatureMismatch,
+      };
+    },
+    [
+      focusPerson,
+      transcriptHash,
+      isResearchMode,
+      studyCondition,
+      customMinutesRewrites,
+      selectedCounterfactuals,
+      decisionLedger,
+    ],
+  );
+
+  const clearRecheckPackets = useCallback(() => {
+    setRecheckPackets([]);
+  }, []);
+
+  const exportRecheckPacketCode = useCallback((): string => {
+    const allowRewrites = !isResearchMode && studyCondition === null;
+    const activeRewrites = allowRewrites ? customMinutesRewrites : {};
+    const signature = computeRecheckSignature(
+      selectedCounterfactuals,
+      activeRewrites,
+    );
+    const rowRecheckSignatures: Record<string, string> = {};
+    for (const row of decisionLedger) {
+      const rowSig = computeRowRecheckSignature(
+        row.id,
+        row.openConditions.map((c) => c.id),
+        selectedCounterfactuals,
+        activeRewrites,
+      );
+      if (rowSig) {
+        rowRecheckSignatures[row.id] = rowSig;
+      }
+    }
+    const pkt = createBlindPinPacket({
+      turns: parsedTranscript.turns,
+      speaker: focusPerson,
+      prediction,
+      topicFeels,
+      topicActions: myTopicActions,
+      nextActionPlan,
+      packetPhase: "recheck",
+      conditionalProbes,
+      recheckProbes,
+      ...(signature ? { recheckSignature: signature } : {}),
+      ...(Object.keys(rowRecheckSignatures).length > 0
+        ? { rowRecheckSignatures }
+        : {}),
+    });
+    return encodePacketCode(pkt);
+  }, [
+    isResearchMode,
+    studyCondition,
+    selectedCounterfactuals,
+    customMinutesRewrites,
+    decisionLedger,
+    parsedTranscript.turns,
+    focusPerson,
+    prediction,
+    topicFeels,
+    myTopicActions,
+    nextActionPlan,
+    conditionalProbes,
+    recheckProbes,
+  ]);
+
   const setPinJot = useCallback((turnId: string, note: string) => {
     const clamped = note.slice(0, 80);
     setPinJots((cur) => {
@@ -2709,6 +3318,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   );
 
   const exportMyPacket = useCallback((): BlindPinPacket => {
+    const hasProbes = Object.keys(conditionalProbes).length > 0;
     return createBlindPinPacket({
       turns: parsedTranscript.turns,
       speaker: focusPerson,
@@ -2716,6 +3326,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       topicFeels,
       topicActions: myTopicActions,
       nextActionPlan,
+      ...(hasProbes ? { packetPhase: "initial" as const, conditionalProbes } : {}),
     });
   }, [
     parsedTranscript.turns,
@@ -2724,6 +3335,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     topicFeels,
     myTopicActions,
     nextActionPlan,
+    conditionalProbes,
   ]);
 
   const refreshMediation = useCallback(
@@ -2868,6 +3480,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         return [...filtered, pkt];
       });
       setTeamPacketsSimulated(false);
+      setSamplePeerProbesActiveState(false);
       setMediatedOverrides({});
       setMediatedRoomIllusion(null);
       return { ok: true as const, speaker: pkt.speaker, hashMismatch };
@@ -3133,6 +3746,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       }
       setTeamPackets([]);
       setTeamPacketsSimulated(false);
+      setRecheckPackets([]);
+      setSamplePeerProbesActiveState(false);
       setMediatedOverrides({});
       setMediatedRoomIllusion(null);
       beginSessionRun({ preserveExampleSkimCount: true });
@@ -3548,6 +4163,26 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       resolvedDecisionCount,
     };
 
+    const observedItems = Object.values(rowCompatibilities).filter(
+      (entry) =>
+        entry.initial.source === "observed-team" &&
+        entry.initial.observedCount >= 2,
+    );
+    const observedConflictCount = observedItems.filter(
+      (entry) => entry.initial.status === "incompatible",
+    ).length;
+    const recheckResolvedCount = Object.values(rowVerificationStates).filter(
+      (state) => state.stage === "recheck-verified",
+    ).length;
+    const executionVerification: ExecutionVerificationTelemetry = {
+      observedConflictCount,
+      recheckResolvedCount,
+      executionConflictRate:
+        observedItems.length > 0
+          ? Number((observedConflictCount / observedItems.length).toFixed(4))
+          : null,
+    };
+
     return {
       exportedAt: new Date().toISOString(),
       version: "mm-study-v1",
@@ -3574,6 +4209,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       postProbe,
       withinModeProbe,
       telemetry: telemetrySnapshot,
+      executionVerification,
     };
   }, [
     parsedTranscript.speakers,
@@ -3607,6 +4243,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     checkIn,
     postProbe,
     withinModeProbe,
+    rowCompatibilities,
+    rowVerificationStates,
   ]);
 
   const hasTopicRecall =
@@ -3818,6 +4456,20 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     clearSessionHistory,
     showSampleTeamHistory,
     setShowSampleTeamHistory,
+    conditionalProbes,
+    setConditionalProbe,
+    recheckProbes,
+    setRecheckProbe,
+    recheckPackets,
+    validRecheckPackets,
+    importRecheckPacketCode,
+    clearRecheckPackets,
+    exportRecheckPacketCode,
+    samplePeerProbesActive,
+    setSamplePeerProbesActive,
+    dotMap,
+    rowVerificationStates,
+    rowCompatibilities,
     activeMomentId,
     setActiveMomentId,
     activeMoment,

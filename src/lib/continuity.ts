@@ -8,6 +8,8 @@ import {
   type MinutesExecutionAudit,
   type RowCollisionResult,
   type RowRepairEvaluation,
+  type RowVerificationState,
+  type VerificationStage,
 } from "./ledger";
 import { parseTranscript, type TranscriptTurn } from "./transcript";
 
@@ -40,11 +42,42 @@ export type TomorrowBeat = {
   quote?: string;
 };
 
+export type TomorrowTrackStep = {
+  slot: 0 | 1 | 2;
+  time: string;
+  label: string;
+  tone: "neutral" | "friction" | "resolved";
+};
+
+export type TomorrowTrackRail = {
+  actor: string;
+  steps: TomorrowTrackStep[];
+};
+
+export type TomorrowDependencyLink = {
+  fromRail: number;
+  fromSlot: 0 | 1 | 2;
+  toRail: number;
+  toSlot: 0 | 1 | 2;
+  direction: "backward" | "forward";
+  label: string;
+};
+
+export type TomorrowTrack = {
+  clockLabels: [string, string, string];
+  rails: TomorrowTrackRail[];
+  dependencyLink: TomorrowDependencyLink;
+};
+
 export type TomorrowStoryboard = {
   mode: "split" | "repaired";
   summaryLine: string;
   savedLabel?: string;
   beats: TomorrowBeat[];
+  verificationStage: VerificationStage;
+  isHypothetical: boolean;
+  sourceLabel: string;
+  track: TomorrowTrack;
 };
 
 export type RealityCheckOutcome =
@@ -734,11 +767,11 @@ export function evaluateLiveMinutesRewrite(params: {
   let statusLabel: string;
   if (allClosed) {
     statusLabel = ko
-      ? "빈칸이 모두 채워졌어요"
+      ? "빠진 조건이 모두 채워졌어요"
       : "All open checks filled";
   } else if (hasAnyClosed) {
     statusLabel = ko
-      ? `빈칸 ${totalOpenCount}개 중 ${closedCount}개 보완됨`
+      ? `빠진 조건 ${totalOpenCount}개 중 ${closedCount}개 채워졌어요`
       : `${closedCount} out of ${totalOpenCount} checks filled`;
   } else {
     statusLabel = ko
@@ -1678,6 +1711,236 @@ const PRESET_STORYBOARDS: Record<string, Record<string, StoryboardPairSpec>> = {
   },
 };
 
+const PRESET_TRACK_LABELS: Record<
+  string,
+  Record<string, { split: LocalizedText; repaired: LocalizedText }>
+> = {
+  "pilot-direction": {
+    "topic-1": {
+      split: { ko: "먼저 확인했어야 해요", en: "Needed before invites" },
+      repaired: { ko: "확인 뒤 전달", en: "Ready handoff" },
+    },
+    "topic-2": {
+      split: { ko: "약도를 같이 붙였어야 해요", en: "Needed inside invite" },
+      repaired: { ko: "확인 뒤 안내 완료", en: "Ready handoff" },
+    },
+    "topic-3": {
+      split: { ko: "정원을 먼저 걸었어야 해요", en: "Needed before sign-up" },
+      repaired: { ko: "기준 설정 뒤 공개", en: "Ready handoff" },
+    },
+  },
+  "design-critique": {
+    "topic-1": {
+      split: { ko: "짧은 안을 먼저 봤어야 해요", en: "Needed before launch" },
+      repaired: { ko: "비교 뒤 게시", en: "Ready handoff" },
+    },
+    "topic-2": {
+      split: { ko: "미룰 기준이 먼저였어요", en: "Needed before load" },
+      repaired: { ko: "기준 공유 뒤 조정", en: "Ready handoff" },
+    },
+    "topic-3": {
+      split: { ko: "편집 범위가 먼저였어요", en: "Needed before draft" },
+      repaired: { ko: "분담 뒤 전달", en: "Ready handoff" },
+    },
+  },
+  "advisor-scope": {
+    "topic-1": {
+      split: { ko: "일정 조정이 먼저였어요", en: "Needed before prep" },
+      repaired: { ko: "분담 뒤 확정", en: "Ready handoff" },
+    },
+    "topic-2": {
+      split: { ko: "건너뛸 순서가 먼저였어요", en: "Needed before print" },
+      repaired: { ko: "우선순위 뒤 확정", en: "Ready handoff" },
+    },
+    "topic-3": {
+      split: { ko: "전환 기준일이 먼저였어요", en: "Needed before waiting" },
+      repaired: { ko: "기준일 뒤 마무리", en: "Ready handoff" },
+    },
+  },
+  "incident-retro": {
+    "topic-1": {
+      split: { ko: "창고 확인이 먼저였어요", en: "Needed before cutoff" },
+      repaired: { ko: "확인 뒤 공지", en: "Ready handoff" },
+    },
+    "topic-2": {
+      split: { ko: "미리 알림이 먼저였어요", en: "Needed this week" },
+      repaired: { ko: "알림 공유 뒤 처리", en: "Ready handoff" },
+    },
+    "topic-3": {
+      split: { ko: "할 일 등록이 먼저였어요", en: "Needed before close" },
+      repaired: { ko: "확인 결과 전달", en: "Ready handoff" },
+    },
+  },
+};
+
+function shortenBeatForTrack(text: string, maxLen = 28): string {
+  const clean = text.replace(/\s+/g, " ").trim().replace(/[.。]+$/g, "");
+  if (clean.length <= maxLen) return clean;
+  return `${clean.slice(0, Math.max(1, maxLen - 1)).trim()}…`;
+}
+
+function buildTomorrowTrackFromBeats(params: {
+  mode: "split" | "repaired";
+  beats: TomorrowBeat[];
+  splitLinkLabel: string;
+  repairedLinkLabel: string;
+  lang: "en" | "ko";
+}): TomorrowTrack {
+  const { mode, beats, splitLinkLabel, repairedLinkLabel, lang } = params;
+  const ko = lang === "ko";
+  const b0 = beats[0];
+  const b1 = beats[1];
+  const b2 = beats[2];
+  const clockLabels: [string, string, string] = [b0.time, b1.time, b2.time];
+
+  const actor0 = b0.actor.trim();
+  const actor1Raw = b1.actor.trim();
+  const actor2Raw = b2.actor.trim();
+
+  if (mode === "split") {
+    const actor1 =
+      actor1Raw.toLowerCase() === actor0.toLowerCase()
+        ? ko
+          ? "확인 담당"
+          : "Check side"
+        : actor1Raw;
+    return {
+      clockLabels,
+      rails: [
+        {
+          actor: actor0,
+          steps: [
+            {
+              slot: 0,
+              time: b0.time,
+              label: shortenBeatForTrack(b0.action),
+              tone: b0.tone,
+            },
+            {
+              slot: 2,
+              time: b2.time,
+              label: shortenBeatForTrack(b2.action),
+              tone: b2.tone,
+            },
+          ],
+        },
+        {
+          actor: actor1,
+          steps: [
+            {
+              slot: 1,
+              time: b1.time,
+              label: shortenBeatForTrack(b1.action),
+              tone: b1.tone,
+            },
+          ],
+        },
+      ],
+      dependencyLink: {
+        fromRail: 1,
+        fromSlot: 1,
+        toRail: 0,
+        toSlot: 0,
+        direction: "backward",
+        label: splitLinkLabel,
+      },
+    };
+  }
+
+  // Repaired mode — always forward handoff
+  if (actor0.toLowerCase() === actor2Raw.toLowerCase()) {
+    const actor1 =
+      actor1Raw.toLowerCase() === actor0.toLowerCase()
+        ? ko
+          ? "검토 담당"
+          : "Review side"
+        : actor1Raw;
+    return {
+      clockLabels,
+      rails: [
+        {
+          actor: actor0,
+          steps: [
+            {
+              slot: 0,
+              time: b0.time,
+              label: shortenBeatForTrack(b0.action),
+              tone: "resolved",
+            },
+            {
+              slot: 2,
+              time: b2.time,
+              label: shortenBeatForTrack(b2.action),
+              tone: "resolved",
+            },
+          ],
+        },
+        {
+          actor: actor1,
+          steps: [
+            {
+              slot: 1,
+              time: b1.time,
+              label: shortenBeatForTrack(b1.action),
+              tone: "resolved",
+            },
+          ],
+        },
+      ],
+      dependencyLink: {
+        fromRail: 1,
+        fromSlot: 1,
+        toRail: 0,
+        toSlot: 2,
+        direction: "forward",
+        label: repairedLinkLabel,
+      },
+    };
+  }
+
+  return {
+    clockLabels,
+    rails: [
+      {
+        actor: actor0,
+        steps: [
+          {
+            slot: 0,
+            time: b0.time,
+            label: shortenBeatForTrack(b0.action),
+            tone: "resolved",
+          },
+          {
+            slot: 1,
+            time: b1.time,
+            label: shortenBeatForTrack(b1.action),
+            tone: "resolved",
+          },
+        ],
+      },
+      {
+        actor: actor2Raw,
+        steps: [
+          {
+            slot: 2,
+            time: b2.time,
+            label: shortenBeatForTrack(b2.action),
+            tone: "resolved",
+          },
+        ],
+      },
+    ],
+    dependencyLink: {
+      fromRail: 0,
+      fromSlot: 1,
+      toRail: 1,
+      toSlot: 2,
+      direction: "forward",
+      label: repairedLinkLabel,
+    },
+  };
+}
+
 export function buildTomorrowStoryboard(params: {
   presetId: string;
   row: DecisionLedgerRow;
@@ -1688,6 +1951,8 @@ export function buildTomorrowStoryboard(params: {
   liveRedline?: LiveRedlineEvaluation | null;
   turns: TranscriptTurn[];
   protectSpeakerNames?: boolean;
+  verificationStage?: VerificationStage;
+  verificationState?: RowVerificationState | null;
   lang: "en" | "ko";
 }): TomorrowStoryboard {
   const {
@@ -1699,6 +1964,8 @@ export function buildTomorrowStoryboard(params: {
     liveRedline,
     turns,
     protectSpeakerNames = false,
+    verificationStage,
+    verificationState = null,
     lang,
   } = params;
   const ko = lang === "ko";
@@ -1734,6 +2001,28 @@ export function buildTomorrowStoryboard(params: {
       : Boolean(effectiveRedline?.isEdited && effectiveRedline.allClosed);
   const repaired = audit.verdict === "repaired" || allOpenCovered;
 
+  const effectiveStage: VerificationStage =
+    verificationStage ??
+    verificationState?.stage ??
+    (row.resolution.status === "resolved"
+      ? "recheck-verified"
+      : repaired
+        ? "model-aligned"
+        : "open");
+  const isHypothetical = effectiveStage !== "recheck-verified";
+  const sourceLabel =
+    effectiveStage === "recheck-verified"
+      ? ko
+        ? "팀 재확인 완료"
+        : "Re-verified order"
+      : effectiveStage === "model-aligned"
+        ? ko
+          ? "예상 시뮬레이션 · 팀 재확인 전"
+          : "Expected order · awaiting recheck"
+        : ko
+          ? "예상 엇갈림 · 회의록 기준"
+          : "Expected split · based on minutes";
+
   const effectivePresetId = resolveEffectivePresetId(presetId, {
     turns,
     speakers: [],
@@ -1766,34 +2055,70 @@ export function buildTomorrowStoryboard(params: {
         PRESET_STORYBOARDS[effectivePresetId]?.[`topic-${row.order}`]
       : undefined;
 
+  const presetTrackSpec =
+    effectivePresetId !== "custom"
+      ? PRESET_TRACK_LABELS[effectivePresetId]?.[row.topicId] ??
+        PRESET_TRACK_LABELS[effectivePresetId]?.[`topic-${row.order}`]
+      : undefined;
+  const splitLinkLabel = mask(
+    presetTrackSpec?.split[lang] ??
+      (ko ? "먼저 확인했어야 해요" : "Needed first"),
+  );
+  const repairedLinkLabel = mask(
+    presetTrackSpec?.repaired[lang] ??
+      (ko ? "확인 뒤 전달" : "Ready handoff"),
+  );
+
   if (presetSpec) {
     if (repaired) {
+      const beats: TomorrowBeat[] = presetSpec.repaired.beats.map((b) => ({
+        time: b.time,
+        actor: mask(b.actor[lang]),
+        action: mask(b.action[lang]),
+        tone: "resolved" as const,
+      }));
       return {
         mode: "repaired",
         summaryLine: mask(presetSpec.repaired.summaryLine[lang]),
         savedLabel: mask(presetSpec.repaired.savedLabel[lang]),
-        beats: presetSpec.repaired.beats.map((b) => ({
-          time: b.time,
-          actor: mask(b.actor[lang]),
-          action: mask(b.action[lang]),
-          tone: "resolved" as const,
-        })),
+        beats,
+        verificationStage: effectiveStage,
+        isHypothetical,
+        sourceLabel,
+        track: buildTomorrowTrackFromBeats({
+          mode: "repaired",
+          beats,
+          splitLinkLabel,
+          repairedLinkLabel,
+          lang,
+        }),
       };
     }
+    const beats: TomorrowBeat[] = presetSpec.split.beats.map((b, idx) => ({
+      time: b.time,
+      actor: mask(b.actor[lang]),
+      action: mask(b.action[lang]),
+      tone: idx === 0 ? ("neutral" as const) : ("friction" as const),
+      ...(b.quote ? { quote: mask(b.quote[lang]) } : {}),
+    }));
     return {
       mode: "split",
       summaryLine: mask(presetSpec.split.summaryLine[lang]),
-      beats: presetSpec.split.beats.map((b, idx) => ({
-        time: b.time,
-        actor: mask(b.actor[lang]),
-        action: mask(b.action[lang]),
-        tone: idx === 0 ? ("neutral" as const) : ("friction" as const),
-        ...(b.quote ? { quote: mask(b.quote[lang]) } : {}),
-      })),
+      beats,
+      verificationStage: effectiveStage,
+      isHypothetical,
+      sourceLabel,
+      track: buildTomorrowTrackFromBeats({
+        mode: "split",
+        beats,
+        splitLinkLabel,
+        repairedLinkLabel,
+        lang,
+      }),
     };
   }
 
-  // Honest custom transcript fallback — zero fabricated quotes!
+  // Honest custom transcript fallback — zero fabricated quotes and zero overclaims!
   const mineActor =
     audit.primaryPair?.mine.speaker ?? (ko ? "진행 담당" : "Lead side");
   const otherActor =
@@ -1808,51 +2133,107 @@ export function buildTomorrowStoryboard(params: {
       : openLabel);
 
   if (repaired) {
-    const savedLabel = ko
-      ? "실행 전 혼선·재작업 예방"
-      : "Prevents next-morning split and rework";
+    const savedLabel = isHypothetical
+      ? ko
+        ? "예상 혼선 예방 · 팀 재확인 전"
+        : "Expected split reduced · awaiting recheck"
+      : ko
+        ? "팀 재확인 완료 · 실행 순서 일치"
+        : "Re-verified · execution order aligned";
+    const beats: TomorrowBeat[] = [
+      {
+        time: "09:10",
+        actor: mask(otherActor),
+        action: mask(
+          ko
+            ? `보완된 기준(${patchStep})을 먼저 확인함`
+            : `Starts with the added check (${patchStep}) first`,
+        ),
+        tone: "resolved",
+      },
+      {
+        time: "10:15",
+        actor: mask(`${mineActor} · ${otherActor}`),
+        action: mask(
+          ko
+            ? "확인 결과를 한 줄로 공유해 다음 실행 단계를 맞춤"
+            : "Shares the check result in one line to align next steps",
+        ),
+        tone: "resolved",
+      },
+      {
+        time: "11:00",
+        actor: mask(mineActor),
+        action: mask(
+          isHypothetical
+            ? ko
+              ? "팀 확인 뒤 되돌아가는 수정 없이 예정된 작업을 이어갈 수 있어요"
+              : "Can move ahead smoothly once the team confirms the added check"
+            : ko
+              ? "되돌아가는 수정 없이 예정된 작업을 깔끔하게 이어감"
+              : "Moves ahead smoothly with zero rollback or rush edits",
+        ),
+        tone: "resolved",
+      },
+    ];
     return {
       mode: "repaired",
       summaryLine: mask(
-        ko
-          ? "추가된 확인 기준 한 줄 덕분에 두 역할의 다음 날 순서가 맞춰져요."
-          : "One added check line aligns tomorrow's steps across both sides.",
+        isHypothetical
+          ? ko
+            ? "조건을 넣으면 예상 순서가 맞춰져요 (팀 재확인 필요)"
+            : "Adding this condition lines up the expected order (needs team recheck)"
+          : ko
+            ? "팀 재확인까지 마쳐 다음 날 실행 순서가 하나로 맞춰졌어요."
+            : "Team recheck confirmed the updated check aligns tomorrow's order.",
       ),
       savedLabel: mask(savedLabel),
-      beats: [
-        {
-          time: "09:10",
-          actor: mask(otherActor),
-          action: mask(
-            ko
-              ? `보완된 기준(${patchStep})을 먼저 확인함`
-              : `Starts with the added check (${patchStep}) first`,
-          ),
-          tone: "resolved",
-        },
-        {
-          time: "10:15",
-          actor: mask(`${mineActor} · ${otherActor}`),
-          action: mask(
-            ko
-              ? "확인 결과를 한 줄로 공유해 다음 실행 단계를 맞춤"
-              : "Shares the check result in one line to align next steps",
-          ),
-          tone: "resolved",
-        },
-        {
-          time: "11:00",
-          actor: mask(mineActor),
-          action: mask(
-            ko
-              ? "되돌아가는 수정 없이 예정된 작업을 깔끔하게 이어감"
-              : "Moves ahead smoothly with zero rollback or rush edits",
-          ),
-          tone: "resolved",
-        },
-      ],
+      beats,
+      verificationStage: effectiveStage,
+      isHypothetical,
+      sourceLabel,
+      track: buildTomorrowTrackFromBeats({
+        mode: "repaired",
+        beats,
+        splitLinkLabel,
+        repairedLinkLabel,
+        lang,
+      }),
     };
   }
+
+  const beats: TomorrowBeat[] = [
+    {
+      time: "09:10",
+      actor: mask(mineActor),
+      action: mask(
+        ko
+          ? "회의록 요약만 보고 예정된 작업을 바로 시작함"
+          : "Starts work right away from the short minutes line",
+      ),
+      tone: "neutral",
+    },
+    {
+      time: "09:45",
+      actor: mask(otherActor),
+      action: mask(
+        ko
+          ? `${openLabel} 기준이 아직 정해지지 않아 진행 중 멈춤이 생김`
+          : `Pauses after hitting unsettled details around ${openLabel}`,
+      ),
+      tone: "friction",
+    },
+    {
+      time: "11:00",
+      actor: mask(`${mineActor} · ${otherActor}`),
+      action: mask(
+        ko
+          ? "서로 다른 가정을 맞추느라 오전 일정이 밀리고 다시 논의함"
+          : "Spends the late morning aligning assumptions and re-doing steps",
+      ),
+      tone: "friction",
+    },
+  ];
 
   return {
     mode: "split",
@@ -1861,38 +2242,17 @@ export function buildTomorrowStoryboard(params: {
         ? `${openLabel} 기준이 비어 있어 내일 오전 각자 다른 순서로 움직이기 쉬워요.`
         : `With ${openLabel} left open, tomorrow can easily split into two orders.`,
     ),
-    beats: [
-      {
-        time: "09:10",
-        actor: mask(mineActor),
-        action: mask(
-          ko
-            ? `회의록 요약만 보고 예정된 작업을 바로 시작함`
-            : `Starts work right away from the short minutes line`,
-        ),
-        tone: "neutral",
-      },
-      {
-        time: "09:45",
-        actor: mask(otherActor),
-        action: mask(
-          ko
-            ? `${openLabel} 기준이 아직 정해지지 않아 진행 중 멈춤이 생김`
-            : `Pauses after hitting unsettled details around ${openLabel}`,
-        ),
-        tone: "friction",
-      },
-      {
-        time: "11:00",
-        actor: mask(`${mineActor} · ${otherActor}`),
-        action: mask(
-          ko
-            ? "서로 다른 가정을 맞추느라 오전 일정이 밀리고 다시 논의함"
-            : "Spends the late morning aligning assumptions and re-doing steps",
-        ),
-        tone: "friction",
-      },
-    ],
+    beats,
+    verificationStage: effectiveStage,
+    isHypothetical,
+    sourceLabel,
+    track: buildTomorrowTrackFromBeats({
+      mode: "split",
+      beats,
+      splitLinkLabel,
+      repairedLinkLabel,
+      lang,
+    }),
   };
 }
 
@@ -2347,7 +2707,7 @@ export function analyzeNextMeetingDrift(params: {
   const recurredCount = items.filter((i) => i.status === "recurred").length;
 
   const summaryLine = ko
-    ? `지난 회의 빈칸 ${items.length}개 중 지켜짐 ${heldCount}건, 또 미뤄짐 ${slippedCount}건, 실제 문제 ${recurredCount}건이에요.`
+    ? `지난 회의에서 빠졌던 곳 ${items.length}개 중 지켜짐 ${heldCount}건, 또 미뤄짐 ${slippedCount}건, 실제 문제 ${recurredCount}건이에요.`
     : `Out of ${items.length} open checks: ${heldCount} held, ${slippedCount} slipped again, and ${recurredCount} hit a snag.`;
 
   return {

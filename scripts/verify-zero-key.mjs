@@ -39,6 +39,8 @@ const { parseTranscript, matchExactPresetId, TRANSCRIPT_PRESETS } = await import
 const {
   getRashomonPack,
   computeRashomonSummary,
+  computeRecheckSignature,
+  computeRowRecheckSignature,
   computeTranscriptHash,
   createBlindPinPacket,
   encodePacketCode,
@@ -97,6 +99,11 @@ const {
   getPresetCardSummary,
   getSeatDefaultActionChoices,
   getDivergenceHero,
+  buildTurnDotMap,
+  getTopicConditionalProbe,
+  evaluateExecutionCompatibility,
+  buildRowVerificationState,
+  getSamplePeerProbeStances,
 } = await import(
   pathToFileURL(path.join(REPO_ROOT, "src", "lib", "ledger.ts")).href
 );
@@ -8164,7 +8171,967 @@ Alex: We can monitor staging right after deploy.`;
     );
   }
 
-  console.log(`MeetingMirror Zero-Key Verification (${rows.length}/20 PASS):`);
+  // S21: Ver.20.0 Turn Dot Map, Conditional Execution Probe, Strict 3-State Verification, TomorrowTrack & MM1 Recheck Packet
+  {
+    const s21EmptyPred = {
+      predictedDissentClosed: null,
+      predictedQuietSpeaker: "",
+      intendedStance: "",
+      intendedNote: "",
+      markedTurnIds: [],
+      pinFeels: {},
+      peekedTranscript: false,
+    };
+
+    const stripComments = (source) =>
+      source
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+    // 1. buildTurnDotMap across all 4 presets x 2 languages + custom
+    let dotMapChecks = 0;
+    for (const preset of TRANSCRIPT_PRESETS) {
+      for (const lang of ["ko", "en"]) {
+        const raw = lang === "ko" ? preset.transcriptKo : preset.transcriptEn;
+        const focus =
+          lang === "ko" ? preset.defaultFocusKo : preset.defaultFocusEn;
+        const parsed = parseTranscript(raw);
+        const speakers = parsed.speakers.map((s) => s.name);
+        const topics = extractNeutralTopics({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          lang,
+        });
+        const ledgerRows = buildDecisionLedger({
+          presetId: preset.id,
+          topics,
+          parsedTranscript: parsed,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: focus,
+          prediction: s21EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+
+        const dotMap = buildTurnDotMap({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          topics,
+          rows: ledgerRows,
+          protectSpeakerNames: false,
+          lang,
+        });
+        const allDots = dotMap.groups.flatMap((g) => g.dots);
+        const sumStates =
+          dotMap.keptCount +
+          dotMap.droppedCount +
+          dotMap.waitingCount +
+          dotMap.passedCount;
+        if (
+          dotMap.totalTurns !== parsed.turns.length ||
+          sumStates !== parsed.turns.length ||
+          allDots.length !== parsed.turns.length ||
+          new Set(allDots.map((d) => d.turnId)).size !== parsed.turns.length
+        ) {
+          throw new Error(
+            `[S21/dot-map-partition] ${preset.id}/${lang} mismatch: total=${dotMap.totalTurns} turns=${parsed.turns.length} sum=${sumStates} dots=${allDots.length}`,
+          );
+        }
+        if (allDots.some((d) => d.isMinimal && d.state === "dropped")) {
+          throw new Error(
+            `[S21/dot-map-minimal] ${preset.id}/${lang} minimal response turn marked dropped`,
+          );
+        }
+
+        const protMap = buildTurnDotMap({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          topics,
+          rows: ledgerRows,
+          protectSpeakerNames: true,
+          lang,
+        });
+        const protText = protMap.groups
+          .flatMap((g) => [
+            g.recordedLine,
+            ...g.dots.flatMap((d) => [d.label ?? "", d.excerpt]),
+          ])
+          .join(" ");
+        const protSafety = validateRepairTextSafety(protText, speakers);
+        if (!protSafety.safe) {
+          throw new Error(
+            `[S21/dot-map-privacy] ${preset.id}/${lang} leak: ${protSafety.violations.join(",")}`,
+          );
+        }
+
+        if (preset.id === "pilot-direction") {
+          if (
+            dotMap.totalTurns !== 20 ||
+            dotMap.keptCount !== 7 ||
+            dotMap.droppedCount !== 5 ||
+            dotMap.waitingCount !== 0 ||
+            dotMap.passedCount !== 8
+          ) {
+            throw new Error(
+              `[S21/pilot-dot-counts/${lang}] expected 7/5/0/8 of 20, got ${JSON.stringify({
+                total: dotMap.totalTurns,
+                kept: dotMap.keptCount,
+                dropped: dotMap.droppedCount,
+                waiting: dotMap.waitingCount,
+                passed: dotMap.passedCount,
+              })}`,
+            );
+          }
+          const cond3Dot = allDots.find((d) => d.conditionId === "pilot-cond-3");
+          if (!cond3Dot || cond3Dot.turnId !== "turn-9" || cond3Dot.timestamp !== "14:38") {
+            throw new Error(
+              `[S21/pilot-cond3-anchor/${lang}] expected turn-9@14:38, got ${JSON.stringify(cond3Dot)}`,
+            );
+          }
+
+          // Flipping 1 fix turns turn-2 dropped -> waiting
+          const fixedMap = buildTurnDotMap({
+            presetId: preset.id,
+            parsedTranscript: parsed,
+            topics,
+            rows: ledgerRows,
+            selectedCounterfactuals: { "pilot-cond-1": "cf-pilot-1" },
+            lang,
+          });
+          const turn2Fixed = fixedMap.groups
+            .flatMap((g) => g.dots)
+            .find((d) => d.turnId === "turn-2");
+          if (
+            fixedMap.droppedCount !== 4 ||
+            fixedMap.waitingCount !== 1 ||
+            turn2Fixed?.state !== "waiting"
+          ) {
+            throw new Error(
+              `[S21/pilot-dot-fix/${lang}] expected dropped=4 waiting=1 turn-2=waiting, got ${JSON.stringify({
+                dropped: fixedMap.droppedCount,
+                waiting: fixedMap.waitingCount,
+                turn2: turn2Fixed?.state,
+              })}`,
+            );
+          }
+
+          // Custom rewrite satisfying pilot-cond-1 also turns turn-2 -> waiting
+          const rewriteDraft =
+            lang === "ko"
+              ? "안내 보내기 전에 좌석과 마이크를 먼저 확인한다"
+              : "check chairs and mics before sending invites";
+          const rewriteMap = buildTurnDotMap({
+            presetId: preset.id,
+            parsedTranscript: parsed,
+            topics,
+            rows: ledgerRows,
+            customMinutesRewrites: { [ledgerRows[0].id]: rewriteDraft },
+            lang,
+          });
+          const turn2Rewrite = rewriteMap.groups
+            .flatMap((g) => g.dots)
+            .find((d) => d.turnId === "turn-2");
+          if (turn2Rewrite?.state !== "waiting") {
+            throw new Error(
+              `[S21/pilot-dot-rewrite/${lang}] expected turn-2=waiting after rewrite, got ${turn2Rewrite?.state}`,
+            );
+          }
+
+          // Resolving row 0 turns pilot-cond-1 & pilot-cond-2 -> kept
+          const resolvedRows = ledgerRows.map((r, idx) =>
+            idx === 0
+              ? {
+                  ...r,
+                  resolution: { ...r.resolution, status: "resolved" },
+                }
+              : r,
+          );
+          const resolvedMap = buildTurnDotMap({
+            presetId: preset.id,
+            parsedTranscript: parsed,
+            topics,
+            rows: resolvedRows,
+            lang,
+          });
+          if (
+            resolvedMap.keptCount !== 9 ||
+            resolvedMap.droppedCount !== 3 ||
+            resolvedMap.waitingCount !== 0 ||
+            resolvedMap.passedCount !== 8
+          ) {
+            throw new Error(
+              `[S21/pilot-dot-resolved/${lang}] expected 9/3/0/8, got ${JSON.stringify({
+                kept: resolvedMap.keptCount,
+                dropped: resolvedMap.droppedCount,
+                waiting: resolvedMap.waitingCount,
+                passed: resolvedMap.passedCount,
+              })}`,
+            );
+          }
+
+          // rowVerificationStates recheck-verified also turns anchors -> kept
+          const verifiedMap = buildTurnDotMap({
+            presetId: preset.id,
+            parsedTranscript: parsed,
+            topics,
+            rows: ledgerRows,
+            rowVerificationStates: {
+              [ledgerRows[0].id]: {
+                rowId: ledgerRows[0].id,
+                stage: "recheck-verified",
+                lineUpdated: true,
+                modelAligned: true,
+                teamRechecked: true,
+                source: "observed-team",
+                statusLabel: "",
+                detailLabel: "",
+                canMarkVerified: true,
+              },
+            },
+            lang,
+          });
+          if (verifiedMap.keptCount !== 9 || verifiedMap.droppedCount !== 3) {
+            throw new Error(
+              `[S21/pilot-dot-recheck-verified/${lang}] expected kept=9 dropped=3, got kept=${verifiedMap.keptCount} dropped=${verifiedMap.droppedCount}`,
+            );
+          }
+        }
+        dotMapChecks += 1;
+      }
+    }
+
+    // Custom dot map check
+    const customDotRaw = {
+      ko: `[00:10] 민수: 배포 일정은 언제 끝나나요?\n[00:14] 지영: 네.\n[00:22] 지영: 서버 용량 확인부터 해야 합니다.`,
+      en: `[00:10] Alex: When does QA finish?\n[00:14] Sam: Okay.\n[00:22] Sam: We need to verify server capacity first.`,
+    };
+    for (const lang of ["ko", "en"]) {
+      const cParsed = parseTranscript(customDotRaw[lang]);
+      const cTopics = extractNeutralTopics({
+        presetId: "custom",
+        parsedTranscript: cParsed,
+        lang,
+      });
+      const cRows = buildDecisionLedger({
+        presetId: "custom",
+        topics: cTopics,
+        parsedTranscript: cParsed,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "solo",
+        focusPerson: lang === "ko" ? "민수" : "Alex",
+        prediction: s21EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang,
+      });
+      const cMap = buildTurnDotMap({
+        presetId: "custom",
+        parsedTranscript: cParsed,
+        topics: cTopics,
+        rows: cRows,
+        protectSpeakerNames: true,
+        lang,
+      });
+      const cDots = cMap.groups.flatMap((g) => g.dots);
+      if (
+        cMap.keptCount + cMap.droppedCount + cMap.waitingCount + cMap.passedCount !==
+          cParsed.turns.length ||
+        cDots.some((d) => d.isMinimal && d.state === "dropped")
+      ) {
+        throw new Error(`[S21/custom-dot-map/${lang}] invariant failed`);
+      }
+    }
+
+    // 2. getTopicConditionalProbe across all 4 presets x 3 topics x 2 languages + custom
+    let probeChecks = 0;
+    const expectedStances = ["proceed", "gate", "clarify", "out-of-scope"];
+    for (const preset of TRANSCRIPT_PRESETS) {
+      for (const lang of ["ko", "en"]) {
+        const raw = lang === "ko" ? preset.transcriptKo : preset.transcriptEn;
+        const parsed = parseTranscript(raw);
+        const speakers = parsed.speakers.map((s) => s.name);
+        const topics = extractNeutralTopics({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          lang,
+        });
+        const ledgerRows = buildDecisionLedger({
+          presetId: preset.id,
+          topics,
+          parsedTranscript: parsed,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson:
+            lang === "ko" ? preset.defaultFocusKo : preset.defaultFocusEn,
+          prediction: s21EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+        for (const row of ledgerRows) {
+          const probe = getTopicConditionalProbe({
+            presetId: preset.id,
+            row,
+            lang,
+          });
+          const stances = probe.options.map((o) => o.stance);
+          if (
+            !probe.vignette.trim() ||
+            !probe.question.trim() ||
+            !probe.minutesLine.trim() ||
+            JSON.stringify(stances) !== JSON.stringify(expectedStances)
+          ) {
+            throw new Error(
+              `[S21/probe-shape] ${preset.id}/${row.topicId}/${lang} invalid probe`,
+            );
+          }
+          const probeText = [
+            probe.vignette,
+            probe.question,
+            ...probe.options.flatMap((o) => [o.label, o.shortLabel, o.description]),
+          ].join(" ");
+          const probeSafety = validateRepairTextSafety(probeText, speakers);
+          if (!probeSafety.safe) {
+            throw new Error(
+              `[S21/probe-safety] ${preset.id}/${row.topicId}/${lang} leak: ${probeSafety.violations.join(",")}`,
+            );
+          }
+          probeChecks += 1;
+        }
+      }
+    }
+    for (const lang of ["ko", "en"]) {
+      const customProbe = getTopicConditionalProbe({
+        presetId: "custom",
+        row: {
+          id: "custom-row-1",
+          topicId: "topic-1",
+          order: 1,
+          topicTitle: "Launch",
+          displayTitle: lang === "ko" ? "출시 일정" : "Launch timing",
+          timestampRange: "00:10",
+          linkedMomentId: null,
+          linkedHotspotId: null,
+          recordedAs: lang === "ko" ? "이번 주 배포" : "Ship this week",
+          recordedSource: "custom-notes",
+          myMemoryFeel: "unset",
+          myPinSummary: { pinnedCount: 0, dominantFeel: null },
+          myNextStepLabel: "",
+          openConditions: [
+            {
+              id: "c1",
+              label: lang === "ko" ? "품질 점검 기준" : "QA sign-off",
+              why: "",
+              evidenceTurnIds: ["turn-1"],
+              timestamps: ["00:10"],
+            },
+          ],
+          teamSignal: "solo",
+          assumptionGap: "unknown",
+          myStance: "unset",
+          myCounterReason: "",
+          ledgerStatus: "needs-check",
+          resolution: { status: "needs-check", note: "", updatedAt: null },
+        },
+        lang,
+      });
+      if (
+        !customProbe.vignette.trim() ||
+        JSON.stringify(customProbe.options.map((o) => o.stance)) !==
+          JSON.stringify(expectedStances) ||
+        !validateRepairTextSafety(
+          [
+            customProbe.vignette,
+            customProbe.question,
+            ...customProbe.options.map((o) => `${o.label} ${o.description}`),
+          ].join(" "),
+          ["Alex", "Sam"],
+        ).safe
+      ) {
+        throw new Error(`[S21/custom-probe/${lang}] invalid or unsafe`);
+      }
+    }
+
+    // 3. evaluateExecutionCompatibility strict rules & small-team sealing
+    const pilotKoSpeakers = parseTranscript(
+      TRANSCRIPT_PRESETS[0].transcriptKo,
+    ).speakers.map((s) => s.name);
+    for (const lang of ["ko", "en"]) {
+      const oosOnly = evaluateExecutionCompatibility({
+        rowId: "r1",
+        selfChoice: "out-of-scope",
+        peerChoices: ["out-of-scope"],
+        protectSmallTeam: true,
+        lang,
+      });
+      const procPlusOos = evaluateExecutionCompatibility({
+        rowId: "r1",
+        selfChoice: "proceed",
+        peerChoices: ["out-of-scope"],
+        protectSmallTeam: true,
+        lang,
+      });
+      const gatePlusOos = evaluateExecutionCompatibility({
+        rowId: "r1",
+        selfChoice: "gate",
+        peerChoices: ["out-of-scope"],
+        protectSmallTeam: true,
+        lang,
+      });
+      const single = evaluateExecutionCompatibility({
+        rowId: "r1",
+        selfChoice: "proceed",
+        peerChoices: [],
+        protectSmallTeam: true,
+        lang,
+      });
+      const clash = evaluateExecutionCompatibility({
+        rowId: "r1",
+        selfChoice: "proceed",
+        peerChoices: ["gate"],
+        protectSmallTeam: true,
+        lang,
+      });
+      const clashClarify = evaluateExecutionCompatibility({
+        rowId: "r1",
+        selfChoice: "proceed",
+        peerChoices: ["clarify"],
+        protectSmallTeam: true,
+        lang,
+      });
+      const compatGateClarify = evaluateExecutionCompatibility({
+        rowId: "r1",
+        selfChoice: "gate",
+        peerChoices: ["clarify"],
+        protectSmallTeam: true,
+        lang,
+      });
+      const compatGate = evaluateExecutionCompatibility({
+        rowId: "r1",
+        selfChoice: "gate",
+        peerChoices: ["gate"],
+        protectSmallTeam: true,
+        lang,
+      });
+      const compatProceed = evaluateExecutionCompatibility({
+        rowId: "r1",
+        selfChoice: "proceed",
+        peerChoices: ["proceed"],
+        protectSmallTeam: true,
+        lang,
+      });
+
+      if (
+        oosOnly.status !== "insufficient-data" ||
+        oosOnly.observedCount !== 0 ||
+        oosOnly.outOfScopeCount !== 2 ||
+        procPlusOos.status !== "insufficient-data" ||
+        procPlusOos.observedCount !== 1 ||
+        gatePlusOos.status !== "insufficient-data" ||
+        single.status !== "insufficient-data" ||
+        clash.status !== "incompatible" ||
+        clashClarify.status !== "incompatible" ||
+        compatGateClarify.status !== "compatible" ||
+        compatGate.status !== "compatible" ||
+        compatProceed.status !== "compatible" ||
+        !clash.protectsParticipantCounts
+      ) {
+        throw new Error(`[S21/compatibility/${lang}] strict rule violation`);
+      }
+
+      for (const res of [
+        oosOnly,
+        procPlusOos,
+        gatePlusOos,
+        single,
+        clash,
+        clashClarify,
+        compatGateClarify,
+        compatGate,
+        compatProceed,
+      ]) {
+        const safety = validateRepairTextSafety(
+          `${res.headline} ${res.detail}`,
+          pilotKoSpeakers,
+        );
+        if (!safety.safe) {
+          throw new Error(
+            `[S21/compatibility-safety/${lang}] leak: ${safety.violations.join(",")} :: ${res.headline} ${res.detail}`,
+          );
+        }
+      }
+    }
+
+    // 4. Strict 3-stage verification + TomorrowTrack links (all 4 presets x 3 topics x 2 langs + custom anti-overclaim)
+    let trackChecks = 0;
+    for (const preset of TRANSCRIPT_PRESETS) {
+      for (const lang of ["ko", "en"]) {
+        const raw = lang === "ko" ? preset.transcriptKo : preset.transcriptEn;
+        const focus =
+          lang === "ko" ? preset.defaultFocusKo : preset.defaultFocusEn;
+        const parsed = parseTranscript(raw);
+        const speakers = parsed.speakers.map((s) => s.name);
+        const topics = extractNeutralTopics({
+          presetId: preset.id,
+          parsedTranscript: parsed,
+          lang,
+        });
+        const ledgerRows = buildDecisionLedger({
+          presetId: preset.id,
+          topics,
+          parsedTranscript: parsed,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: focus,
+          prediction: s21EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+        const cols = computeRowCollisions({
+          presetId: preset.id,
+          rows: ledgerRows,
+          topics,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: parsed,
+          prediction: s21EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: focus,
+          analysis: null,
+          rashomonPack: null,
+          lang,
+        });
+
+        for (let i = 0; i < ledgerRows.length; i += 1) {
+          const row = ledgerRows[i];
+          const col = cols[i];
+          const auditOpen = getRowExecutionAudit({
+            presetId: preset.id,
+            row,
+            collision: col,
+            turns: parsed.turns,
+            topics,
+            focusPerson: focus,
+            lang,
+          });
+          const vOpen = buildRowVerificationState({
+            row,
+            lang,
+          });
+          const sbOpen = buildTomorrowStoryboard({
+            presetId: preset.id,
+            row,
+            collision: col,
+            audit: auditOpen,
+            turns: parsed.turns,
+            verificationState: vOpen,
+            protectSpeakerNames: true,
+            lang,
+          });
+          const openTrackText = [
+            sbOpen.sourceLabel,
+            sbOpen.track.dependencyLink.label,
+            ...sbOpen.track.rails.flatMap((r) => [
+              r.actor,
+              ...r.steps.map((s) => s.label),
+            ]),
+          ].join(" ");
+          if (
+            vOpen.stage !== "open" ||
+            sbOpen.verificationStage !== "open" ||
+            !sbOpen.isHypothetical ||
+            sbOpen.track.dependencyLink.direction !== "backward" ||
+            sbOpen.track.clockLabels.length !== 3 ||
+            sbOpen.track.rails.length !== 2 ||
+            !validateRepairTextSafety(openTrackText, speakers).safe
+          ) {
+            throw new Error(
+              `[S21/track-open] ${preset.id}/${row.topicId}/${lang} failed: ${JSON.stringify(sbOpen.track)}`,
+            );
+          }
+
+          // Model-aligned (patched, NO real team recheck; sample-simulation MUST NOT verify!)
+          const allCfs = {};
+          for (const cond of row.openConditions) {
+            const firstCf = col.counterfactuals.find(
+              (opt) => opt.conditionId === cond.id,
+            );
+            if (firstCf) allCfs[cond.id] = firstCf.id;
+          }
+          const evalAll = evaluateRowRepairState({
+            row,
+            collision: col,
+            selectedCounterfactuals: allCfs,
+            lang,
+          });
+          const sampleSimCompat = evaluateExecutionCompatibility({
+            rowId: row.id,
+            selfChoice: "gate",
+            peerChoices: getSamplePeerProbeStances(preset.id, row, "gate"),
+            sourceHint: "sample-simulation",
+            protectSmallTeam: true,
+            lang,
+          });
+          const vModel = buildRowVerificationState({
+            row,
+            evaluation: evalAll,
+            recheckCompatibility: {
+              ...sampleSimCompat,
+              status: "compatible",
+              observedCount: 2,
+            },
+            hasRealPeers: false,
+            lang,
+          });
+          const sbModel = buildTomorrowStoryboard({
+            presetId: preset.id,
+            row,
+            collision: col,
+            audit: auditOpen,
+            evaluation: evalAll,
+            turns: parsed.turns,
+            verificationState: vModel,
+            protectSpeakerNames: true,
+            lang,
+          });
+          const modelTrackText = [
+            sbModel.sourceLabel,
+            sbModel.track.dependencyLink.label,
+            ...sbModel.track.rails.flatMap((r) => [
+              r.actor,
+              ...r.steps.map((s) => s.label),
+            ]),
+          ].join(" ");
+          if (
+            vModel.stage !== "model-aligned" ||
+            vModel.teamRechecked ||
+            sbModel.mode !== "repaired" ||
+            sbModel.verificationStage !== "model-aligned" ||
+            !sbModel.isHypothetical ||
+            sbModel.track.dependencyLink.direction !== "forward" ||
+            !validateRepairTextSafety(modelTrackText, speakers).safe
+          ) {
+            throw new Error(
+              `[S21/track-model-aligned] ${preset.id}/${row.topicId}/${lang} failed`,
+            );
+          }
+
+          // Recheck-verified (real observed-team compatible recheck)
+          const realRecheck = evaluateExecutionCompatibility({
+            rowId: row.id,
+            selfChoice: "gate",
+            peerChoices: ["gate"],
+            sourceHint: "observed-team",
+            protectSmallTeam: true,
+            lang,
+          });
+          const vVerified = buildRowVerificationState({
+            row,
+            evaluation: evalAll,
+            recheckCompatibility: realRecheck,
+            hasRealPeers: true,
+            lang,
+          });
+          const sbVerified = buildTomorrowStoryboard({
+            presetId: preset.id,
+            row,
+            collision: col,
+            audit: auditOpen,
+            evaluation: evalAll,
+            turns: parsed.turns,
+            verificationState: vVerified,
+            protectSpeakerNames: true,
+            lang,
+          });
+          if (
+            vVerified.stage !== "recheck-verified" ||
+            !vVerified.teamRechecked ||
+            sbVerified.verificationStage !== "recheck-verified" ||
+            sbVerified.isHypothetical ||
+            sbVerified.track.dependencyLink.direction !== "forward"
+          ) {
+            throw new Error(
+              `[S21/track-recheck-verified] ${preset.id}/${row.topicId}/${lang} failed`,
+            );
+          }
+
+          // P0-1 regression: removing fixes (evaluation: null, liveRedline: null) must immediately revert to open even with stale recheckCompatibility
+          const vReverted = buildRowVerificationState({
+            row,
+            evaluation: null,
+            liveRedline: null,
+            recheckCompatibility: realRecheck,
+            hasRealPeers: true,
+            lang,
+          });
+          if (vReverted.stage !== "open" || vReverted.teamRechecked || vReverted.modelAligned) {
+            throw new Error(
+              `[S21/p0-1-unfix-revert] ${preset.id}/${row.topicId}/${lang} stayed at ${vReverted.stage}`,
+            );
+          }
+          trackChecks += 1;
+        }
+      }
+    }
+
+    // Custom upload anti-overclaim honesty check
+    for (const lang of ["ko", "en"]) {
+      const cRaw =
+        lang === "ko"
+          ? `[00:10] 민수: 배포 일정은 언제 끝나나요?\n[00:18] 지영: 민수 님, 그건 나중에 보고 다음 안건으로 넘어가죠.`
+          : `[00:10] Alex: When is deployment QA scheduled?\n[00:18] Sam: Alex, let us move on to pricing.`;
+      const cParsed = parseTranscript(cRaw);
+      const cSpeakers = cParsed.speakers.map((s) => s.name);
+      const cTopics = extractNeutralTopics({
+        presetId: "custom",
+        parsedTranscript: cParsed,
+        lang,
+      });
+      const cRows = buildDecisionLedger({
+        presetId: "custom",
+        topics: cTopics,
+        parsedTranscript: cParsed,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "solo",
+        focusPerson: lang === "ko" ? "민수" : "Alex",
+        prediction: s21EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang,
+      });
+      const cCols = computeRowCollisions({
+        presetId: "custom",
+        rows: cRows,
+        topics: cTopics,
+        topicActionChoices: {},
+        peerPackets: [],
+        parsedTranscript: cParsed,
+        prediction: s21EmptyPred,
+        mirrorMode: "solo",
+        studyCondition: null,
+        focusPerson: lang === "ko" ? "민수" : "Alex",
+        analysis: null,
+        rashomonPack: null,
+        lang,
+      });
+      const cAudit = getRowExecutionAudit({
+        presetId: "custom",
+        row: cRows[0],
+        collision: cCols[0],
+        turns: cParsed.turns,
+        topics: cTopics,
+        focusPerson: lang === "ko" ? "민수" : "Alex",
+        lang,
+      });
+      const cRewrite =
+        lang === "ko"
+          ? "배포 일정과 서버 용량 확인을 먼저 끝내고 금요일 오전 배포한다"
+          : "Confirm deployment QA before Friday morning launch";
+      const cSbHyp = buildTomorrowStoryboard({
+        presetId: "custom",
+        row: cRows[0],
+        collision: cCols[0],
+        audit: cAudit,
+        customRewrite: cRewrite,
+        turns: cParsed.turns,
+        protectSpeakerNames: true,
+        verificationStage: "model-aligned",
+        lang,
+      });
+      const cExpectedPhrase =
+        lang === "ko" ? "팀 재확인 필요" : "needs team recheck";
+      if (
+        cSbHyp.mode !== "repaired" ||
+        !cSbHyp.isHypothetical ||
+        !cSbHyp.summaryLine.includes(cExpectedPhrase) ||
+        cSbHyp.track.dependencyLink.direction !== "forward" ||
+        !validateRepairTextSafety(
+          [
+            cSbHyp.summaryLine,
+            cSbHyp.savedLabel ?? "",
+            cSbHyp.sourceLabel,
+            cSbHyp.track.dependencyLink.label,
+            ...cSbHyp.track.rails.flatMap((r) => [
+              r.actor,
+              ...r.steps.map((s) => s.label),
+            ]),
+          ].join(" "),
+          cSpeakers,
+        ).safe
+      ) {
+        throw new Error(
+          `[S21/custom-anti-overclaim/${lang}] failed: ${cSbHyp.summaryLine}`,
+        );
+      }
+    }
+
+    // 5. MM1: recheck packet round-trip + per-row signature isolation + legacy v1 compatibility + sanitizer
+    {
+      const pTurns = parseTranscript(TRANSCRIPT_PRESETS[0].transcriptKo).turns;
+      const recheckSig = computeRecheckSignature(
+        { "pilot-cond-1": "cf-pilot-1-gate" },
+        { "row-1": "좌석과 마이크를 먼저 확인한다" },
+      );
+      if (!recheckSig || recheckSig.length !== 8) {
+        throw new Error(`[S21/recheck-sig] invalid signature: ${recheckSig}`);
+      }
+      // Per-row signature isolation: changing Row 1 option invalidates Row 1 sig; changing Row 2 preserves Row 1 sig
+      const row1SigA = computeRowRecheckSignature(
+        "row-1",
+        ["pilot-cond-1", "pilot-cond-2"],
+        { "pilot-cond-1": "cf-pilot-1-gate", "pilot-cond-2": "cf-pilot-2-morning" },
+        {},
+      );
+      const row1SigWithRow2Edit = computeRowRecheckSignature(
+        "row-1",
+        ["pilot-cond-1", "pilot-cond-2"],
+        {
+          "pilot-cond-1": "cf-pilot-1-gate",
+          "pilot-cond-2": "cf-pilot-2-morning",
+          "pilot-cond-3": "cf-pilot-3-map",
+        },
+        {},
+      );
+      const row1SigSwitched = computeRowRecheckSignature(
+        "row-1",
+        ["pilot-cond-1", "pilot-cond-2"],
+        { "pilot-cond-1": "cf-pilot-1-quick", "pilot-cond-2": "cf-pilot-2-morning" },
+        {},
+      );
+      if (
+        !row1SigA ||
+        row1SigA !== row1SigWithRow2Edit ||
+        row1SigA === row1SigSwitched
+      ) {
+        throw new Error(
+          `[S21/row-recheck-sig] isolation failed: A=${row1SigA}, row2=${row1SigWithRow2Edit}, switched=${row1SigSwitched}`,
+        );
+      }
+
+      const recheckPkt = createBlindPinPacket({
+        turns: pTurns,
+        speaker: "지수",
+        prediction: {
+          ...s21EmptyPred,
+          markedTurnIds: ["turn-2"],
+          pinFeels: { "turn-2": "unresolved" },
+        },
+        packetPhase: "recheck",
+        conditionalProbes: { "row-1": "gate", "row-2": "out-of-scope" },
+        recheckProbes: { "row-1": "gate" },
+        recheckSignature: recheckSig,
+        rowRecheckSignatures: { "row-1": row1SigA },
+      });
+      const encoded = encodePacketCode(recheckPkt);
+      if (encoded.includes("좌석이랑 마이크 확인 없이")) {
+        throw new Error("[S21/recheck-packet] raw transcript leaked");
+      }
+      const decoded = decodeBlindPinPacket(encoded);
+      if (
+        !decoded.ok ||
+        decoded.packet.speaker !== "지수" ||
+        decoded.packet.packetPhase !== "recheck" ||
+        decoded.packet.conditionalProbes?.["row-1"] !== "gate" ||
+        decoded.packet.conditionalProbes?.["row-2"] !== "out-of-scope" ||
+        decoded.packet.recheckProbes?.["row-1"] !== "gate" ||
+        decoded.packet.recheckSignature !== recheckSig ||
+        decoded.packet.rowRecheckSignatures?.["row-1"] !== row1SigA
+      ) {
+        throw new Error(
+          `[S21/recheck-roundtrip] mismatch: ${JSON.stringify(decoded)}`,
+        );
+      }
+
+      // Invalid stance & malformed signature stripped cleanly
+      const dirtyDecoded = decodeBlindPinPacket(
+        JSON.stringify({
+          ...recheckPkt,
+          conditionalProbes: { "row-1": "gate", "row-bad": "yolo" },
+          recheckSignature: "bad sig !!",
+          rowRecheckSignatures: { "row-1": row1SigA, "row-bad": "not valid!!" },
+        }),
+      );
+      if (
+        !dirtyDecoded.ok ||
+        dirtyDecoded.packet.conditionalProbes?.["row-bad"] !== undefined ||
+        dirtyDecoded.packet.recheckSignature !== undefined ||
+        dirtyDecoded.packet.rowRecheckSignatures?.["row-bad"] !== undefined ||
+        dirtyDecoded.packet.rowRecheckSignatures?.["row-1"] !== row1SigA
+      ) {
+        throw new Error("[S21/recheck-sanitize] failed to strip invalid fields");
+      }
+
+      // Legacy v1 packet without new fields stays completely free of new keys
+      const legacyPkt = createBlindPinPacket({
+        turns: pTurns,
+        speaker: "태윤",
+        prediction: s21EmptyPred,
+      });
+      if (
+        "packetPhase" in legacyPkt ||
+        "conditionalProbes" in legacyPkt ||
+        "recheckProbes" in legacyPkt ||
+        "recheckSignature" in legacyPkt ||
+        "rowRecheckSignatures" in legacyPkt
+      ) {
+        throw new Error("[S21/legacy-packet] unexpected v20 field on legacy packet");
+      }
+    }
+
+    // 6. Zero localStorage across modified engine/context files + meetingmirror:v6
+    for (const relPath of [
+      "src/lib/ledger.ts",
+      "src/lib/continuity.ts",
+      "src/lib/rashomon.ts",
+      "src/context/MeetingMirrorProvider.tsx",
+    ]) {
+      const content = fs.readFileSync(path.join(REPO_ROOT, relPath), "utf8");
+      if (/\blocalStorage\b/.test(stripComments(content))) {
+        throw new Error(`[S21/no-localStorage] found in ${relPath}`);
+      }
+      if (
+        relPath.endsWith("MeetingMirrorProvider.tsx") &&
+        !content.includes('"meetingmirror:v6"')
+      ) {
+        throw new Error("[S21/storage-v6] missing meetingmirror:v6 key");
+      }
+    }
+
+    rows.push(
+      `[PASS] S21 (v20-dot-map-conditional-probe-and-recheck) dot_maps=${dotMapChecks}/8 probes=${probeChecks}/24 tracks=${trackChecks}/24 compatibility=OK recheck_packet=OK no_localStorage=OK`,
+    );
+  }
+
+  console.log(`MeetingMirror Zero-Key Verification (${rows.length}/21 PASS):`);
   for (const line of rows) {
     console.log(line);
   }
