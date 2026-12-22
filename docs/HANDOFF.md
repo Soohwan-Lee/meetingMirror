@@ -1,6 +1,6 @@
 # MeetingMirror — Engineering Handoff Guide
 
-Use this document to orient any coding agent or contributor before changing code in `meetingMirror`. Every symbol, route, constraint, and verification command below reflects the current production `Ver.18.0` (**Radical UX Simplicity, 1-Click Hero Demo, Neutral Notes-Check Framing, Tomorrow Simulator & Session Continuity Map**) baseline.
+Use this document to orient any coding agent or contributor before changing code in `meetingMirror`. Every symbol, route, constraint, and verification command below reflects the current production `Ver.19.0` (**The Red Pen — Meeting-Notes Proofreading, Inline Manuscript Cells, Single-Viewport Proofreader Stage, Tomorrow Simulator & Continuity Map**) baseline.
 
 ---
 
@@ -8,7 +8,7 @@ Use this document to orient any coding agent or contributor before changing code
 
 | Property | Value |
 | --- | --- |
-| **Canonical Concept** | `Ver.18.0` Minutes Execution Audit, 1-Click Tomorrow Simulator & Continuity Map (*"The notes look clear. Tomorrow still splits."*) |
+| **Canonical Concept** | `Ver.19.0` The Red Pen — Meeting-Notes Proofreader (*"Your meeting notes are missing a line."* / *"회의록에 한 줄이 빠졌어요."*) |
 | **Production URL** | `https://meeting-training.vercel.app` (Vercel, auto-deploys on push to `main`) |
 | **Framework Stack** | Next.js `16.2.6` (App Router, Turbopack), React `19.2.4`, TypeScript `5`, Tailwind CSS `v4` |
 | **LLM Integration** | OpenAI Responses API (`gpt-5.4-mini`, `text.format.type = "json_schema"`, `strict: true`) |
@@ -73,7 +73,7 @@ Use this document to orient any coding agent or contributor before changing code
 | `src/app/api/mediate/route.ts` | `POST /api/mediate` — speaker- and headcount-anonymized mediation + `bridgeQuestion` (`createMockMediation()`) |
 | `src/app/api/refine/route.ts` | `POST /api/refine` — `refine-moment` (`confirmed` / `intent-gap` / `contested`) & `recompose-portrait` |
 | `src/app/api/follow-up/route.ts` | `POST /api/follow-up` — later-transcript cue detection |
-| `src/components/meetingmirror/` | `HeaderNav`, `SetupView`, `ShowcaseWindow`, `ScenarioBento`, `PredictView`, `MirrorView`, `GapCard`, `TomorrowWorkbench`, `SummaryDocument`, `InspectorSheet`, `TakeawayView`, `NoteSheet`, `MessageComposer`, `ContinuityPanel`, `MeetingScoreTimeline`, `TeamPacketPanel`, `primitives`, `icons`, `lib` |
+| `src/components/meetingmirror/` | `HeaderNav`, `SetupView`, `ShowcaseWindow`, `ScenarioBento`, `PredictView`, `MirrorView`, `ProofPage`, `LineStage`, `marks`, `caretAnchors`, `GapCard`, `TomorrowWorkbench`, `SummaryDocument`, `InspectorSheet`, `TakeawayView`, `NoteSheet`, `MessageComposer`, `ContinuityPanel`, `MeetingScoreTimeline`, `TeamPacketPanel`, `primitives`, `icons`, `lib` |
 | `src/i18n/messages.ts` | Complete `en` and `ko` message dictionaries (`MessageKey`, 1:1 placeholder and key parity, 0 unused keys) |
 | `scripts/verify-zero-key.mjs` | Cross-platform zero-key API + packet protocol + format normalization + P0 sealing + Decision Ledger + Counterfactual causal sensitivity + Verbatim Provenance + Minutes Execution Audit + Ver.17.0 Tomorrow Simulator / Live Redline / Continuity suite (`npm run verify`, S1–S20) |
 | `scripts/aggregate-study-logs.mjs` | Zero-dependency CLI aggregator converting `mm-study-v1` JSON logs to a 59-column flat CSV (`npm run study:csv`) |
@@ -93,9 +93,9 @@ Use this document to orient any coding agent or contributor before changing code
 
 Preserving these rules prevents regressions across research assumptions, SSR builds, and UI polish:
 
-1. **Clear Glass Visual System & Gap Mark:**
-   - Cool slate multi-surface canvas (`#F5F7FA` / `#FFFFFF` / `#F1F4F8`), slate-tinted multi-level ambient shadows, selective Double-Bezel enclosures (`.mm-shell` / `.mm-core`), single cobalt primary accent (`#2B5BD7`), soft amber/coral/emerald semantic pastel surfaces, **Gap Mark** vector logo (`src/app/icon.svg` and `BrandMark` in `icons.tsx`), `@layer tokens, base, components` CSS architecture (`src/app/globals.css` + `src/app/styles/*.css`), `Geist` + `IBM Plex Sans KR` + `Geist Mono`, and information-typed component shapes (`DocLine`, torn-edge `Bubble`, `FlowLane`, `OptionCard`, Messenger Card).
-   - **Zero neon glows/gradients**, **zero nested card clutter**, **zero emojis** in UI/code, single-row `56px` `HeaderNav` at `1440px` across all EN/KO views.
+1. **The Red Pen ("Proof on a Blue Desk") Visual System:**
+   - Flat pale process-blue desk (`#B5D5DF`) with whisper-subtle fixed paper grain overlay, `0px` square-cornered white paper sheets (`#FFFFFF`) with tight dark-teal paper shadow, pale-blue spoken evidence (`#E4F0F4` + `#17556C`), dark petrol outgoing message slab (`#0F3B4C`), near-black print ink (`#15181B`), singular vermilion pen accent (`#D3221A` for graphics/24px+ display/primary action, `#A8170F` `--pen-text` for red copy `< 24px`), **caret-line red square logo** (`src/app/icon.svg` and `BrandMark` in `icons.tsx`), `@layer tokens, base, components` CSS (`src/app/globals.css` + `src/app/styles/*.css`), `Hanken Grotesk` + `Gothic A1` + `Nanum Pen Script` (short marks `>= 23px`) + digits-only `Spline Sans Mono` (never Hangul), and inline manuscript cells (`marks.tsx`, `caretAnchors.ts`).
+   - **Zero serif fonts**, **zero neon glows/gradients**, **zero rounded SaaS card soup**, **zero emojis** in UI/code, **zero red/cells on `/predict` and `C0`**, and single-row `56px` `HeaderNav` at `1440px` across all EN/KO views.
 2. **Behavior-Level Feedback & Hidden Theory Labels (FIT):**
    - Never output personality scores, traits, or fixed labels in user-facing text. Anchor claims in `turnIds` and verbatim quotes.
    - Keep IPA and TKI tags strictly inside `internalAnalysis` and collapsed `InteractionDynamicsPanel`.
