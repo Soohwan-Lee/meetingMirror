@@ -1,94 +1,77 @@
 <div align="center">
 
-<img src="src/app/icon.svg" alt="MeetingMirror Split-Prism Mark" width="44" height="44" />
+<img src="src/app/icon.svg" alt="MeetingMirror Red-Pen Caret Mark" width="44" height="44" />
 
 # MeetingMirror
 
-**Same transcript. Different meetings.**
+**Your meeting notes are missing a line.**
+*회의록에 한 줄이 빠졌어요.*
 
-Everyone walks out with the exact same verbatim transcript—yet conflicting memories of what was settled, whose reservation was brushed aside, and where the room actually stood. MeetingMirror exposes **post-meeting false consensus and silent dissent** by overlaying blind recall onto a multi-party conversation score, with privacy-preserving divergence mediation and anti-collusion evidence negotiation.
+A meeting-notes proofreader that compares one-line decisions against what was actually said—marking each omitted execution condition inline with red manuscript cells, showing how tomorrow morning splits if left blank, writing the missing line in one click, and drafting a face-saving neutral check-in for the team.
 
-[Live Demo](https://meeting-training.vercel.app) · [Visual Walkthrough](#visual-walkthrough) · [Architecture](#architecture) · [PRD](docs/PRD.md) · [Handoff](docs/HANDOFF.md) · [Quick Start](#getting-started)
-
-<br />
-
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-meeting--training.vercel.app-0a0b0d?style=flat-square&logo=vercel&logoColor=white)](https://meeting-training.vercel.app)
-![Next.js](https://img.shields.io/badge/Next.js-16-0a0b0d?style=flat-square&logo=nextdotjs&logoColor=white)
-![React](https://img.shields.io/badge/React-19-11141b?style=flat-square&logo=react&logoColor=61dafb)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?style=flat-square&logo=typescript&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-0f172a?style=flat-square&logo=tailwindcss&logoColor=38bdf8)
-![OpenAI](https://img.shields.io/badge/OpenAI-Responses%20API-412991?style=flat-square&logo=openai&logoColor=white)
-![i18n](https://img.shields.io/badge/Bilingual-EN%20%2F%20KOR-059669?style=flat-square)
+[Live Demo](https://meeting-training.vercel.app) · [Visual Walkthrough](#visual-walkthrough) · [How It Works](#how-it-works) · [Research & Study Mode](#team-merge--research-mode) · [Architecture](#architecture) · [Quick Start](#getting-started)
 
 <br />
 
-<img src="docs/screenshots/03-mirror.png" alt="MeetingMirror Step 3 — Asymmetric Rashomon Divergence Mirror" width="960" />
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-meeting--training.vercel.app-D3221A?style=flat-square&logo=vercel&logoColor=white)](https://meeting-training.vercel.app)
+![Next.js](https://img.shields.io/badge/Next.js-16-15181B?style=flat-square&logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-0F3B4C?style=flat-square&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-17556C?style=flat-square&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-15181B?style=flat-square&logo=tailwindcss&logoColor=38bdf8)
+![Zero-Key Verify](https://img.shields.io/badge/Zero--Key%20Suite-20%2F20%20PASS-0A6446?style=flat-square)
+![i18n](https://img.shields.io/badge/Bilingual-EN%20%2F%20KO-0F3B4C?style=flat-square)
+
+<br />
+
+<img src="docs/screenshots/01-setup.png" alt="MeetingMirror — The Red Pen homepage showing inline manuscript cells and offset tomorrow-morning consequence sheet" width="960" />
 
 </div>
 
 ---
 
-## Table of contents
+## Table of Contents
 
-- [The Problem: Post-Meeting False Consensus & Silent Dissent](#the-problem-post-meeting-false-consensus--silent-dissent)
-- [How It Works](#how-it-works)
-- [Multi-Party Team Merge & Study Mode](#multi-party-team-merge--study-mode)
+- [The Problem: Underspecified Minutes & False Consensus](#the-problem-underspecified-minutes--false-consensus)
+- [The Three-Ink Proofreading Model](#the-three-ink-proofreading-model)
 - [Visual Walkthrough](#visual-walkthrough)
+- [How It Works](#how-it-works)
+- [Team Merge & Research Mode](#team-merge--research-mode)
 - [Theoretical Grounding](#theoretical-grounding)
 - [Architecture](#architecture)
 - [Getting Started](#getting-started)
 - [Configuration](#configuration)
-- [Privacy & Scope](#privacy--scope)
+- [Privacy & Design Invariants](#privacy--design-invariants)
 - [Verification](#verification)
-- [Archive](#archive)
+- [Documentation & Archive](#documentation--archive)
 
 ---
 
-## The Problem: Post-Meeting False Consensus & Silent Dissent
+## The Problem: Underspecified Minutes & False Consensus
 
-Most meeting AI tools (summaries, action-item extractors, and post-meeting coaching dashboards) assume **one meeting has one ground-truth summary**. When brief compliance (`"Okay, sounds good"` / `"네, 알겠습니다"`) closes a rushed exchange, automated recaps smooth it over into *"Team aligned on Option A"*—locking **false consensus** into the written record.
+Most meeting AI tools assume every meeting reduces to **one clean summary**. When a rushed closing (`"Let's lock the lounge and send invites"`) cuts off a prerequisite (`"Last time we sent invites before checking chairs and mics..."`), automated notes keep the *what* and silently drop the *what first*.
 
-In reality, the literal transcript stays identical while **experiential reality splits** across participants:
-- **Leads** remember fast alignment (`[05:35] Let's lock Option A`).
-- **Quiet or interrupted teammates** remember deferred doubts (`[04:32]`), one-turn concessions (`[15:09]`), or a `+2s` cut-off that never found a safe opening (`[22:19]`).
+Everyone reads the same neat minutes, follows them in good faith, and still collides the next morning.
 
-| System Paradigm | Assumes One Truth | Measures True Blind Recall | Surfaces Multi-Party Divergence | Protects Small Teams & Guards Collusion |
+| Paradigm | Assumes Single Ground-Truth Summary | Surfaces Omitted Preconditions Inline | Previews Next-Day Split & Live Rewrite | Protects Small Teams & Guards Collusion |
 | --- | --- | --- | --- | --- |
-| **Summary AI** (Otter, Read.ai, MeetMap) | Yes | No | No (smooths over dissent) | No |
-| **Single-User Coach** (MeetingCoach, tAIfa) | Yes | No (verdict upfront) | No | No |
-| **Simulated Rehearsal** (Rehearsal) | Synthetic NPC | No | No (roleplay, not real call) | No |
-| **MeetingMirror (Ver.12.0)** | **No (Rashomon Mirror)** | **Yes (words masked)** | **Yes (Divergence Rays)** | **Yes (Mediation + Counter-Read)** |
+| **Summary AI** *(Otter, Read.ai, Granola)* | Yes | No *(smooths over hesitation)* | No | No |
+| **Single-User Coach** *(MeetingCoach, tAIfa)* | Yes | No *(upfront verdict)* | No | No |
+| **Synthetic Rehearsal** *(Rehearsal)* | Synthetic NPC | No | No | No |
+| **MeetingMirror (`Ver.19.0`)** | **No** *(transcript vs. notes proofread)* | **Yes** *(inline red cells + verbatim quotes)* | **Yes** *(Tomorrow Replay + live redline)* | **Yes** *(anonymized mediation + counter-read)* |
 
 ---
 
-## How It Works
+## The Three-Ink Proofreading Model
 
-```mermaid
-flowchart LR
-    S["1 · Setup (/)\nSelect Rashomon or Solo mode · 4 bilingual scenarios"] --> P["2 · Pure Blind Recall (/predict)\nWords hidden · pin rhythmic beats by feel"]
-    P --> M["3 · Divergence Mirror (/mirror)\nRashomon rays · Anonymized Mediation · Anti-Collusion"]
-    M --> T["4 · Carry Forward (/takeaway)\nRecompose dossier · Audit trail · If-Then & 30s check-in"]
-```
+MeetingMirror uses a print-shop proofreading desk metaphor (**"The Red Pen"**) where every ink carries exactly one meaning—and marks **sentences**, never people:
 
-| Step | Route | What You Do | Core Mechanism |
+| Ink | Hex | Meaning | Where It Appears |
 | --- | --- | --- | --- |
-| **1 · Setup** | `/` | Switch between **Multi-Party Rashomon** and **Solo Recall**, pick a speaker lens, and choose from 4 built-in bilingual presets (*Pilot Direction*, *Design Critique*, *Lab Paper Scope*, *Checkout Incident Postmortem*) or upload `.txt`. | Deterministic parser extracts turns, gaps, cutoffs (`+2s`), and brief concessions while starting `/api/analyze` silently in the background. |
-| **2 · Pure Blind Recall** | `/predict` | Answer three recall prompts and tag 1–3 tense, cut-off, or aligned moments on a **masked rhythm timeline** (verbatim words & cutoff markers hidden by default). | Prevents manual transcript annotation from contaminating self-recall; tracks optional `peekedTranscript` usage. |
-| **3 · Divergence Mirror** | `/mirror` | Reveal vertical **Divergence Rays** across speaker lanes showing where participants left with opposite memories, switch between **Anonymized Mediation** and **Raw Perspectives**, and negotiate intent vs. impact. | Privacy-preserving synthesis (protects small-team psychological safety + offers a Bridge Question) + **Anti-Collusion** counter-rationale gate (`>= 8` chars) when disputing. |
-| **4 · Carry Forward** | `/takeaway` | Review your reconstructed dossier alongside a transparent **"Disputed & Set Aside"** counter-read audit trail, customize a `When → Then say` cue, and log a 30-second post-meeting check-in. | Implementation Intentions (`When–Then`) + non-erasure audit log + optional later-transcript verification drawer. |
+| **Black print** | `#15181B` | In the notes and confirmed by the team | Printed decisions, UI headings, confirmed additions |
+| **Blue / petrol** | `#17556C` · `#0F3B4C` | Spoken aloud but left off the page; outgoing team check-in | Transcript evidence quotes, dark outgoing message slab |
+| **Red pen** | `#D3221A` · `#A8170F` | Missing spot or unconfirmed proposal | Inline manuscript cells (`원고지` + caret `∧`), red handwritten proposals, single primary pen action |
 
----
-
-## Multi-Party Team Merge & Study Mode
-
-Beyond the 4 built-in scenario packs, real teams and researchers can run empirical multi-party sessions without any backend database:
-
-- **Blind Pin Packet (`mm-packet-v1`) Export & Merge:** After pinning beats on `/predict`, each teammate exports an encrypted-free yet **transcript-free** packet (`MM1:...` share code or `.json` containing only `transcriptHash`, turn IDs, pin feels, and recall responses). Dropping 2–4 peer packets into `TeamPacketPanel` (`/` or `/mirror`) runs deterministic clustering to compute real empirical **Divergence Rays**, then calls `POST /api/mediate` for identity-protected synthesis.
-- **Zero-Setup Study Instrumentation (`?condition=C0|C1|C2&pid=P01`):**
-  - `C0` *(Baseline)* — Single AI Summary baseline directly after Setup (skips Blind Recall and Rashomon overlay).
-  - `C1` *(Solo Pure-Blind)* — Enforces `Solo Recall` + masked rhythm score + Anti-Collusion counter-read guard.
-  - `C2` *(Multi-Party Rashomon)* — Enforces `Multi-Party Rashomon` + masked rhythm score + Anonymized Protective Mediation.
-  - Step 4 provides one-click `mm-study-v1` telemetry export (`peekedTranscriptCount`, `mediationToggleCount`, `visitedRawPerspectives`, `contestedAttemptsBlocked`, step timestamps) with zero raw transcript text.
+Every gap follows one lifecycle: **empty red cells** *(missing)* → **red pen proposal** *(written in)* → **black print** *(confirmed by the team, with zero strike-through)*.
 
 ---
 
@@ -97,93 +80,130 @@ Beyond the 4 built-in scenario packs, real teams and researchers can run empiric
 <table>
   <tr>
     <td width="50%">
-      <b>1 · Setup Studio (<code>/</code>)</b><br/>
-      Compare Rashomon vs. Solo mode across 4 realistic scenarios with speaker share telemetry.
+      <b>1 · Notes (<code>/</code>)</b><br/>
+      Poster headline finished by hand above a live 1-click proof sheet and a misaligned <i>So, tomorrow morning</i> sheet that slides into register when written in.
       <br/><br/>
-      <img src="docs/screenshots/01-setup.png" alt="Step 1 Setup Studio — Scenarios, transcript console, and Perspective and Mode dock" />
+      <img src="docs/screenshots/01-setup.png" alt="Step 1 Notes — Homepage with inline red manuscript cells and misaligned tomorrow-morning sheet" />
     </td>
     <td width="50%">
-      <b>2 · Pure Blind Recall (<code>/predict</code>)</b><br/>
-      Words stay masked in acoustic rhythm bars while you pin tense, cut-off, or aligned beats strictly from memory.
+      <b>2 · Mark-up (<code>/mirror</code>)</b><br/>
+      Edge-to-edge two-column proofreader fitting 1440×900 without vertical scrolling: full proof page on the left, one active line with quotes, tomorrow replay, and bottom choice tray on the right.
       <br/><br/>
-      <img src="docs/screenshots/02-predict.png" alt="Step 2 Pure Blind Recall — Masked rhythm score and perception pinning" />
+      <img src="docs/screenshots/03-mirror.png" alt="Step 2 Mark-up — Two-column ProofPage and LineStage with handwritten red insertion and bottom choice tray" />
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <b>3 · Divergence Mirror (<code>/mirror</code>)</b><br/>
-      Luminous vertical divergence rays overlay recall vs. room perception, backed by Anonymized Mediation and the verbatim thread.
+      <b>3 · Send (<code>/takeaway</code>)</b><br/>
+      Marked-up proof sheet (red proposals turning black when confirmed) beside a dark petrol message slab defaulting to a face-saving neutral notes-check frame.
       <br/><br/>
-      <img src="docs/screenshots/03-mirror.png" alt="Step 3 Divergence Mirror — Multi-party conversation score, protective mediation, and anti-collusion workbench" />
+      <img src="docs/screenshots/04-takeaway.png" alt="Step 3 Send — Edited proof sheet beside dark petrol team message slab and Copy message CTA" />
     </td>
     <td width="50%">
-      <b>4 · Carry Forward (<code>/takeaway</code>)</b><br/>
-      Evidence-linked collaborator dossier, transparent counter-read audit trail, editable If–Then cue, and 30s check-in.
+      <b>Research Pure Blind Recall (<code>/predict</code>)</b><br/>
+      Under <code>?mode=research&amp;condition=C1|C2</code>, verbatim words, cutoff cues, and all red accents/cells are sealed until participants record independent recall.
       <br/><br/>
-      <img src="docs/screenshots/04-takeaway.png" alt="Step 4 Carry Forward — Constructed dossier, If-Then trigger studio, and 30s check-in" />
+      <img src="docs/screenshots/02-predict.png" alt="Research Step 2 — Pure Blind Recall with masked transcript and zero red cues" />
     </td>
   </tr>
 </table>
 
 ---
 
+## How It Works
+
+```mermaid
+flowchart LR
+    N["1 · Notes (/)\nPick 1 of 4 everyday examples\nor paste .txt / .vtt / .srt"] --> M["2 · Mark-up (/mirror)\nProofPage + single-line LineStage\n1-click choices or live rewrite"]
+    N -. "Optional 30s read\nor C1/C2 blind study" .-> P["Pure Blind Recall (/predict)\nZero red marks · words masked"]
+    P -.-> M
+    M --> S["3 · Send (/takeaway)\nEdited proof sheet + neutral check-in\nWeek-2 drift diff & team blind spots"]
+```
+
+| Step | Route | What You Do | Underlying Engine |
+| --- | --- | --- | --- |
+| **1 · Notes** | `/` | Try the live 1-click proof demo, pick from 4 zero-jargon bilingual meetings (*Open Demo Event*, *Spring Sale Pop-Up*, *Team Offsite*, *Late-Delivery Review*), or drop a `.txt`, Zoom/Teams `.vtt`, `.srt`, or Clova transcript. | Deterministic multi-format parser (`transcript.ts`, `cadence.ts`) detects timestamps, inter-turn gaps, cutoffs (`<= 5s` speaker switch), and minimal concessions while running `/api/analyze`. |
+| **2 · Mark-up** | `/mirror` | Walk through each line `01 → 02 → 03` on a single-screen split desk: inspect deep-teal spoken quotes, compare `Tomorrow preview` vs. `Who does what first`, pick a 1-click proposal, or click **Write my own line** for live keystroke slot checking. | Execution-slot auditor (`ledger.ts`) + Tomorrow Morning Simulator & Live Redline evaluator (`continuity.ts`) + `InspectorSheet` with full transcript and `>= 8` char counter-read guard. |
+| **3 · Send** | `/takeaway` | Copy added lines, mark confirmed rows from red back to black print, copy a ready-to-send Slack/Email/In-person message with the **neutral notes-check** toggle, and test **Check it again next week** (Week-2 Drift Diff & Team Recurring Blind-Spot Map). | Clause-linked message composer (`buildRoleFollowUpClauses`, `validateRepairTextSafety`) + deterministic Week-2 drift analyzer (`held` / `slipped` / `recurred`) + behavior-level recurring pattern map. |
+
+---
+
+## Team Merge & Research Mode
+
+MeetingMirror supports both empirical multi-party alignment and zero-setup HCI study instrumentation with no backend database:
+
+- **Transcript-Free Team Packet Protocol (`mm-packet-v1`):** Teammates export UTF-8-safe `MM1:` share codes (or `.json`) carrying only an irreversible FNV-1a `transcriptHash`, categorical recall picks, and beat pins—never raw transcript utterances. Combining 2–4 packets clusters divergence hotspots by turn distance (`<= 2`) and time gap (`<= 120s`) and runs `POST /api/mediate` for **speaker- and headcount-anonymized** synthesis.
+- **Controlled Study Instrumentation (`?mode=research` · `?condition=C0|C1|C2&pid=P01`):**
+  - `C0` *(Plain Summary Baseline)* — Neutral summary only; zero red cells, carets, or divergence overlays.
+  - `C1` *(Solo Pure-Blind)* — Enforces masked `/predict` recall before `/mirror` + Anti-Collusion counter-read (`>= 8` chars) + audit trail.
+  - `C2` *(Multi-Party Protective Mediation)* — Enforces masked `/predict` + peer packet readiness gate + speaker-anonymized mediation (`namesLocked`).
+  - Exports allowlisted `mm-study-v1` JSON telemetry (zero raw transcript or private jot text) and aggregates study batches into a **59-column** CSV via `npm run study:csv`.
+
+---
+
 ## Theoretical Grounding
 
-MeetingMirror operationalizes four behavioral frameworks while keeping diagnostic jargon tucked out of user-facing copy:
+Diagnostic labels stay strictly inside `internalAnalysis` and the collapsed research-only debug drawer—never in user-facing copy.
 
-| Layer | Reference | Role in MeetingMirror |
+| Dimension | Reference | Operationalization |
 | --- | --- | --- |
-| **Divergent Reality & Illusions** | Pluralistic Ignorance; *Illusion of Transparency* (Gilovich, 1998); *Signal Amplification Bias* (Vorauer, 1998); *Naive Realism* | Explains why identical verbatim transcripts leave leads and quieter teammates with conflicting memories. |
-| **Non-Defensive Calibration** | Feedback Intervention Theory (Kluger & DeNisi, 1996); SOKA (Vazire, 2010); *Cognitive Forcing Functions* | Pure blind recall + turn-anchored evidence surfaces blind spots without triggering upfront self-threat. |
-| **Anti-Collusion & Mediation** | *Motivated Reasoning* (Kunda, 1990); *Social Sycophancy* (Cheng et al., 2025); Protective Abstraction | Disputing evidence requires a grounded counter-read preserved in an audit trail; small-team mediation avoids singling out junior speakers. |
-| **Action Transfer** | Implementation Intentions (Gollwitzer, 1999) | Converts reflection into an editable `When [cue] → Then say [move]` trigger + Bridge Question + 30s check-in. |
+| **False Consensus & Divergent Memory** | Pluralistic Ignorance; *Illusion of Transparency* (Gilovich, 1998); *Signal Amplification Bias* (Vorauer, 1998) | Contrasts apparent one-line minutes against cut-off objections, unanswered questions, and minimal concessions. |
+| **Non-Defensive Calibration** | Feedback Intervention Theory (Kluger & DeNisi, 1996); SOKA (Vazire, 2010) | Red pen marks **sentences**, never people; zero personality scores or fixed-trait labels. |
+| **Anti-Collusion & Small-Team Safety** | *Motivated Reasoning* (Kunda, 1990); Protective Abstraction | Disputing requires an `>= 8` char grounded rationale preserved in `"Disputed & set aside"`; mediation omits speaker names and headcounts. |
+| **Transfer to Next Meeting** | Implementation Intentions (Gollwitzer, 1999) | Turns resolved gaps into face-saving follow-up messages, `When → Then` cues, Week-2 drift tracking, and recurring team habit prompts. |
 
 ---
 
 ## Architecture
 
-Next.js App Router (`TypeScript` + `Tailwind CSS v4`) with session-scoped client state and strict-schema OpenAI endpoints:
+Next.js 16 App Router (`React 19` + `TypeScript 5` + `Tailwind CSS v4`) with `sessionStorage`-only client state and strict-schema OpenAI endpoints:
 
 ```text
 src/
 ├── app/
-│   ├── icon.svg                  # Split-refraction prism brand mark
-│   ├── page.tsx                  # Step 1 · SetupView
-│   ├── predict/page.tsx          # Step 2 · PredictView (Pure Blind Rhythm Recall)
-│   ├── mirror/page.tsx           # Step 3 · MirrorView (Divergence Rays + Mediation)
-│   ├── takeaway/page.tsx         # Step 4 · TakeawayView (Dossier + Audit + If-Then)
+│   ├── icon.svg                      # Red square caret-line brand mark
+│   ├── layout.tsx                    # Hanken Grotesk, Gothic A1, Nanum Pen Script, Spline Sans Mono
+│   ├── globals.css & styles/*.css    # @layer tokens, base, components ("The Red Pen" blue-desk system)
+│   ├── page.tsx                      # Step 1 · SetupView (Notes)
+│   ├── predict/page.tsx              # Optional Read Check / Research Pure Blind Recall (zero red)
+│   ├── mirror/page.tsx               # Step 2 · MirrorView (ProofPage + LineStage / Study GapCard)
+│   ├── takeaway/page.tsx             # Step 3 · TakeawayView (NoteSheet + Dark Slab + ContinuityPanel)
 │   └── api/
-│       ├── analyze/route.ts      # POST — numbered [turn-N] transcript → AnalysisResult
-│       ├── mediate/route.ts      # POST — identity-protected mediation across merged team hotspots
-│       ├── refine/route.ts       # POST — refine-moment & recompose-portrait
-│       └── follow-up/route.ts    # POST — optional later-transcript trigger check
+│       ├── analyze/route.ts          # POST — numbered [turn-N] transcript → AnalysisResult
+│       ├── mediate/route.ts          # POST — speaker- & headcount-anonymized team mediation
+│       ├── refine/route.ts           # POST — refine-moment & recompose-portrait
+│       └── follow-up/route.ts        # POST — later-transcript cue detection
 ├── components/meetingmirror/
-│   ├── HeaderNav.tsx             # Single-row Obsidian nav + Study badge / mode & language switches
-│   ├── MeetingScoreTimeline.tsx  # Minimap + Blind Rhythm Bars + Vertical Divergence Rays
-│   ├── TeamPacketPanel.tsx       # BlindPinPacket (.json / MM1:) import, simulation & live merge
-│   ├── icons.tsx                 # Split-prism BrandMark & crisp 1.5px geometric SVG icons
-│   ├── SetupView.tsx             # 4 bilingual scenarios, monospaced editor, Perspective & Study dock
-│   ├── PredictView.tsx           # Sealed pure blind recall, acoustic score & Blind Packet export
-│   ├── MirrorView.tsx            # Telemetry strip, Anonymized/Raw Mediation, C0 baseline & Anti-Collusion
-│   ├── TakeawayView.tsx          # Dossier, Contested Audit Trail, If-Then, 30s check-in & study log
-│   ├── primitives.tsx            # StanceDot & collapsed InteractionDynamicsPanel
-│   └── lib.ts                    # Step definitions, speaker dark-surface palettes, initials
-├── context/MeetingMirrorProvider.tsx  # Shared state (sessionStorage only, meetingmirror:v3)
-├── i18n/                         # Full EN / KOR parity
+│   ├── HeaderNav.tsx                 # 56px single-row desk header (3-step general / 4-step study)
+│   ├── SetupView.tsx                 # Poster H1, ShowcaseWindow, ScenarioBento, ruled Own Notes page
+│   ├── ShowcaseWindow.tsx            # Instant 1-click proof demo + offset tomorrow sheet
+│   ├── ProofPage.tsx & LineStage.tsx # General-mode single-viewport 2-column red-pen workspace
+│   ├── marks.tsx & caretAnchors.ts   # Inline manuscript cells (원고지), caret, red handwriting
+│   ├── TomorrowWorkbench.tsx         # TomorrowReplay & live keystroke Redline checks
+│   ├── NoteSheet.tsx                 # Marked-up proof sheet (red proposals → black confirmed print)
+│   ├── MessageComposer.tsx           # Dark petrol slab (#0F3B4C) with neutral notes-check framing
+│   ├── ContinuityPanel.tsx           # Next-meeting drift diff, reality check, recurring blind spots
+│   ├── GapCard.tsx & MeetingScoreTimeline.tsx # Research views & on-demand conversation strip
+│   ├── InspectorSheet.tsx & TeamPacketPanel.tsx # Full transcript drawer & MM1: packet merge
+│   └── PredictView.tsx               # Clean zero-red recall sheet
+├── context/MeetingMirrorProvider.tsx # Client state (sessionStorage meetingmirror:v5 only)
+├── i18n/messages.ts                  # 1:1 EN / KO parity (461 keys each)
 └── lib/
-    ├── transcript.ts             # Deterministic parser, cutoff/minimal detection, 4 presets
-    ├── rashomon.ts               # BlindPinPacket protocol, team merge, & Protective Mediation packs
-    └── meetingmirror.ts          # Domain model, computeCalibrationGap(), strict JSON schemas, mocks
+    ├── transcript.ts & cadence.ts    # Multi-format parser, cutoff/minimal signals, 4 everyday presets
+    ├── ledger.ts                     # Execution audit, proof quotes, counterfactuals, safety validator
+    ├── continuity.ts                 # Tomorrow simulator, live redline linter, Week-2 drift & blind spots
+    ├── rashomon.ts                   # MM1: blind packet protocol & protective merge engine
+    └── meetingmirror.ts              # Domain types, strict OpenAI JSON schemas, zero-key mock engine
 ```
 
 ### API Endpoints
 
-| Endpoint | Modes | Behavior |
+| Endpoint | Purpose | Zero-Key Fallback |
 | --- | --- | --- |
-| `POST /api/analyze` | — | Sends numbered `[turn-N]` lines to `gpt-5.4-mini` (or deterministic mock) so every `Moment.turnIds` maps cleanly to parsed turns. |
-| `POST /api/mediate` | — | Transforms merged team divergence hotspots into speaker-anonymized `mediatedSummary` + next-meeting `bridgeQuestion`. |
-| `POST /api/refine` | `refine-moment`, `recompose-portrait` | Applies `confirmed` / `intent-gap` / `contested` stances (with transparent counter-read preservation) and rebuilds `collaboratorPortrait` + `triggers`. |
-| `POST /api/follow-up` | — | Optional check against a later transcript returning `appeared`, `evidenceQuotes`, and `portraitDelta`. |
+| `POST /api/analyze` | Parses numbered `[turn-N]` transcript lines into turn-anchored `AnalysisResult` (`gpt-5.4-mini`, `strict: true`). | Deterministic perspective-aware mock engine (`createMockAnalysis`). |
+| `POST /api/mediate` | Synthesizes speaker- and headcount-anonymized `mediatedSummary` + `bridgeQuestion` for merged team hotspots. | Deterministic `createMockMediation()` with name/headcount sanitizer. |
+| `POST /api/refine` | Applies `confirmed` / `intent-gap` / `contested` stances (preserving counter-reads) and recomposes behavior-level habits. | Deterministic local refinement & recomposition. |
+| `POST /api/follow-up` | Checks a later transcript for whether a committed cue or condition held. | Deterministic lexical & quote matcher. |
 
 ---
 
@@ -194,38 +214,38 @@ npm install
 npm run dev
 ```
 
-Open **[http://localhost:3000](http://localhost:3000)**. No API key is required — all 4 built-in bilingual scenarios (*Pilot Direction*, *Design Critique*, *Lab Paper Scope*, *Checkout Incident Postmortem*) plus custom transcripts work end-to-end across both **Multi-Party Rashomon** and **Solo Recall** modes using deterministic local synthesis.
+Open **[http://localhost:3000](http://localhost:3000)**. No API key is required—every built-in scenario, custom transcript upload, interactive tomorrow replay, live minutes rewrite, Week-2 drift diff, and team packet merge runs end-to-end deterministically out of the box.
 
 ---
 
 ## Configuration
 
-To run live model inference with OpenAI, create `.env.local` from `.env.example`:
+To enable live OpenAI structured output inference, copy `.env.example` to `.env.local` and set `OPENAI_API_KEY`:
 
 ```bash
 cp .env.example .env.local
-# Add OPENAI_API_KEY=sk-...
+# OPENAI_API_KEY=sk-...
 ```
 
 | Setting | Value |
 | --- | --- |
 | Model | `gpt-5.4-mini` |
-| Structured Output | OpenAI Responses API (`text.format.type = "json_schema"`, `strict: true`) |
-| Fallback | Deterministic perspective-aware mock & Rashomon pack engines in `src/lib/` |
+| Format | OpenAI Responses API (`text.format.type = "json_schema"`, `strict: true`, `additionalProperties: false`) |
+| Fallback | Full deterministic zero-key engines in `src/lib/` when `OPENAI_API_KEY` is unset |
 
 ---
 
-## Privacy & Scope
+## Privacy & Design Invariants
 
-- **Session-only persistence:** Transcripts, blind recall pins, and analyses stay in `sessionStorage` (`meetingmirror:v3`) — never `localStorage` and never a persistent server database.
-- **Speaker-labeled input:** Expects speaker-labeled transcripts (`[MM:SS] Speaker: text` or `Speaker: text`); no live audio capture or diarization is included.
-- **Protective mediation:** Designed to surface unvoiced convergence gaps without singling out junior speakers or creating manager surveillance dashboards.
+- **`sessionStorage`-only persistence:** Transcripts, blind packets, rewrites, study state, and session continuity records live strictly in `sessionStorage` (`meetingmirror:v5`)—never `localStorage` (which stores only the UI language key `meetingmirror:lang`) and never a persistent database.
+- **Speaker- & headcount-anonymized mediation:** Protected mediation outputs and repair texts are validated against speaker names, participant ratios/headcounts, hidden theory tags (IPA/TKI), and UI emojis.
+- **Zero-contamination recall:** `/predict` and `C0` omit all red accents, empty cells, and carets so participants are never cued before independent recall.
 
 ---
 
 ## Verification
 
-Verification covers ESLint, TypeScript checking, Next.js production compilation, and the cross-platform 13-scenario zero-key integration script (`scripts/verify-zero-key.mjs`):
+Run lint, strict TypeScript production build, and the 20-scenario cross-platform zero-key verification suite (`S1–S20` covering APIs, multi-format parsing, `MM1:` packet protocol, P0 sealing, causal counterfactuals, verbatim provenance, execution audit, Tomorrow Simulator, live redline linter, neutral message framing, and Week-2 drift):
 
 ```bash
 npm run lint
@@ -233,14 +253,17 @@ npm run build
 npm run verify
 ```
 
+To aggregate exported `mm-study-v1` JSON files into a flat 59-column CSV:
+
+```bash
+npm run study:csv -- <dir-or-files> --out study-export.csv
+```
+
 ---
 
-## Archive
+## Documentation & Archive
 
-Prior design iterations are preserved under [`archive/`](archive/README.md) (excluded from TypeScript/ESLint builds) alongside the product specification:
-
-- [`archive/legacy-v1/`](archive/legacy-v1) — Initial 6-step prototype (`/moments`, `/portrait`, `/experiment`, `/follow-up`)
-- [`archive/legacy-v2-honesty-dial/`](archive/legacy-v2-honesty-dial) — Running Mirror & Honesty Dial prototype (also preserved on git branch `archive/honesty-dial-2607`)
-- [`archive/roughIdeaNote.md`](archive/roughIdeaNote.md) — Early research ideation note
-- [`docs/PRD.md`](docs/PRD.md) — Core product requirements specification
-- [`docs/HANDOFF.md`](docs/HANDOFF.md) — Engineering handoff, codebase map, invariants, and backlog
+- [`docs/HANDOFF.md`](docs/HANDOFF.md) — Engineering handoff guide, codebase map, data contracts, and invariants
+- [`docs/PRD.md`](docs/PRD.md) — Product requirements specification
+- [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md) — Contributor & AI coding-agent engineering rules
+- [`archive/`](archive/README.md) — Earlier prototypes preserved for reference (excluded from builds)
