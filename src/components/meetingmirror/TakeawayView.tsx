@@ -18,7 +18,7 @@ import { markdownToPlain, MIN_REASON, writeClipboard } from "./lib";
 
 /*
  * Step 4, send.
- *   Left: the marked-up notes. Right: the message on its slab.
+ *   Left: the updated notes. Right: the message on its slab.
  *   Below: the next-week comparison (general mode) and the quiet folds;
  *   study sessions keep all four folds and the export.
  */
@@ -148,7 +148,9 @@ export function TakeawayView() {
   const subline: MessageKey = !generalMode
     ? "done.sub"
     : hasAnyFix || anyConfirmed
-      ? "done.gSub"
+      ? hasUncovered
+        ? "done.partSub"
+        : "done.gSub"
       : hasUncovered
         ? "done.emptySub"
         : "done.fineSub";
@@ -368,7 +370,7 @@ export function TakeawayView() {
         <h1 className={generalMode ? "mm-done-h1" : "mm-t-h1"}>{t(headline)}</h1>
         <p className="mm-done-sub">{t(subline)}</p>
         {headline === "done.emptyTitle" ? (
-          <Button variant="pen" onClick={applyRecommendedFixes}>
+          <Button onClick={applyRecommendedFixes}>
             {t("done.fillAll")}
           </Button>
         ) : null}
@@ -539,7 +541,6 @@ export function TakeawayView() {
                 {t("common.cancel")}
               </Button>
               <Button
-                variant="dark"
                 size="sm"
                 onClick={() => {
                   resetSession();

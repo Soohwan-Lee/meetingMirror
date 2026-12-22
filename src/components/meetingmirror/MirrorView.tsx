@@ -25,9 +25,8 @@ import { TeamPacketPanel } from "./TeamPacketPanel";
 import { DivergenceHero, GapCard, makePeopleDisplay, type DisplayQuote } from "./GapCard";
 import { conditionViews, quoteText, rowTitle } from "./SummaryDocument";
 import type { TomorrowWorkbenchData } from "./TomorrowWorkbench";
-import { ProofPage, type ProofLine } from "./ProofPage";
+import { DotMap, type DotMapLine } from "./DotMap";
 import { LineStage, type StageNext } from "./LineStage";
-import { lineMarks } from "./marks";
 import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, EyeIcon } from "./icons";
 import { Avatar, Button, DocLine, Fold, GlassBar, RoleTag } from "./primitives";
 import { isSameName, type ProvAnchor } from "./lib";
@@ -36,9 +35,9 @@ const NO_REWRITES: Record<string, string> = {};
 const NOTHING: ReadonlySet<string> = new Set<string>();
 
 /*
- * Step 3, mark-up.
- *   General mode: the whole page on the left (ProofPage), the line being
- *   worked on at the right (LineStage). Evidence opens in a slide-over.
+ * Step 3, check.
+ *   General mode: the whole meeting as dots on the left (DotMap), the line
+ *   being checked at the right (LineStage). Evidence opens in a slide-over.
  *   Study mode: the divergence hero, the conversation strip and one gap card
  *   per notes line; C0 gets the plain summary and nothing else.
  */
@@ -83,6 +82,8 @@ export function MirrorView() {
     setCustomMinutesRewrite,
     applyRecommendedFixes,
     clearAllFixes,
+    dotMap,
+    rowVerificationStates,
   } = useMeetingMirror();
 
   const [expandedOverride, setExpandedOverride] = useState<Record<string, boolean>>({});
@@ -234,6 +235,7 @@ export function MirrorView() {
             liveRedline: rewrite ? liveEval : null,
             turns,
             protectSpeakerNames: namesLocked,
+            verificationState: rowVerificationStates[row.id],
             lang,
           });
           const rowId = row.id;
@@ -295,6 +297,7 @@ export function MirrorView() {
       namesLocked,
       lang,
       toDisplayQuote,
+      rowVerificationStates,
     ],
   );
 
@@ -483,7 +486,6 @@ export function MirrorView() {
   const defaultOpenId =
     (hero?.rowId && collided.some((c) => c.rowId === hero.rowId) ? hero.rowId : null) ?? collided[0]?.rowId ?? null;
   const gapRows = cards.filter((x) => x.openTotal > 0);
-  const openLeft = gapRows.reduce((sum, x) => sum + x.openRemaining, 0);
   const canFillAll = cards.some((x) => x.fillable);
   const hasAnyFix =
     activePatchCount > 0 || cards.some((x) => Boolean(x.workbench?.liveEval.isEdited));
@@ -589,13 +591,13 @@ export function MirrorView() {
   ) : null;
 
   const teamCodes =
-    mirrorMode === "rashomon" && !namesLocked ? (
+    generalMode || (mirrorMode === "rashomon" && !namesLocked) ? (
       <Fold title={t("mirror.teamCodes")} defaultOpen={generalMode}>
         <TeamPacketPanel />
       </Fold>
     ) : null;
 
-  /* ---------- general mode: the proof and the line on the stage ---------- */
+  /* ---------- general mode: the dot map and the line on the stage ---------- */
   if (generalMode) {
     // Opens on the first line with something missing and stays there until the reader moves.
     const activeIndex = Math.max(
@@ -603,19 +605,23 @@ export function MirrorView() {
       cards.findIndex((x) => x.c.rowId === (pickedLine ?? gapRows[0]?.c.rowId ?? cards[0]?.c.rowId)),
     );
     const active = cards[activeIndex];
-    const marksOf = (x: (typeof cards)[number]) =>
-      x.row?.resolution.status === "resolved"
-        ? lineMarks(x.views).filter((m) => m.wrote)
-        : lineMarks(x.views).filter((m) => m.wrote || !x.byRewrite.has(m.id));
-    const lines: ProofLine[] = cards.map((x) => ({
-      id: x.c.rowId,
-      order: x.c.order,
-      text: x.workbench?.original ?? rowTitle(x.c),
-      marks: marksOf(x),
-      rewrite: x.workbench?.liveEval.isEdited ? x.workbench.rewrite : null,
-      confirmed: x.row?.resolution.status === "resolved",
-      open: x.openRemaining > 0,
-    }));
+    const groups = new Map(dotMap.groups.map((g) => [g.rowId, g]));
+    const lines: DotMapLine[] = cards.map((x) => {
+      const stage = rowVerificationStates[x.c.rowId]?.stage;
+      const tone = stage === "recheck-verified" ? "done" : x.openRemaining > 0 ? "open" : "waiting";
+      return {
+        id: x.c.rowId,
+        order: x.c.order,
+        text: x.workbench?.liveEval.isEdited && x.workbench.rewrite ? x.workbench.rewrite : x.workbench?.original ?? rowTitle(x.c),
+        dots: groups.get(x.c.rowId)?.dots ?? [],
+        status: t(tone === "done" ? "map.done" : tone === "open" ? "map.open" : x.openTotal > 0 ? "map.waiting" : "map.fine"),
+        tone,
+      };
+    });
+    const counts = [
+      dotMap.droppedCount > 0 ? t("map.countOpen", { n: dotMap.droppedCount }) : null,
+      dotMap.waitingCount > 0 ? t("map.countWaiting", { n: dotMap.waitingCount }) : null,
+    ].filter(Boolean);
 
     const laterOpen = cards.find((x, i) => i > activeIndex && x.openRemaining > 0);
     const anyOpen = laterOpen ?? cards.find((x, i) => i !== activeIndex && x.openRemaining > 0);
@@ -629,16 +635,11 @@ export function MirrorView() {
 
     return (
       <div className="mm-mirror">
-        <ProofPage
+        <DotMap
           title={meetingBrief.title}
+          total={dotMap.totalTurns}
           progress={
-            gapRows.length === 0
-              ? t("gap.progressFine")
-              : openLeft === 0
-                ? t("gap.progressDone")
-                : openLeft === 1
-                  ? t("gap.progressOne")
-                  : t("gap.progressOpen", { n: openLeft })
+            counts.length > 0 ? counts.join(" · ") : gapRows.length === 0 && lines.every((l) => l.tone !== "done") ? t("gap.progressFine") : t("gap.progressDone")
           }
           seat={
             attendeeProfiles.length > 0 ? (
@@ -651,7 +652,12 @@ export function MirrorView() {
           }
           lines={lines}
           activeId={active?.c.rowId ?? null}
+          activeTurnId={inspectorSelection?.turnId ?? null}
           onPick={setPickedLine}
+          onTurn={(rowId, turnId) => {
+            setPickedLine(rowId);
+            inspect(rowId, turnId);
+          }}
           foot={
             <>
               {canFillAll ? (
@@ -703,13 +709,11 @@ export function MirrorView() {
             evaluation={active.evaluation}
             workbench={active.workbench}
             composed={active.composed}
-            marks={marksOf(active)}
             coveredIds={active.byRewrite.size > 0 ? active.byRewrite : NOTHING}
             openTotal={active.openTotal}
             people={people}
             teamNote={showTeam && validTeamPackets.length > 0 ? active.c.teamSignalLabel || null : null}
-            index={activeIndex}
-            total={cards.length}
+            position={t("gap.lineOf", { n: activeIndex + 1, total: cards.length })}
             headingRef={stageHeadingRef}
             next={next}
             onBack={() => router.push("/")}
@@ -733,6 +737,9 @@ export function MirrorView() {
               ? t("gap.sub", { total: rowCollisions.length, gaps: collided.length })
               : t("gap.subNone")}
           </p>
+          {showTeam && rashomonPack.roomConsensusIllusion ? (
+            <p className="mm-margin-note mt-2">{rashomonPack.roomConsensusIllusion}</p>
+          ) : null}
         </div>
       </header>
 
@@ -756,6 +763,9 @@ export function MirrorView() {
         </div>
         <div className="space-y-3">
           {cards.map(({ c, row, audit, quotes, evaluation, views }) => {
+            const hotspot = row?.linkedHotspotId
+              ? rashomonPack.hotspots.find((h) => h.id === row.linkedHotspotId) ?? null
+              : null;
             return (
               <GapCard
                 key={c.rowId}
@@ -765,6 +775,7 @@ export function MirrorView() {
                 quotes={quotes}
                 views={views}
                 evaluation={evaluation}
+                hotspot={hotspot}
                 open={isOpen(c.rowId)}
                 selected={inspectorSelection?.rowId === c.rowId}
                 people={people}

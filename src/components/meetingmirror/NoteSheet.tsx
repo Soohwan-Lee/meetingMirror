@@ -11,7 +11,8 @@ import {
 } from "@/lib/ledger";
 import { evaluateLiveMinutesRewrite } from "@/lib/continuity";
 import { CfToggles, conditionViews, rowTitle } from "./SummaryDocument";
-import { lineMarks, MarkedSentence, ProposalText } from "./marks";
+import { TurnDot } from "./DotMap";
+import { ProposalText } from "./marks";
 import { AvatarStack, Chip } from "./primitives";
 import {
   anchorHandlers,
@@ -25,10 +26,9 @@ import {
 } from "./lib";
 
 /*
- * The marked-up notes: title, who was there, a numbered list of decisions,
- * and the lines written in under each one. Red means proposed; once a row
- * is confirmed it turns to plain black print and the edge bar goes away.
- * Every added line is a provenance anchor shared with the message clauses.
+ * The updated notes: title, who was there, the decisions, and the lines
+ * added under each one. The dot in the gutter says where a line stands:
+ * still open, waiting for the team, or rechecked. Every added line is a provenance anchor shared with the message clauses.
  */
 
 const STATUS_ORDER: DecisionResolutionStatus[] = ["needs-check", "sent", "resolved"];
@@ -63,6 +63,7 @@ export function NoteSheet({
     presetId,
     isResearchMode,
     studyCondition,
+    rowVerificationStates,
   } = useMeetingMirror();
   const generalMode = !isResearchMode && studyCondition === null;
   // Which rows show their other ways to fill (general mode keeps them folded).
@@ -80,7 +81,7 @@ export function NoteSheet({
   };
 
   return (
-    <section className="mm-shell" aria-labelledby="done-doc-title">
+    <section className="mm-shell" aria-labelledby="done-doc-title" data-general={generalMode ? "true" : undefined}>
       <div className="mm-core mm-done-doc">
         <header className="mm-done-doc-head">
           <h2 id="done-doc-title" className="mm-done-doc-title">
@@ -101,7 +102,7 @@ export function NoteSheet({
           {toolbar ? <div className="mm-done-toolbar">{toolbar}</div> : null}
         </header>
 
-        <h3 className="mm-done-h">{t("done.decisions")}</h3>
+        <h3 className={generalMode ? "sr-only" : "mm-done-h"}>{t("done.decisions")}</h3>
         <ol className="mm-done-rows">
           {collisions.map((c) => {
             const row = rowsById.get(c.rowId);
@@ -123,6 +124,8 @@ export function NoteSheet({
                 ? rawRewrite.trim()
                 : null;
             const edited = !resolved && (evaluation.activePatches.length > 0 || rewrite !== null);
+            const stage = rowVerificationStates[c.rowId]?.stage ?? "open";
+            const stillOpen = generalMode && hasWork && stage === "open";
             const showChoices = changing === c.rowId;
             const shownChoices = generalMode && !showChoices ? choosable.filter((v) => !v.selected && !rewrite) : choosable;
             const canChange = generalMode && hasWork && !resolved && choosable.some((v) => v.selected);
@@ -135,21 +138,14 @@ export function NoteSheet({
               >
                 <div className="mm-done-row-head">
                   <span className="mm-done-num" data-anchor={`row:${c.rowId}`} data-lit={lit(rowLit)}>
-                    {String(c.order).padStart(2, "0")}
+                    {generalMode ? (
+                      <TurnDot state={stage === "recheck-verified" ? "kept" : stillOpen ? "dropped" : hasWork ? "waiting" : "kept"} />
+                    ) : (
+                      String(c.order).padStart(2, "0")
+                    )}
                   </span>
                   <span className="mm-done-title">
-                    {generalMode ? (
-                      <MarkedSentence
-                        text={rowTitle(c)}
-                        marks={resolved || rewrite ? [] : lineMarks(views).filter((m) => !m.wrote)}
-                        rewrite={rewrite}
-                        confirmed={resolved}
-                        cells={3}
-                        anchorId={lineMarks(views)[0]?.id}
-                      />
-                    ) : (
-                      rowTitle(c)
-                    )}
+                    {rewrite ?? rowTitle(c)}
                   </span>
                   <span className="mm-done-row-status">
                     {aligned && !hasStatus ? (
@@ -161,12 +157,21 @@ export function NoteSheet({
                         onChange={(e) =>
                           setDecisionResolution(c.rowId, { status: e.target.value as DecisionResolutionStatus })
                         }
-                        data-status={resolution.status}
+                        data-status={
+                          resolution.status === "needs-check" && stage === "recheck-verified"
+                            ? "resolved"
+                            : resolution.status
+                        }
+                        data-open={stillOpen && resolution.status === "needs-check" ? "true" : undefined}
                         className="mm-done-status"
                       >
                         {STATUS_ORDER.map((s) => (
                           <option key={s} value={s}>
-                            {statusLabel[s]}
+                            {s === "needs-check" && stage === "recheck-verified"
+                              ? t("map.done")
+                              : s === "needs-check" && stillOpen
+                                ? t("map.open")
+                                : statusLabel[s]}
                           </option>
                         ))}
                       </select>

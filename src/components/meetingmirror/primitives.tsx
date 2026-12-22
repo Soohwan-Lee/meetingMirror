@@ -12,7 +12,6 @@ import type { Moment } from "@/lib/meetingmirror";
 import type { LikertValue } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import {
-  ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
   ChevronDownIcon,
@@ -26,8 +25,8 @@ import { getInitials, TKI_AXES, type WhoTone } from "./lib";
 
 /* ---------------- Button ---------------- */
 
-/** "pen" is the one solid red action per screen: it writes, or it sends. */
-type ButtonVariant = "primary" | "secondary" | "quiet" | "dark" | "pen";
+/** "light" is the one solid action on the dark slab. No variant is red. */
+type ButtonVariant = "primary" | "secondary" | "quiet" | "light";
 type ButtonSize = "sm" | "md" | "lg";
 
 /**
@@ -66,6 +65,41 @@ export function Button({
         </span>
       ) : null}
     </button>
+  );
+}
+
+/* ---------------- Switch ---------------- */
+
+/** Flat instrument switch. Name it with `label` or `labelledBy`. */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  labelledBy,
+  describedBy,
+  disabled = false,
+  className = "",
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label?: string;
+  labelledBy?: string;
+  describedBy?: string;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      disabled={disabled}
+      className={`mm-switch ${className}`}
+      onClick={() => onChange(!checked)}
+    />
   );
 }
 
@@ -361,7 +395,7 @@ export function OptionCard({
   );
 }
 
-/* ---------------- What was said (blue ink, no chat chrome) ---------------- */
+/* ---------------- What was said (no chat chrome) ---------------- */
 
 export type BubbleVariant = "normal" | "cut" | "question" | "me";
 
@@ -463,7 +497,7 @@ export function DocLine({
   className = "",
 }: {
   children: ReactNode;
-  /** Lines added to this note line (red until the team confirms). */
+  /** Lines added to this note line. */
   added?: ReactNode[];
   state?: "disputed";
   className?: string;
@@ -566,41 +600,6 @@ export function GlassBar({
         </div>
       </div>
     </div>
-  );
-}
-
-/** Sticky action bar with a back button. */
-export function BottomBar({
-  back,
-  middle,
-  action,
-  top,
-  width = "max-w-[760px]",
-}: {
-  back?: { label: string; onClick: () => void };
-  middle?: ReactNode;
-  action?: ReactNode;
-  /** Optional line above the bar (e.g. the Step 2 plan strip). */
-  top?: ReactNode;
-  width?: string;
-}) {
-  return (
-    <GlassBar
-      width={width}
-      top={top}
-      left={
-        <>
-          {back ? (
-            <button type="button" onClick={back.onClick} className="mm-btn" data-variant="quiet" data-size="sm">
-              <ArrowLeftIcon className="h-4 w-4" />
-              <span className="sr-only sm:not-sr-only">{back.label}</span>
-            </button>
-          ) : null}
-          {middle ? <span className="truncate text-[13px] tabular-nums text-ink-3">{middle}</span> : null}
-        </>
-      }
-      right={action}
-    />
   );
 }
 
@@ -796,7 +795,7 @@ export function CopyButton({
   copied: boolean;
   onClick: () => void;
   disabled?: boolean;
-  variant?: "primary" | "ghost" | "pen";
+  variant?: "primary" | "ghost" | "light";
   size?: ButtonSize;
   className?: string;
 }) {

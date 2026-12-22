@@ -38,33 +38,18 @@ function readUrlHasPid(): boolean {
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Headline: the missing words are written in by hand, once per visit.  */
-/* ------------------------------------------------------------------ */
-
-let headlineWritten = false;
-
+/** Two short lines, each on its own row at every width. */
 function Headline() {
   const { t } = useLang();
-  const [fresh] = useState(() => !headlineWritten);
-  useEffect(() => {
-    headlineWritten = true;
-  }, []);
-  // "Your meeting notes are missing *a line.*": the starred words are handwritten.
-  const [before, pen = "", after = ""] = t("home.h1").split("*");
   return (
     <h1 id="home-title" className="mm-home-h1">
-      {before}
-      <span className="mm-home-h1-pen" data-fresh={fresh ? "true" : undefined}>
-        {pen}
-      </span>
-      {after}
+      <span>{t("home.h1a")}</span> <span>{t("home.h1b")}</span>
     </h1>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Seat picker — "which one is you?" Horizontal, radio semantics.       */
+/* Seat picker: "which one is you?" Horizontal, radio semantics.       */
 /* ------------------------------------------------------------------ */
 
 type Seat = { name: string; roleTag?: string };
@@ -235,7 +220,7 @@ function ResearcherSettings({ defaultOpen }: { defaultOpen: boolean }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Step 1 — Home                                                        */
+/* Step 1: Home                                                        */
 /* ------------------------------------------------------------------ */
 
 export function SetupView() {
@@ -442,7 +427,6 @@ export function SetupView() {
                   {t("common.cancel")}
                 </Button>
                 <Button
-                  variant="dark"
                   size="sm"
                   onClick={() => {
                     resetSession();

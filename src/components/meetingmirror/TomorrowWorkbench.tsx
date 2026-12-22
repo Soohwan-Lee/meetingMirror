@@ -1,15 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useLang } from "@/i18n/LanguageProvider";
 import type { LiveRedlineEvaluation, TomorrowStoryboard } from "@/lib/continuity";
-import { CheckIcon } from "./icons";
+import { TurnDot } from "./DotMap";
 
 /*
- * The morning after, and the line being rewritten (general mode).
+ * The line being rewritten (general mode).
  *
- * TomorrowReplay   three clock times; a wavy pen underline where the
- *                  morning snags, plain print once a line was written in.
  * useRewriteDraft  the state behind editing a notes line in place.
  * LiveChecks       what the draft still leaves open, updated per keystroke.
  */
@@ -26,49 +24,10 @@ export type TomorrowWorkbenchData = {
   onRewrite: (text: string | null) => void;
 };
 
-export function TomorrowReplay({
-  storyboard,
-  title,
-  extra,
-}: {
-  storyboard: TomorrowStoryboard;
-  title: string;
-  /** Sits beside the title (e.g. the view switch). */
-  extra?: ReactNode;
-}) {
-  const { t } = useLang();
-  const repaired = storyboard.mode === "repaired";
-  return (
-    <div className="mm-tmr" data-mode={storyboard.mode}>
-      <div className="mm-tmr-head">
-        <h3 className="mm-tmr-title">{title}</h3>
-        {extra}
-      </div>
-      <div aria-live="polite">
-        <p className="mm-tmr-summary">
-          {storyboard.summaryLine}
-          {repaired && storyboard.savedLabel ? <span className="mm-tmr-saved"> {storyboard.savedLabel}</span> : null}
-        </p>
-      </div>
-      <ol className="mm-tmr-beats" aria-label={t("tmr.aria")}>
-        {storyboard.beats.map((b, i) => (
-          <li key={`${b.time}-${i}`} className="mm-tmr-beat" data-tone={b.tone}>
-            <span className="mm-tmr-time">{b.time}</span>
-            <span className="mm-tmr-actor">{b.actor}</span>
-            <span className="mm-tmr-action">
-              <span>{b.action}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
 /**
  * Editing a notes line in place. The local text can be emptied mid-edit;
  * upstream stays the source of truth and hears about every keystroke, so
- * the page, the morning and /takeaway follow instantly.
+ * the dot map, the morning and /takeaway follow instantly.
  */
 export function useRewriteDraft(data: TomorrowWorkbenchData): { text: string; push: (next: string) => void } {
   const { rewrite, original, onRewrite } = data;
@@ -106,7 +65,7 @@ export function LiveChecks({ liveEval }: { liveEval: LiveRedlineEvaluation }) {
       <ul aria-label={t("edit.checksAria")}>
         {liveEval.checks.map((ck) => (
           <li key={ck.slotId} className="mm-tick" data-ok={ck.satisfied ? "true" : undefined}>
-            {ck.satisfied ? <CheckIcon className="h-4 w-4" /> : <span className="mm-tick-box" aria-hidden="true" />}
+            <TurnDot state={ck.satisfied ? "waiting" : "dropped"} fall={false} />
             <span className="min-w-0">
               <span className="sr-only">{ck.satisfied ? t("edit.filled") : t("edit.open")}: </span>
               <strong>{ck.label}</strong>

@@ -1,19 +1,22 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
-import type {
-  DecisionLedgerRow,
-  DivergenceHeroSpec,
-  ExecutionSlot,
-  MinutesExecutionAudit,
-  ProofQuoteItem,
-  RoleReading,
-  RowCollisionResult,
-  RowRepairEvaluation,
-  TopicActionOption,
+import {
+  getTopicConditionalProbe,
+  type DecisionLedgerRow,
+  type DivergenceHeroSpec,
+  type ExecutionSlot,
+  type MinutesExecutionAudit,
+  type ProofQuoteItem,
+  type RoleReading,
+  type RowCollisionResult,
+  type RowRepairEvaluation,
+  type TopicActionOption,
 } from "@/lib/ledger";
+import type { DivergenceHotspot } from "@/lib/rashomon";
+import { ExecutionProbe } from "./ExecutionProbe";
 import { aliasInitial, quoteVariant, rowTitle, type ConditionView } from "./SummaryDocument";
 import {
   ArrowRightIcon,
@@ -27,6 +30,8 @@ import {
   Chip,
   DocLine,
   FlowLane,
+  Fold,
+  LikertScale,
   OptionCard,
   Pills,
   type ChipTone,
@@ -35,7 +40,7 @@ import {
 import { anchorHandlers, anchorHitsTurns, lit, whoTone, type ProvAnchor, type ProvAnchorProps, type WhoTone } from "./lib";
 
 /*
- * Study-mode blocks for step 3 (general mode uses ProofPage + LineStage).
+ * Study-mode blocks for step 3 (general mode uses DotMap + LineStage).
  *
  * DivergenceHero  the one line where two people's tomorrows split most,
  *                 with the remark that caused it.
@@ -389,6 +394,7 @@ export function GapCard({
   quotes,
   views,
   evaluation,
+  hotspot,
   open,
   selected,
   people,
@@ -405,6 +411,7 @@ export function GapCard({
   quotes: DisplayQuote[];
   views: ConditionView[];
   evaluation: RowRepairEvaluation;
+  hotspot?: DivergenceHotspot | null;
   open: boolean;
   selected: boolean;
   people: PeopleDisplay;
@@ -413,12 +420,36 @@ export function GapCard({
   onToggle: () => void;
   onInspect: (rowId: string, turnId?: string | null) => void;
 } & ProvAnchorProps) {
-  const { t } = useLang();
-  const { selectCounterfactual } = useMeetingMirror();
+  const { t, lang } = useLang();
+  const {
+    presetId,
+    selectCounterfactual,
+    isResearchMode,
+    studyCondition,
+    mediationMode,
+    withinModeProbe,
+    setWithinModeProbeItem,
+    rowVerificationStates,
+  } = useMeetingMirror();
   const aligned = isRowExecutableAligned(c, audit);
   const status = statusChip(c, audit, t);
   const pair = audit.primaryPair;
   const composed = evaluation.composedTrack;
+  const probe = useMemo(
+    () => (row ? getTopicConditionalProbe({ presetId, row, lang }) : null),
+    [presetId, row, lang],
+  );
+  const showProbe = Boolean(
+    probe &&
+      row &&
+      (row.openConditions.length > 0 ||
+        !aligned ||
+        rowVerificationStates[row.id]?.stage === "recheck-verified"),
+  );
+  const rating = withinModeProbe[mediationMode];
+  const probeLocked = Boolean(
+    withinModeProbe.targetHotspotId && hotspot && withinModeProbe.targetHotspotId !== hotspot.id,
+  );
   const contestedReason =
     row && row.ledgerStatus === "contested" && row.myCounterReason.trim().length >= 8 ? row.myCounterReason : "";
   const altHidden = !showTeam && c.altTrack?.source === "team";
@@ -649,6 +680,39 @@ export function GapCard({
                 </div>
               ) : null}
             </section>
+          ) : null}
+
+          {showTeam && hotspot?.mediatedSummary ? (
+            <section className="mm-gap-sec">
+              <h3 className="mm-gap-label">{t("inspector.team")}</h3>
+              <p className="mm-t-body">{hotspot.mediatedSummary}</p>
+              {isResearchMode && studyCondition === "C2" ? (
+                <Fold inset title={t("probe.title")} defaultOpen>
+                  <div className="space-y-4">
+                    {probeLocked ? <p className="mm-help !text-ink">{t("probe.locked")}</p> : null}
+                    {(["W1", "W2", "W3"] as const).map((key) => (
+                      <div key={key} className="space-y-2">
+                        <p id={`gap-probe-${c.rowId}-${key}`} className="text-[14px] leading-6 text-ink">
+                          {t(`probe.${key}`)}
+                        </p>
+                        <LikertScale
+                          labelId={`gap-probe-${c.rowId}-${key}`}
+                          value={rating[key]}
+                          disabled={probeLocked}
+                          onChange={(v) => setWithinModeProbeItem(mediationMode, key, v, hotspot.id)}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </Fold>
+              ) : null}
+            </section>
+          ) : null}
+
+          {showProbe && probe ? (
+            <div className="mm-gap-sec">
+              <ExecutionProbe key={probe.rowId} probe={probe} />
+            </div>
           ) : null}
 
           {contestedReason ? <p className="mm-margin-note">{contestedReason}</p> : null}

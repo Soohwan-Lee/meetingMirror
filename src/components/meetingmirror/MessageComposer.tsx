@@ -20,7 +20,8 @@ import { anchorHandlers, fnv32Hex, lit, MIN_REASON, writeClipboard, type ProvAnc
  * clause per line written in; pointing at a clause lights its line on the
  * sheet, and vice versa. "Edit" detaches to plain text (keyed to the exact
  * draft, so any upstream change invalidates a stale override); "Back to
- * clauses" restores the linked draft. One red button copies it.
+ * clauses" restores the linked draft. One white button copies it, and a
+ * short code lets teammates answer the revised lines on their own.
  */
 export function MessageComposer({
   anchor,
@@ -45,8 +46,11 @@ export function MessageComposer({
     customMinutesRewrites,
     isResearchMode,
     studyCondition,
+    recheckProbes,
+    exportRecheckPacketCode,
   } = useMeetingMirror();
   const generalMode = !isResearchMode && studyCondition === null;
+  const hasRecheckAnswers = Object.keys(recheckProbes).length > 0;
   const me = focusProfile.name || focusPerson;
   // Direct minutes rewrites from /mirror flow into the message (never in study sessions).
   const rewrites = useMemo(
@@ -63,7 +67,9 @@ export function MessageComposer({
   const neutral = generalMode && neutralFrame;
   const [editKey, setEditKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [codeCopied, setCodeCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const codeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const canIncludeReason = decisionLedger.some(
     (r) => r.ledgerStatus === "contested" && r.myCounterReason.trim().length >= MIN_REASON,
@@ -138,11 +144,18 @@ export function MessageComposer({
     timer.current = setTimeout(() => setCopied(false), 1800);
   }
 
+  async function copyCode() {
+    if (!(await writeClipboard(exportRecheckPacketCode()))) return;
+    setCodeCopied(true);
+    if (codeTimer.current) clearTimeout(codeTimer.current);
+    codeTimer.current = setTimeout(() => setCodeCopied(false), 1800);
+  }
+
   const showClauses = out.clauses.length > 0;
 
   const copyButton = (
     <CopyButton
-      variant="pen"
+      variant="light"
       size="lg"
       className="mm-msgr-copy"
       label={generalMode ? t("composer.copyMessage") : t("composer.copy")}
@@ -256,7 +269,7 @@ export function MessageComposer({
       <footer className="mm-msgr-foot">
         {generalMode ? (
           <label className="mm-check">
-            <input type="checkbox" checked={neutralFrame} onChange={(e) => setNeutralFrame(e.target.checked)} />
+            <input type="checkbox" className="mm-check-switch" checked={neutralFrame} onChange={(e) => setNeutralFrame(e.target.checked)} />
             <span>{t("composer.neutral")}</span>
           </label>
         ) : null}
@@ -270,6 +283,21 @@ export function MessageComposer({
           {generalMode ? mobileExtra : null}
           {copyButton}
         </div>
+        {generalMode && out.hasSelectedPatches ? (
+          <div className="mm-msgr-code">
+            <button
+              type="button"
+              className="mm-textlink"
+              disabled={!hasRecheckAnswers}
+              onClick={() => void copyCode()}
+            >
+              <span aria-live="polite">{codeCopied ? t("common.copied") : t("intent.copyCode")}</span>
+            </button>
+            <p className="mm-msgr-note">
+              {hasRecheckAnswers ? t("composer.codeHelp") : t("composer.codeNeedAnswer")}
+            </p>
+          </div>
+        ) : null}
       </footer>
     </section>
   );

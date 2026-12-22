@@ -10,6 +10,7 @@ import {
   type DriftItemStatus,
 } from "@/lib/continuity";
 import { resolveEffectivePresetId } from "@/lib/ledger";
+import { OutcomeDots } from "./DotMap";
 import { CheckIcon } from "./icons";
 import { Button, Segmented, Tabs, tabPanelProps } from "./primitives";
 
@@ -18,8 +19,8 @@ import { Button, Segmented, Tabs, tabPanelProps } from "./primitives";
  *   check  a day later, mark how each open item actually went
  *   diff   bring in the next meeting and see which lines held
  *   map    team-level patterns that keep coming back (no names, no scores)
- * Same three inks as the notes: held is plain print, put off again is an
- * empty cell, and what became a problem gets the wavy pen line.
+ * Same dots as the notes: a line that held stays on, a line that slipped
+ * or became a problem falls out again.
  */
 
 type ContTab = "check" | "diff" | "map";
@@ -75,7 +76,7 @@ export function ContinuityPanel() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Tab 1 — next-day check                                               */
+/* Tab 1: next-day check                                                */
 /* ------------------------------------------------------------------ */
 
 function useConditionRows() {
@@ -207,13 +208,13 @@ function OutcomeToggle({
 }
 
 /* ------------------------------------------------------------------ */
-/* Tab 2 — next-meeting diff                                            */
+/* Tab 2: next-meeting diff                                             */
 /* ------------------------------------------------------------------ */
 
 function DriftMark({ status }: { status: DriftItemStatus }) {
   return (
-    <span className="mm-drift-mark" data-status={status} aria-hidden="true">
-      {status === "held" ? <CheckIcon className="h-4 w-4" /> : null}
+    <span className="mm-drift-mark" data-status={status}>
+      <OutcomeDots held={status === "held"} />
     </span>
   );
 }
@@ -247,7 +248,7 @@ function DiffTab() {
         <p className="mm-help">{t("diff.help")}</p>
         <div className="mm-cont-bar-right">
           {!isCustom ? (
-            <Button variant="dark" size="sm" onClick={loadWeek2Demo}>
+            <Button size="sm" onClick={loadWeek2Demo}>
               {t("diff.demo")}
             </Button>
           ) : null}
@@ -361,7 +362,7 @@ function DiffTab() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Tab 3 — recurring blind spots                                        */
+/* Tab 3: recurring blind spots                                         */
 /* ------------------------------------------------------------------ */
 
 function MapTab() {

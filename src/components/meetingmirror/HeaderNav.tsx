@@ -16,7 +16,7 @@ const GENERAL_LABELS: Record<string, MessageKey> = {
 };
 
 /**
- * One 56px row on the desk at every width: brand and descriptor, steps,
+ * One 56px row on the plate at every width: brand and descriptor, steps,
  * language and settings. Three steps in general mode; the study protocol
  * and /predict keep the full four with their locks.
  */
@@ -71,7 +71,7 @@ export function HeaderNav() {
   const isStudy = isResearchMode || studyCondition !== null;
   // General mode: a crisp 3-step flow (the optional read check stays reachable, just not as a ghost step).
   const simpleFlow = !isStudy && pathname !== "/predict";
-  // The read check and the C0 baseline must never hint at gaps, so the pen's red is switched off there.
+  // The read check and the C0 baseline must never hint at gaps, so the signal is switched off there.
   const plainInk = pathname === "/predict" || studyCondition === "C0";
   const steps: StepDef[] = simpleFlow
     ? STEPS.filter((s) => s.route !== "/predict").map((s, i) => ({
@@ -105,7 +105,7 @@ export function HeaderNav() {
     <header className="mm-header" data-ink={plainInk ? "plain" : undefined}>
         <div className="mm-header-inner">
           <button type="button" onClick={() => router.push("/")} className="mm-brand" aria-label={`MeetingMirror · ${t("nav.descriptor")}`}>
-            <BrandMark className="h-[26px] w-[26px] shrink-0" />
+            <BrandMark className="h-[26px] w-[38px] shrink-0" />
             <span className="hidden sm:inline">MeetingMirror</span>
             <span className="mm-brand-desc">{t("nav.descriptor")}</span>
           </button>

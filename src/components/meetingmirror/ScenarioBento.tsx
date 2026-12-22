@@ -4,15 +4,15 @@ import { useMemo } from "react";
 import { useLang } from "@/i18n/LanguageProvider";
 import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
 import { getPresetBriefBundle, getPresetCardSummary } from "@/lib/ledger";
+import { buildPresetDots } from "./demoModel";
+import { DotRow } from "./DotMap";
 import { Avatar } from "./primitives";
-import { Cells, Wrote } from "./marks";
 
 /*
- * The scenario index: one white sheet, four ruled rows. Each row is the
- * sentence the notes recorded, with the empty spot still in it. Pointing at
- * a row writes the missing item in; touch screens show it already written.
- * Every seat initial is a direct "start from this seat" button.
- * `plain` (study sessions) states the same facts in ink, with no marks.
+ * The scenario index: one sheet, four ruled rows. Each row shows that
+ * meeting's own dots and the first line its notes recorded. Every seat
+ * initial starts the same meeting from that person's place.
+ * `plain` (study sessions) states the same facts with no dots and no signal.
  */
 
 export function ScenarioBento({
@@ -28,8 +28,9 @@ export function ScenarioBento({
       TRANSCRIPT_PRESETS.map((preset) => ({
         summary: getPresetCardSummary(preset.id, lang),
         defaultFocus: getPresetBriefBundle(preset.id, lang).defaultFocus,
+        map: plain ? null : buildPresetDots(preset.id, lang),
       })),
-    [lang],
+    [lang, plain],
   );
 
   return (
@@ -38,10 +39,10 @@ export function ScenarioBento({
         {plain ? t("bento.title") : t("bento.spot")}
       </h2>
       <ul className="mm-home-index mm-surface">
-        {cards.map(({ summary, defaultFocus }) => {
+        {cards.map(({ summary, defaultFocus, map }) => {
           const titleId = `bento-${summary.presetId}`;
           return (
-            <li key={summary.presetId} className="mm-home-row">
+            <li key={summary.presetId} className="mm-home-row" data-plain={plain ? "true" : undefined}>
               <div className="mm-home-row-main">
                 <h3 id={titleId} className="mm-home-row-title">
                   <span>{summary.title}</span>
@@ -55,17 +56,6 @@ export function ScenarioBento({
                   aria-describedby={titleId}
                 >
                   {summary.recordedLine}
-                  {plain ? null : (
-                    <>
-                      {" "}
-                      <span className="mm-home-slot">
-                        <Cells n={5} label={summary.missingSlotLabel} />
-                        <span className="mm-home-slot-ink" aria-hidden="true">
-                          <Wrote>{summary.missingSlotLabel}</Wrote>
-                        </span>
-                      </span>
-                    </>
-                  )}
                 </button>
                 {plain ? (
                   <p className="mm-t-sm">
@@ -73,6 +63,16 @@ export function ScenarioBento({
                   </p>
                 ) : null}
               </div>
+              {map ? (
+                <div className="mm-home-row-dots">
+                  <span aria-hidden="true" className="mm-home-row-groups">
+                    {map.groups.map((g) => (
+                      <DotRow key={g.rowId} dots={g.dots} total={map.totalTurns} label="" />
+                    ))}
+                  </span>
+                  <p className="mm-count">{t("bento.dots", { n: map.totalTurns, open: map.droppedCount })}</p>
+                </div>
+              ) : null}
               <span className="mm-home-seats" role="group" aria-labelledby={titleId}>
                 {summary.attendees.map((a) => {
                   const label = a.roleTag?.trim()
