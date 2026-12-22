@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import type {
@@ -17,13 +17,8 @@ import type {
 import { aliasInitial, quoteVariant, rowTitle, type ConditionView } from "./SummaryDocument";
 import {
   ArrowRightIcon,
-  BubbleIcon,
   CheckIcon,
   ChevronDownIcon,
-  DocLineIcon,
-  EditPenIcon,
-  ForkIcon,
-  PlusLineIcon,
 } from "./icons";
 import {
   AvatarStack,
@@ -34,29 +29,20 @@ import {
   FlowLane,
   OptionCard,
   Pills,
-  Tabs,
-  tabPanelProps,
   type ChipTone,
   type FlowStep,
 } from "./primitives";
 import { anchorHandlers, anchorHitsTurns, lit, whoTone, type ProvAnchor, type ProvAnchorProps, type WhoTone } from "./lib";
-import { RewriteDesk, TomorrowReplay, type TomorrowWorkbenchData } from "./TomorrowWorkbench";
-
-type TomorrowTab = "order" | "replay";
-type FixMode = "pick" | "edit";
 
 /*
- * Step 3 building blocks.
+ * Study-mode blocks for step 3 (general mode uses ProofPage + LineStage).
  *
- * DivergenceHero — the one line where two people's tomorrows split most,
- * drawn as a fork into two lanes, with the remark that caused it.
- *
- * GapCard — one card per line of the notes:
- *   header   the notes line, a status chip, who forks
- *   slots    what the line states vs. what was raised and never settled
- *   said     the actual remarks as chat bubbles (torn when cut off)
- *   tomorrow two lanes of "what I do first", grounded in a remark
- *   add      option cards that add one line to the notes (emerald wipe)
+ * DivergenceHero  the one line where two people's tomorrows split most,
+ *                 with the remark that caused it.
+ * GapCard         one card per line of the notes: what the line states and
+ *                 leaves open, the actual remarks, two lanes of "what I do
+ *                 first", and option cards that add one line to the notes.
+ * WhoFirst        the two lanes on their own, shared with LineStage.
  */
 
 /** Display helpers shared by the hero and the cards. */
@@ -90,18 +76,16 @@ function laneRole(r: RoleReading, myRead: string): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-/** Two lanes (mine vs. counterpart), snapping to emerald once the repair lines them up. */
+/** Two lanes (mine vs. counterpart), identical once the repair lines them up. */
 function ForkLanes({
   mine,
   counterpart,
   composed,
-  people,
   size = "md",
 }: {
   mine: RoleReading;
   counterpart: RoleReading;
   composed: { firstStep: string; secondStep?: string } | null;
-  people: PeopleDisplay;
   size?: "md" | "lg";
 }) {
   const { t } = useLang();
@@ -131,8 +115,6 @@ function ForkLanes({
         <div key={`${r.speaker}-${i}`} className="mm-fork-lane" data-tone={tone}>
           <FlowLane
             name={r.speaker}
-            who={people.toneOf(r.speaker, r.isFocus)}
-            avatarLabel={people.labelOf(r.speaker)}
             role={laneRole(r, r.source === "self" ? t("gap.myRead") : t("gap.yourSeat"))}
             steps={steps}
           />
@@ -150,6 +132,96 @@ function ForkLanes({
   );
 }
 
+/** The two first steps side by side, plus anyone whose stance the talk doesn't show. */
+export function WhoFirst({
+  collision: c,
+  audit,
+  composed,
+  people,
+}: {
+  collision: RowCollisionResult;
+  audit: MinutesExecutionAudit;
+  composed: { firstStep: string; secondStep?: string } | null;
+  people: PeopleDisplay;
+}) {
+  const { t } = useLang();
+  const pair = audit.primaryPair;
+  return (
+    <>
+      {pair ? (
+        <>
+          <ForkLanes mine={pair.mine} counterpart={pair.counterpart} composed={composed} />
+          {!composed ? <p className="mm-help">{pair.splitReason}</p> : null}
+        </>
+      ) : c.myTrack && c.altTrack ? (
+        <div className="mm-fork" data-snapped={composed ? "true" : undefined}>
+          <div className="mm-fork-lane" data-tone={composed ? "same" : "me"}>
+            <FlowLane
+              name={t("track.me")}
+              steps={[
+                { text: (composed ?? c.myTrack).firstStep, tone: composed ? "same" : "me" },
+                ...((composed ?? c.myTrack).secondStep
+                  ? [{ text: (composed ?? c.myTrack).secondStep as string, tone: composed ? ("same" as const) : ("ghost" as const) }]
+                  : []),
+              ]}
+            />
+          </div>
+          <div className="mm-fork-lane" data-tone={composed ? "same" : "cut"}>
+            <FlowLane
+              name={c.altTrack.label || t("track.other")}
+              steps={[
+                { text: (composed ?? c.altTrack).firstStep, tone: composed ? "same" : "cut" },
+                ...((composed ?? c.altTrack).secondStep
+                  ? [{ text: (composed ?? c.altTrack).secondStep as string, tone: composed ? ("same" as const) : ("cut" as const) }]
+                  : []),
+              ]}
+            />
+          </div>
+        </div>
+      ) : null}
+      {audit.unknownReaders.length > 0 ? (
+        <p className="mm-unknown">
+          <AvatarStack
+            people={audit.unknownReaders.map((r) => ({
+              name: r.speaker,
+              who: people.toneOf(r.speaker, r.isFocus),
+              label: people.labelOf(r.speaker),
+            }))}
+          />
+          <span className="min-w-0">
+            {audit.unknownReaders.every((r) => r.basis === "minimal-only") ||
+            audit.unknownReaders.every((r) => r.basis === "question") ? (
+              <>
+                <span className="font-medium text-ink-2">
+                  {audit.unknownReaders.map((r) => r.speaker).join(", ")}
+                </span>
+                {" · "}
+                {audit.unknownReaders[0].basis === "minimal-only"
+                  ? t("gap.unknown")
+                  : audit.unknownReaders[0].basisLabel}
+              </>
+            ) : (
+              <>
+                {audit.unknownReaders.map((r, idx) => (
+                  <span key={r.speaker}>
+                    {idx > 0 ? " · " : null}
+                    <span className="font-medium text-ink-2">{r.speaker}</span>
+                    {" ("}
+                    {r.basis === "question" ? t("gap.unknownQShort") : t("gap.unknownBriefShort")}
+                    {")"}
+                  </span>
+                ))}
+                {" — "}
+                {t("gap.unknownMixed")}
+              </>
+            )}
+          </span>
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Hero                                                                 */
 /* ------------------------------------------------------------------ */
@@ -157,13 +229,11 @@ function ForkLanes({
 export function DivergenceHero({
   hero,
   composed,
-  people,
   causeQuote,
   onSeeTalk,
 }: {
   hero: DivergenceHeroSpec;
   composed: { firstStep: string; secondStep?: string } | null;
-  people: PeopleDisplay;
   causeQuote: DisplayQuote | null;
   onSeeTalk: () => void;
 }) {
@@ -188,7 +258,7 @@ export function DivergenceHero({
           </span>
         </DocLine>
 
-        <ForkLanes mine={hero.mine} counterpart={hero.counterpart} composed={composed} people={people} size="lg" />
+        <ForkLanes mine={hero.mine} counterpart={hero.counterpart} composed={composed} size="lg" />
 
         <div className="mm-hero-cause">
           <div className="mm-hero-cause-text space-y-3">
@@ -196,8 +266,6 @@ export function DivergenceHero({
             {causeQuote ? (
               <Bubble
                 name={causeQuote.name}
-                who={causeQuote.who}
-                avatarLabel={causeQuote.avatarLabel}
                 role={causeQuote.role}
                 time={causeQuote.q.timestamp}
                 variant={quoteVariant(causeQuote.q)}
@@ -326,11 +394,6 @@ export function GapCard({
   people,
   choice,
   showTeam,
-  hasMergedTeamPackets = false,
-  openTotal = 0,
-  openRemaining = 0,
-  composed: composedOverride,
-  workbench = null,
   onToggle,
   onInspect,
   anchor,
@@ -347,35 +410,15 @@ export function GapCard({
   people: PeopleDisplay;
   choice: InlineChoice | null;
   showTeam: boolean;
-  /** True once at least one teammate packet has been merged (general mode only shows team signals then). */
-  hasMergedTeamPackets?: boolean;
-  /** Open conditions on this line (0 when resolved). */
-  openTotal?: number;
-  /** Open conditions not yet covered by a picked line or a direct rewrite. */
-  openRemaining?: number;
-  /** Shared order once the line is repaired (proposal or direct rewrite). */
-  composed?: { firstStep: string; secondStep?: string } | null;
-  /** Tomorrow replay + live rewrite. Null in study conditions so they stay pure. */
-  workbench?: TomorrowWorkbenchData | null;
   onToggle: () => void;
   onInspect: (rowId: string, turnId?: string | null) => void;
 } & ProvAnchorProps) {
   const { t } = useLang();
   const { selectCounterfactual } = useMeetingMirror();
   const aligned = isRowExecutableAligned(c, audit);
-  const status =
-    workbench && openTotal > 0
-      ? audit.verdict === "repaired" || openRemaining === 0
-        ? { tone: "added" as ChipTone, label: t("gap.chipFilled"), icon: <CheckIcon className="h-3 w-3" /> }
-        : { tone: "gap" as ChipTone, label: t("gap.chipOpenN", { n: openRemaining }), icon: undefined }
-      : statusChip(c, audit, t);
+  const status = statusChip(c, audit, t);
   const pair = audit.primaryPair;
-  const composed = composedOverride ?? evaluation.composedTrack;
-  const [tab, setTab] = useState<TomorrowTab>("replay");
-  const [fixMode, setFixMode] = useState<FixMode>("pick");
-  const editing = Boolean(workbench) && fixMode === "edit";
-  const activeTab: TomorrowTab = workbench ? tab : "order";
-  const tabBase = `tmr-${c.rowId}`;
+  const composed = evaluation.composedTrack;
   const contestedReason =
     row && row.ledgerStatus === "contested" && row.myCounterReason.trim().length >= 8 ? row.myCounterReason : "";
   const altHidden = !showTeam && c.altTrack?.source === "team";
@@ -392,32 +435,7 @@ export function GapCard({
     : [];
   const bodyId = `gap-body-${c.rowId}`;
 
-  const isRowResolved = row?.resolution.status === "resolved";
-  const visibleSlots = workbench
-    ? audit.slots
-        .filter((s) => s.conditionId !== null || s.state === "raised-unsettled")
-        .flatMap((s) => {
-          if (s.state !== "raised-unsettled") return [s];
-          const patch = s.conditionId
-            ? evaluation.activePatches.find((p) => p.conditionId === s.conditionId)
-            : undefined;
-          if (patch) {
-            return [
-              {
-                ...s,
-                state: "stated" as const,
-                value: patch.selectedOption.chipLabel.replace(/^\+\s*/, "").trim(),
-              },
-            ];
-          }
-          if (isRowResolved) return [];
-          return [s];
-        })
-    : audit.slots;
-  const rowFilled =
-    isRowResolved || audit.verdict === "repaired" || (Boolean(workbench) && openTotal > 0 && openRemaining === 0);
-  const showSlotsBand = visibleSlots.length > 0 || (!open && !aligned && !rowFilled);
-  const hasActiveRewrite = Boolean(workbench?.rewrite && workbench.liveEval.isEdited);
+  const showSlotsBand = audit.slots.length > 0 || (!open && !aligned);
 
   return (
     <article
@@ -440,7 +458,6 @@ export function GapCard({
           </Chip>
           {forkPeople.length === 2 && !aligned ? (
             <span className="mm-gapcard-fork" aria-hidden="true">
-              <ForkIcon className="h-3.5 w-3.5" />
               <AvatarStack people={forkPeople} />
             </span>
           ) : null}
@@ -450,8 +467,8 @@ export function GapCard({
 
       {showSlotsBand ? (
         <div className="mm-gapcard-slots">
-          <SlotStrip slots={visibleSlots} rowId={c.rowId} onInspect={onInspect} anchor={anchor} onAnchor={onAnchor} />
-          {!open && !aligned && !rowFilled ? <p className="mm-gapcard-hint">{c.headline}</p> : null}
+          <SlotStrip slots={audit.slots} rowId={c.rowId} onInspect={onInspect} anchor={anchor} onAnchor={onAnchor} />
+          {!open && !aligned ? <p className="mm-gapcard-hint">{c.headline}</p> : null}
         </div>
       ) : null}
 
@@ -460,8 +477,7 @@ export function GapCard({
           {quotes.length > 0 ? (
             <section className="mm-gap-sec">
               <h3 className="mm-gap-label">
-                <BubbleIcon className="h-4 w-4" />
-                {workbench ? t("gap.saidMissing") : t("gap.said")}
+                {t("gap.said")}
               </h3>
               <ol className="mm-thread">
                 {quotes.map((d) => {
@@ -472,8 +488,6 @@ export function GapCard({
                       key={d.q.turnId}
                       as="li"
                       name={d.name}
-                      who={d.who}
-                      avatarLabel={d.avatarLabel}
                       role={d.role}
                       time={d.q.timestamp}
                       timeLabel={`${d.q.timestamp} · ${t("inspector.open")}`}
@@ -500,12 +514,10 @@ export function GapCard({
             </section>
           ) : null}
 
-          {!aligned && (pair || (c.myTrack && c.altTrack && !altHidden) || workbench) ? (
+          {!aligned && (pair || (c.myTrack && c.altTrack && !altHidden)) ? (
             <section className="mm-gap-sec">
-              <div className="mm-gap-sec-head">
                 <h3 className="mm-gap-label">
-                  <ForkIcon className="h-4 w-4" />
-                  {workbench ? t("gap.tomorrowIfLeft") : t("gap.tomorrow")}
+                  {t("gap.tomorrow")}
                   {composed ? (
                     <Chip tone="added" icon={<CheckIcon className="h-3 w-3" />} className="ml-1">
                       {t("gap.snapped")}
@@ -516,101 +528,8 @@ export function GapCard({
                     </Chip>
                   ) : null}
                 </h3>
-                {workbench ? (
-                  <Tabs<TomorrowTab>
-                    idBase={tabBase}
-                    label={t("gap.tabsAria")}
-                    value={activeTab}
-                    onChange={setTab}
-                    options={[
-                      { value: "replay", label: t("gap.tabReplay") },
-                      { value: "order", label: t("gap.tabOrder") },
-                    ]}
-                  />
-                ) : null}
-              </div>
-
-              {workbench && activeTab === "replay" ? (
-                <div {...tabPanelProps(tabBase, "replay")} className="mm-tab-panel">
-                  <TomorrowReplay storyboard={workbench.storyboard} />
-                </div>
-              ) : null}
-
-              {activeTab === "order" ? (
-              <div {...(workbench ? tabPanelProps(tabBase, "order") : {})} className="mm-tab-panel">
-              {pair ? (
-                <>
-                  <ForkLanes mine={pair.mine} counterpart={pair.counterpart} composed={composed} people={people} />
-                  {!composed ? <p className="mm-help">{pair.splitReason}</p> : null}
-                </>
-              ) : c.myTrack && c.altTrack ? (
-                <div className="mm-fork" data-snapped={composed ? "true" : undefined}>
-                  <div className="mm-fork-lane" data-tone={composed ? "same" : "me"}>
-                    <FlowLane
-                      name={t("track.me")}
-                      who="me"
-                      steps={[
-                        { text: (composed ?? c.myTrack).firstStep, tone: composed ? "same" : "me" },
-                        ...((composed ?? c.myTrack).secondStep
-                          ? [{ text: (composed ?? c.myTrack).secondStep as string, tone: composed ? ("same" as const) : ("ghost" as const) }]
-                          : []),
-                      ]}
-                    />
-                  </div>
-                  <div className="mm-fork-lane" data-tone={composed ? "same" : "cut"}>
-                    <FlowLane
-                      name={c.altTrack.label || t("track.other")}
-                      who="anon"
-                      steps={[
-                        { text: (composed ?? c.altTrack).firstStep, tone: composed ? "same" : "cut" },
-                        ...((composed ?? c.altTrack).secondStep
-                          ? [{ text: (composed ?? c.altTrack).secondStep as string, tone: composed ? ("same" as const) : ("cut" as const) }]
-                          : []),
-                      ]}
-                    />
-                  </div>
-                </div>
-              ) : null}
-              {audit.unknownReaders.length > 0 ? (
-                <p className="mm-unknown">
-                  <AvatarStack
-                    people={audit.unknownReaders.map((r) => ({
-                      name: r.speaker,
-                      who: people.toneOf(r.speaker, r.isFocus),
-                      label: people.labelOf(r.speaker),
-                    }))}
-                  />
-                  <span className="min-w-0">
-                    {audit.unknownReaders.every((r) => r.basis === "minimal-only") ||
-                    audit.unknownReaders.every((r) => r.basis === "question") ? (
-                      <>
-                        <span className="font-medium text-ink-2">
-                          {audit.unknownReaders.map((r) => r.speaker).join(", ")}
-                        </span>
-                        {" · "}
-                        {audit.unknownReaders[0].basis === "minimal-only"
-                          ? t("gap.unknown")
-                          : audit.unknownReaders[0].basisLabel}
-                      </>
-                    ) : (
-                      <>
-                        {audit.unknownReaders.map((r, idx) => (
-                          <span key={r.speaker}>
-                            {idx > 0 ? " · " : null}
-                            <span className="font-medium text-ink-2">{r.speaker}</span>
-                            {" ("}
-                            {r.basis === "question" ? t("gap.unknownQShort") : t("gap.unknownBriefShort")}
-                            {")"}
-                          </span>
-                        ))}
-                        {" — "}
-                        {t("gap.unknownMixed")}
-                      </>
-                    )}
-                  </span>
-                </p>
-              ) : null}
-              {!workbench && choice && choice.options.length > 0 ? (
+              <WhoFirst collision={c} audit={audit} composed={composed} people={people} />
+              {choice && choice.options.length > 0 ? (
                 <div className="mm-inline-choice">
                   <span className="mm-inline-choice-label" id={`choice-${c.rowId}`}>
                     {t("gap.myStart")}
@@ -626,46 +545,13 @@ export function GapCard({
                   />
                 </div>
               ) : null}
-              </div>
-              ) : null}
             </section>
           ) : null}
 
-          {!aligned && (choosable.length > 0 || (workbench && openTotal > 0)) ? (
-            <section className="mm-gap-sec" data-fix-zone={workbench ? "true" : undefined}>
-              {workbench ? (
-                <div className="mm-gap-sec-head">
-                  <h3 className="mm-gap-label">
-                    <PlusLineIcon className="h-4 w-4" />
-                    {t("gap.fixZone")}
-                  </h3>
-                  <button
-                    type="button"
-                    className="mm-fix-mode"
-                    aria-expanded={editing}
-                    aria-controls={`fix-${c.rowId}`}
-                    onClick={() => setFixMode(editing ? "pick" : "edit")}
-                  >
-                    {!editing && hasActiveRewrite ? (
-                      <span className="mm-fix-mode-dot" aria-hidden="true" />
-                    ) : null}
-                    {editing ? t("gap.fixPick") : t("gap.fixWrite")}
-                    {!editing && hasActiveRewrite ? (
-                      <span className="sr-only"> · {t("gap.rewriteActive")}</span>
-                    ) : null}
-                  </button>
-                </div>
-              ) : (
-                <h3 className="mm-gap-label">
-                  <PlusLineIcon className="h-4 w-4" />
-                  {t("gap.addLine")}
-                </h3>
-              )}
-              <div id={workbench ? `fix-${c.rowId}` : undefined} className={workbench ? "mm-fix-body" : "contents"}>
-              {workbench && editing ? (
-                <RewriteDesk rowId={c.rowId} data={workbench} onSeeReplay={() => setTab("replay")} />
-              ) : null}
-              {!editing ? choosable.map((v) => {
+          {!aligned && choosable.length > 0 ? (
+            <section className="mm-gap-sec">
+              <h3 className="mm-gap-label">{t("gap.addLine")}</h3>
+              {choosable.map((v) => {
                 const ts = v.cond.timestamps[0];
                 const turnId = v.cond.evidenceTurnIds[0] ?? null;
                 return (
@@ -698,16 +584,12 @@ export function GapCard({
                             onSelect={() => selectCounterfactual(v.cond.id, on ? null : opt.id)}
                             title={opt.chipLabel.replace(/^\+\s*/, "")}
                             desc={
-                              workbench ? (
-                                opt.effectBadge
-                              ) : (
-                                <>
+                              <>
                                   <span className="font-medium text-ink-2">{t("gap.ifAdded")}</span> {opt.effectBadge}
-                                </>
-                              )
+                              </>
                             }
                             foot={
-                              !workbench && opt.sideCheckBadge ? (
+                              opt.sideCheckBadge ? (
                                 <span className="mm-side-check">
                                   <span aria-hidden="true">↳</span> {t("gap.check")}{" "}
                                   {opt.sideCheckBadge.replace(/^↳\s*/, "")}
@@ -723,34 +605,19 @@ export function GapCard({
                     </div>
                   </div>
                 );
-              }) : null}
+              })}
 
-              {!editing && evaluation.hasInternalOrderConflict ? (
+              {evaluation.hasInternalOrderConflict ? (
                 <p className="mm-conflict" role="note">
                   {evaluation.conflictNotice || t("mirror.conflictNote")}
                 </p>
               ) : null}
 
-              {!editing && hasActiveRewrite && workbench?.rewrite ? (
-                <div className="mm-rewrite-pill">
-                  <EditPenIcon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0">
-                    <span className="mm-rewrite-pill-label">{t("gap.rewriteActive")}</span> {workbench.rewrite}
-                  </span>
-                  <button type="button" className="mm-rewrite-pill-act" onClick={() => setFixMode("edit")}>
-                    {t("gap.rewriteOpen")}
-                  </button>
-                </div>
-              ) : null}
-
-              {!editing && evaluation.activePatches.length > 0 ? (
+              {evaluation.activePatches.length > 0 ? (
                 <div className="mm-preview" aria-live="polite">
                   <p className="mm-t-xs">{t("gap.preview")}</p>
-                  <div className="mm-docline">
-                    <DocLineIcon className="h-4 w-4" />
-                    <div className="min-w-0">{rowTitle(c)}</div>
-                  </div>
-                  {evaluation.activePatches.map((p, i) => {
+                  <p className="mm-docline">{rowTitle(c)}</p>
+                  {evaluation.activePatches.map((p) => {
                     const cfId = p.selectedOption.id;
                     const target: ProvAnchor = { turnIds: p.turnId ? [p.turnId] : [], rowId: c.rowId, cfId };
                     const on = Boolean(anchor && (anchor.cfId === cfId || anchorHitsTurns(anchor, [p.turnId])));
@@ -760,12 +627,9 @@ export function GapCard({
                         className="mm-docline-add"
                         data-anchor={`cf:${cfId}`}
                         data-lit={lit(on)}
-                        style={{ animationDelay: `${i * 80}ms` }}
                         {...anchorHandlers(onAnchor, target)}
                       >
-                        <PlusLineIcon className="h-4 w-4" />
                         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                          <span className="text-[12px] font-semibold">{t("done.addedLabel")}</span>
                           <span className="min-w-0">{p.selectedOption.patchLine}</span>
                           {p.timestamp ? (
                             <button
@@ -784,19 +648,18 @@ export function GapCard({
                   })}
                 </div>
               ) : null}
-              </div>
             </section>
           ) : null}
 
           {contestedReason ? <p className="mm-margin-note">{contestedReason}</p> : null}
 
           <div className="mm-gapcard-foot">
-            {showTeam && c.teamSignalLabel && (!workbench || hasMergedTeamPackets) ? (
+            {showTeam && c.teamSignalLabel ? (
               <span className="mm-help">{c.teamSignalLabel}</span>
             ) : (
               <span />
             )}
-            <button type="button" onClick={() => onInspect(c.rowId, null)} className="mm-textlink text-[13px]">
+            <button type="button" onClick={() => onInspect(c.rowId, null)} className="mm-textlink text-[14px]">
               {t("gap.evidence")}
               <ArrowRightIcon className="h-3.5 w-3.5" />
             </button>
@@ -809,7 +672,7 @@ export function GapCard({
   );
 }
 
-/** "toneOf" builder: me = cobalt, everyone else by roster position. */
+/** "toneOf" builder: me = solid ink, everyone else by roster position. */
 export function makePeopleDisplay(params: {
   speakers: string[];
   focusPerson: string;

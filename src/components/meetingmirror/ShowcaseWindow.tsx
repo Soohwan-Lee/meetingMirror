@@ -23,36 +23,25 @@ import {
   getSuggestedQuickRewrite,
   type TomorrowStoryboard,
 } from "@/lib/continuity";
-import { PlusLineIcon, RotateCcwIcon } from "./icons";
-import { isSameName, whoTone } from "./lib";
-import { Bubble, DocLine, type BubbleVariant } from "./primitives";
+import { chipText, MarkedSentence, ProposalText, type LineMark } from "./marks";
+import { Bubble, Button } from "./primitives";
+import { quoteText, quoteVariant } from "./SummaryDocument";
 import { TomorrowReplay } from "./TomorrowWorkbench";
 
 /*
- * Home showcase — a live, one-click demo of the first notes line of a sample
- * meeting. It opens on the punchline: the tidy line, then tomorrow morning
- * colliding (coral). One button adds the missing line and the same morning
- * replays in emerald. "See what was said" reveals the remarks behind it.
- * Everything is computed by the same deterministic engine /mirror uses.
+ * Home showcase: two sheets on the desk. The first is one real line of
+ * sample notes with an empty spot in it; the second is the morning that
+ * follows, laid down out of register. Writing the line in pulls the second
+ * sheet square with the first. Everything is computed by the same
+ * deterministic engine /mirror uses.
  */
 
 const QUOTE_PRIORITY = ["closure", "concern", "cutoff", "question", "answer"] as const;
 
-function bubbleVariant(q: ProofQuoteItem): BubbleVariant {
-  if (q.role === "cutoff") return "cut";
-  if (q.role === "question") return "question";
-  return "normal";
-}
-
-function quoteText(q: ProofQuoteItem): string {
-  const text = q.excerpt.trim();
-  return q.truncated ? `${text.replace(/(\.\.\.|…)+$/u, "").trimEnd()}…` : text;
-}
-
 type DemoModel = {
   line: string;
   quotes: ProofQuoteItem[];
-  chip: string;
+  mark: LineMark | null;
   fixLine: string | null;
   split: TomorrowStoryboard | null;
   repaired: TomorrowStoryboard | null;
@@ -100,7 +89,7 @@ function buildDemoModel(presetId: string, lang: "en" | "ko", focus?: string): De
   const row = rows[0];
   const collision = collisions.find((c) => c.rowId === row?.id) ?? collisions[0];
   if (!row || !collision) {
-    return { line: "", quotes: [], chip: "", fixLine: null, split: null, repaired: null };
+    return { line: "", quotes: [], mark: null, fixLine: null, split: null, repaired: null };
   }
 
   const quotes = [
@@ -121,7 +110,9 @@ function buildDemoModel(presetId: string, lang: "en" | "ko", focus?: string): De
   const firstOpt = row.openConditions
     .map((cond) => options.find((o) => o.conditionId === cond.id))
     .find(Boolean);
-  const chip = firstOpt?.chipLabel.replace(/^\+\s*/, "").trim() ?? "";
+  const firstCond = row.openConditions.find((cond) => cond.id === firstOpt?.conditionId);
+  const mark: LineMark | null =
+    firstOpt && firstCond ? { id: firstCond.id, label: firstCond.label, wrote: chipText(firstOpt.chipLabel) } : null;
 
   const baseAudit = getRowExecutionAudit({
     presetId: resolvedId,
@@ -145,7 +136,7 @@ function buildDemoModel(presetId: string, lang: "en" | "ko", focus?: string): De
     lang,
   });
 
-  // One concise rewrite line closes the topic cleanly and flips TomorrowReplay to emerald.
+  // One concise rewrite line closes the topic cleanly and settles the morning.
   const sampleRewrite = getSuggestedQuickRewrite({ presetId: resolvedId, row, lang }).trim();
   const liveEval = sampleRewrite
     ? evaluateLiveMinutesRewrite({
@@ -156,7 +147,7 @@ function buildDemoModel(presetId: string, lang: "en" | "ko", focus?: string): De
         lang,
       })
     : null;
-  let fixLine: string | null = sampleRewrite || firstOpt?.patchLine || null;
+  const fixLine: string | null = firstOpt?.patchLine || sampleRewrite || null;
   let repaired: TomorrowStoryboard | null = null;
   if (sampleRewrite && liveEval?.allClosed) {
     const rwAudit = getRowExecutionAudit({
@@ -201,7 +192,6 @@ function buildDemoModel(presetId: string, lang: "en" | "ko", focus?: string): De
       lang,
     });
     const cfEval = evaluateRowRepairState({ row, collision, selectedCounterfactuals: selected, lang });
-    fixLine = firstOpt.patchLine;
     repaired = buildTomorrowStoryboard({
       presetId: resolvedId,
       row,
@@ -216,7 +206,7 @@ function buildDemoModel(presetId: string, lang: "en" | "ko", focus?: string): De
   return {
     line: row.recordedAs || row.topicTitle,
     quotes,
-    chip,
+    mark,
     fixLine,
     split,
     repaired,
@@ -240,12 +230,9 @@ export function ShowcaseWindow({ presetId, focus }: { presetId: string; focus?: 
 
   const model = useMemo(() => buildDemoModel(presetId, lang, focus), [presetId, lang, focus]);
   const card = useMemo(() => getPresetCardSummary(presetId, lang), [presetId, lang]);
-  const roster = card.attendees.map((a) => a.name);
-  const meName = focus?.trim() || "";
-
   const canRepair = Boolean(model.fixLine) && model.repaired !== null;
   const storyboard = repaired && canRepair ? model.repaired : model.split;
-  const chip = model.chip;
+  const marks = model.mark ? [{ ...model.mark, wrote: repaired ? model.mark.wrote : null }] : [];
 
   function toggleRepair() {
     recordXrayDemoToggled();
@@ -257,14 +244,23 @@ export function ShowcaseWindow({ presetId, focus }: { presetId: string; focus?: 
   }
 
   return (
-    <figure className="mm-shell mm-home-showcase" aria-label={t("showcase.aria")}>
-      <div className="mm-core overflow-hidden">
-        <div className="mm-home-showcase-bar">
-          <span className="mm-home-showcase-title">{card.title}</span>
+    <figure className="mm-home-showcase" aria-label={t("showcase.aria")} data-fixed={repaired ? "true" : undefined}>
+      <div className="mm-home-note mm-surface">
+        <p className="mm-home-note-head">
+          <span>{card.title}</span>
+          <span>{card.durationLabel}</span>
+        </p>
+        <p className="mm-home-line">
+          <MarkedSentence text={model.line} marks={marks} cells={5} caret />
+        </p>
+        <div className="mm-home-fix" data-open={repaired && model.fixLine ? "true" : undefined} aria-live="polite">
+          <p>{repaired && model.fixLine ? <ProposalText line={model.fixLine} /> : null}</p>
+        </div>
+        <div className="mm-home-note-foot">
           {model.quotes.length > 0 ? (
             <button
               type="button"
-              className="mm-home-said-toggle"
+              className="mm-home-said-toggle mm-textlink"
               aria-expanded={said}
               aria-controls={saidId}
               onClick={toggleSaid}
@@ -272,75 +268,46 @@ export function ShowcaseWindow({ presetId, focus }: { presetId: string; focus?: 
               {said ? t("showcase.hideSaid") : t("showcase.seeSaid")}
             </button>
           ) : null}
-        </div>
-
-        <div className="mm-home-scene">
-          <div id={saidId} className="mm-home-said" data-open={said ? "true" : undefined} hidden={!said}>
-            <ol className="mm-thread">
-              {model.quotes.map((q, i) => (
-                <li key={q.turnId} className="mm-rise" style={{ ["--i" as string]: i }}>
-                  <Bubble
-                    name={q.speaker}
-                    who={whoTone(q.speaker, roster, meName ? isSameName(q.speaker, meName) : false)}
-                    role={q.roleTag}
-                    time={q.timestamp}
-                    variant={bubbleVariant(q)}
-                    tag={
-                      q.role === "question" && q.answered === true ? (
-                        <span className="mm-msg-tag">{t("quote.question")}</span>
-                      ) : undefined
-                    }
-                  >
-                    {quoteText(q)}
-                  </Bubble>
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          <div className="mm-home-line">
-            <p className="mm-t-xs">{t("showcase.notesLabel")}</p>
-            <DocLine
-              added={
-                repaired && canRepair && model.fixLine
-                  ? [
-                      <span key="fix" className="text-[14px] leading-6">
-                        <span className="mr-1.5 text-[12px] font-semibold">{t("showcase.addedLabel")}</span>
-                        {model.fixLine}
-                      </span>,
-                    ]
-                  : undefined
-              }
-            >
-              <span className="text-[15px] leading-6 text-ink">{model.line}</span>
-            </DocLine>
-          </div>
-
-          {storyboard ? <TomorrowReplay storyboard={storyboard} /> : null}
-
           {canRepair ? (
-            <button
-              type="button"
+            <Button
+              variant={repaired ? "secondary" : "pen"}
               className="mm-home-try"
               data-on={repaired ? "true" : undefined}
               aria-pressed={repaired}
               onClick={toggleRepair}
             >
-              {repaired ? (
-                <>
-                  <RotateCcwIcon className="h-3.5 w-3.5" />
-                  {t("showcase.reset")}
-                </>
-              ) : (
-                <>
-                  <PlusLineIcon className="h-4 w-4" />
-                  {t("showcase.tryFix", { chip })}
-                </>
-              )}
-            </button>
+              {repaired ? t("showcase.reset") : t("showcase.tryFix")}
+            </Button>
           ) : null}
         </div>
+        <div id={saidId} className="mm-home-said" hidden={!said}>
+          <ol className="mm-thread">
+            {model.quotes.map((q) => (
+              <Bubble
+                key={q.turnId}
+                as="li"
+                name={q.speaker}
+                role={q.roleTag}
+                time={q.timestamp}
+                variant={quoteVariant(q)}
+                tag={
+                  q.role === "question" && q.answered === true ? (
+                    <span className="mm-msg-tag">{t("quote.question")}</span>
+                  ) : undefined
+                }
+              >
+                {quoteText(q)}
+              </Bubble>
+            ))}
+          </ol>
+        </div>
       </div>
+
+      {storyboard ? (
+        <div className="mm-home-next mm-surface">
+          <TomorrowReplay storyboard={storyboard} title={t("gap.tomorrow")} />
+        </div>
+      ) : null}
     </figure>
   );
 }

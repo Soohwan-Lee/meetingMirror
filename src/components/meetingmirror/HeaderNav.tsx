@@ -16,9 +16,9 @@ const GENERAL_LABELS: Record<string, MessageKey> = {
 };
 
 /**
- * Clear Glass header — one 56px row at every width.
- * Brand · centred pill stepper · language + "view settings" popover.
- * Turns to frosted glass once the page scrolls (observer, no scroll handler).
+ * One 56px row on the desk at every width: brand and descriptor, steps,
+ * language and settings. Three steps in general mode; the study protocol
+ * and /predict keep the full four with their locks.
  */
 export function HeaderNav() {
   const pathname = usePathname();
@@ -37,20 +37,15 @@ export function HeaderNav() {
     topicActionChoices,
   } = useMeetingMirror();
 
-  const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const sentinelRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const gearRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
 
+  // Keep <html lang> in step with the toggle: screen readers and the Korean font weights both rely on it.
   useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([entry]) => setScrolled(!entry.isIntersecting));
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -76,6 +71,8 @@ export function HeaderNav() {
   const isStudy = isResearchMode || studyCondition !== null;
   // General mode: a crisp 3-step flow (the optional read check stays reachable, just not as a ghost step).
   const simpleFlow = !isStudy && pathname !== "/predict";
+  // The read check and the C0 baseline must never hint at gaps, so the pen's red is switched off there.
+  const plainInk = pathname === "/predict" || studyCondition === "C0";
   const steps: StepDef[] = simpleFlow
     ? STEPS.filter((s) => s.route !== "/predict").map((s, i) => ({
         ...s,
@@ -84,7 +81,9 @@ export function HeaderNav() {
       }))
     : studyCondition === "C0"
       ? STEPS.filter((s) => s.route !== "/predict").map((s, i) => ({ ...s, n: i + 1 }))
-      : STEPS;
+      : isStudy
+        ? STEPS
+        : STEPS.map((s) => ({ ...s, labelKey: GENERAL_LABELS[s.route] ?? s.labelKey }));
 
   const activeIndex = steps.findIndex((s) => (s.route === "/" ? pathname === "/" : pathname.startsWith(s.route)));
   const blindProtocol = studyCondition === "C1" || studyCondition === "C2";
@@ -103,13 +102,12 @@ export function HeaderNav() {
   }
 
   return (
-    <>
-      <div ref={sentinelRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-2 w-px" />
-      <header className="mm-header" data-scrolled={scrolled ? "true" : "false"}>
+    <header className="mm-header" data-ink={plainInk ? "plain" : undefined}>
         <div className="mm-header-inner">
-          <button type="button" onClick={() => router.push("/")} className="mm-brand" aria-label="MeetingMirror">
-            <BrandMark className="h-7 w-7 shrink-0" />
+          <button type="button" onClick={() => router.push("/")} className="mm-brand" aria-label={`MeetingMirror · ${t("nav.descriptor")}`}>
+            <BrandMark className="h-[26px] w-[26px] shrink-0" />
             <span className="hidden sm:inline">MeetingMirror</span>
+            <span className="mm-brand-desc">{t("nav.descriptor")}</span>
           </button>
 
           <nav aria-label={t("nav.aria")} className="min-w-0 justify-self-center">
@@ -135,7 +133,7 @@ export function HeaderNav() {
                       onClick={() => router.push(step.route)}
                     >
                       <span className="mm-step-num" aria-hidden="true">
-                        {state === "done" ? <CheckIcon className="h-3 w-3" /> : state === "skipped" ? "–" : step.n}
+                        {state === "done" && !simpleFlow ? <CheckIcon className="h-3 w-3" /> : state === "skipped" ? "–" : step.n}
                       </span>
                       <span className="mm-step-text">
                         {label}
@@ -186,10 +184,10 @@ export function HeaderNav() {
                   id={menuId}
                   role="dialog"
                   aria-label={t("settings.title")}
-                  className="mm-popover absolute right-0 top-[calc(100%+8px)] z-50 w-[min(320px,calc(100vw-24px))] overflow-hidden"
+                  className="mm-popover absolute right-0 top-[calc(100%+8px)] z-50 w-[min(320px,calc(100vw-24px))]"
                 >
                   <div className="mm-menu-section">
-                    <p className="text-[15px] font-semibold text-ink">{t("settings.title")}</p>
+                    <p className="text-[16px] font-bold text-ink">{t("settings.title")}</p>
                   </div>
 
                   {studyCondition === null ? (
@@ -249,7 +247,6 @@ export function HeaderNav() {
             </div>
           </div>
         </div>
-      </header>
-    </>
+    </header>
   );
 }

@@ -410,16 +410,16 @@ function barWidth(turn: TranscriptTurn): number {
 }
 
 const FEEL_DOT: Record<PinFeel, string> = {
-  unresolved: "rounded-full bg-accent",
-  cutoff: "rotate-45 rounded-[1px] bg-accent",
-  aligned: "rounded-full bg-surface shadow-[inset_0_0_0_1.5px_var(--accent)]",
+  unresolved: "bg-ink",
+  cutoff: "rotate-45 bg-ink",
+  aligned: "bg-surface shadow-[inset_0_0_0_1.5px_var(--ink)]",
 };
 
 const REACTION_DOT: Record<ReactionFeel, string> = {
-  aligned: "rounded-full bg-added",
-  unresolved: "rounded-full shadow-[inset_0_0_0_1.5px_var(--cut)]",
-  cutoff: "rotate-45 rounded-[1px] bg-cut",
-  unmarked: "rounded-full bg-faint",
+  aligned: "bg-ink",
+  unresolved: "shadow-[inset_0_0_0_1.5px_var(--ink)]",
+  cutoff: "rotate-45 shadow-[inset_0_0_0_1.5px_var(--ink)]",
+  unmarked: "bg-faint",
 };
 
 function RecallLanes({
@@ -663,7 +663,7 @@ function RecallLanes({
                   title={hideWords ? `${turn.timestamp} · ${speakerLabel}` : label}
                   onClick={(e) => onTurnClick(turn, e.currentTarget)}
                   onKeyDown={(e) => handleKey(e, pos)}
-                  className={`absolute left-1/2 -translate-x-1/2 rounded-[4px] transition-opacity ${
+                  className={`absolute left-1/2 -translate-x-1/2 ${
                     isMe ? "bg-accent" : "bg-faint"
                   } ${
                     isActive

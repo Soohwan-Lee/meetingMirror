@@ -16,20 +16,18 @@ import {
   ArrowRightIcon,
   CheckIcon,
   ChevronDownIcon,
-  CopyIcon,
-  DocLineIcon,
-  PlusLineIcon,
   XIcon,
 } from "./icons";
 import { getInitials, TKI_AXES, type WhoTone } from "./lib";
 
 /* ================================================================== */
-/* Clear Glass kit                                                     */
+/* Shared kit                                                          */
 /* ================================================================== */
 
 /* ---------------- Button ---------------- */
 
-type ButtonVariant = "primary" | "secondary" | "quiet" | "dark";
+/** "pen" is the one solid red action per screen: it writes, or it sends. */
+type ButtonVariant = "primary" | "secondary" | "quiet" | "dark" | "pen";
 type ButtonSize = "sm" | "md" | "lg";
 
 /**
@@ -152,7 +150,7 @@ export function AvatarStack({
   );
 }
 
-/** Back-compat avatar used by the current views. "Me" is cobalt. */
+/** Seat initials for one person. "Me" is solid ink. */
 export function PersonAvatar({
   name,
   isMe = false,
@@ -363,14 +361,12 @@ export function OptionCard({
   );
 }
 
-/* ---------------- Bubble (what was said) ---------------- */
+/* ---------------- What was said (blue ink, no chat chrome) ---------------- */
 
 export type BubbleVariant = "normal" | "cut" | "question" | "me";
 
 export function Bubble({
   name,
-  who = "1",
-  avatarLabel,
   role,
   time,
   onTime,
@@ -388,8 +384,6 @@ export function Bubble({
   onBlur,
 }: {
   name: string;
-  who?: WhoTone;
-  avatarLabel?: string;
   role?: string | null;
   time?: string | null;
   onTime?: () => void;
@@ -433,7 +427,6 @@ export function Bubble({
       onFocus={onFocus}
       onBlur={onBlur}
     >
-      <Avatar name={name} who={who} label={avatarLabel} />
       <div className="min-w-0">
         <div className="mm-msg-meta">
           <span className="mm-msg-name">{name}</span>
@@ -470,7 +463,7 @@ export function DocLine({
   className = "",
 }: {
   children: ReactNode;
-  /** Lines added to this note line (emerald, wiped in). */
+  /** Lines added to this note line (red until the team confirms). */
   added?: ReactNode[];
   state?: "disputed";
   className?: string;
@@ -478,13 +471,11 @@ export function DocLine({
   return (
     <div className={className}>
       <div className="mm-docline" data-state={state}>
-        <DocLineIcon className="h-4 w-4" />
-        <div className="min-w-0">{children}</div>
+        {children}
       </div>
       {added?.map((line, i) => (
-        <div key={i} className="mm-docline-add" style={{ animationDelay: `${i * 80}ms` }}>
-          <PlusLineIcon className="h-4 w-4" />
-          <div className="min-w-0">{line}</div>
+        <div key={i} className="mm-docline-add">
+          {line}
         </div>
       ))}
     </div>
@@ -498,15 +489,11 @@ export type FlowStep = { text: string; tone?: FlowTone };
 
 export function FlowLane({
   name,
-  who = "1",
-  avatarLabel,
   role,
   steps,
   className = "",
 }: {
   name: string;
-  who?: WhoTone;
-  avatarLabel?: string;
   role?: string | null;
   steps: FlowStep[];
   className?: string;
@@ -515,8 +502,7 @@ export function FlowLane({
   return (
     <div className={`mm-flowlane ${className}`}>
       <span className="mm-flowlane-who">
-        <Avatar name={name} who={who} label={avatarLabel} size="sm" />
-        <span className="min-w-0 truncate">
+        <span className="min-w-0">
           {name}
           {role ? <small> · {role}</small> : null}
         </span>
@@ -555,7 +541,7 @@ export function FlowLane({
   );
 }
 
-/* ---------------- Glass bar ---------------- */
+/* ---------------- Bottom bar ---------------- */
 
 export function GlassBar({
   left,
@@ -583,7 +569,7 @@ export function GlassBar({
   );
 }
 
-/** Back-compat sticky action bar, now a floating glass bar. */
+/** Sticky action bar with a back button. */
 export function BottomBar({
   back,
   middle,
@@ -666,7 +652,7 @@ export function Sheet({
       <div className="mm-scrim" aria-hidden="true" onMouseDown={() => onClose()} />
       <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="mm-sheet" data-side={side}>
         <div className="mm-sheet-head">
-          <h2 id={titleId} className="min-w-0 truncate text-[16px] font-semibold tracking-[-0.01em] text-ink">
+          <h2 id={titleId} className="mm-sheet-title">
             {title}
           </h2>
           <div className="flex shrink-0 items-center gap-1">
@@ -713,7 +699,6 @@ export function Dialog({
 export function Fold({
   title,
   meta,
-  icon,
   defaultOpen = false,
   inset = false,
   id,
@@ -722,7 +707,6 @@ export function Fold({
 }: {
   title: ReactNode;
   meta?: ReactNode;
-  icon?: ReactNode;
   defaultOpen?: boolean;
   inset?: boolean;
   id?: string;
@@ -733,11 +717,6 @@ export function Fold({
     <details open={defaultOpen} id={id} className={`mm-fold ${className}`} data-inset={inset ? "true" : undefined}>
       <summary className="mm-fold-sum">
         <span className="mm-fold-title">
-          {icon ? (
-            <span className="mm-fold-icon" aria-hidden="true">
-              {icon}
-            </span>
-          ) : null}
           <span className="min-w-0 truncate">{title}</span>
         </span>
         <span className="mm-fold-meta">
@@ -809,24 +788,28 @@ export function CopyButton({
   onClick,
   disabled = false,
   variant = "primary",
+  size = "sm",
+  className = "",
 }: {
   label: string;
   copiedLabel: string;
   copied: boolean;
   onClick: () => void;
   disabled?: boolean;
-  variant?: "primary" | "ghost";
+  variant?: "primary" | "ghost" | "pen";
+  size?: ButtonSize;
+  className?: string;
 }) {
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="mm-btn"
-      data-variant={variant === "primary" ? "primary" : "secondary"}
-      data-size="sm"
+      className={`mm-btn ${className}`}
+      data-variant={variant === "ghost" ? "secondary" : variant}
+      data-size={size}
     >
-      {copied ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
+      {copied ? <CheckIcon className="h-4 w-4" /> : null}
       <span aria-live="polite">{copied ? copiedLabel : label}</span>
     </button>
   );
@@ -871,10 +854,10 @@ export function LikertScale({
               onChange(values[next]);
               refs.current[next]?.focus();
             }}
-            className={`h-10 rounded-[10px] font-mono text-sm tabular-nums transition-[background-color,box-shadow,transform] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`h-11 rounded-[2px] text-[15px] font-bold tabular-nums disabled:cursor-not-allowed disabled:opacity-50 ${
               value === v
-                ? "bg-accent font-semibold text-white shadow-[0_1px_2px_rgba(29,63,156,0.2)]"
-                : "bg-surface text-ink-2 shadow-[0_0_0_1px_var(--hair-2)] hover:shadow-[0_0_0_1px_var(--hair-3)]"
+                ? "bg-ink text-white"
+                : "bg-surface text-ink shadow-[inset_0_0_0_1.5px_var(--ink)] hover:bg-accent-tint"
             }`}
           >
             {v}
@@ -911,7 +894,7 @@ export function InteractionDynamicsPanel({ moment }: { moment: Moment }) {
         </div>
         <div className="space-y-2">
           <p className="font-medium text-ink">
-            {t("dynamics.conflict")} <span className="font-mono text-xs text-muted">({tkiMode})</span>
+            {t("dynamics.conflict")} <span className="text-xs text-muted">({tkiMode})</span>
           </p>
           {(
             [
@@ -922,17 +905,17 @@ export function InteractionDynamicsPanel({ moment }: { moment: Moment }) {
             <div key={label}>
               <div className="mb-1 flex justify-between text-xs text-muted">
                 <span>{label}</span>
-                <span className="font-mono tabular-nums">{Math.round(v * 100)}%</span>
+                <span className="tabular-nums">{Math.round(v * 100)}%</span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-sunken-2">
-                <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(v * 100)}%` }} />
+              <div className="h-1.5 w-full bg-sunken-2">
+                <div className="h-full bg-accent" style={{ width: `${Math.round(v * 100)}%` }} />
               </div>
             </div>
           ))}
         </div>
         <p className="leading-6">{tkiDyadPattern}</p>
         <p className="text-muted">
-          {t("dynamics.confidence")} · <span className="font-mono">{confidence}</span>
+          {t("dynamics.confidence")} · <span>{confidence}</span>
         </p>
       </div>
     </details>

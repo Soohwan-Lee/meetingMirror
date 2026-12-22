@@ -11,27 +11,16 @@ import { NoteSheet } from "./NoteSheet";
 import { MessageComposer } from "./MessageComposer";
 import { ContinuityPanel } from "./ContinuityPanel";
 import type { ProvAnchor } from "./lib";
-import {
-  ArrowLeftIcon,
-  BubbleIcon,
-  ClockIcon,
-  DownloadIcon,
-  PlusLineIcon,
-  RefreshIcon,
-  RotateCcwIcon,
-  SlidersIcon,
-  SparkIcon,
-  XIcon,
-} from "./icons";
+import type { MessageKey } from "@/i18n/messages";
+import { ArrowLeftIcon, DownloadIcon, MoreIcon, RefreshIcon, RotateCcwIcon, XIcon } from "./icons";
 import { Button, Chip, CopyButton, Dialog, Fold, GlassBar, LikertScale, Pills, Segmented } from "./primitives";
 import { markdownToPlain, MIN_REASON, writeClipboard } from "./lib";
 
 /*
- * Step 4 — Fix & send.
- *   Left (7/12): the updated meeting notes as a clean document.
- *   Right (5/12, sticky): the check-in message as a messenger card.
- *   Below: quiet secondary cards (first question / if-then cue, habits,
- *   30-second check-in, and the research-only probes + export).
+ * Step 4, send.
+ *   Left: the marked-up notes. Right: the message on its slab.
+ *   Below: the next-week comparison (general mode) and the quiet folds;
+ *   study sessions keep all four folds and the export.
  */
 
 const PROBE_KEYS: Array<keyof PostProbeState> = ["G1", "G2", "G3"];
@@ -148,6 +137,21 @@ export function TakeawayView() {
     });
   }, [generalMode, decisionLedger, customMinutesRewrites, presetId, lang]);
   const hasAnyFix = activePatchCount > 0 || hasActiveRewrite;
+  const anyConfirmed = decisionLedger.some((row) => row.resolution.status === "resolved");
+  const headline: MessageKey = !generalMode
+    ? "done.title"
+    : hasAnyFix || anyConfirmed
+      ? "done.gTitle"
+      : hasUncovered
+        ? "done.emptyTitle"
+        : "done.fineTitle";
+  const subline: MessageKey = !generalMode
+    ? "done.sub"
+    : hasAnyFix || anyConfirmed
+      ? "done.gSub"
+      : hasUncovered
+        ? "done.emptySub"
+        : "done.fineSub";
 
   const contestedItems = useMemo(() => {
     if (!analysis) return [];
@@ -198,35 +202,58 @@ export function TakeawayView() {
     { value: "no-chance", label: t("checkin.noChance") },
   ];
 
-  const toolbar = (
+  const formatSwitch = (
+    <Segmented<"md" | "text">
+      size="sm"
+      label={t("takeaway.format")}
+      value={format}
+      onChange={setFormat}
+      options={[
+        { value: "md", label: t("takeaway.formatted") },
+        { value: "text", label: t("takeaway.text") },
+      ]}
+    />
+  );
+
+  const copyNotes = (
+    <CopyButton
+      variant="ghost"
+      label={generalMode ? t("done.copyAdded") : t("done.copyNotes")}
+      copiedLabel={t("common.copied")}
+      copied={copied}
+      disabled={generalMode && patch.blocks.length === 0}
+      onClick={() => void copyPatch()}
+    />
+  );
+
+  const studyToolbar = (
     <>
-      {generalMode && hasUncovered ? (
-        <Button variant="secondary" size="sm" leading={<PlusLineIcon className="h-4 w-4" />} onClick={applyRecommendedFixes}>
+      {formatSwitch}
+      {copyNotes}
+    </>
+  );
+
+  const actions = (
+    <>
+      {hasUncovered && hasAnyFix ? (
+        <Button variant="secondary" size="sm" onClick={applyRecommendedFixes}>
           {t("done.fillAll")}
         </Button>
       ) : null}
-      {generalMode && hasAnyFix ? (
-        <Button variant="quiet" size="sm" leading={<RotateCcwIcon className="h-3.5 w-3.5" />} onClick={clearAllFixes}>
-          {t("gap.clearAll")}
-        </Button>
-      ) : null}
-      <Segmented<"md" | "text">
-        size="sm"
-        label={t("takeaway.format")}
-        value={format}
-        onChange={setFormat}
-        options={[
-          { value: "md", label: t("takeaway.formatted") },
-          { value: "text", label: t("takeaway.text") },
-        ]}
-      />
-      <CopyButton
-        variant="ghost"
-        label={t("done.copyNotes")}
-        copiedLabel={t("common.copied")}
-        copied={copied}
-        onClick={() => void copyPatch()}
-      />
+      {copyNotes}
+      <details className="mm-done-menu">
+        <summary className="mm-icon-btn" aria-label={t("done.menu")}>
+          <MoreIcon className="h-5 w-5" />
+        </summary>
+        <div className="mm-popover mm-done-menu-body">
+          {formatSwitch}
+          {hasAnyFix ? (
+            <button type="button" className="mm-textlink" onClick={clearAllFixes}>
+              {t("gap.clearAll")}
+            </button>
+          ) : null}
+        </div>
+      </details>
     </>
   );
 
@@ -336,34 +363,31 @@ export function TakeawayView() {
   );
 
   return (
-    <div className="mx-auto max-w-[1200px] pb-8">
+    <div className="mm-page mm-done" data-ink={studyCondition === "C0" ? "plain" : undefined}>
       <header className="mm-done-head">
-        {generalMode && !hasAnyFix ? (
-          <>
-            <h1 className="mm-t-h1">{t("done.emptyTitle")}</h1>
-            <p className="mm-t-body mm-prose">{t("done.emptySub")}</p>
-          </>
-        ) : (
-          <>
-            <h1 className="mm-t-h1">{t("done.title")}</h1>
-            <p className="mm-t-body mm-prose">{t("done.sub")}</p>
-          </>
-        )}
+        <h1 className={generalMode ? "mm-done-h1" : "mm-t-h1"}>{t(headline)}</h1>
+        <p className="mm-done-sub">{t(subline)}</p>
+        {headline === "done.emptyTitle" ? (
+          <Button variant="pen" onClick={applyRecommendedFixes}>
+            {t("done.fillAll")}
+          </Button>
+        ) : null}
       </header>
 
       <div className="mm-done-grid">
-        <div className="min-w-0 lg:col-span-7">
+        <div className="min-w-0">
           <NoteSheet
             collisions={orderedRowCollisions}
             rowsById={rowsById}
             anchor={anchor}
             onAnchor={setAnchor}
-            toolbar={toolbar}
+            toolbar={generalMode ? undefined : studyToolbar}
+            actions={generalMode ? actions : undefined}
             footer={<div className="mm-done-foot">{auditFold}</div>}
           />
         </div>
-        <div className="min-w-0 lg:sticky lg:top-[72px] lg:col-span-5">
-          <MessageComposer anchor={anchor} onAnchor={setAnchor} />
+        <div className="mm-done-side">
+          <MessageComposer anchor={anchor} onAnchor={setAnchor} mobileExtra={copyNotes} />
         </div>
       </div>
 
@@ -373,7 +397,6 @@ export function TakeawayView() {
         {generalMode ? (
           <Fold
             title={t("more.reflect")}
-            icon={<SparkIcon className="h-4 w-4" />}
             meta={<span className="mm-help hidden sm:inline">{t("more.reflectMeta")}</span>}
           >
             <div className="mm-reflect">
@@ -395,20 +418,19 @@ export function TakeawayView() {
           <>
             <Fold
               title={t("more.bridges")}
-              icon={<SparkIcon className="h-4 w-4" />}
               meta={carriedBridges.length > 0 ? <span className="mm-num">{carriedBridges.length}</span> : null}
             >
               {bridgesBody}
             </Fold>
 
-            <Fold title={t("more.habits")} icon={<BubbleIcon className="h-4 w-4" />}>
+            <Fold title={t("more.habits")}>
               {habitsBody}
             </Fold>
           </>
         )}
 
         {!generalMode ? (
-        <Fold title={t("more.checkin")} icon={<ClockIcon className="h-4 w-4" />}>
+        <Fold title={t("more.checkin")}>
           <div className="space-y-6">
             <div className="space-y-2">
               <p id="checkin-label" className="mm-label">
@@ -443,7 +465,7 @@ export function TakeawayView() {
                 value={followUpTranscript}
                 onChange={(e) => setFollowUpTranscript(e.target.value)}
                 placeholder={t("followup.ph")}
-                className="mm-field resize-y font-mono !text-[13px]"
+                className="mm-field resize-y !text-[15px]"
               />
               <Button
                 variant="secondary"
@@ -456,11 +478,11 @@ export function TakeawayView() {
               </Button>
               {followUpReport ? (
                 <div className="space-y-2 pt-2">
-                  <Chip tone={followUpReport.appeared ? "added" : "gap"} dot>
+                  <Chip tone={followUpReport.appeared ? "added" : "neutral"}>
                     {followUpReport.appeared ? t("followup.appeared") : t("followup.notYet")}
                   </Chip>
                   {followUpReport.evidenceQuotes.map((q, i) => (
-                    <p key={i} className="border-l-[3px] border-hair-2 pl-3 text-[14px] leading-6 text-ink-2">
+                    <p key={i} className="bg-accent-tint px-3 py-2 text-[14px] leading-6 text-ink">
                       {q}
                     </p>
                   ))}
@@ -473,7 +495,7 @@ export function TakeawayView() {
         ) : null}
 
         {isResearchMode ? (
-          <Fold title={t("research.after")} icon={<SlidersIcon className="h-4 w-4" />} defaultOpen={studyCondition !== null}>
+          <Fold title={t("research.after")} defaultOpen={studyCondition !== null}>
             <div className="space-y-5">
               {PROBE_KEYS.map((k) => (
                 <div key={k} className="space-y-2">
@@ -492,7 +514,7 @@ export function TakeawayView() {
       </section>
 
       <GlassBar
-        width="max-w-[1200px]"
+        width="max-w-none"
         sticky={false}
         left={
           <Button variant="quiet" size="sm" leading={<ArrowLeftIcon className="h-4 w-4" />} onClick={() => router.push("/mirror")}>

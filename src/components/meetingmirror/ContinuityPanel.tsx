@@ -10,15 +10,16 @@ import {
   type DriftItemStatus,
 } from "@/lib/continuity";
 import { resolveEffectivePresetId } from "@/lib/ledger";
-import { CheckIcon, RotateCcwIcon } from "./icons";
+import { CheckIcon } from "./icons";
 import { Button, Segmented, Tabs, tabPanelProps } from "./primitives";
 
 /*
- * Feature 5 — "Follow into next meeting" (general mode only).
- * One calm surface, three underlined tabs:
+ * Next week, checked against this week (general mode only).
  *   check  a day later, mark how each open item actually went
- *   diff   bring in the next meeting and see which fixes held
+ *   diff   bring in the next meeting and see which lines held
  *   map    team-level patterns that keep coming back (no names, no scores)
+ * Same three inks as the notes: held is plain print, put off again is an
+ * empty cell, and what became a problem gets the wavy pen line.
  */
 
 type ContTab = "check" | "diff" | "map";
@@ -35,13 +36,13 @@ export function ContinuityPanel() {
   const [tab, setTab] = useState<ContTab>(() => (isCustom ? "check" : "diff"));
 
   return (
-    <section className="mm-shell mm-cont" aria-labelledby="cont-title">
-      <div className="mm-core mm-cont-core">
+    <section className="mm-surface mm-cont" aria-labelledby="cont-title">
+      <div className="mm-cont-core">
         <header className="mm-cont-head">
-          <h2 id="cont-title" className="mm-t-h3">
+          <h2 id="cont-title" className="mm-t-h2">
             {t("cont.title")}
           </h2>
-          <p className="mm-help mm-prose">{t("cont.sub")}</p>
+          <p className="mm-prose">{t("cont.sub")}</p>
         </header>
         <div className="mm-cont-tabs">
           <Tabs<ContTab>
@@ -209,7 +210,13 @@ function OutcomeToggle({
 /* Tab 2 — next-meeting diff                                            */
 /* ------------------------------------------------------------------ */
 
-const DRIFT_MARK: Record<DriftItemStatus, string> = { held: "✓", slipped: "◐", recurred: "!" };
+function DriftMark({ status }: { status: DriftItemStatus }) {
+  return (
+    <span className="mm-drift-mark" data-status={status} aria-hidden="true">
+      {status === "held" ? <CheckIcon className="h-4 w-4" /> : null}
+    </span>
+  );
+}
 
 function DiffTab() {
   const { t } = useLang();
@@ -246,7 +253,7 @@ function DiffTab() {
           ) : null}
           <button
             type="button"
-            className="mm-cont-link"
+            className="mm-textlink text-[14px]"
             aria-expanded={pasteOpen}
             aria-controls="next-meeting-paste"
             onClick={() => setPasteOpen((v) => !v)}
@@ -267,7 +274,7 @@ function DiffTab() {
             value={nextMeetingDraft}
             onChange={(e) => setNextMeetingDraft(e.target.value)}
             placeholder={t("diff.ph")}
-            className="mm-field resize-y font-mono !text-[13px]"
+            className="mm-field resize-y !text-[15px]"
           />
           <div className="mm-cont-paste-actions">
             <Button
@@ -282,7 +289,6 @@ function DiffTab() {
               <Button
                 variant="quiet"
                 size="sm"
-                leading={<RotateCcwIcon className="h-3.5 w-3.5" />}
                 onClick={clearNextMeetingDrift}
               >
                 {t("diff.clear")}
@@ -298,7 +304,7 @@ function DiffTab() {
             <span className="mm-t-xs">{nextMeetingDrift.week2Title}</span>
             {nextMeetingIsDemo ? <span className="mm-cont-tag">{t("diff.demoTag")}</span> : null}
             {!pasteOpen ? (
-              <button type="button" className="mm-cont-link" onClick={clearNextMeetingDrift}>
+              <button type="button" className="mm-textlink text-[14px]" onClick={clearNextMeetingDrift}>
                 {t("diff.clear")}
               </button>
             ) : null}
@@ -313,9 +319,7 @@ function DiffTab() {
             ).map(([status, label, n]) => (
               <div key={status} className="mm-drift-cell" data-status={status}>
                 <dt>
-                  <span className="mm-drift-mark" aria-hidden="true">
-                    {DRIFT_MARK[status]}
-                  </span>
+                  <DriftMark status={status} />
                   {label}
                 </dt>
                 <dd>{n}</dd>
@@ -326,9 +330,7 @@ function DiffTab() {
           <ul className="mm-drift-items">
             {nextMeetingDrift.items.map((it) => (
               <li key={it.id} className="mm-drift-item" data-status={it.status}>
-                <span className="mm-drift-mark" aria-hidden="true">
-                  {DRIFT_MARK[it.status]}
-                </span>
+                <DriftMark status={it.status} />
                 <div className="min-w-0">
                   <p className="mm-drift-item-head">
                     <span className="mm-cont-num">{String(it.rowOrder).padStart(2, "0")}</span>
@@ -342,9 +344,7 @@ function DiffTab() {
                   {it.evidenceQuote ? (
                     <p className="mm-drift-quote">
                       <span className="mm-num">{it.evidenceQuote.timestamp}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-medium text-ink-2">{it.evidenceQuote.speaker}</span>
-                      <span aria-hidden="true">·</span>
+                      <span className="font-bold text-ink">{it.evidenceQuote.speaker}</span>
                       <span className="min-w-0">&ldquo;{it.evidenceQuote.excerpt}&rdquo;</span>
                     </p>
                   ) : null}
@@ -446,7 +446,6 @@ function MapTab() {
           <Button
             variant="quiet"
             size="sm"
-            leading={<RotateCcwIcon className="h-3.5 w-3.5" />}
             onClick={clearSessionHistory}
           >
             {t("map.reset")}
@@ -504,7 +503,7 @@ function MapTab() {
       </div>
 
       <p className="mm-cont-privacy">
-        {map.meetingTitles.length > 0 ? `${t("map.meetings", { titles: map.meetingTitles.join(" · ") })} — ` : ""}
+        {map.meetingTitles.length > 0 ? `${t("map.meetings", { titles: map.meetingTitles.join(", ") })}. ` : ""}
         {t("map.note")}
       </p>
     </div>

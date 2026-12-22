@@ -145,7 +145,7 @@ export function fnv32Hex(input: string): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* Clear Glass · people colours                                         */
+/* People colours                                                       */
 /* ------------------------------------------------------------------ */
 
 export type WhoTone = "me" | "anon" | "1" | "2" | "3" | "4";

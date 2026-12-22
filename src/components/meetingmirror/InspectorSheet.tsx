@@ -18,14 +18,13 @@ import {
   type DecisionLedgerRow,
   type RowCollisionResult,
 } from "@/lib/ledger";
-import { aliasInitial } from "./SummaryDocument";
 import { CheckIcon, LockTinyIcon } from "./icons";
 import { Bubble, Button, Chip, DocLine, Fold, InteractionDynamicsPanel, LikertScale, Sheet } from "./primitives";
-import { isSameName, MIN_REASON, STANCE_KEY, whoTone } from "./lib";
+import { isSameName, MIN_REASON, STANCE_KEY } from "./lib";
 
 /*
- * Inspector — evidence and "my stance" for one notes line, as a Clear
- * Glass slide-over (bottom sheet on phones). Opens only on an explicit
+ * Inspector — evidence and "my stance" for one notes line, as a
+ * slide-over sheet (bottom sheet on phones). Opens only on an explicit
  * card / timestamp / evidence request. Per-person reactions render only
  * when names are shown; names inside remarks are masked when locked.
  */
@@ -119,11 +118,6 @@ export function InspectorSheet({
 
   const speakerList = useMemo(() => turns.map((turn) => turn.speaker), [turns]);
   const aliasOf = useMemo(() => buildLockedSpeakerAliasMap(speakerList, lang), [speakerList, lang]);
-  const roster = useMemo(() => {
-    const order: string[] = [];
-    for (const s of speakerList) if (!isSameName(s, me) && !order.some((n) => isSameName(n, s))) order.push(s);
-    return order;
-  }, [speakerList, me]);
 
   /* 3–5 verbatim remarks around the focus turn, else the evidence, else the topic start. */
   const excerpt: TranscriptTurn[] = useMemo(() => {
@@ -235,14 +229,14 @@ export function InspectorSheet({
       onClose={onClose}
       title={
         <span className="flex min-w-0 items-baseline gap-2">
-          <span className="mm-num shrink-0">{t("gap.topicN", { n: row.order })}</span>
+          <span className="mm-count shrink-0">{t("gap.topicN", { n: row.order })}</span>
           <span className="truncate">{t("inspector.title")}</span>
         </span>
       }
     >
       <div className="space-y-6">
         <DocLine>
-          <span className="text-[15px] font-medium leading-6 text-ink">{minutesLine}</span>
+          {minutesLine}
         </DocLine>
 
         {/* Evidence */}
@@ -269,8 +263,6 @@ export function InspectorSheet({
                 <li key={turn.id} data-chat-turn={turn.id} data-focus={isFocus ? "true" : undefined} className="mm-insp-turn">
                   <Bubble
                     name={speakerLabel}
-                    who={whoTone(speakerLabel, namesLocked ? roster.map((r) => aliasOf[r.trim().toLowerCase()] ?? r) : roster, isMe)}
-                    avatarLabel={namesLocked ? aliasInitial(speakerLabel) : undefined}
                     role={role}
                     time={turn.timestamp}
                     onTime={() => cite(turn)}
@@ -311,12 +303,12 @@ export function InspectorSheet({
               <>
                 <p className="text-[14px] leading-6 text-ink">{hotspot.mediatedSummary}</p>
                 {namesLocked ? (
-                  <p className="flex items-center gap-1.5 text-[12px] text-muted">
+                  <p className="flex items-center gap-1.5 text-[13px] text-muted">
                     <LockTinyIcon />
                     {t("inspector.namesLocked")}
                   </p>
                 ) : askNames ? (
-                  <div className="space-y-3 rounded-[14px] bg-gap-tint p-3.5 text-[13px] text-gap">
+                  <div className="space-y-3 bg-accent-tint p-4 text-[14px] text-ink">
                     <p>{t("inspector.namesWarn")}</p>
                     <div className="flex gap-2">
                       <Button variant="secondary" size="sm" onClick={() => setAskNames(false)}>
@@ -400,7 +392,7 @@ export function InspectorSheet({
                 <span className="flex items-center justify-between text-[13px] text-ink-3">
                   {reflection.stance === "contested" ? t("inspector.why") : t("inspector.context")}
                   {reflection.stance === "contested" ? (
-                    <span className={`mm-num ${substantive >= MIN_REASON ? "!text-added" : ""}`}>
+                    <span className={`mm-num ${substantive >= MIN_REASON ? "!text-ink" : ""}`}>
                       {Math.min(substantive, MIN_REASON)}/{MIN_REASON}
                     </span>
                   ) : null}
@@ -415,10 +407,10 @@ export function InspectorSheet({
                   }}
                   placeholder={t("inspector.whyPh")}
                   aria-invalid={flash || undefined}
-                  className={`mm-field resize-y !text-[14px] leading-6 ${flash ? "mm-flash !shadow-[inset_0_0_0_1.5px_var(--cut)]" : ""}`}
+                  className={`mm-field resize-y !text-[14px] leading-6 ${flash ? "mm-flash !shadow-[inset_0_0_0_2.5px_var(--ink)]" : ""}`}
                 />
-                {flash ? <span className="block text-[12px] text-cut">{t("inspector.whyMin", { n: MIN_REASON })}</span> : null}
-                {lowEffort ? <span className="block text-[12px] text-gap">{t("inspector.lowEffort")}</span> : null}
+                {flash ? <span className="block text-[13px] font-bold text-ink">{t("inspector.whyMin", { n: MIN_REASON })}</span> : null}
+                {lowEffort ? <span className="block text-[13px] font-bold text-ink">{t("inspector.lowEffort")}</span> : null}
               </label>
             ) : null}
 
@@ -452,7 +444,7 @@ export function InspectorSheet({
             >
               {carried ? t("inspector.carried") : t("inspector.carry")}
             </Button>
-            {carryFull ? <p className="text-[12px] text-muted">{t("inspector.carryFull")}</p> : null}
+            {carryFull ? <p className="text-[13px] text-muted">{t("inspector.carryFull")}</p> : null}
           </section>
         ) : null}
 
@@ -462,7 +454,7 @@ export function InspectorSheet({
             {hotspot && showTeam ? (
               <Fold inset title={t("probe.title")} defaultOpen={studyCondition === "C2"}>
                 <div className="space-y-4">
-                  {probeLocked ? <p className="mm-help !text-gap">{t("probe.locked")}</p> : null}
+                  {probeLocked ? <p className="mm-help !text-ink">{t("probe.locked")}</p> : null}
                   {(["W1", "W2", "W3"] as const).map((key) => (
                     <div key={key} className="space-y-2">
                       <p id={`probe-${key}`} className="text-[14px] leading-6 text-ink">

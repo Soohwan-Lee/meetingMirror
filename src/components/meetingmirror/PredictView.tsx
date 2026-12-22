@@ -8,7 +8,7 @@ import { encodePacketCode, type PinFeel } from "@/lib/rashomon";
 import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
 import { getMyPlanTrack, getTopicExecutionSpec, type MyPlanTrackStop } from "@/lib/ledger";
 import { MeetingScoreTimeline, type FlowRange } from "./MeetingScoreTimeline";
-import { ArrowLeftIcon, ArrowRightIcon, ChevronDownIcon, DownloadIcon, EyeToggleIcon, RefreshIcon } from "./icons";
+import { ArrowLeftIcon, ChevronDownIcon, DownloadIcon, EyeToggleIcon, RefreshIcon } from "./icons";
 import {
   Button,
   CopyButton,
@@ -223,7 +223,7 @@ export function PredictView() {
           aria-label={t("code.title")}
           rows={2}
           onFocus={(e) => e.currentTarget.select()}
-          className="mm-field resize-none break-all font-mono !text-[12px]"
+          className="mm-field resize-none break-all !text-[13px]"
         />
         <div className="flex flex-wrap gap-2">
           <CopyButton label={t("common.copy")} copiedLabel={t("common.copied")} copied={copied} onClick={() => void copyCode()} />
@@ -236,8 +236,8 @@ export function PredictView() {
   ) : null;
 
   const proceedButton = (
-    <Button orb={!waiting} onClick={handleProceed} disabled={waiting} leading={waiting ? <RefreshIcon className="h-4 w-4 animate-spin" /> : undefined}>
-      {waiting ? t("common.loading") : t("predict.cta")}
+    <Button onClick={handleProceed} disabled={waiting} leading={waiting ? <RefreshIcon className="h-4 w-4 animate-spin" /> : undefined}>
+      {waiting ? t("common.loading") : researchRecall ? t("predict.cta") : t("read.cta")}
     </Button>
   );
 
@@ -263,12 +263,12 @@ export function PredictView() {
       .map((s) => (s.polarity === "unsure" || !s.firstStep ? "?" : s.firstStep));
 
     return (
-      <div className="mx-auto max-w-[760px] pb-8">
+      <div className="mm-page" data-ink="plain">
+        <div className="mx-auto max-w-[760px] pb-8">
         <div className="mm-read-top">
           <Eyebrow>{t("read.eyebrow")}</Eyebrow>
           <button type="button" className="mm-textlink text-[14px]" onClick={handleSkip}>
             {t("read.skip")}
-            <ArrowRightIcon className="h-3.5 w-3.5" />
           </button>
         </div>
         <header className="mm-read-head">
@@ -277,7 +277,7 @@ export function PredictView() {
         </header>
 
         <ol className="mm-read-list">
-          {topics.map((topic, i) => {
+          {topics.map((topic) => {
             const spec = specs.get(topic.id);
             const chosen = topicActionChoices[topic.id] ?? null;
             const state = topic.id === currentId ? "active" : chosen ? "done" : "todo";
@@ -291,7 +291,6 @@ export function PredictView() {
                 id={`recall-${topic.id}`}
                 className="mm-read-card scroll-mt-24"
                 data-state={state}
-                style={{ ["--i" as string]: i }}
               >
                 <div className="mm-read-card-head">
                   <span className="mm-t-xs">{t("read.topicOf", { n: topic.order, total: topics.length })}</span>
@@ -349,7 +348,6 @@ export function PredictView() {
                       <FlowLane
                         key={stop.optionId}
                         name={me}
-                        who="me"
                         steps={[
                           { text: stop.firstStep, tone: "me" },
                           ...(stop.secondStep ? [{ text: stop.secondStep, tone: "ghost" as const }] : []),
@@ -373,7 +371,7 @@ export function PredictView() {
                   <span key={tp.id} data-on={topicActionChoices[tp.id] ? "true" : undefined} />
                 ))}
               </span>
-              <span className="mm-num shrink-0">{t("read.progress", { n: doneCount, total: topics.length })}</span>
+              <span className="mm-count shrink-0">{t("read.progress", { n: doneCount, total: topics.length })}</span>
               {order.length > 0 ? (
                 <span className="hidden min-w-0 truncate text-[13px] text-ink-3 md:inline">
                   <span className="font-medium text-ink">{t("read.yourTomorrow")}</span> {order.join(" → ")}
@@ -383,6 +381,7 @@ export function PredictView() {
           }
           right={proceedButton}
         />
+        </div>
       </div>
     );
   }
@@ -436,7 +435,8 @@ export function PredictView() {
   const popSpeaker = popTurn ? popTurn.speaker : "";
 
   return (
-    <div className="mx-auto max-w-[760px] pb-8">
+    <div className="mm-page" data-ink="plain">
+      <div className="mx-auto max-w-[760px] pb-8">
       {/* Who · which meeting · transcript visibility */}
       <div className="relative mb-2 flex min-h-12 items-center justify-between gap-3 pt-2" ref={briefRef}>
         <button
@@ -550,8 +550,6 @@ export function PredictView() {
                             <FlowLane
                               key={stop.optionId}
                               name={t("predict.myOrder")}
-                              who="me"
-                              avatarLabel={t("common.me")}
                               steps={[
                                 { text: stop.firstStep, tone: "me" },
                                 ...(stop.secondStep ? [{ text: stop.secondStep, tone: "ghost" as const }] : []),
@@ -589,7 +587,7 @@ export function PredictView() {
                   { value: "late", label: t("map.late") },
                 ]}
               />
-              <span className="mm-num">{t("predict.pinCount", { n: prediction.markedTurnIds.length })}</span>
+              <span className="mm-count">{t("predict.pinCount", { n: prediction.markedTurnIds.length })}</span>
             </div>
             <div ref={flowWrapRef} className="relative">
               <MeetingScoreTimeline
@@ -715,7 +713,7 @@ export function PredictView() {
             <Button variant="quiet" size="sm" leading={<ArrowLeftIcon className="h-4 w-4" />} onClick={() => router.push("/")}>
               <span className="sr-only sm:not-sr-only">{t("common.back")}</span>
             </Button>
-            <span className="mm-num truncate">{t("predict.progress", { n: doneCount, total: topics.length })}</span>
+            <span className="mm-count truncate">{t("predict.progress", { n: doneCount, total: topics.length })}</span>
           </>
         }
         right={
@@ -755,6 +753,7 @@ export function PredictView() {
           <p className="mm-t-body">{t("peek.body")}</p>
         </Dialog>
       ) : null}
+      </div>
     </div>
   );
 }

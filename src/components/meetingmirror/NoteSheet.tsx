@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import {
@@ -11,7 +11,7 @@ import {
 } from "@/lib/ledger";
 import { evaluateLiveMinutesRewrite } from "@/lib/continuity";
 import { CfToggles, conditionViews, rowTitle } from "./SummaryDocument";
-import { CheckIcon, EditPenIcon, PlusLineIcon } from "./icons";
+import { lineMarks, MarkedSentence, ProposalText } from "./marks";
 import { AvatarStack, Chip } from "./primitives";
 import {
   anchorHandlers,
@@ -25,10 +25,10 @@ import {
 } from "./lib";
 
 /*
- * Step 4 — the updated meeting notes, drawn as a plain document: title,
- * who was there, a numbered list of decisions, and the lines the user
- * added under each one (emerald, wiped in). Every added line is a
- * provenance anchor shared with the message clauses on the right.
+ * The marked-up notes: title, who was there, a numbered list of decisions,
+ * and the lines written in under each one. Red means proposed; once a row
+ * is confirmed it turns to plain black print and the edge bar goes away.
+ * Every added line is a provenance anchor shared with the message clauses.
  */
 
 const STATUS_ORDER: DecisionResolutionStatus[] = ["needs-check", "sent", "resolved"];
@@ -37,13 +37,17 @@ export function NoteSheet({
   collisions,
   rowsById,
   toolbar,
+  actions,
   footer,
   anchor,
   onAnchor,
 }: {
   collisions: RowCollisionResult[];
   rowsById: Map<string, DecisionLedgerRow>;
+  /** Under the title. */
   toolbar?: ReactNode;
+  /** Under the last line. */
+  actions?: ReactNode;
   footer?: ReactNode;
 } & ProvAnchorProps) {
   const { t, lang } = useLang();
@@ -61,6 +65,8 @@ export function NoteSheet({
     studyCondition,
   } = useMeetingMirror();
   const generalMode = !isResearchMode && studyCondition === null;
+  // Which rows show their other ways to fill (general mode keeps them folded).
+  const [changing, setChanging] = useState<string | null>(null);
 
   const roster = attendeeProfiles.map((a) => a.name);
   const people = attendeeProfiles.map((a) => ({
@@ -106,6 +112,8 @@ export function NoteSheet({
               row?.resolution ?? { status: "needs-check" as const, note: "", updatedAt: null };
             const resolved = resolution.status === "resolved";
             const hasWork = !aligned && views.length > 0;
+            // A confirmed row keeps its status menu (in both modes) so confirming can be undone.
+            const hasStatus = hasWork || (resolved && views.length > 0);
             const rowLit = Boolean(anchor && anchor.rowId === c.rowId && !anchor.cfId);
             const choosable = views.filter((v) => v.options.length > 0);
             const rawRewrite = generalMode && row ? customMinutesRewrites[row.id] : undefined;
@@ -114,19 +122,39 @@ export function NoteSheet({
               evaluateLiveMinutesRewrite({ presetId, row, draftText: rawRewrite, lang }).isEdited
                 ? rawRewrite.trim()
                 : null;
+            const edited = !resolved && (evaluation.activePatches.length > 0 || rewrite !== null);
+            const showChoices = changing === c.rowId;
+            const shownChoices = generalMode && !showChoices ? choosable.filter((v) => !v.selected && !rewrite) : choosable;
+            const canChange = generalMode && hasWork && !resolved && choosable.some((v) => v.selected);
             return (
-              <li key={c.rowId} className="mm-done-row" data-resolved={resolved ? "true" : undefined}>
+              <li
+                key={c.rowId}
+                className="mm-done-row"
+                data-resolved={resolved ? "true" : undefined}
+                data-edited={edited ? "true" : undefined}
+              >
                 <div className="mm-done-row-head">
                   <span className="mm-done-num" data-anchor={`row:${c.rowId}`} data-lit={lit(rowLit)}>
-                    {c.order}
+                    {String(c.order).padStart(2, "0")}
                   </span>
-                  <span className="mm-done-title">{rowTitle(c)}</span>
+                  <span className="mm-done-title">
+                    {generalMode ? (
+                      <MarkedSentence
+                        text={rowTitle(c)}
+                        marks={resolved || rewrite ? [] : lineMarks(views).filter((m) => !m.wrote)}
+                        rewrite={rewrite}
+                        confirmed={resolved}
+                        cells={3}
+                        anchorId={lineMarks(views)[0]?.id}
+                      />
+                    ) : (
+                      rowTitle(c)
+                    )}
+                  </span>
                   <span className="mm-done-row-status">
-                    {aligned ? (
-                      <Chip tone="added" icon={<CheckIcon className="h-3 w-3" />}>
-                        {t("collision.aligned")}
-                      </Chip>
-                    ) : hasWork ? (
+                    {aligned && !hasStatus ? (
+                      <Chip>{t("collision.aligned")}</Chip>
+                    ) : hasStatus ? (
                       <select
                         aria-label={`${c.order} · ${t("status.label")}`}
                         value={resolution.status}
@@ -146,28 +174,20 @@ export function NoteSheet({
                   </span>
                 </div>
 
-                {evaluation.activePatches.length > 0 || rewrite || (hasWork && !resolved) ? (
+                {evaluation.activePatches.length > 0 ||
+                rewrite ||
+                (hasWork && !resolved) ||
+                (hasStatus && resolution.status !== "needs-check") ? (
                   <div className="mm-done-body">
-                    {rewrite ? (
-                      <div
-                        className="mm-done-add mm-done-edit"
-                        data-anchor={`row:${c.rowId}`}
-                        data-lit={lit(rowLit)}
-                        data-struck={resolved ? "true" : undefined}
+                    {rewrite && !resolved ? (
+                      <button
+                        type="button"
+                        className="mm-textlink self-start text-[14px]"
+                        onClick={() => setCustomMinutesRewrite(c.rowId, null)}
+                        aria-label={`${c.order} · ${t("done.editedLabel")} · ${t("done.editedClear")}`}
                       >
-                        <EditPenIcon className="mm-done-add-icon h-4 w-4" />
-                        <span className="min-w-0">
-                          <span className="mm-done-add-label">{t("done.editedLabel")}</span> {rewrite}
-                        </span>
-                        <button
-                          type="button"
-                          className="mm-done-edit-clear"
-                          onClick={() => setCustomMinutesRewrite(c.rowId, null)}
-                          aria-label={`${c.order} · ${t("done.editedLabel")} · ${t("done.editedClear")}`}
-                        >
-                          {t("done.editedClear")}
-                        </button>
-                      </div>
+                        {t("done.editedClear")}
+                      </button>
                     ) : null}
                     {evaluation.activePatches.map((p) => {
                       const cfId = p.selectedOption.id;
@@ -179,14 +199,17 @@ export function NoteSheet({
                           className="mm-done-add"
                           data-anchor={`cf:${cfId}`}
                           data-lit={lit(on)}
-                          data-struck={resolved ? "true" : undefined}
                           tabIndex={0}
                           {...anchorHandlers(onAnchor, target)}
                         >
-                          <PlusLineIcon className="mm-done-add-icon h-4 w-4" />
                           <span className="min-w-0">
-                            <span className="mm-done-add-label">{t("done.addedLabel")}</span>{" "}
-                            {p.selectedOption.patchLine}
+                            {generalMode ? (
+                              <ProposalText line={p.selectedOption.patchLine} />
+                            ) : (
+                              <>
+                                {t("done.addedLabel")} {p.selectedOption.patchLine}
+                              </>
+                            )}
                           </span>
                           {p.timestamp ? (
                             <span className="mm-done-ts" aria-label={t("mirror.patchFrom", { ts: p.timestamp })}>
@@ -203,12 +226,23 @@ export function NoteSheet({
                       </p>
                     ) : null}
 
-                    {hasWork && !resolved && choosable.length > 0 ? (
+                    {canChange ? (
+                      <button
+                        type="button"
+                        className="mm-textlink mm-done-change"
+                        aria-expanded={showChoices}
+                        onClick={() => setChanging(showChoices ? null : c.rowId)}
+                      >
+                        {showChoices ? t("done.changeClose") : t("done.change")}
+                      </button>
+                    ) : null}
+
+                    {hasWork && !resolved && shownChoices.length > 0 ? (
                       <div className="mm-done-conds">
-                        {choosable.map((v) => (
+                        {shownChoices.map((v) => (
                           <div key={v.cond.id} className="mm-done-cond">
                             <span className="mm-done-cond-label">
-                              {v.selected ? t("done.otherOption") : v.cond.label}
+                              {v.selected && !generalMode ? t("done.otherOption") : v.cond.label}
                             </span>
                             <CfToggles view={v} />
                           </div>
@@ -216,7 +250,7 @@ export function NoteSheet({
                       </div>
                     ) : null}
 
-                    {hasWork && resolution.status !== "needs-check" ? (
+                    {hasStatus && resolution.status !== "needs-check" ? (
                       <input
                         type="text"
                         value={resolution.note}
@@ -233,6 +267,7 @@ export function NoteSheet({
           })}
         </ol>
 
+        {actions ? <div className="mm-done-actions">{actions}</div> : null}
         {footer}
       </div>
     </section>

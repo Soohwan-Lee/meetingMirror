@@ -12,18 +12,13 @@ import { TeamPacketPanel } from "./TeamPacketPanel";
 import { ShowcaseWindow } from "./ShowcaseWindow";
 import { ScenarioBento } from "./ScenarioBento";
 import {
-  AlertTriangleIcon,
-  ArrowRightIcon,
   CheckIcon,
   ChevronDownIcon,
-  DocLineIcon,
   LockIcon,
-  RotateCcwIcon,
   SlidersIcon,
-  UploadIcon,
 } from "./icons";
-import { Avatar, Button, Eyebrow, RoleTag, Segmented } from "./primitives";
-import { isSameName, whoTone } from "./lib";
+import { Avatar, Button, RoleTag, Segmented } from "./primitives";
+import { isSameName } from "./lib";
 
 const noopSubscribe = () => () => {};
 
@@ -41,6 +36,31 @@ function readUrlHasPid(): boolean {
   } catch {
     return false;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Headline: the missing words are written in by hand, once per visit.  */
+/* ------------------------------------------------------------------ */
+
+let headlineWritten = false;
+
+function Headline() {
+  const { t } = useLang();
+  const [fresh] = useState(() => !headlineWritten);
+  useEffect(() => {
+    headlineWritten = true;
+  }, []);
+  // "Your meeting notes are missing *a line.*": the starred words are handwritten.
+  const [before, pen = "", after = ""] = t("home.h1").split("*");
+  return (
+    <h1 id="home-title" className="mm-home-h1">
+      {before}
+      <span className="mm-home-h1-pen" data-fresh={fresh ? "true" : undefined}>
+        {pen}
+      </span>
+      {after}
+    </h1>
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -66,7 +86,6 @@ function SeatPicker({
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const [showOther, setShowOther] = useState(false);
   const known = seats.some((s) => isSameName(s.name, value));
-  const roster = seats.map((s) => s.name);
 
   function handleKey(event: KeyboardEvent<HTMLButtonElement>, idx: number) {
     if (seats.length <= 1) return;
@@ -99,10 +118,9 @@ function SeatPicker({
                 onKeyDown={(e) => handleKey(e, idx)}
                 className="mm-home-seatchip"
               >
-                <Avatar name={seat.name} who={selected ? "me" : whoTone(seat.name, roster)} size="sm" />
+                <Avatar name={seat.name} who={selected ? "me" : "1"} size="sm" />
                 <span className="max-w-[140px] truncate">{seat.name}</span>
                 {seat.roleTag ? <RoleTag tag={seat.roleTag} /> : null}
-                {selected ? <CheckIcon className="h-3.5 w-3.5 text-accent" /> : null}
               </button>
             );
           })}
@@ -111,7 +129,7 @@ function SeatPicker({
               type="button"
               aria-expanded={showOther}
               onClick={() => setShowOther((v) => !v)}
-              className="mm-textlink px-1 text-[13px]"
+              className="mm-textlink px-1 text-[14px]"
             >
               {t("home.otherName")}
             </button>
@@ -158,9 +176,9 @@ function ResearcherSettings({ defaultOpen }: { defaultOpen: boolean }) {
 
   return (
     <details open={defaultOpen} className="group mm-surface [&_summary::-webkit-details-marker]:hidden">
-      <summary className="flex h-12 cursor-pointer items-center justify-between gap-3 rounded-[18px] px-5 text-[14px] font-medium text-ink">
+      <summary className="flex h-12 cursor-pointer items-center justify-between gap-3 px-5 text-[15px] font-bold text-ink">
         <span className="inline-flex items-center gap-2">
-          <SlidersIcon className="h-4 w-4 text-accent" />
+          <SlidersIcon className="h-4 w-4" />
           {t("study.drawerTitle")}
         </span>
         <ChevronDownIcon className="h-4 w-4 text-muted transition-transform group-open:rotate-180" />
@@ -188,7 +206,7 @@ function ResearcherSettings({ defaultOpen }: { defaultOpen: boolean }) {
             value={participantId}
             onChange={(e) => setParticipantId(e.target.value)}
             placeholder={t("study.pidPlaceholder")}
-            className="mm-field font-mono text-sm"
+            className="mm-field"
           />
         </label>
         <TeamPacketPanel compact />
@@ -355,7 +373,8 @@ export function SetupView() {
       roleTag: attendeeProfiles.find((p) => isSameName(p.name, sp.name))?.roleTag,
     }));
     return (
-      <div className="mx-auto max-w-[560px] space-y-4 py-8 sm:py-14">
+      <div className="mm-page" data-ink="plain">
+        <div className="mx-auto max-w-[560px] space-y-4 py-8 sm:py-14">
         <section className="mm-shell">
           <div className="mm-core space-y-6 p-6 sm:p-8">
             <div className="space-y-2">
@@ -373,7 +392,7 @@ export function SetupView() {
                   value={participantId}
                   onChange={(e) => setParticipantId(e.target.value)}
                   placeholder={t("study.pidPlaceholder")}
-                  className="mm-field font-mono text-sm"
+                  className="mm-field"
                 />
               </label>
             ) : null}
@@ -383,7 +402,7 @@ export function SetupView() {
           </div>
         </section>
         <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-          <span className="mm-t-ts">
+          <span className="mm-count">
             {t("home.research.meta", {
               hash: transcriptHash,
               turns: parsedTranscript.turns.length,
@@ -393,11 +412,12 @@ export function SetupView() {
           <button
             type="button"
             onClick={() => setFacilitatorUnlocked(true)}
-            className="inline-flex items-center gap-1.5 rounded-[6px] text-[12px] text-muted hover:text-ink"
+            className="inline-flex min-h-8 items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink"
           >
             <SlidersIcon className="h-3.5 w-3.5" />
             {t("study.settings")}
           </button>
+        </div>
         </div>
       </div>
     );
@@ -411,12 +431,12 @@ export function SetupView() {
   }));
 
   return (
-    <div className="mx-auto max-w-[1120px] space-y-14 pb-24 sm:space-y-20">
+    <div className="mm-page mm-home" data-ink={studyCondition !== null ? "plain" : undefined}>
       {hasResumableSession && resumeRoute ? (
-        <div className="mm-home-resume mm-surface" role="status">
+        <div className="mm-home-resume" role="status">
           {confirmReset ? (
             <>
-              <span className="text-[14px] text-ink">{t("home.resetConfirm")}</span>
+              <span className="font-bold">{t("home.resetConfirm")}</span>
               <span className="flex gap-1.5">
                 <Button variant="quiet" size="sm" onClick={() => setConfirmReset(false)}>
                   {t("common.cancel")}
@@ -435,17 +455,14 @@ export function SetupView() {
             </>
           ) : (
             <>
-              <span className="flex min-w-0 items-center gap-2 text-[14px] text-ink-2">
-                <RotateCcwIcon className="h-4 w-4 shrink-0 text-muted" />
-                <span className="truncate">
-                  {resumeTitle ? t("home.resume", { title: resumeTitle }) : t("home.resumeGeneric")}
-                </span>
+              <span className="min-w-0 font-bold">
+                {resumeTitle ? t("home.resume", { title: resumeTitle }) : t("home.resumeGeneric")}
               </span>
               <span className="flex gap-1.5">
                 <Button variant="quiet" size="sm" onClick={() => setConfirmReset(true)}>
                   {t("home.new")}
                 </Button>
-                <Button variant="primary" size="sm" orb onClick={() => router.push(resumeRoute)}>
+                <Button variant="primary" size="sm" onClick={() => router.push(resumeRoute)}>
                   {t("home.continue")}
                 </Button>
               </span>
@@ -458,20 +475,14 @@ export function SetupView() {
 
       {!researchOn ? (
         <section className="mm-home-hero" aria-labelledby="home-title">
+          <Headline />
           <div className="mm-home-hero-copy">
-            <Eyebrow className="mm-rise">{t("home.eyebrow")}</Eyebrow>
-            <h1 id="home-title" className="mm-t-display mm-home-h1 mm-rise" style={{ ["--i" as string]: 1 }}>
-              <span className="block">{t("home.h1a")}</span>
-              <span className="block text-ink-3">{t("home.h1b")}</span>
-            </h1>
-            <p className="mm-home-lede mm-rise" style={{ ["--i" as string]: 2 }}>
-              {t("home.lede")}
-            </p>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-3 mm-rise" style={{ ["--i" as string]: 3 }}>
-              <Button size="lg" orb onClick={() => handleStartExample(heroPreset.id, heroFocus)}>
+            <p className="mm-home-lede">{t("home.lede")}</p>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Button size="lg" onClick={() => handleStartExample(heroPreset.id, heroFocus)}>
                 {t("home.ctaExample")}
               </Button>
-              <button type="button" className="mm-textlink text-[15px]" onClick={goToOwn}>
+              <button type="button" className="mm-textlink" onClick={goToOwn}>
                 {t("home.ctaOwn")}
               </button>
             </div>
@@ -480,33 +491,28 @@ export function SetupView() {
         </section>
       ) : null}
 
-      <ScenarioBento onStart={handleStartExample} />
+      <ScenarioBento onStart={handleStartExample} plain={researchOn} />
 
       <section
         id="own"
         ref={ownRef}
-        className="mm-shell scroll-mt-20"
+        className="mm-home-own"
         aria-labelledby="own-title"
       >
-        <div className="mm-core mm-home-own-core">
           <div className="mm-home-own-intro">
-            <span className="mm-home-own-icon" aria-hidden="true">
-              <DocLineIcon className="h-5 w-5" />
-            </span>
             <h2 id="own-title" className="mm-t-h2">
               {t("own.title")}
             </h2>
-            <p className="mm-t-body">{t("own.body")}</p>
+            <p>{t("own.body")}</p>
           </div>
 
-          <div className="space-y-5">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-3">
+          <div className="mm-surface mm-home-page">
+            <div>
+              <div className="mm-home-page-head">
                 <label htmlFor="mine-transcript" className="mm-label">
                   {t("home.pasteLabel")}
                 </label>
-                <label className="mm-btn cursor-pointer" data-variant="secondary" data-size="sm">
-                  <UploadIcon className="h-3.5 w-3.5" />
+                <label className="mm-textlink">
                   <span>{t("home.upload")}</span>
                   <input
                     type="file"
@@ -522,20 +528,18 @@ export function SetupView() {
                 value={mineTranscript}
                 onChange={(e) => handleMineChange(e.target.value)}
                 placeholder={t("home.pastePlaceholder")}
-                className="mm-field score-scroll h-48 resize-y font-mono !text-[13px] leading-6"
+                spellCheck={false}
+                className="mm-home-ruled score-scroll"
               />
-              <p className="min-h-5 text-[13px]" aria-live="polite">
+              <p className="mm-count min-h-5 pt-2" aria-live="polite">
                 {mineTranscript.trim().length === 0 ? null : mineTurns > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 text-added">
+                  <span className="inline-flex items-center gap-1.5 font-bold text-ink">
                     <CheckIcon className="h-3.5 w-3.5 shrink-0" />
                     {t("home.found", { speakers: mineSpeakers.length, turns: mineTurns })}
-                    {formatNote ? <span className="text-muted"> · {formatNote}</span> : null}
+                    {formatNote ? <span className="font-medium"> · {formatNote}</span> : null}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 text-gap">
-                    <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" />
-                    {t("home.unreadable")}
-                  </span>
+                  <span className="font-bold text-ink">{t("home.unreadable")}</span>
                 )}
               </p>
             </div>
@@ -556,7 +560,7 @@ export function SetupView() {
             ) : null}
 
             <details className="group mm-home-context [&_summary::-webkit-details-marker]:hidden">
-              <summary className="flex h-11 cursor-pointer items-center justify-between gap-3 text-[14px] text-ink-2">
+              <summary className="flex h-11 cursor-pointer items-center justify-between gap-3 text-[15px] font-bold text-ink">
                 {t("home.addContext")}
                 <ChevronDownIcon className="h-4 w-4 text-muted transition-transform group-open:rotate-180" />
               </summary>
@@ -597,7 +601,7 @@ export function SetupView() {
                             <span className="flex min-w-0 items-center gap-2 text-[14px] text-ink">
                               <Avatar
                                 name={sp.name}
-                                who={isMe ? "me" : whoTone(sp.name, mineSpeakers.map((s) => s.name))}
+                                who={isMe ? "me" : "1"}
                                 size="sm"
                               />
                               <span className="truncate">{sp.name}</span>
@@ -642,32 +646,26 @@ export function SetupView() {
 
             <div className="flex flex-wrap items-center gap-3">
               {studyCondition === "C0" ? (
-                <Button orb disabled={mineBlocked !== null} onClick={handleMineSkip}>
+                <Button disabled={mineBlocked !== null} onClick={handleMineSkip}>
                   {t("home.startC0")}
                 </Button>
               ) : isBlindCondition ? (
-                <Button orb disabled={mineBlocked !== null} onClick={handleMineCheck}>
+                <Button disabled={mineBlocked !== null} onClick={handleMineCheck}>
                   {t("common.start")}
                 </Button>
               ) : (
                 <>
-                  <Button orb disabled={mineBlocked !== null} onClick={handleMineCheck}>
-                    {t("own.ctaCheck")}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    orb={<ArrowRightIcon className="h-4 w-4" />}
-                    disabled={mineBlocked !== null}
-                    onClick={handleMineSkip}
-                  >
+                  <Button disabled={mineBlocked !== null} onClick={handleMineSkip}>
                     {t("own.ctaSkip")}
+                  </Button>
+                  <Button variant="quiet" disabled={mineBlocked !== null} onClick={handleMineCheck}>
+                    {t("own.ctaCheck")}
                   </Button>
                 </>
               )}
               {mineBlocked ? <span className="mm-help">{mineBlocked}</span> : null}
             </div>
           </div>
-        </div>
       </section>
     </div>
   );

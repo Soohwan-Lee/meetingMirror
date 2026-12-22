@@ -1,5 +1,5 @@
 /*
- * Clear Glass icon set.
+ * Icon set.
  * One grid (20×20), one stroke (1.5), round caps and joins, currentColor.
  * No emoji, no third-party icon packs.
  */
@@ -30,50 +30,16 @@ function Svg({ className = "h-4 w-4", viewBox = "0 0 20 20", children }: SvgProp
 }
 
 /* ------------------------------------------------------------------ */
-/* Brand — "Gap Mark"                                                   */
-/* A note with three lines; the middle line breaks and a cobalt block   */
-/* fills the gap. The notes were right — they were only missing a line. */
-/* Geometry is shared with src/app/icon.svg; keep both in sync.         */
+/* Brand: a line of text that lifts into an insertion caret.            */
+/* Geometry is shared with src/app/icon.svg; keep both in sync. The     */
+/* tile follows --pen, so it turns ink inside [data-ink="plain"].       */
 /* ------------------------------------------------------------------ */
 
-type BrandMarkProps = IconProps & {
-  /** Hero use: the cobalt block slides into the gap once. */
-  settle?: boolean;
-  /** Single-colour version that follows `currentColor`. */
-  mono?: boolean;
-  /** Accessible name; when omitted the mark is decorative. */
-  title?: string;
-};
-
-export function BrandMark({ className = "h-7 w-7", settle = false, mono = false, title }: BrandMarkProps) {
-  const tile = mono ? "currentColor" : "#0F172A";
-  const line = "#FFFFFF";
-  const fill = mono ? "rgba(255,255,255,0.62)" : "#2B5BD7";
+export function BrandMark({ className = "h-7 w-7" }: IconProps) {
   return (
-    <svg
-      viewBox="0 0 32 32"
-      fill="none"
-      className={className}
-      role={title ? "img" : undefined}
-      aria-label={title}
-      aria-hidden={title ? undefined : true}
-    >
-      <rect width="32" height="32" rx="9" fill={tile} />
-      <rect x="8" y="8.5" width="16" height="3" rx="1.5" fill={line} />
-      <rect x="8" y="14.5" width="4.5" height="3" rx="1.5" fill={line} />
-      <rect
-        x="14.5"
-        y="13"
-        width="9.5"
-        height="6"
-        rx="2"
-        fill={fill}
-        stroke={mono ? "none" : "#FFFFFF"}
-        strokeOpacity="0.9"
-        strokeWidth="1"
-        className={settle ? "mm-gapmark-fill" : undefined}
-      />
-      <rect x="8" y="20.5" width="11" height="3" rx="1.5" fill={line} />
+    <svg viewBox="0 0 32 32" fill="none" className={className} aria-hidden="true">
+      <rect width="32" height="32" fill="var(--pen)" />
+      <path d="M4 21H10.5L16 10.5L21.5 21H28" stroke="#FFFFFF" strokeWidth="3.2" strokeLinejoin="miter" />
     </svg>
   );
 }
@@ -257,6 +223,14 @@ export function GlobeIcon({ className = "h-4 w-4" }: IconProps) {
 /* ------------------------------------------------------------------ */
 /* Status & privacy                                                     */
 /* ------------------------------------------------------------------ */
+
+export function MoreIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M3 8.5h3v3H3zM8.5 8.5h3v3h-3zM14 8.5h3v3h-3z" />
+    </svg>
+  );
+}
 
 export function LockIcon({ className = "h-3.5 w-3.5" }: IconProps) {
   return (
