@@ -1,29 +1,29 @@
 <div align="center">
 
-<img src="src/app/icon.svg" alt="MeetingMirror Red-Pen Caret Mark" width="44" height="44" />
+<img src="src/app/icon.svg" alt="MeetingMirror Dot Signal Mark" width="44" height="44" />
 
 # MeetingMirror
 
-**Your meeting notes are missing a line.**
-*회의록에 한 줄이 빠졌어요.*
+**20 things said. 3 written down.**
+*스무 마디 했는데, 세 줄만 남았어요.*
 
-A meeting-notes proofreader that compares one-line decisions against what was actually said—marking each omitted execution condition inline with red manuscript cells, showing how tomorrow morning splits if left blank, writing the missing line in one click, and drafting a face-saving neutral check-in for the team.
+A pre-execution decision stress-test workspace that maps how spoken remarks compress into meeting notes, surfaces omitted preconditions as dropped signal dots and backward next-morning dependencies, compares what teammates would actually do first under the same trigger, and verifies whether a revised line resolves the clash through independent team recheck.
 
-[Live Demo](https://meeting-training.vercel.app) · [Visual Walkthrough](#visual-walkthrough) · [How It Works](#how-it-works) · [Research & Study Mode](#team-merge--research-mode) · [Architecture](#architecture) · [Quick Start](#getting-started)
-
-<br />
-
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-meeting--training.vercel.app-D3221A?style=flat-square&logo=vercel&logoColor=white)](https://meeting-training.vercel.app)
-![Next.js](https://img.shields.io/badge/Next.js-16-15181B?style=flat-square&logo=nextdotjs&logoColor=white)
-![React](https://img.shields.io/badge/React-19-0F3B4C?style=flat-square&logo=react&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-17556C?style=flat-square&logo=typescript&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-15181B?style=flat-square&logo=tailwindcss&logoColor=38bdf8)
-![Zero-Key Verify](https://img.shields.io/badge/Zero--Key%20Suite-20%2F20%20PASS-0A6446?style=flat-square)
-![i18n](https://img.shields.io/badge/Bilingual-EN%20%2F%20KO-0F3B4C?style=flat-square)
+[Live Demo](https://meeting-training.vercel.app) · [Visual Walkthrough](#visual-walkthrough) · [Pre-Execution Stress-Test](#the-pre-execution-stress-test-model) · [Dot Signal Grammar](#dot-signal-grammar) · [Research Mode](#team-recheck--research-mode) · [Architecture](#architecture) · [Quick Start](#getting-started)
 
 <br />
 
-<img src="docs/screenshots/01-setup.png" alt="MeetingMirror — The Red Pen homepage showing inline manuscript cells and offset tomorrow-morning consequence sheet" width="960" />
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-meeting--training.vercel.app-17181A?style=flat-square&logo=vercel&logoColor=white)](https://meeting-training.vercel.app)
+![Next.js](https://img.shields.io/badge/Next.js-16-17181A?style=flat-square&logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-1B1C1E?style=flat-square&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-595C5F?style=flat-square&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-17181A?style=flat-square&logo=tailwindcss&logoColor=38bdf8)
+![Zero-Key Verify](https://img.shields.io/badge/Zero--Key%20Suite-21%2F21%20PASS-17181A?style=flat-square)
+![i18n](https://img.shields.io/badge/Bilingual-EN%20%2F%20KO-595C5F?style=flat-square)
+
+<br />
+
+<img src="docs/screenshots/01-setup.png" alt="MeetingMirror Ver.20.0 — Dot Signal homepage showing 20 remarks compressed into 3 notes lines, 5 dropped red signal dots, and a backward tomorrow-morning dependency rail" width="960" />
 
 </div>
 
@@ -31,11 +31,12 @@ A meeting-notes proofreader that compares one-line decisions against what was ac
 
 ## Table of Contents
 
-- [The Problem: Underspecified Minutes & False Consensus](#the-problem-underspecified-minutes--false-consensus)
-- [The Three-Ink Proofreading Model](#the-three-ink-proofreading-model)
+- [The Problem: Lossy Consensus & Unverified Minutes](#the-problem-lossy-consensus--unverified-minutes)
+- [The Pre-Execution Stress-Test Model](#the-pre-execution-stress-test-model)
+- [Dot Signal Grammar](#dot-signal-grammar)
 - [Visual Walkthrough](#visual-walkthrough)
 - [How It Works](#how-it-works)
-- [Team Merge & Research Mode](#team-merge--research-mode)
+- [Team Recheck & Research Mode](#team-recheck--research-mode)
 - [Theoretical Grounding](#theoretical-grounding)
 - [Architecture](#architecture)
 - [Getting Started](#getting-started)
@@ -46,32 +47,43 @@ A meeting-notes proofreader that compares one-line decisions against what was ac
 
 ---
 
-## The Problem: Underspecified Minutes & False Consensus
+## The Problem: Lossy Consensus & Unverified Minutes
 
-Most meeting AI tools assume every meeting reduces to **one clean summary**. When a rushed closing (`"Let's lock the lounge and send invites"`) cuts off a prerequisite (`"Last time we sent invites before checking chairs and mics..."`), automated notes keep the *what* and silently drop the *what first*.
+Most meeting AI tools assume every conversation compresses cleanly into **one consensus summary**. When a fast closing (*"Let's lock the lounge and send invites"*) cuts off a precondition (*"Last time we sent invites before checking chairs and mics..."*), standard notes preserve the *what* and silently drop the *what first*.
 
-Everyone reads the same neat minutes, follows them in good faith, and still collides the next morning.
+Even worse, AI tools that merely highlight omissions and auto-declare a fix "resolved" grade their own homework—never checking whether real teammates would still take conflicting first steps tomorrow morning.
 
-| Paradigm | Assumes Single Ground-Truth Summary | Surfaces Omitted Preconditions Inline | Previews Next-Day Split & Live Rewrite | Protects Small Teams & Guards Collusion |
+| Paradigm | Compresses to Single Summary | Traces Dropped Turns to Order Clashes | Tests Independent Execution Choices | Separates Draft Fix from Team Recheck |
 | --- | --- | --- | --- | --- |
 | **Summary AI** *(Otter, Read.ai, Granola)* | Yes | No *(smooths over hesitation)* | No | No |
+| **Summary Provenance Audits** | Links quotes | Static omission highlight only | No | No |
 | **Single-User Coach** *(MeetingCoach, tAIfa)* | Yes | No *(upfront verdict)* | No | No |
-| **Synthetic Rehearsal** *(Rehearsal)* | Synthetic NPC | No | No | No |
-| **MeetingMirror (`Ver.19.0`)** | **No** *(transcript vs. notes proofread)* | **Yes** *(inline red cells + verbatim quotes)* | **Yes** *(Tomorrow Replay + live redline)* | **Yes** *(anonymized mediation + counter-read)* |
+| **MeetingMirror (`Ver.20.0`)** | **No** *(lossy consensus dot map)* | **Yes** *(backward → forward `TomorrowTrack`)* | **Yes** *(4-stance Conditional Probe)* | **Yes** *(`open` → `model-aligned` → `recheck-verified`)* |
 
 ---
 
-## The Three-Ink Proofreading Model
+## The Pre-Execution Stress-Test Model
 
-MeetingMirror uses a print-shop proofreading desk metaphor (**"The Red Pen"**) where every ink carries exactly one meaning—and marks **sentences**, never people:
+MeetingMirror treats every meeting-notes line as a **testable execution contract**, enforcing three strict epistemic boundaries:
 
-| Ink | Hex | Meaning | Where It Appears |
-| --- | --- | --- | --- |
-| **Black print** | `#15181B` | In the notes and confirmed by the team | Printed decisions, UI headings, confirmed additions |
-| **Blue / petrol** | `#17556C` · `#0F3B4C` | Spoken aloud but left off the page; outgoing team check-in | Transcript evidence quotes, dark outgoing message slab |
-| **Red pen** | `#D3221A` · `#A8170F` | Missing spot or unconfirmed proposal | Inline manuscript cells (`원고지` + caret `∧`), red handwritten proposals, single primary pen action |
+1. **Utterance Provenance ≠ Participant Intent:** Spoken turns from the transcript populate the **Lossy Consensus Dot Map** (`buildTurnDotMap`), while each person's next-morning action under an ambiguous trigger is collected separately via the **Conditional Execution Probe** (`getTopicConditionalProbe`).
+2. **Role Division ≠ Execution Clash:** Choosing *"Not my call"* (`out-of-scope`) never counts as a conflict or false consensus; only incompatible actions under the same trigger (*proceed immediately* vs. *wait for a prerequisite / clarify*) trigger an incompatibility flag (`evaluateExecutionCompatibility`).
+3. **Draft Alignment ≠ Team Verification (Anti-Self-Grading):** Flipping a condition switch or editing a line moves a decision from **`1 Open`** to **`2 Filled in (expected)`** (`model-aligned`, clearly labeled hypothetical). A row reaches **`3 Team rechecked`** (`recheck-verified`) **only** when teammates exchange matching per-row signed `MM1:` recheck packets confirming compatible actions on that exact revision—or when the team explicitly marks the row confirmed. Editing or removing a fix immediately invalidates stale recheck signatures.
 
-Every gap follows one lifecycle: **empty red cells** *(missing)* → **red pen proposal** *(written in)* → **black print** *(confirmed by the team, with zero strike-through)*.
+---
+
+## Dot Signal Grammar
+
+Inspired by precision audio instruments and Swiss technical spec sheets (**"Dot Signal"** on cool aluminium `#E4E6E5` and off-white working sheets `#FBFBFA`), **signal vermilion (`#E02819` / `#B81D10`) is never used on buttons**. Red means strictly one thing—*"still open / dropped / running backward in time"*—so the interface drains of red as gaps close:
+
+| Signal | Visual | Meaning |
+| --- | --- | --- |
+| **Written down (`kept`)** | Solid carbon pixel dot (`●`) | Captured in the notes, or verified after independent team recheck |
+| **Fine to leave out (`passed`)** | Small grey square (`▪`) | Routine acknowledgement or filler safely omitted (hedged/minimal nods are never marked dropped) |
+| **Dropped (`dropped`)** | Empty carbon socket + red dot fallen below (`○ ┆ ●`) | Unresolved precondition or cut-off concern left off the notes (avoids red `○` which means "correct" in Korea) |
+| **Waiting for team (`waiting`)** | Concentric carbon dot (`◉`) | Missing condition written in (`model-aligned`), waiting for teammate recheck |
+| **Execution split (`split`)** | Half-red / half-carbon intent dot | Observed incompatible first steps under the same tomorrow trigger |
+| **Backward → Forward link** | Red arrow pointing left → Carbon handoff pointing right | A prerequisite scheduled *after* the step that depends on it (marks the link, never a person) |
 
 ---
 
@@ -81,29 +93,29 @@ Every gap follows one lifecycle: **empty red cells** *(missing)* → **red pen p
   <tr>
     <td width="50%">
       <b>1 · Notes (<code>/</code>)</b><br/>
-      Poster headline finished by hand above a live 1-click proof sheet and a misaligned <i>So, tomorrow morning</i> sheet that slides into register when written in.
+      Live 20-turn Lossy Consensus Dot Map with 5 dropped red remarks over bitmap-indexed lines (<code>01</code>–<code>03</code>) and an interactive backward-to-forward <i>TomorrowTrack</i> toggle.
       <br/><br/>
-      <img src="docs/screenshots/01-setup.png" alt="Step 1 Notes — Homepage with inline red manuscript cells and misaligned tomorrow-morning sheet" />
+      <img src="docs/screenshots/01-setup.png" alt="Step 1 Notes — Dot Signal homepage with 20-turn dot strip and backward TomorrowTrack" />
     </td>
     <td width="50%">
-      <b>2 · Mark-up (<code>/mirror</code>)</b><br/>
-      Edge-to-edge two-column proofreader fitting 1440×900 without vertical scrolling: full proof page on the left, one active line with quotes, tomorrow replay, and bottom choice tray on the right.
+      <b>2 · Check (<code>/mirror</code>)</b><br/>
+      Single-viewport (1440×900, zero scroll) split desk: full-meeting <code>DotMap</code> on the aluminium left beside <code>LineStage</code>, <code>TomorrowTrack</code>, condition switches, and <code>ExecutionProbe</code> with the 3-stage verification meter.
       <br/><br/>
-      <img src="docs/screenshots/03-mirror.png" alt="Step 2 Mark-up — Two-column ProofPage and LineStage with handwritten red insertion and bottom choice tray" />
+      <img src="docs/screenshots/03-mirror.png" alt="Step 2 Check — DotMap, TomorrowTrack, condition switches, and Conditional Execution Probe" />
     </td>
   </tr>
   <tr>
     <td width="50%">
       <b>3 · Send (<code>/takeaway</code>)</b><br/>
-      Marked-up proof sheet (red proposals turning black when confirmed) beside a dark petrol message slab defaulting to a face-saving neutral notes-check frame.
+      Technical spec-sheet notes (confirmed lines turn solid carbon <code>●</code>; waiting lines stay concentric <code>◉</code>) beside a matte carbon (<code>#1B1C1E</code>) team message slab with neutral notes-check framing and Week-2 drift tracking.
       <br/><br/>
-      <img src="docs/screenshots/04-takeaway.png" alt="Step 3 Send — Edited proof sheet beside dark petrol team message slab and Copy message CTA" />
+      <img src="docs/screenshots/04-takeaway.png" alt="Step 3 Send — Spec-sheet notes beside matte carbon message card" />
     </td>
     <td width="50%">
       <b>Research Pure Blind Recall (<code>/predict</code>)</b><br/>
-      Under <code>?mode=research&amp;condition=C1|C2</code>, verbatim words, cutoff cues, and all red accents/cells are sealed until participants record independent recall.
+      Under <code>?mode=research&amp;condition=C1|C2</code>, verbatim dialogue, dot maps, and all signal red are sealed until participants record independent recall.
       <br/><br/>
-      <img src="docs/screenshots/02-predict.png" alt="Research Step 2 — Pure Blind Recall with masked transcript and zero red cues" />
+      <img src="docs/screenshots/02-predict.png" alt="Research Step 2 — Pure Blind Recall with masked transcript and zero signal red" />
     </td>
   </tr>
 </table>
@@ -114,86 +126,88 @@ Every gap follows one lifecycle: **empty red cells** *(missing)* → **red pen p
 
 ```mermaid
 flowchart LR
-    N["1 · Notes (/)\nPick 1 of 4 everyday examples\nor paste .txt / .vtt / .srt"] --> M["2 · Mark-up (/mirror)\nProofPage + single-line LineStage\n1-click choices or live rewrite"]
-    N -. "Optional 30s read\nor C1/C2 blind study" .-> P["Pure Blind Recall (/predict)\nZero red marks · words masked"]
+    N["1 · Notes (/)\nLive 20-dot showcase, 4 everyday examples,\nor paste .txt / .vtt / .srt"] --> M["2 · Check (/mirror)\nDotMap + LineStage + TomorrowTrack\nCondition switches · Live rewrite · ExecutionProbe"]
+    N -. "Optional 30s read\nor C1/C2 blind study" .-> P["Pure Blind Recall (/predict)\nZero signal red · Zero dot map"]
     P -.-> M
-    M --> S["3 · Send (/takeaway)\nEdited proof sheet + neutral check-in\nWeek-2 drift diff & team blind spots"]
+    M -. "Per-row signed MM1:\nRecheck exchange" .-> M
+    M --> S["3 · Send (/takeaway)\nSpec-sheet notes + Neutral check-in\nWeek-2 Drift Diff & Team Blind-Spot Map"]
 ```
 
 | Step | Route | What You Do | Underlying Engine |
 | --- | --- | --- | --- |
-| **1 · Notes** | `/` | Try the live 1-click proof demo, pick from 4 zero-jargon bilingual meetings (*Open Demo Event*, *Spring Sale Pop-Up*, *Team Offsite*, *Late-Delivery Review*), or drop a `.txt`, Zoom/Teams `.vtt`, `.srt`, or Clova transcript. | Deterministic multi-format parser (`transcript.ts`, `cadence.ts`) detects timestamps, inter-turn gaps, cutoffs (`<= 5s` speaker switch), and minimal concessions while running `/api/analyze`. |
-| **2 · Mark-up** | `/mirror` | Walk through each line `01 → 02 → 03` on a single-screen split desk: inspect deep-teal spoken quotes, compare `Tomorrow preview` vs. `Who does what first`, pick a 1-click proposal, or click **Write my own line** for live keystroke slot checking. | Execution-slot auditor (`ledger.ts`) + Tomorrow Morning Simulator & Live Redline evaluator (`continuity.ts`) + `InspectorSheet` with full transcript and `>= 8` char counter-read guard. |
-| **3 · Send** | `/takeaway` | Copy added lines, mark confirmed rows from red back to black print, copy a ready-to-send Slack/Email/In-person message with the **neutral notes-check** toggle, and test **Check it again next week** (Week-2 Drift Diff & Team Recurring Blind-Spot Map). | Clause-linked message composer (`buildRoleFollowUpClauses`, `validateRepairTextSafety`) + deterministic Week-2 drift analyzer (`held` / `slipped` / `recurred`) + behavior-level recurring pattern map. |
+| **1 · Notes** | `/` | Flip the live *"Check first, then send"* switch to watch dropped red dots rise and the backward rail flip forward, open 1 of 4 zero-jargon bilingual meetings (*Open Demo Event*, *Spring Sale*, *Team Offsite*, *Late-Delivery Review*), or drop a `.txt`, Zoom/Teams `.vtt`, `.srt`, or Clova log. | Deterministic multi-format parser (`transcript.ts`, `cadence.ts`) + real-data `buildTurnDotMap()` + `buildTomorrowStoryboard()` while running `/api/analyze`. |
+| **2 · Check** | `/mirror` | Inspect each line `01 → 02 → 03` on a zero-scroll split desk: trace dropped dots to verbatim quotes, flip tactile condition switches or click **Write my own line** for live keystroke slot checking, answer the 4-stance **Conditional Execution Probe**, and swap per-row signed `MM1:` recheck codes with teammates to advance from Stage `2` *(expected)* to Stage `3` *(team rechecked)*. | `ledger.ts` (`buildTurnDotMap`, `getTopicConditionalProbe`, `evaluateExecutionCompatibility`, `buildRowVerificationState`) + `continuity.ts` (`TomorrowTrack`, live redline linter) + `InspectorSheet` with `>= 8` char counter-read guard. |
+| **3 · Send** | `/takeaway` | Copy added lines, confirm rows from concentric waiting dots (`◉`) to solid kept dots (`●`, zero strike-through), copy a Slack/Email/In-person message defaulting to a face-saving **neutral notes-check** frame, share your recheck code, and compare against next week's transcript in **Check it again next week**. | Clause-linked composer (`buildRoleFollowUpClauses`, `validateRepairTextSafety`) + deterministic Week-2 drift diff (`held` / `slipped` / `recurred`) + behavior-level recurring blind-spot map. |
 
 ---
 
-## Team Merge & Research Mode
+## Team Recheck & Research Mode
 
-MeetingMirror supports both empirical multi-party alignment and zero-setup HCI study instrumentation with no backend database:
+MeetingMirror supports both zero-backend multi-party verification and controlled HCI studies:
 
-- **Transcript-Free Team Packet Protocol (`mm-packet-v1`):** Teammates export UTF-8-safe `MM1:` share codes (or `.json`) carrying only an irreversible FNV-1a `transcriptHash`, categorical recall picks, and beat pins—never raw transcript utterances. Combining 2–4 packets clusters divergence hotspots by turn distance (`<= 2`) and time gap (`<= 120s`) and runs `POST /api/mediate` for **speaker- and headcount-anonymized** synthesis.
+- **Per-Row Signed Recheck Protocol (`mm-packet-v1`):** Teammates swap UTF-8-safe `MM1:` codes (or `.json`) carrying an irreversible FNV-1a `transcriptHash`, categorical recall picks, `conditionalProbes`, `recheckProbes`, and per-row `rowRecheckSignatures`—never raw transcript utterances or rewritten prose. Changing a fix on Row 1 invalidates only Row 1's recheck signature while preserving Row 2's verification; toggling a fix off immediately reverts the row to `open`.
 - **Controlled Study Instrumentation (`?mode=research` · `?condition=C0|C1|C2&pid=P01`):**
-  - `C0` *(Plain Summary Baseline)* — Neutral summary only; zero red cells, carets, or divergence overlays.
-  - `C1` *(Solo Pure-Blind)* — Enforces masked `/predict` recall before `/mirror` + Anti-Collusion counter-read (`>= 8` chars) + audit trail.
-  - `C2` *(Multi-Party Protective Mediation)* — Enforces masked `/predict` + peer packet readiness gate + speaker-anonymized mediation (`namesLocked`).
-  - Exports allowlisted `mm-study-v1` JSON telemetry (zero raw transcript or private jot text) and aggregates study batches into a **59-column** CSV via `npm run study:csv`.
+  - `C0` *(Plain Summary Baseline)* — Neutral summary only; zero signal red, dot maps, or divergence overlays.
+  - `C1` *(Solo Pure-Blind)* — Enforces masked `/predict` recall before `/mirror`, mounts `<ExecutionProbe>` without sample simulation or team-code exchange, and enforces `>= 8` char Anti-Collusion counter-reads.
+  - `C2` *(Multi-Party Protective Mediation)* — Enforces masked `/predict` + peer packet readiness gate + speaker- & headcount-anonymized mediation (`roomConsensusIllusion`, `mediatedSummary`, `namesLocked`, inline `W1–W3` probes locked to `targetHotspotId`).
+  - Exports allowlisted `mm-study-v1` JSON telemetry (including `executionVerification` conflict & recheck metrics; zero raw transcript or private jot text) and aggregates batches into a **59-column** CSV via `npm run study:csv`.
 
 ---
 
 ## Theoretical Grounding
 
-Diagnostic labels stay strictly inside `internalAnalysis` and the collapsed research-only debug drawer—never in user-facing copy.
+Diagnostic labels remain strictly inside `internalAnalysis` and the collapsed research-only debug drawer—never in user-facing copy.
 
 | Dimension | Reference | Operationalization |
 | --- | --- | --- |
-| **False Consensus & Divergent Memory** | Pluralistic Ignorance; *Illusion of Transparency* (Gilovich, 1998); *Signal Amplification Bias* (Vorauer, 1998) | Contrasts apparent one-line minutes against cut-off objections, unanswered questions, and minimal concessions. |
-| **Non-Defensive Calibration** | Feedback Intervention Theory (Kluger & DeNisi, 1996); SOKA (Vazire, 2010) | Red pen marks **sentences**, never people; zero personality scores or fixed-trait labels. |
-| **Anti-Collusion & Small-Team Safety** | *Motivated Reasoning* (Kunda, 1990); Protective Abstraction | Disputing requires an `>= 8` char grounded rationale preserved in `"Disputed & set aside"`; mediation omits speaker names and headcounts. |
-| **Transfer to Next Meeting** | Implementation Intentions (Gollwitzer, 1999) | Turns resolved gaps into face-saving follow-up messages, `When → Then` cues, Week-2 drift tracking, and recurring team habit prompts. |
+| **False Consensus & Divergent Action** | Pluralistic Ignorance; *Illusion of Transparency* (Gilovich, 1998); *Signal Amplification Bias* (Vorauer, 1998) | Maps dropped transcript preconditions directly to next-morning order clashes and independent conditional action choices. |
+| **Non-Defensive Calibration** | Feedback Intervention Theory (Kluger & DeNisi, 1996); SOKA (Vazire, 2010) | Signal red marks **dropped remarks and backward links**, never people; zero personality scores or fixed-trait labels. |
+| **Anti-Collusion & Small-Team Safety** | *Motivated Reasoning* (Kunda, 1990); Protective Abstraction | Disputing requires an `>= 8` char grounded rationale preserved in `"Disputed & set aside"`; protected mediation & recheck omit speaker names and exact headcounts. |
+| **Transfer to Next Meeting** | Implementation Intentions (Gollwitzer, 1999) | Converts open gaps into face-saving check-in messages, `When → Then` cues, Week-2 drift tracking, and behavior-level team blind-spot maps. |
 
 ---
 
 ## Architecture
 
-Next.js 16 App Router (`React 19` + `TypeScript 5` + `Tailwind CSS v4`) with `sessionStorage`-only client state and strict-schema OpenAI endpoints:
+Next.js 16 App Router (`React 19` + `TypeScript 5` + `Tailwind CSS v4`) with `sessionStorage`-only client state (`meetingmirror:v6`) and strict-schema OpenAI endpoints:
 
 ```text
 src/
 ├── app/
-│   ├── icon.svg                      # Red square caret-line brand mark
-│   ├── layout.tsx                    # Hanken Grotesk, Gothic A1, Nanum Pen Script, Spline Sans Mono
-│   ├── globals.css & styles/*.css    # @layer tokens, base, components ("The Red Pen" blue-desk system)
-│   ├── page.tsx                      # Step 1 · SetupView (Notes)
-│   ├── predict/page.tsx              # Optional Read Check / Research Pure Blind Recall (zero red)
-│   ├── mirror/page.tsx               # Step 2 · MirrorView (ProofPage + LineStage / Study GapCard)
-│   ├── takeaway/page.tsx             # Step 3 · TakeawayView (NoteSheet + Dark Slab + ContinuityPanel)
+│   ├── icon.svg                       # 5-dot dropped-signal instrument mark
+│   ├── layout.tsx                     # Hanken Grotesk, Gothic A1, Silkscreen (indices), Spline Sans Mono (times)
+│   ├── globals.css & styles/*.css     # @layer tokens, base, components ("Dot Signal" aluminium instrument system)
+│   ├── page.tsx                       # Step 1 · SetupView (Notes)
+│   ├── predict/page.tsx               # Optional Read Check / Research Pure Blind Recall (zero red, zero dots)
+│   ├── mirror/page.tsx                # Step 2 · MirrorView (DotMap + LineStage / Study GapCard)
+│   ├── takeaway/page.tsx              # Step 3 · TakeawayView (NoteSheet + Carbon Slab + ContinuityPanel)
 │   └── api/
-│       ├── analyze/route.ts          # POST — numbered [turn-N] transcript → AnalysisResult
-│       ├── mediate/route.ts          # POST — speaker- & headcount-anonymized team mediation
-│       ├── refine/route.ts           # POST — refine-moment & recompose-portrait
-│       └── follow-up/route.ts        # POST — later-transcript cue detection
+│       ├── analyze/route.ts           # POST — numbered [turn-N] transcript → AnalysisResult
+│       ├── mediate/route.ts           # POST — speaker- & headcount-anonymized team mediation
+│       ├── refine/route.ts            # POST — refine-moment & recompose-portrait
+│       └── follow-up/route.ts         # POST — later-transcript cue detection
 ├── components/meetingmirror/
-│   ├── HeaderNav.tsx                 # 56px single-row desk header (3-step general / 4-step study)
-│   ├── SetupView.tsx                 # Poster H1, ShowcaseWindow, ScenarioBento, ruled Own Notes page
-│   ├── ShowcaseWindow.tsx            # Instant 1-click proof demo + offset tomorrow sheet
-│   ├── ProofPage.tsx & LineStage.tsx # General-mode single-viewport 2-column red-pen workspace
-│   ├── marks.tsx & caretAnchors.ts   # Inline manuscript cells (원고지), caret, red handwriting
-│   ├── TomorrowWorkbench.tsx         # TomorrowReplay & live keystroke Redline checks
-│   ├── NoteSheet.tsx                 # Marked-up proof sheet (red proposals → black confirmed print)
-│   ├── MessageComposer.tsx           # Dark petrol slab (#0F3B4C) with neutral notes-check framing
-│   ├── ContinuityPanel.tsx           # Next-meeting drift diff, reality check, recurring blind spots
-│   ├── GapCard.tsx & MeetingScoreTimeline.tsx # Research views & on-demand conversation strip
-│   ├── InspectorSheet.tsx & TeamPacketPanel.tsx # Full transcript drawer & MM1: packet merge
-│   └── PredictView.tsx               # Clean zero-red recall sheet
-├── context/MeetingMirrorProvider.tsx # Client state (sessionStorage meetingmirror:v5 only)
-├── i18n/messages.ts                  # 1:1 EN / KO parity (461 keys each)
+│   ├── HeaderNav.tsx                  # 56px single-row header (3-step general / 4-step study)
+│   ├── SetupView.tsx & ShowcaseWindow.tsx # 20-turn Dot Map showcase + interactive TomorrowTrack
+│   ├── ScenarioBento.tsx & demoModel.ts   # 4 everyday meetings with live mini dot strips
+│   ├── DotMap.tsx & LineStage.tsx     # Single-viewport 2-column Dot Signal workspace (1440×900)
+│   ├── TomorrowTrack.tsx              # Shared-clock SVG rails (backward red → forward carbon handoff)
+│   ├── ExecutionProbe.tsx             # 4-stance Conditional Probe, 3-stage meter & signed MM1: recheck
+│   ├── TomorrowWorkbench.tsx & marks.tsx # Per-person order view, live keystroke checks, proposal helpers
+│   ├── NoteSheet.tsx                  # Spec-sheet minutes (● confirmed / ◉ waiting / dropped dots)
+│   ├── MessageComposer.tsx            # Matte carbon slab (#1B1C1E) with neutral check-in & recheck code
+│   ├── ContinuityPanel.tsx            # Week-2 drift dot strip, reality check, recurring blind spots
+│   ├── GapCard.tsx & MeetingScoreTimeline.tsx # Research views, inline C2 mediation & W1–W3 probes
+│   ├── InspectorSheet.tsx & TeamPacketPanel.tsx # Full transcript drawer & MM1: team merge
+│   └── PredictView.tsx                # Clean monochrome recall sheet
+├── context/MeetingMirrorProvider.tsx  # Client state (sessionStorage meetingmirror:v6 only)
+├── i18n/messages.ts                   # 1:1 EN / KO parity (500 keys each, Toss ~해요 Korean copy)
 └── lib/
-    ├── transcript.ts & cadence.ts    # Multi-format parser, cutoff/minimal signals, 4 everyday presets
-    ├── ledger.ts                     # Execution audit, proof quotes, counterfactuals, safety validator
-    ├── continuity.ts                 # Tomorrow simulator, live redline linter, Week-2 drift & blind spots
-    ├── rashomon.ts                   # MM1: blind packet protocol & protective merge engine
-    └── meetingmirror.ts              # Domain types, strict OpenAI JSON schemas, zero-key mock engine
+    ├── transcript.ts & cadence.ts     # Multi-format parser, cutoff/minimal signals, 4 everyday presets
+    ├── ledger.ts                      # Dot map, conditional probe, compatibility, 3-state verification, safety
+    ├── continuity.ts                  # TomorrowTrack storyboard, live redline linter, Week-2 drift & blind spots
+    ├── rashomon.ts                    # MM1: packet protocol, per-row recheck signatures & protective merge
+    └── meetingmirror.ts               # Domain types, strict OpenAI JSON schemas, zero-key mock engine
 ```
 
 ### API Endpoints
@@ -214,7 +228,7 @@ npm install
 npm run dev
 ```
 
-Open **[http://localhost:3000](http://localhost:3000)**. No API key is required—every built-in scenario, custom transcript upload, interactive tomorrow replay, live minutes rewrite, Week-2 drift diff, and team packet merge runs end-to-end deterministically out of the box.
+Open **[http://localhost:3000](http://localhost:3000)**. No API key is required—every built-in scenario, custom transcript upload, interactive `TomorrowTrack`, live minutes rewrite, conditional execution probe, signed `MM1:` recheck swap, and Week-2 drift diff runs end-to-end deterministically out of the box.
 
 ---
 
@@ -237,15 +251,15 @@ cp .env.example .env.local
 
 ## Privacy & Design Invariants
 
-- **`sessionStorage`-only persistence:** Transcripts, blind packets, rewrites, study state, and session continuity records live strictly in `sessionStorage` (`meetingmirror:v5`)—never `localStorage` (which stores only the UI language key `meetingmirror:lang`) and never a persistent database.
-- **Speaker- & headcount-anonymized mediation:** Protected mediation outputs and repair texts are validated against speaker names, participant ratios/headcounts, hidden theory tags (IPA/TKI), and UI emojis.
-- **Zero-contamination recall:** `/predict` and `C0` omit all red accents, empty cells, and carets so participants are never cued before independent recall.
+- **`sessionStorage`-only persistence:** Transcripts, blind/recheck packets, conditional probes, rewrites, study state, and continuity records live strictly in `sessionStorage` (`meetingmirror:v6` with automatic migration from `v5`/`v4`/`v3`)—never `localStorage` (which stores only the UI language key `meetingmirror:lang`) and never a persistent database.
+- **Speaker- & headcount-anonymized mediation and recheck:** Protected mediation outputs, repair drafts, and protected recheck code notices omit individual speaker names, exact headcounts/ratios, hidden theory tags (IPA/TKI), and UI emojis.
+- **Zero-contamination recall:** `/predict` and `C0` omit all signal red and dot maps so participants are never cued before independent recall.
 
 ---
 
 ## Verification
 
-Run lint, strict TypeScript production build, and the 20-scenario cross-platform zero-key verification suite (`S1–S20` covering APIs, multi-format parsing, `MM1:` packet protocol, P0 sealing, causal counterfactuals, verbatim provenance, execution audit, Tomorrow Simulator, live redline linter, neutral message framing, and Week-2 drift):
+Run lint, strict TypeScript production build, and the 21-scenario cross-platform zero-key verification suite (`S1–S21` covering APIs, multi-format parsing, `MM1:` packet protocol, P0 sealing, causal counterfactuals, verbatim provenance, execution audit, Tomorrow Simulator, live redline linter, neutral message framing, Week-2 drift, Lossy Consensus Dot Map, Conditional Execution Probe, `TomorrowTrack`, and per-row signed Recheck verification):
 
 ```bash
 npm run lint
