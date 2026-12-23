@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChangeEvent, KeyboardEvent } from "react";
+import type { ChangeEvent, DragEvent, KeyboardEvent } from "react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useMeetingMirror, type StudyCondition } from "@/context/MeetingMirrorProvider";
@@ -16,6 +16,7 @@ import {
   ChevronDownIcon,
   LockIcon,
   SlidersIcon,
+  UploadIcon,
 } from "./icons";
 import { Avatar, Button, RoleTag, Segmented } from "./primitives";
 import { isSameName } from "./lib";
@@ -258,6 +259,7 @@ export function SetupView() {
   const startMine = useSyncExternalStore(noopSubscribe, readStartMine, () => false);
   const urlHasPid = useSyncExternalStore(noopSubscribe, readUrlHasPid, () => false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const ownRef = useRef<HTMLElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -312,6 +314,15 @@ export function SetupView() {
     if (!file) return;
     handleMineChange(await file.text());
     event.target.value = "";
+  }
+
+  async function handleDrop(event: DragEvent<HTMLElement>) {
+    setDragging(false);
+    const file = event.dataTransfer.files?.[0];
+    // Dropped text goes to the textarea as usual; only files are read here.
+    if (!file) return;
+    event.preventDefault();
+    if (/\.(txt|vtt|srt)$/i.test(file.name)) handleMineChange(await file.text());
   }
 
   function handleStartExample(id: string, seat: string) {
@@ -416,7 +427,7 @@ export function SetupView() {
   }));
 
   return (
-    <div className="mm-page mm-home" data-ink={studyCondition !== null ? "plain" : undefined}>
+    <div className="mm-page mm-home" data-ink={researchOn ? "plain" : undefined}>
       {hasResumableSession && resumeRoute ? (
         <div className="mm-home-resume" role="status">
           {confirmReset ? (
@@ -459,16 +470,17 @@ export function SetupView() {
 
       {!researchOn ? (
         <section className="mm-home-hero" aria-labelledby="home-title">
-          <Headline />
           <div className="mm-home-hero-copy">
+            <p className="mm-pill mm-home-eyebrow">{t("home.eyebrow")}</p>
+            <Headline />
             <p className="mm-home-lede">{t("home.lede")}</p>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div className="flex flex-wrap items-center gap-3">
               <Button size="lg" onClick={() => handleStartExample(heroPreset.id, heroFocus)}>
                 {t("home.ctaExample")}
               </Button>
-              <button type="button" className="mm-textlink" onClick={goToOwn}>
+              <Button size="lg" variant="secondary" onClick={goToOwn}>
                 {t("home.ctaOwn")}
-              </button>
+              </Button>
             </div>
           </div>
           <ShowcaseWindow presetId={heroPreset.id} focus={heroFocus} />
@@ -490,13 +502,26 @@ export function SetupView() {
             <p>{t("own.body")}</p>
           </div>
 
-          <div className="mm-surface mm-home-page">
+          <div
+            className="mm-card mm-home-page"
+            data-dragging={dragging ? "true" : undefined}
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes("Files")) return;
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+            }}
+            onDrop={(e) => void handleDrop(e)}
+          >
             <div>
               <div className="mm-home-page-head">
                 <label htmlFor="mine-transcript" className="mm-label">
                   {t("home.pasteLabel")}
                 </label>
-                <label className="mm-textlink">
+                <label className="mm-btn mm-home-upload" data-variant="secondary" data-size="sm">
+                  <UploadIcon className="h-4 w-4" />
                   <span>{t("home.upload")}</span>
                   <input
                     type="file"
@@ -513,7 +538,7 @@ export function SetupView() {
                 onChange={(e) => handleMineChange(e.target.value)}
                 placeholder={t("home.pastePlaceholder")}
                 spellCheck={false}
-                className="mm-home-ruled score-scroll"
+                className="mm-field mm-home-paste score-scroll"
               />
               <p className="mm-count min-h-5 pt-2" aria-live="polite">
                 {mineTranscript.trim().length === 0 ? null : mineTurns > 0 ? (
@@ -603,7 +628,7 @@ export function SetupView() {
                                 if (isMe) setRole(e.target.value);
                               }}
                               placeholder={suggestion?.roleTag || t("home.roleTag")}
-                              className="mm-field !min-h-9 !text-[14px]"
+                              className="mm-field !min-h-10 !text-[14px]"
                             />
                             <input
                               type="text"
@@ -617,7 +642,7 @@ export function SetupView() {
                                 })
                               }
                               placeholder={suggestion?.stake || t("home.stake")}
-                              className="mm-field !min-h-9 !text-[14px]"
+                              className="mm-field !min-h-10 !text-[14px]"
                             />
                           </li>
                         );

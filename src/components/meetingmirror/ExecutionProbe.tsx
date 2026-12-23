@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import type { ConditionalActionStance, TopicConditionalProbe, VerificationStage } from "@/lib/ledger";
-import { IntentDot } from "./DotMap";
 import { CopyButton, Switch } from "./primitives";
 import { writeClipboard } from "./lib";
 
@@ -31,8 +30,8 @@ export function StageMeter({ stage }: { stage: VerificationStage }) {
   return (
     <ol className="mm-stagemeter" aria-label={t("intent.stageAria")}>
       {STAGES.map((s, i) => (
-        <li key={s} aria-current={i === at ? "step" : undefined} data-done={i <= at ? "true" : undefined}>
-          <span className="mm-bit" aria-hidden="true">
+        <li key={s} data-stage={s} aria-current={i === at ? "step" : undefined} data-done={i < at ? "true" : undefined}>
+          <span className="mm-stagemeter-num" aria-hidden="true">
             {i + 1}
           </span>
           {t(STAGE_KEY[s])}
@@ -139,19 +138,7 @@ export function ExecutionProbe({ probe }: { probe: TopicConditionalProbe }) {
         </h3>
         <StageMeter stage={stage} />
       </div>
-      <div className="mm-probe-scene-row">
-        <p className="mm-probe-scene">{probe.vignette}</p>
-        {canSample ? (
-          <span className="mm-probe-sample">
-            <Switch
-              checked={samplePeerProbesActive}
-              onChange={setSamplePeerProbesActive}
-              labelledBy={`${groupId}-sample`}
-            />
-            <span id={`${groupId}-sample`}>{t("intent.sample")}</span>
-          </span>
-        ) : null}
-      </div>
+      <p className="mm-probe-scene">{probe.vignette}</p>
 
       <div className="mm-probe-options" role="group" aria-labelledby={groupId}>
         {probe.options.map((opt) => {
@@ -162,12 +149,12 @@ export function ExecutionProbe({ probe }: { probe: TopicConditionalProbe }) {
               type="button"
               className="mm-probe-option"
               aria-pressed={on}
+              data-split={on && split ? "true" : undefined}
               title={opt.description}
               onClick={() => pick(opt.stance)}
             >
-              <IntentDot state={on ? (split ? "split" : "set") : "empty"} />
-              <span className="mm-probe-option-long">{opt.label}</span>
-              <span className="mm-probe-option-short">{opt.shortLabel}</span>
+              <span className="mm-probe-radio" aria-hidden="true" />
+              <span>{opt.label}</span>
             </button>
           );
         })}
@@ -183,10 +170,22 @@ export function ExecutionProbe({ probe }: { probe: TopicConditionalProbe }) {
             <span>{t("intent.empty")}</span>
           )}
         </p>
+        {canSample ? (
+          <span className="mm-probe-sample">
+            <span id={`${groupId}-sample`}>{t("intent.sample")}</span>
+            <Switch
+              checked={samplePeerProbesActive}
+              onChange={setSamplePeerProbesActive}
+              labelledBy={`${groupId}-sample`}
+            />
+          </span>
+        ) : null}
         {canRecheck ? (
           <button
             type="button"
-            className="mm-textlink mm-probe-recheck"
+            className="mm-btn mm-probe-recheck"
+            data-variant="secondary"
+            data-size="sm"
             aria-expanded={rechecking}
             onClick={() => {
               setNotice(null);

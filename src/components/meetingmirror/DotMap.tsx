@@ -1,186 +1,115 @@
 "use client";
 
-import { useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { useLang } from "@/i18n/LanguageProvider";
 import type { MessageKey } from "@/i18n/messages";
 import type { TopicDotGroup, TurnDotItem, TurnDotState } from "@/lib/ledger";
+import { AlertTriangleIcon, CheckCircleIcon, ReturnIcon } from "./icons";
 
 /*
- * One dot is one remark in the meeting.
- *
- *   kept      solid carbon, on the line
- *   passed    a single grey pixel, on the line
- *   dropped   an empty socket, and the red dot that fell out of it
- *   waiting   a socket with a carbon core
- *
- * These dots only ever stand for remarks. What people intend to do is drawn
- * by `IntentDot`, which can split in half and never falls.
+ * Where things stand, in three colours used everywhere:
+ *   open     rose     a condition is missing
+ *   filled   amber    written in, the team hasn't rechecked it
+ *   done     emerald  the team rechecked it
+ * and a neutral for lines with nothing missing.
  */
 
-const DISC = "M2 0h4v1h1v1h1v4h-1v1h-1v1h-4v-1h-1v-1h-1v-4h1v-1h1z";
-const RING = `${DISC}M2 1v1h-1v4h1v1h4v-1h1v-4h-1v-1z`;
-const CORE = "M3 2h2v1h1v2h-1v1h-2v-1h-1v-2h1z";
+export type StatusTone = "open" | "filled" | "done" | "fine";
 
-function Bitmap({ d, className }: { d: string; className?: string }) {
-  return (
-    <svg viewBox="0 0 8 8" fill="currentColor" shapeRendering="crispEdges" className={className} aria-hidden="true">
-      <path fillRule="evenodd" d={d} />
-    </svg>
-  );
+/** A small round status light. Decorative: the text beside it carries the meaning. */
+export function StatusDot({ tone }: { tone: StatusTone }) {
+  return <span className="mm-status" data-tone={tone} aria-hidden="true" />;
 }
 
-/** One remark. Decorative: the button or the text beside it carries the name. */
-export function TurnDot({ state, fall = true }: { state: TurnDotState; fall?: boolean }) {
+/** A line one week on: it held, it was left out again, or it became a problem. */
+export function OutcomeIcon({ status }: { status: "held" | "slipped" | "recurred" }) {
+  const Icon = status === "held" ? CheckCircleIcon : status === "slipped" ? ReturnIcon : AlertTriangleIcon;
   return (
-    <span className="mm-dot" data-state={state} data-fall={fall ? "true" : undefined} aria-hidden="true">
-      {state === "passed" ? <span className="mm-dot-pixel" /> : null}
-      {state === "kept" ? <Bitmap d={DISC} /> : null}
-      {state === "dropped" ? (
-        <>
-          <Bitmap d={RING} />
-          <span className="mm-dot-thread" />
-          <Bitmap d={DISC} className="mm-dot-fallen" />
-        </>
-      ) : null}
-      {state === "waiting" ? (
-        <>
-          <Bitmap d={RING} />
-          <Bitmap d={CORE} className="mm-dot-core" />
-        </>
-      ) : null}
-    </span>
-  );
-}
-
-/** One person's first move. "split" means the answers cannot run together. */
-export function IntentDot({ state }: { state: "empty" | "set" | "split" }) {
-  return (
-    <span className="mm-intent" data-state={state} aria-hidden="true">
-      <svg viewBox="0 0 10 10" shapeRendering="crispEdges">
-        {state === "split" ? (
-          <>
-            <path fill="var(--carbon)" d="M2 0h2v8h-2v-1h-1v-1h-1v-4h1v-1h1z" />
-            <path fill="var(--signal)" d="M6 2h2v1h1v1h1v4h-1v1h-1v1h-2z" />
-          </>
-        ) : (
-          <path fill="currentColor" fillRule="evenodd" transform="translate(1 1)" d={state === "set" ? DISC : RING} />
-        )}
-      </svg>
-    </span>
-  );
-}
-
-/** A line one week on: it held, or it fell out again. */
-export function OutcomeDots({ held }: { held: boolean }) {
-  return (
-    <span className="mm-outcomedots" data-held={held ? "true" : undefined} aria-hidden="true">
-      <Bitmap d={held ? DISC : RING} />
-      {held ? null : <Bitmap d="M3 0h2v5h2v1h-1v1h-1v1h-2v-1h-1v-1h-1v-1h2z" className="mm-outcomedots-arrow" />}
-      <Bitmap d={DISC} className={held ? undefined : "mm-outcomedots-out"} />
+    <span className="mm-outcomeicon" data-status={status} aria-hidden="true">
+      <Icon className="h-4 w-4" />
     </span>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* A row of remarks                                                     */
+/* Evidence bar: one thin tick per remark, each opens its remark        */
 /* ------------------------------------------------------------------ */
 
-export const DOT_STATE_KEY: Record<TurnDotState, MessageKey> = {
-  kept: "dot.kept",
-  passed: "dot.passed",
-  dropped: "dot.dropped",
-  waiting: "dot.waiting",
+const TURN_STATE_KEY: Record<TurnDotState, MessageKey> = {
+  kept: "turn.kept",
+  passed: "turn.passed",
+  dropped: "turn.dropped",
+  waiting: "turn.waiting",
 };
 
-/** Beyond this many remarks, runs of passed dots fold into one tick with a count. */
+/** Beyond this many remarks, runs of passed ones fold into a count. */
 const FOLD_OVER = 60;
 const FOLD_RUN = 4;
 
-type Cell = { kind: "dot"; dot: TurnDotItem } | { kind: "fold"; id: string; count: number };
+type Cell = { kind: "turn"; dot: TurnDotItem } | { kind: "fold"; id: string; count: number };
 
 function toCells(dots: TurnDotItem[], fold: boolean): Cell[] {
-  if (!fold) return dots.map((dot) => ({ kind: "dot", dot }));
+  if (!fold) return dots.map((dot) => ({ kind: "turn", dot }));
   const cells: Cell[] = [];
   let run: TurnDotItem[] = [];
   const flush = () => {
     if (run.length >= FOLD_RUN) cells.push({ kind: "fold", id: `fold-${run[0].turnId}`, count: run.length });
-    else for (const dot of run) cells.push({ kind: "dot", dot });
+    else for (const dot of run) cells.push({ kind: "turn", dot });
     run = [];
   };
   for (const dot of dots) {
     if (dot.state === "passed") run.push(dot);
     else {
       flush();
-      cells.push({ kind: "dot", dot });
+      cells.push({ kind: "turn", dot });
     }
   }
   flush();
   return cells;
 }
 
-export function DotRow({
+export function EvidenceBar({
   dots,
   total,
   label,
-  activeTurnId = null,
+  verified,
+  activeTurnId,
   onPick,
-  onPeek,
 }: {
   dots: TurnDotItem[];
   /** Remarks in the whole meeting; decides whether runs fold. */
   total: number;
   /** Names the group for assistive tech. */
   label: string;
-  activeTurnId?: string | null;
-  /** Without it the row is a picture, not a set of buttons. */
-  onPick?: (dot: TurnDotItem) => void;
-  onPeek?: (dot: TurnDotItem | null) => void;
+  /** The team rechecked this line, so its filled-in remarks are settled. */
+  verified: boolean;
+  activeTurnId: string | null;
+  onPick: (dot: TurnDotItem) => void;
 }) {
   const { t } = useLang();
-  const cells = toCells(dots, total > FOLD_OVER);
-  if (!onPick) {
-    return (
-      <span className="mm-dots" role="img" aria-label={label}>
-        {cells.map((cell) =>
-          cell.kind === "fold" ? (
-            <span key={cell.id} className="mm-dot-foldtick">
-              {cell.count}
-            </span>
-          ) : (
-            <TurnDot key={cell.dot.turnId} state={cell.dot.state} />
-          ),
-        )}
-      </span>
-    );
-  }
   return (
-    <div className="mm-dots" role="group" aria-label={label} onMouseLeave={onPeek ? () => onPeek(null) : undefined}>
-      {cells.map((cell) =>
+    <div className="mm-ev" role="group" aria-label={label}>
+      {toCells(dots, total > FOLD_OVER).map((cell) =>
         cell.kind === "fold" ? (
-          <span key={cell.id} className="mm-dot-foldtick" title={t("dot.folded", { n: cell.count })}>
-            <span aria-hidden="true">{cell.count}</span>
-            <span className="sr-only">{t("dot.folded", { n: cell.count })}</span>
+          <span key={cell.id} className="mm-ev-fold" title={t("turn.folded", { n: cell.count })}>
+            <span aria-hidden="true">+{cell.count}</span>
+            <span className="sr-only">{t("turn.folded", { n: cell.count })}</span>
           </span>
         ) : (
           <button
             key={cell.dot.turnId}
             type="button"
-            className="mm-dot-btn"
-            data-state={cell.dot.state}
+            className="mm-ev-tick"
+            data-state={cell.dot.state === "waiting" && verified ? "verified" : cell.dot.state}
             data-active={cell.dot.turnId === activeTurnId ? "true" : undefined}
-            aria-label={t("dot.aria", {
+            aria-label={t("turn.aria", {
               n: cell.dot.turnIndex + 1,
               time: cell.dot.timestamp,
-              state: t(DOT_STATE_KEY[cell.dot.state]),
+              state: cell.dot.state === "waiting" && verified ? t("map.done") : t(TURN_STATE_KEY[cell.dot.state]),
             })}
             title={`${cell.dot.timestamp} ${cell.dot.excerpt}`}
             onClick={() => onPick(cell.dot)}
-            onMouseEnter={onPeek ? () => onPeek(cell.dot) : undefined}
-            onFocus={onPeek ? () => onPeek(cell.dot) : undefined}
-            onBlur={onPeek ? () => onPeek(null) : undefined}
-          >
-            <TurnDot state={cell.dot.state} />
-          </button>
+          />
         ),
       )}
     </div>
@@ -188,7 +117,7 @@ export function DotRow({
 }
 
 /* ------------------------------------------------------------------ */
-/* /mirror, left column: the whole meeting, one block per decision      */
+/* /mirror, left rail: one card per decision                            */
 /* ------------------------------------------------------------------ */
 
 export type DotMapLine = {
@@ -198,7 +127,7 @@ export type DotMapLine = {
   dots: TopicDotGroup["dots"];
   /** Read-only wording of where this line stands. */
   status: string;
-  tone: "open" | "waiting" | "done";
+  tone: StatusTone;
 };
 
 export function DotMap({
@@ -212,7 +141,6 @@ export function DotMap({
   onPick,
   onTurn,
   foot,
-  titleRef,
 }: {
   title: string;
   progress: ReactNode;
@@ -224,10 +152,8 @@ export function DotMap({
   onPick: (id: string) => void;
   onTurn: (id: string, turnId: string) => void;
   foot: ReactNode;
-  titleRef?: RefObject<HTMLHeadingElement | null>;
 }) {
   const { t } = useLang();
-  const [peek, setPeek] = useState<{ id: string; dot: TurnDotItem } | null>(null);
 
   function onKey(e: KeyboardEvent<HTMLOListElement>) {
     const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
@@ -243,7 +169,7 @@ export function DotMap({
   return (
     <section className="mm-map" aria-labelledby="map-title">
       <header className="mm-map-head">
-        <h1 id="map-title" ref={titleRef} className="mm-map-title">
+        <h1 id="map-title" className="mm-map-title">
           {title}
         </h1>
         <p className="mm-map-progress" aria-live="polite">
@@ -254,17 +180,8 @@ export function DotMap({
       <ol className="mm-map-lines" onKeyDown={onKey}>
         {lines.map((line) => {
           const active = line.id === activeId;
-          const shown = peek?.id === line.id ? peek.dot : null;
           return (
             <li key={line.id} className="mm-map-line" data-active={active ? "true" : undefined} data-tone={line.tone}>
-              <DotRow
-                dots={line.dots}
-                total={total}
-                label={t("dot.groupAria", { n: line.order })}
-                activeTurnId={active ? activeTurnId : null}
-                onPick={(dot) => onTurn(line.id, dot.turnId)}
-                onPeek={(dot) => setPeek(dot ? { id: line.id, dot } : null)}
-              />
               <button
                 type="button"
                 className="mm-map-pick"
@@ -272,20 +189,22 @@ export function DotMap({
                 aria-current={active ? "true" : undefined}
                 onClick={() => onPick(line.id)}
               >
-                <span className="mm-bit mm-map-num" aria-hidden="true">
+                <span className="mm-map-num" aria-hidden="true">
                   {String(line.order).padStart(2, "0")}
                 </span>
                 <span className="mm-map-text">{line.text}</span>
+                <span className="mm-pill mm-map-status" data-tone={line.tone}>
+                  {line.status}
+                </span>
               </button>
-              <p className="mm-map-status" data-peek={shown ? "true" : undefined}>
-                {shown ? (
-                  <>
-                    <span className="mm-t-ts">{shown.timestamp}</span> <span>{shown.excerpt}</span>
-                  </>
-                ) : (
-                  line.status
-                )}
-              </p>
+              <EvidenceBar
+                dots={line.dots}
+                total={total}
+                label={t("turn.groupAria", { n: line.order })}
+                verified={line.tone === "done"}
+                activeTurnId={active ? activeTurnId : null}
+                onPick={(dot) => onTurn(line.id, dot.turnId)}
+              />
             </li>
           );
         })}

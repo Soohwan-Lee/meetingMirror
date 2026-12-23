@@ -25,7 +25,7 @@ import { TeamPacketPanel } from "./TeamPacketPanel";
 import { DivergenceHero, GapCard, makePeopleDisplay, type DisplayQuote } from "./GapCard";
 import { conditionViews, quoteText, rowTitle } from "./SummaryDocument";
 import type { TomorrowWorkbenchData } from "./TomorrowWorkbench";
-import { DotMap, type DotMapLine } from "./DotMap";
+import { DotMap, type DotMapLine, type StatusTone } from "./DotMap";
 import { LineStage, type StageNext } from "./LineStage";
 import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, EyeIcon } from "./icons";
 import { Avatar, Button, DocLine, Fold, GlassBar, RoleTag } from "./primitives";
@@ -36,8 +36,8 @@ const NOTHING: ReadonlySet<string> = new Set<string>();
 
 /*
  * Step 3, check.
- *   General mode: the whole meeting as dots on the left (DotMap), the line
- *   being checked at the right (LineStage). Evidence opens in a slide-over.
+ *   General mode: the decisions in a rail on the left (DotMap), the one being
+ *   rehearsed on the right (LineStage). Evidence opens in a slide-over.
  *   Study mode: the divergence hero, the conversation strip and one gap card
  *   per notes line; C0 gets the plain summary and nothing else.
  */
@@ -359,7 +359,11 @@ export function MirrorView() {
           </>
         ) : (
           <>
-            <span className="mm-skeleton h-[3px] w-40" aria-hidden="true" />
+            <span className="mm-loading" aria-hidden="true">
+              <span className="mm-skeleton" />
+              <span className="mm-skeleton" />
+              <span className="mm-skeleton" />
+            </span>
             <p className="mm-t-body" role="status">
               {t("mirror.loading")}
             </p>
@@ -597,7 +601,7 @@ export function MirrorView() {
       </Fold>
     ) : null;
 
-  /* ---------- general mode: the dot map and the line on the stage ---------- */
+  /* ---------- general mode: the decision rail and the dry-run ---------- */
   if (generalMode) {
     // Opens on the first line with something missing and stays there until the reader moves.
     const activeIndex = Math.max(
@@ -608,19 +612,29 @@ export function MirrorView() {
     const groups = new Map(dotMap.groups.map((g) => [g.rowId, g]));
     const lines: DotMapLine[] = cards.map((x) => {
       const stage = rowVerificationStates[x.c.rowId]?.stage;
-      const tone = stage === "recheck-verified" ? "done" : x.openRemaining > 0 ? "open" : "waiting";
+      const tone: StatusTone =
+        stage === "recheck-verified" ? "done" : x.openRemaining > 0 ? "open" : x.openTotal > 0 ? "filled" : "fine";
       return {
         id: x.c.rowId,
         order: x.c.order,
         text: x.workbench?.liveEval.isEdited && x.workbench.rewrite ? x.workbench.rewrite : x.workbench?.original ?? rowTitle(x.c),
         dots: groups.get(x.c.rowId)?.dots ?? [],
-        status: t(tone === "done" ? "map.done" : tone === "open" ? "map.open" : x.openTotal > 0 ? "map.waiting" : "map.fine"),
+        status:
+          tone === "open"
+            ? t("map.missing", { n: x.openRemaining })
+            : t(tone === "done" ? "map.done" : tone === "filled" ? "map.waiting" : "map.fine"),
         tone,
       };
     });
+    // Counted per missing condition, so the rail adds up to the badges below it.
+    const missing = cards.reduce((n, x) => n + x.openRemaining, 0);
+    const filled = cards.reduce(
+      (n, x, i) => n + (lines[i].tone === "done" ? 0 : x.openTotal - x.openRemaining),
+      0,
+    );
     const counts = [
-      dotMap.droppedCount > 0 ? t("map.countOpen", { n: dotMap.droppedCount }) : null,
-      dotMap.waitingCount > 0 ? t("map.countWaiting", { n: dotMap.waitingCount }) : null,
+      missing > 0 ? t("map.countOpen", { n: missing }) : null,
+      filled > 0 ? t("map.countWaiting", { n: filled }) : null,
     ].filter(Boolean);
 
     const laterOpen = cards.find((x, i) => i > activeIndex && x.openRemaining > 0);
@@ -639,7 +653,11 @@ export function MirrorView() {
           title={meetingBrief.title}
           total={dotMap.totalTurns}
           progress={
-            counts.length > 0 ? counts.join(" · ") : gapRows.length === 0 && lines.every((l) => l.tone !== "done") ? t("gap.progressFine") : t("gap.progressDone")
+            counts.length > 0
+              ? counts.join(" · ")
+              : gapRows.length === 0 && lines.every((l) => l.tone !== "done")
+                ? t("gap.progressFine")
+                : t("gap.progressDone")
           }
           seat={
             attendeeProfiles.length > 0 ? (
@@ -713,7 +731,12 @@ export function MirrorView() {
             openTotal={active.openTotal}
             people={people}
             teamNote={showTeam && validTeamPackets.length > 0 ? active.c.teamSignalLabel || null : null}
-            position={t("gap.lineOf", { n: activeIndex + 1, total: cards.length })}
+            position={t("gap.lineIndex", {
+              n: String(activeIndex + 1).padStart(2, "0"),
+              total: String(cards.length).padStart(2, "0"),
+            })}
+            tones={lines.map((l) => l.tone)}
+            index={activeIndex}
             headingRef={stageHeadingRef}
             next={next}
             onBack={() => router.push("/")}
@@ -857,7 +880,7 @@ function SeatSwitcher({
   }, [open]);
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} className="mm-seat">
       <button
         ref={btnRef}
         type="button"

@@ -308,7 +308,7 @@ export function InspectorSheet({
                     {t("inspector.namesLocked")}
                   </p>
                 ) : askNames ? (
-                  <div className="space-y-3 bg-accent-tint p-4 text-[14px] text-ink">
+                  <div className="space-y-3 rounded-[12px] bg-accent-tint p-4 text-[14px] text-ink">
                     <p>{t("inspector.namesWarn")}</p>
                     <div className="flex gap-2">
                       <Button variant="secondary" size="sm" onClick={() => setAskNames(false)}>
@@ -407,7 +407,7 @@ export function InspectorSheet({
                   }}
                   placeholder={t("inspector.whyPh")}
                   aria-invalid={flash || undefined}
-                  className={`mm-field resize-y !text-[14px] leading-6 ${flash ? "mm-flash !shadow-[inset_0_0_0_2.5px_var(--ink)]" : ""}`}
+                  className={`mm-field resize-y !text-[14px] leading-6 ${flash ? "mm-flash !shadow-[inset_0_0_0_1.5px_var(--ink)]" : ""}`}
                 />
                 {flash ? <span className="block text-[13px] font-bold text-ink">{t("inspector.whyMin", { n: MIN_REASON })}</span> : null}
                 {lowEffort ? <span className="block text-[13px] font-bold text-ink">{t("inspector.lowEffort")}</span> : null}
@@ -420,7 +420,7 @@ export function InspectorSheet({
                   {saving ? t("common.saving") : t("common.save")}
                 </Button>
                 {reflection.refined ? (
-                  <Chip tone="added" icon={<CheckIcon className="h-3 w-3" />}>
+                  <Chip icon={<CheckIcon className="h-3 w-3" />}>
                     {t("common.saved")}
                   </Chip>
                 ) : null}

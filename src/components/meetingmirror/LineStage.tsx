@@ -10,9 +10,9 @@ import {
   type RowCollisionResult,
   type RowRepairEvaluation,
 } from "@/lib/ledger";
-import { ArrowLeftIcon } from "./icons";
+import { ArrowLeftIcon, CheckIcon } from "./icons";
 import { Button } from "./primitives";
-import { TurnDot } from "./DotMap";
+import { StatusDot, type StatusTone } from "./DotMap";
 import { ExecutionProbe } from "./ExecutionProbe";
 import { WhoFirst, type DisplayQuote, type PeopleDisplay } from "./GapCard";
 import { bareProposal, chipText } from "./marks";
@@ -21,9 +21,9 @@ import { TomorrowTrack } from "./TomorrowTrack";
 import { LiveChecks, useRewriteDraft, type TomorrowWorkbenchData } from "./TomorrowWorkbench";
 
 /*
- * One line at a time: the recorded sentence, what was said about it, the
- * morning it leads to, a switch for each missing condition, and what people
- * would do first. Nothing advances on its own.
+ * One decision at a time, as four cards read top to bottom: what was
+ * written, how tomorrow morning plays out, the conditions to write in, and
+ * whether teammates would start the same way. Nothing advances on its own.
  */
 
 const QUOTE_PRIORITY = ["cutoff", "concern", "question", "answer", "closure"] as const;
@@ -44,6 +44,8 @@ export function LineStage({
   people,
   teamNote,
   position,
+  tones,
+  index,
   headingRef,
   next,
   onBack,
@@ -62,8 +64,11 @@ export function LineStage({
   openTotal: number;
   people: PeopleDisplay;
   teamNote: string | null;
-  /** "Line 1 of 3", for screen readers. */
+  /** "Decision 01 / 03" */
   position: string;
+  /** Where every decision stands, for the progress marks. */
+  tones: StatusTone[];
+  index: number;
   headingRef: RefObject<HTMLHeadingElement | null>;
   next: StageNext;
   onBack: () => void;
@@ -78,6 +83,7 @@ export function LineStage({
 
   const { storyboard, rewrite, original, sample, liveEval } = workbench;
   const confirmed = row?.resolution.status === "resolved";
+  const verified = rowVerificationStates[c.rowId]?.stage === "recheck-verified";
   const fixed = storyboard.mode === "repaired";
   const canMark = openTotal > 0;
   const choosable = canMark
@@ -89,58 +95,56 @@ export function LineStage({
   const quote = [...quotes].sort((x, y) => QUOTE_PRIORITY.indexOf(x.q.role) - QUOTE_PRIORITY.indexOf(y.q.role))[0];
   const tomorrowTitle = !canMark ? t("gap.tomorrowFine") : fixed ? t("gap.tomorrowIfFixed") : t("gap.tomorrowIfLeft");
   const headingId = `stage-${c.rowId}`;
+  const fillId = `fill-${c.rowId}`;
 
   const viewSwitch: ReactNode = hasPair ? (
-    <button type="button" className="mm-textlink" aria-pressed={whoView} onClick={() => setWhoView((v) => !v)}>
+    <button
+      type="button"
+      className="mm-textlink mm-tmr-switch"
+      aria-pressed={whoView}
+      onClick={() => setWhoView((v) => !v)}
+    >
       {whoView ? t("gap.tabReplay") : t("gap.tabOrder")}
     </button>
   ) : null;
 
   return (
     <section className="mm-stage" aria-labelledby={headingId} data-fixed={fixed || !canMark ? "true" : undefined}>
-      <div>
-        <p className="sr-only">{position}</p>
-        <h2 id={headingId} ref={headingRef} tabIndex={-1} className={editing ? "sr-only" : "mm-stage-line"}>
+      {/* 1. The decision, and what was said about it */}
+      <div className="mm-card mm-stage-decision">
+        <span className="mm-pill">{position}</span>
+        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="mm-stage-line">
           {liveEval.isEdited && rewrite ? rewrite : original}
         </h2>
-        {editing ? (
-          <textarea
-            autoFocus
-            rows={2}
-            value={text}
-            onChange={(e) => push(e.target.value)}
-            aria-label={t("edit.label")}
-            spellCheck={false}
-            className="mm-stage-line mm-stage-edit"
-          />
-        ) : null}
-      </div>
-
-      <div className="mm-stage-said">
-        {quote ? (
-          <p className="mm-stage-quote">
-            <button
-              type="button"
-              className="mm-ts-chip"
-              aria-label={`${quote.q.timestamp} · ${t("inspector.open")}`}
-              onClick={() => onInspect(c.rowId, quote.q.turnId)}
-            >
-              {quote.q.timestamp}
-            </button>
-            &ldquo;{quote.text}&rdquo;{" "}
-            <span title={quote.role || undefined}>{quote.name}</span>
-          </p>
-        ) : (
-          <p className="mm-stage-quote">{t("gap.noQuote")}</p>
-        )}
-        <button type="button" className="mm-textlink" onClick={() => onInspect(c.rowId, null)}>
-          {t("gap.evidence")}
-        </button>
+        <div className="mm-stage-said">
+          {quote ? (
+            <div className="mm-stage-quote">
+              <p className="mm-stage-quote-meta">
+                <button
+                  type="button"
+                  className="mm-ts-chip"
+                  aria-label={`${quote.q.timestamp} · ${t("inspector.open")}`}
+                  onClick={() => onInspect(c.rowId, quote.q.turnId)}
+                >
+                  {quote.q.timestamp}
+                </button>
+                <strong title={quote.role || undefined}>{quote.name}</strong>
+              </p>
+              <p>&ldquo;{quote.text}&rdquo;</p>
+            </div>
+          ) : (
+            <p className="mm-stage-quote">{t("gap.noQuote")}</p>
+          )}
+          <button type="button" className="mm-textlink" onClick={() => onInspect(c.rowId, null)}>
+            {t("gap.evidence")}
+          </button>
+        </div>
         {contested ? <p className="mm-margin-note">{contested}</p> : null}
         {teamNote ? <p className="mm-help">{teamNote}</p> : null}
       </div>
 
-      <div className="mm-stage-next">
+      {/* 2. Tomorrow morning */}
+      <div className="mm-card mm-stage-next">
         {whoView && hasPair ? (
           <>
             <div className="mm-tmr-head">
@@ -150,24 +154,50 @@ export function LineStage({
             <WhoFirst collision={c} audit={audit} composed={composed} people={people} />
           </>
         ) : (
-          <TomorrowTrack storyboard={storyboard} title={tomorrowTitle} extra={viewSwitch} ghost={canMark && fixed} />
+          <TomorrowTrack storyboard={storyboard} title={tomorrowTitle} extra={viewSwitch} />
         )}
       </div>
 
-      <div className="mm-stage-tray">
+      {/* 3. The missing conditions */}
+      <div className="mm-card mm-stage-tray" role="group" aria-labelledby={fillId}>
+        <div className="mm-stage-tray-head">
+          <h3 id={fillId} className="mm-stage-h">
+            {canMark ? t("gap.fillTitle") : t("gap.fillNone")}
+          </h3>
+          {canMark ? (
+            <button
+              type="button"
+              className="mm-textlink"
+              aria-expanded={editing}
+              onClick={() => setEditing((v) => !v)}
+            >
+              {editing ? t("gap.fixPick") : liveEval.isEdited ? t("gap.rewriteOpen") : t("gap.fixWrite")}
+            </button>
+          ) : null}
+        </div>
+
         {editing ? (
           <div className="mm-stage-editing">
+            <textarea
+              autoFocus
+              rows={3}
+              value={text}
+              onChange={(e) => push(e.target.value)}
+              aria-label={t("edit.label")}
+              spellCheck={false}
+              className="mm-field mm-stage-edit"
+            />
             <LiveChecks liveEval={liveEval} />
             <div className="mm-stage-links">
               {text.trim() !== sample.trim() ? (
-                <button type="button" className="mm-textlink" onClick={() => push(sample)}>
+                <Button variant="secondary" size="sm" onClick={() => push(sample)}>
                   {t("edit.sample")}
-                </button>
+                </Button>
               ) : null}
               {rewrite !== null ? (
-                <button type="button" className="mm-textlink" onClick={() => push(original)}>
+                <Button variant="quiet" size="sm" onClick={() => push(original)}>
                   {t("edit.reset")}
-                </button>
+                </Button>
               ) : null}
             </div>
           </div>
@@ -187,10 +217,12 @@ export function LineStage({
             ) : null}
             {choosable.map((v) => (
               <div key={v.cond.id} className="mm-stage-choice">
-                <TurnDot state={v.selected ? "waiting" : "dropped"} />
                 <p className="mm-stage-cond">
+                  <StatusDot tone={!v.selected ? "open" : verified ? "done" : "filled"} />
+                  <span className="sr-only">
+                    {!v.selected ? t("map.open") : verified ? t("map.done") : t("map.waiting")}:{" "}
+                  </span>
                   {v.cond.label}
-                  <small>{v.selected ? bareProposal(v.selected.patchLine) : t("gap.condOpen")}</small>
                 </p>
                 <div className="mm-stage-options" role="group" aria-label={t("gap.fillAria", { label: v.cond.label })}>
                   {v.options.map((opt) => {
@@ -204,8 +236,11 @@ export function LineStage({
                         title={opt.effectBadge}
                         onClick={() => selectCounterfactual(v.cond.id, on ? null : opt.id)}
                       >
-                        <span className="mm-switch" data-on={on ? "true" : undefined} aria-hidden="true" />
-                        {chipText(opt.chipLabel)}
+                        <span className="mm-stage-option-title">{chipText(opt.chipLabel)}</span>
+                        <span className="mm-stage-option-mark" aria-hidden="true">
+                          {on ? <CheckIcon className="h-3 w-3" /> : null}
+                        </span>
+                        <span className="mm-stage-option-desc">{bareProposal(opt.patchLine)}</span>
                       </button>
                     );
                   })}
@@ -221,26 +256,22 @@ export function LineStage({
         )}
       </div>
 
-      {probe && (openTotal > 0 || rowVerificationStates[c.rowId]?.stage === "recheck-verified") ? (
-        <ExecutionProbe key={probe.rowId} probe={probe} />
+      {/* 4. Would everyone start the same way? */}
+      {probe && (openTotal > 0 || verified) ? (
+        <div className="mm-card">
+          <ExecutionProbe key={probe.rowId} probe={probe} />
+        </div>
       ) : null}
 
       <div className="mm-stage-bar">
         <button type="button" className="mm-icon-btn mm-stage-back" aria-label={t("common.back")} onClick={onBack}>
-          <ArrowLeftIcon className="h-4 w-4" />
+          <ArrowLeftIcon className="h-[18px] w-[18px]" />
         </button>
-        {canMark ? (
-          <button
-            type="button"
-            className="mm-textlink justify-self-start"
-            aria-expanded={editing}
-            onClick={() => setEditing((v) => !v)}
-          >
-            {editing ? t("gap.fixPick") : liveEval.isEdited ? t("gap.rewriteOpen") : t("gap.fixWrite")}
-          </button>
-        ) : (
-          <span />
-        )}
+        <span className="mm-stage-steps" aria-hidden="true">
+          {tones.map((tone, i) => (
+            <span key={i} data-tone={tone} data-active={i === index ? "true" : undefined} />
+          ))}
+        </span>
         <Button variant={next.quiet ? "secondary" : "primary"} className="mm-stage-go" onClick={next.onClick}>
           {next.label}
         </Button>

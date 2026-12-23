@@ -410,16 +410,16 @@ function barWidth(turn: TranscriptTurn): number {
 }
 
 const FEEL_DOT: Record<PinFeel, string> = {
-  unresolved: "bg-ink",
+  unresolved: "rounded-full bg-ink",
   cutoff: "rotate-45 bg-ink",
-  aligned: "bg-surface shadow-[inset_0_0_0_1.5px_var(--ink)]",
+  aligned: "rounded-full bg-surface shadow-[inset_0_0_0_1.5px_var(--ink)]",
 };
 
 const REACTION_DOT: Record<ReactionFeel, string> = {
-  aligned: "bg-ink",
-  unresolved: "shadow-[inset_0_0_0_1.5px_var(--ink)]",
+  aligned: "rounded-full bg-ink",
+  unresolved: "rounded-full shadow-[inset_0_0_0_1.5px_var(--ink)]",
   cutoff: "rotate-45 shadow-[inset_0_0_0_1.5px_var(--ink)]",
-  unmarked: "bg-faint",
+  unmarked: "rounded-full bg-faint",
 };
 
 function RecallLanes({

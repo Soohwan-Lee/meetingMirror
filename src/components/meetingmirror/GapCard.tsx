@@ -306,14 +306,18 @@ function statusChip(
   c: RowCollisionResult,
   audit: MinutesExecutionAudit,
   t: ReturnType<typeof useLang>["t"],
+  stage?: string,
 ): { tone: ChipTone; label: string; icon?: ReactNode } {
+  if (stage === "recheck-verified") {
+    return { tone: "ok", label: t("map.done"), icon: <CheckIcon className="h-3 w-3" /> };
+  }
   if (audit.verdict === "repaired") {
     return { tone: "added", label: audit.verdictLabel, icon: <CheckIcon className="h-3 w-3" /> };
   }
   if (audit.verdict === "executable" && c.kind !== "plan-split") {
-    return { tone: "added", label: audit.verdictLabel, icon: <CheckIcon className="h-3 w-3" /> };
+    return { tone: "neutral", label: audit.verdictLabel, icon: <CheckIcon className="h-3 w-3" /> };
   }
-  if (c.kind === "aligned") return { tone: "added", label: t("gap.chipSame"), icon: <CheckIcon className="h-3 w-3" /> };
+  if (c.kind === "aligned") return { tone: "neutral", label: t("gap.chipSame"), icon: <CheckIcon className="h-3 w-3" /> };
   if (c.kind === "plan-split") return { tone: "cut", label: t("gap.chipSplit") };
   return { tone: "gap", label: t("gap.chipMissing") };
 }
@@ -432,7 +436,7 @@ export function GapCard({
     rowVerificationStates,
   } = useMeetingMirror();
   const aligned = isRowExecutableAligned(c, audit);
-  const status = statusChip(c, audit, t);
+  const status = statusChip(c, audit, t, rowVerificationStates[c.rowId]?.stage);
   const pair = audit.primaryPair;
   const composed = evaluation.composedTrack;
   const probe = useMemo(

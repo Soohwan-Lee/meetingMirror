@@ -25,7 +25,7 @@ import { getInitials, TKI_AXES, type WhoTone } from "./lib";
 
 /* ---------------- Button ---------------- */
 
-/** "light" is the one solid action on the dark slab. No variant is red. */
+/** "light" is the one solid action on the dark message card. No variant is red. */
 type ButtonVariant = "primary" | "secondary" | "quiet" | "light";
 type ButtonSize = "sm" | "md" | "lg";
 
@@ -70,7 +70,7 @@ export function Button({
 
 /* ---------------- Switch ---------------- */
 
-/** Flat instrument switch. Name it with `label` or `labelledBy`. */
+/** On/off switch. Name it with `label` or `labelledBy`. */
 export function Switch({
   checked,
   onChange,
@@ -105,7 +105,8 @@ export function Switch({
 
 /* ---------------- Chip & eyebrow ---------------- */
 
-export type ChipTone = "neutral" | "gap" | "cut" | "added" | "accent" | "outline";
+/** gap, cut: rose. added: amber, on paper only. ok: emerald, it really happened. */
+export type ChipTone = "neutral" | "gap" | "cut" | "added" | "ok" | "accent" | "outline";
 
 export function Chip({
   tone = "neutral",
@@ -276,7 +277,7 @@ export function Segmented<T extends string>({
 /* ---------------- Underlined tabs ---------------- */
 
 /**
- * Quiet underlined tab row (true tab semantics, same look as Segmented).
+ * Quiet underlined tab row (true tab semantics).
  * Panels must carry id `${idBase}-panel-${value}` and aria-labelledby
  * `${idBase}-tab-${value}`; use `tabPanelProps()` for that.
  */
@@ -853,10 +854,10 @@ export function LikertScale({
               onChange(values[next]);
               refs.current[next]?.focus();
             }}
-            className={`h-11 rounded-[2px] text-[15px] font-bold tabular-nums disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`h-11 rounded-[10px] text-[15px] font-bold tabular-nums disabled:cursor-not-allowed disabled:opacity-50 ${
               value === v
                 ? "bg-ink text-white"
-                : "bg-surface text-ink shadow-[inset_0_0_0_1.5px_var(--ink)] hover:bg-accent-tint"
+                : "bg-surface text-ink shadow-[inset_0_0_0_1px_var(--hair-3)] hover:bg-accent-tint"
             }`}
           >
             {v}

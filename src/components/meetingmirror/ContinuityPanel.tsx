@@ -7,10 +7,9 @@ import {
   buildCurrentContinuityRecord,
   buildTeamBlindSpotMap,
   evaluateLiveMinutesRewrite,
-  type DriftItemStatus,
 } from "@/lib/continuity";
 import { resolveEffectivePresetId } from "@/lib/ledger";
-import { OutcomeDots } from "./DotMap";
+import { OutcomeIcon } from "./DotMap";
 import { CheckIcon } from "./icons";
 import { Button, Segmented, Tabs, tabPanelProps } from "./primitives";
 
@@ -19,8 +18,8 @@ import { Button, Segmented, Tabs, tabPanelProps } from "./primitives";
  *   check  a day later, mark how each open item actually went
  *   diff   bring in the next meeting and see which lines held
  *   map    team-level patterns that keep coming back (no names, no scores)
- * Same dots as the notes: a line that held stays on, a line that slipped
- * or became a problem falls out again.
+ * Three outcomes, each with its own icon and colour: held, left out again,
+ * became a problem.
  */
 
 type ContTab = "check" | "diff" | "map";
@@ -37,7 +36,7 @@ export function ContinuityPanel() {
   const [tab, setTab] = useState<ContTab>(() => (isCustom ? "check" : "diff"));
 
   return (
-    <section className="mm-surface mm-cont" aria-labelledby="cont-title">
+    <section className="mm-card mm-cont" aria-labelledby="cont-title">
       <div className="mm-cont-core">
         <header className="mm-cont-head">
           <h2 id="cont-title" className="mm-t-h2">
@@ -211,14 +210,6 @@ function OutcomeToggle({
 /* Tab 2: next-meeting diff                                             */
 /* ------------------------------------------------------------------ */
 
-function DriftMark({ status }: { status: DriftItemStatus }) {
-  return (
-    <span className="mm-drift-mark" data-status={status}>
-      <OutcomeDots held={status === "held"} />
-    </span>
-  );
-}
-
 function DiffTab() {
   const { t } = useLang();
   const {
@@ -320,7 +311,7 @@ function DiffTab() {
             ).map(([status, label, n]) => (
               <div key={status} className="mm-drift-cell" data-status={status}>
                 <dt>
-                  <DriftMark status={status} />
+                  <OutcomeIcon status={status} />
                   {label}
                 </dt>
                 <dd>{n}</dd>
@@ -331,7 +322,7 @@ function DiffTab() {
           <ul className="mm-drift-items">
             {nextMeetingDrift.items.map((it) => (
               <li key={it.id} className="mm-drift-item" data-status={it.status}>
-                <DriftMark status={it.status} />
+                <OutcomeIcon status={it.status} />
                 <div className="min-w-0">
                   <p className="mm-drift-item-head">
                     <span className="mm-cont-num">{String(it.rowOrder).padStart(2, "0")}</span>
@@ -457,7 +448,7 @@ function MapTab() {
 
       <div className="mm-impact">
         <div className="mm-impact-cells">
-          <div className="mm-impact-cell" data-tone="added">
+          <div className="mm-impact-cell" data-status="held">
             <p className="mm-impact-label">{t("map.repairedLabel")}</p>
             <p className="mm-impact-num">
               {ci.repairedHeldOrPrevented}
@@ -465,7 +456,7 @@ function MapTab() {
             </p>
             <p className="mm-impact-note">{t("map.repairedNote")}</p>
           </div>
-          <div className="mm-impact-cell" data-tone="cut">
+          <div className="mm-impact-cell" data-status="recurred">
             <p className="mm-impact-label">{t("map.unrepairedLabel")}</p>
             <p className="mm-impact-num">
               {ci.unrepairedSplitOrRecurred}

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useLang } from "@/i18n/LanguageProvider";
 import type { LiveRedlineEvaluation, TomorrowStoryboard } from "@/lib/continuity";
-import { TurnDot } from "./DotMap";
+import { StatusDot } from "./DotMap";
 
 /*
  * The line being rewritten (general mode).
@@ -27,7 +27,7 @@ export type TomorrowWorkbenchData = {
 /**
  * Editing a notes line in place. The local text can be emptied mid-edit;
  * upstream stays the source of truth and hears about every keystroke, so
- * the dot map, the morning and /takeaway follow instantly.
+ * the decision rail, the morning and /takeaway follow instantly.
  */
 export function useRewriteDraft(data: TomorrowWorkbenchData): { text: string; push: (next: string) => void } {
   const { rewrite, original, onRewrite } = data;
@@ -65,7 +65,7 @@ export function LiveChecks({ liveEval }: { liveEval: LiveRedlineEvaluation }) {
       <ul aria-label={t("edit.checksAria")}>
         {liveEval.checks.map((ck) => (
           <li key={ck.slotId} className="mm-tick" data-ok={ck.satisfied ? "true" : undefined}>
-            <TurnDot state={ck.satisfied ? "waiting" : "dropped"} fall={false} />
+            <StatusDot tone={ck.satisfied ? "filled" : "open"} />
             <span className="min-w-0">
               <span className="sr-only">{ck.satisfied ? t("edit.filled") : t("edit.open")}: </span>
               <strong>{ck.label}</strong>

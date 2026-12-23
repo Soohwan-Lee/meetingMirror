@@ -352,7 +352,7 @@ export function TeamPacketPanel({
 
       {/* Latest import results */}
       {!isProtectedView && batchResults.length > 0 ? (
-        <ul className="space-y-1.5 bg-accent-tint px-3 py-2.5 text-[14px]" aria-live="polite">
+        <ul className="space-y-1.5 rounded-[10px] bg-accent-tint px-3 py-2.5 text-[14px]" aria-live="polite">
           {batchResults.map((item) => {
             if (item.status === "error") {
               return (
@@ -397,7 +397,7 @@ export function TeamPacketPanel({
           })}
         </ul>
       ) : isProtectedView && batchResults.length > 0 ? (
-        <div className="space-y-1 bg-accent-tint px-3 py-2.5 text-[14px]" aria-live="polite">
+        <div className="space-y-1 rounded-[10px] bg-accent-tint px-3 py-2.5 text-[14px]" aria-live="polite">
           {batchResults.some((r) => r.status === "ok") ? (
             <p className="flex items-center gap-2 text-ink">
               <CheckIcon className="h-3.5 w-3.5 shrink-0" />
@@ -418,7 +418,7 @@ export function TeamPacketPanel({
         isProtectedView ? (
           <div
             data-mm="protected-packet-summary"
-            className="flex items-start gap-2 bg-accent-tint px-3 py-2.5 text-[13px] leading-5 text-ink-2"
+            className="flex items-start gap-2 rounded-[10px] bg-accent-tint px-3 py-2.5 text-[13px] leading-5 text-ink-2"
           >
             <LockIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-3" />
             {t("packet.protectedListHidden")}
@@ -433,7 +433,7 @@ export function TeamPacketPanel({
                 return (
                   <li
                     key={pkt.packetId}
-                    className={`flex items-center justify-between gap-2 px-3 py-2 ${
+                    className={`flex items-center justify-between gap-2 rounded-[10px] px-3 py-2 ${
                       isExcluded ? "bg-accent-tint shadow-[inset_0_0_0_1px_var(--gap-ring)]" : "bg-surface shadow-[0_0_0_1px_var(--hair-2)]"
                     }`}
                   >

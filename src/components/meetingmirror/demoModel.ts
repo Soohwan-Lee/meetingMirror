@@ -14,7 +14,7 @@ import {
 import { buildTomorrowStoryboard, type TomorrowStoryboard } from "@/lib/continuity";
 
 /*
- * What the home page draws, computed by the same deterministic engine that
+ * What the home page shows, computed by the same deterministic engine that
  * /mirror uses. Nothing here is illustrative.
  */
 
@@ -46,16 +46,22 @@ function buildLedger(presetId: string, lang: Lang, focus?: string) {
   return { presetId: preset.id, parsed, topics, focusPerson, prediction, rows };
 }
 
-/** The dots of one sample meeting, exactly as the notes left them. */
-export function buildPresetDots(presetId: string, lang: Lang): MeetingDotMap {
+/** Where every remark of one sample meeting ended up, exactly as the notes left it. */
+export function buildPresetTurns(presetId: string, lang: Lang): MeetingDotMap {
   const { presetId: id, parsed, topics, rows } = buildLedger(presetId, lang);
   return buildTurnDotMap({ presetId: id, parsedTranscript: parsed, topics, rows, lang });
 }
 
+type DemoState = { dots: MeetingDotMap; storyboard: TomorrowStoryboard };
+
 export type DemoModel = {
-  before: { dots: MeetingDotMap; storyboard: TomorrowStoryboard };
-  /** The first line with every condition filled in, or null when nothing can be. */
-  after: { dots: MeetingDotMap; storyboard: TomorrowStoryboard } | null;
+  /** The first line of the notes, word for word. */
+  recordedLine: string;
+  /** Missing conditions in the whole meeting, before anything is written in. */
+  openCount: number;
+  before: DemoState;
+  /** The same line with every missing condition written in, or null when nothing can be. */
+  after: (DemoState & { addedLines: string[] }) | null;
 };
 
 export function buildDemoModel(presetId: string, lang: Lang, focus?: string): DemoModel | null {
@@ -107,8 +113,14 @@ export function buildDemoModel(presetId: string, lang: Lang, focus?: string): De
     }),
   });
 
+  // The morning only lines up once every condition on the line is in, so the switch adds them all.
   const options = getRowCounterfactuals({ presetId: id, parsedTranscript: parsed, row, lang });
   const picks = row.openConditions.flatMap((cond) => options.find((o) => o.conditionId === cond.id) ?? []);
   const after = picks.length > 0 ? at(Object.fromEntries(picks.map((o) => [o.conditionId, o.id]))) : null;
-  return { before: at({}), after: after?.storyboard.mode === "repaired" ? after : null };
+  return {
+    recordedLine: row.recordedAs || row.topicTitle,
+    openCount: rows.reduce((sum, r) => sum + r.openConditions.length, 0),
+    before: at({}),
+    after: after?.storyboard.mode === "repaired" ? { ...after, addedLines: picks.map((o) => o.patchLine) } : null,
+  };
 }

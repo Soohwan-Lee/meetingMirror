@@ -10,7 +10,7 @@ export function chipText(chipLabel: string): string {
 }
 
 /**
- * The dot beside a line already says it is waiting for the team, so the
+ * The status beside a line already says it is waiting for the team, so the
  * wrapper words are hidden on screen. Copied text and screen readers keep
  * the full sentence.
  */

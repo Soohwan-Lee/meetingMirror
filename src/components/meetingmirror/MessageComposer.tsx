@@ -16,7 +16,7 @@ import { CopyButton, RoleTag, Segmented } from "./primitives";
 import { anchorHandlers, fnv32Hex, lit, MIN_REASON, writeClipboard, type ProvAnchorProps } from "./lib";
 
 /*
- * The message to the team, on a dark slab beside the notes. One numbered
+ * The message to the team, on a dark card beside the notes. One numbered
  * clause per line written in; pointing at a clause lights its line on the
  * sheet, and vice versa. "Edit" detaches to plain text (keyed to the exact
  * draft, so any upstream change invalidates a stale override); "Back to
@@ -173,6 +173,7 @@ export function MessageComposer({
         </h2>
         <Segmented<FollowUpChannel>
           size="sm"
+          className="mm-msgr-channel"
           label={t("composer.channel")}
           value={channel}
           onChange={setChannel}

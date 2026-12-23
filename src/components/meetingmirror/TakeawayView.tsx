@@ -18,7 +18,7 @@ import { markdownToPlain, MIN_REASON, writeClipboard } from "./lib";
 
 /*
  * Step 4, send.
- *   Left: the updated notes. Right: the message on its slab.
+ *   Left: the updated notes. Right: the message on its dark card.
  *   Below: the next-week comparison (general mode) and the quiet folds;
  *   study sessions keep all four folds and the export.
  */
@@ -295,7 +295,7 @@ export function TakeawayView() {
                 className="mm-cue"
               >
                 <span className="font-medium text-ink">{tr.whenCue}</span>
-                <span aria-hidden="true" className="text-faint">
+                <span aria-hidden="true" className="text-ink-3">
                   →
                 </span>
                 <span>{tr.thenMove}</span>
@@ -480,11 +480,11 @@ export function TakeawayView() {
               </Button>
               {followUpReport ? (
                 <div className="space-y-2 pt-2">
-                  <Chip tone={followUpReport.appeared ? "added" : "neutral"}>
+                  <Chip tone={followUpReport.appeared ? "ok" : "neutral"}>
                     {followUpReport.appeared ? t("followup.appeared") : t("followup.notYet")}
                   </Chip>
                   {followUpReport.evidenceQuotes.map((q, i) => (
-                    <p key={i} className="bg-accent-tint px-3 py-2 text-[14px] leading-6 text-ink">
+                    <p key={i} className="rounded-[10px] bg-accent-tint px-3 py-2 text-[14px] leading-6 text-ink">
                       {q}
                     </p>
                   ))}

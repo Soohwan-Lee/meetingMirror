@@ -707,6 +707,7 @@ export function PredictView() {
       </div>
 
       <GlassBar
+        sticky={topics.length > 4}
         top={<PlanStrip plan={plan} onHover={setLitTopic} onGo={goToRow} />}
         left={
           <>
