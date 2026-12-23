@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 25" shape-rendering="crispEdges">
-  <rect width="25" height="25" fill="#17181A" />
-  <path transform="translate(3 6)" fill="#FBFBFA" fill-rule="evenodd" d="M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1zM8 0h3v1h1v3h-1v1h-3v-1h-1v-3h1zM8 1v3h3v-3zM15 0h3v1h1v3h-1v1h-3v-1h-1v-3h1zM8 8h3v1h1v3h-1v1h-3v-1h-1v-3h1z" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="8" fill="#111827" />
+  <path d="M5.5 16h3c4 0 3.5-5.5 7.5-5.5s3.5 5.5 7.5 5.5h3M8.5 16c4 0 3.5 5.5 7.5 5.5s3.5-5.5 7.5-5.5" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
 </svg>
