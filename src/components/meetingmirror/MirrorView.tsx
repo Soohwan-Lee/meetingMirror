@@ -27,8 +27,9 @@ import { conditionViews, quoteText, rowTitle } from "./SummaryDocument";
 import type { TomorrowWorkbenchData } from "./TomorrowWorkbench";
 import { DotMap, type DotMapLine, type StatusTone } from "./DotMap";
 import { LineStage, type StageNext } from "./LineStage";
-import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, EyeIcon } from "./icons";
-import { Avatar, Button, DocLine, Fold, GlassBar, RoleTag } from "./primitives";
+import { ArrowLeftIcon, CheckIcon, ChevronDownIcon } from "./icons";
+import { PersonalMirrorView } from "./PersonalMirrorView";
+import { Avatar, Button, DocLine, Fold, GlassBar, LensTabs, RoleTag } from "./primitives";
 import { isSameName, type ProvAnchor } from "./lib";
 
 const NO_REWRITES: Record<string, string> = {};
@@ -38,6 +39,8 @@ const NOTHING: ReadonlySet<string> = new Set<string>();
  * Step 3, check.
  *   General mode: the decisions in a rail on the left (DotMap), the one being
  *   rehearsed on the right (LineStage). Evidence opens in a slide-over.
+ *   Personal View (PersonalMirrorView) sits behind the second tab: the
+ *   reader's own hunch about the team, never shared.
  *   Study mode: the divergence hero, the conversation strip and one gap card
  *   per notes line; C0 gets the plain summary and nothing else.
  */
@@ -71,7 +74,6 @@ export function MirrorView() {
     mediationMode,
     studyCondition,
     isResearchMode,
-    participantId,
     facilitatorUnlocked,
     validTeamPackets,
     expectedPeerCount,
@@ -84,6 +86,12 @@ export function MirrorView() {
     clearAllFixes,
     dotMap,
     rowVerificationStates,
+    activeMirrorLens,
+    setActiveMirrorLens,
+    studyViewMode,
+    groupFramingExplicit,
+    groupFramingMode,
+    groupFramingByRow,
   } = useMeetingMirror();
 
   const [expandedOverride, setExpandedOverride] = useState<Record<string, boolean>>({});
@@ -92,14 +100,6 @@ export function MirrorView() {
   const [teamCodesOpen, setTeamCodesOpen] = useState(false);
   const [pickedLine, setPickedLine] = useState<string | null>(null);
   const stageHeadingRef = useRef<HTMLHeadingElement>(null);
-
-  const c2ScopeKey = `${studyCondition ?? "free"}:${participantId.trim()}`;
-  const [c2PreviewBypass, setC2PreviewBypass] = useState(false);
-  const [prevC2ScopeKey, setPrevC2ScopeKey] = useState(c2ScopeKey);
-  if (prevC2ScopeKey !== c2ScopeKey) {
-    setPrevC2ScopeKey(c2ScopeKey);
-    if (c2PreviewBypass) setC2PreviewBypass(false);
-  }
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -112,7 +112,9 @@ export function MirrorView() {
 
   /* ---------- derived ---------- */
   const turns = parsedTranscript.turns;
-  const namesLocked = (studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked;
+  const participantLocked = (studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked;
+  // The anon arm hides names everywhere on the page, not just in its banner.
+  const namesLocked = participantLocked || (groupFramingExplicit && groupFramingMode === "anon");
   const isProtected = mediationMode === "mediated" || namesLocked;
   const showTeam = mirrorMode === "rashomon" && studyCondition !== "C1";
   const generalMode = !isResearchMode && studyCondition === null;
@@ -376,8 +378,7 @@ export function MirrorView() {
   /* ---------- C2 readiness gate ---------- */
   const packOrigin = rashomonPack.origin ?? "preset";
   const c2Satisfied = packOrigin === "real-merged" && validTeamPackets.length >= expectedPeerCount;
-  const needsC2Gate =
-    isResearchMode && studyCondition === "C2" && !c2Satisfied && !(facilitatorUnlocked && c2PreviewBypass);
+  const needsC2Gate = isResearchMode && studyCondition === "C2" && !c2Satisfied && !facilitatorUnlocked;
 
   if (needsC2Gate) {
     return (
@@ -391,19 +392,6 @@ export function MirrorView() {
               </h1>
               <p className="mm-t-body">{t("mirror.c2Desc")}</p>
             </div>
-            {facilitatorUnlocked ? (
-              <div className="space-y-4 border-t border-hair pt-5">
-                <TeamPacketPanel />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  leading={<EyeIcon className="h-4 w-4" />}
-                  onClick={() => setC2PreviewBypass(true)}
-                >
-                  {t("mirror.c2Preview")}
-                </Button>
-              </div>
-            ) : null}
           </div>
         </section>
         <GlassBar
@@ -484,6 +472,8 @@ export function MirrorView() {
   }
 
   /* ---------- main ---------- */
+  const hasLenses = studyViewMode === "split";
+  const lens = hasLenses ? activeMirrorLens : "group";
   const collided = cards
     .filter(({ c, audit }) => c.kind !== "aligned" && !(audit.verdict === "executable" && c.kind !== "plan-split"))
     .map(({ c }) => c);
@@ -547,6 +537,32 @@ export function MirrorView() {
     startDirectAudit(isPreset ? presetId : undefined, name);
   }
 
+  /** From Personal View back to the shared notes, on the same line. */
+  function fixInGroup(rowId: string) {
+    setActiveMirrorLens("group");
+    revealRow(rowId);
+  }
+
+  const lensTabs = hasLenses ? (
+    <div className="mm-lens" data-study={generalMode ? undefined : "true"}>
+      <LensTabs value={lens} onChange={setActiveMirrorLens} idBase="lens" />
+    </div>
+  ) : null;
+  const groupPanel = hasLenses
+    ? { role: "tabpanel" as const, id: "lens-panel-group", "aria-labelledby": "lens-tab-group" }
+    : {};
+  const personalView = (
+    <div role="tabpanel" id="lens-panel-personal" aria-labelledby="lens-tab-personal">
+      <PersonalMirrorView
+        pickedId={pickedLine}
+        onPick={setPickedLine}
+        fixableIds={new Set(gapRows.filter((x) => x.openRemaining > 0).map((x) => x.c.rowId))}
+        onFixInGroup={fixInGroup}
+        onSend={() => router.push("/takeaway")}
+      />
+    </div>
+  );
+
   const heroCard = hero ? cards.find((x) => x.c.rowId === hero.rowId) ?? null : null;
   const heroCause = hero?.causeQuote ? toDisplayQuote(hero.causeQuote, 1) : null;
 
@@ -595,7 +611,7 @@ export function MirrorView() {
   ) : null;
 
   const teamCodes =
-    generalMode || (mirrorMode === "rashomon" && !namesLocked) ? (
+    generalMode || (mirrorMode === "rashomon" && !participantLocked) ? (
       <Fold title={t("mirror.teamCodes")} defaultOpen={generalMode}>
         <TeamPacketPanel />
       </Fold>
@@ -613,7 +629,11 @@ export function MirrorView() {
     const lines: DotMapLine[] = cards.map((x) => {
       const stage = rowVerificationStates[x.c.rowId]?.stage;
       const tone: StatusTone =
-        stage === "recheck-verified" ? "done" : x.openRemaining > 0 ? "open" : x.openTotal > 0 ? "filled" : "fine";
+        stage === "recheck-verified"
+          ? "done"
+          : stage === "self-marked"
+            ? "self"
+            : x.openRemaining > 0 ? "open" : x.openTotal > 0 ? "filled" : "fine";
       return {
         id: x.c.rowId,
         order: x.c.order,
@@ -622,7 +642,15 @@ export function MirrorView() {
         status:
           tone === "open"
             ? t("map.missing", { n: x.openRemaining })
-            : t(tone === "done" ? "map.done" : tone === "filled" ? "map.waiting" : "map.fine"),
+            : t(
+                tone === "done"
+                  ? "map.done"
+                  : tone === "self"
+                    ? "map.self"
+                    : tone === "filled"
+                      ? "map.waiting"
+                      : "map.fine",
+              ),
         tone,
       };
     });
@@ -632,9 +660,11 @@ export function MirrorView() {
       (n, x, i) => n + (lines[i].tone === "done" ? 0 : x.openTotal - x.openRemaining),
       0,
     );
+    const selfMarked = lines.filter((l) => l.tone === "self").length;
     const counts = [
       missing > 0 ? t("map.countOpen", { n: missing }) : null,
       filled > 0 ? t("map.countWaiting", { n: filled }) : null,
+      selfMarked > 0 ? t("map.countSelf", { n: selfMarked }) : null,
     ].filter(Boolean);
 
     const laterOpen = cards.find((x, i) => i > activeIndex && x.openRemaining > 0);
@@ -647,8 +677,19 @@ export function MirrorView() {
       onClick: () => (target ? goToLine(target.c.rowId) : router.push("/takeaway")),
     };
 
+    if (lens === "personal") {
+      return (
+        <>
+          {lensTabs}
+          {personalView}
+        </>
+      );
+    }
+
     return (
-      <div className="mm-mirror">
+      <>
+      {lensTabs}
+      <div className="mm-mirror" {...groupPanel}>
         <DotMap
           title={meetingBrief.title}
           total={dotMap.totalTurns}
@@ -745,13 +786,29 @@ export function MirrorView() {
         ) : null}
         {inspector}
       </div>
+      </>
     );
   }
 
   /* ---------- study mode ---------- */
+  if (lens === "personal") {
+    return (
+      <div className="mm-page">
+        {lensTabs}
+        {personalView}
+      </div>
+    );
+  }
+
+  // Shown for every framing arm alike, and only when the study link asks for one.
+  const framing = groupFramingExplicit
+    ? groupFramingByRow[hero?.rowId ?? collided[0]?.rowId ?? cards[0]?.c.rowId ?? ""] ?? null
+    : null;
+
   return (
     <div className="mm-page">
-      <div className="mx-auto max-w-[960px] pb-8">
+      {lensTabs}
+      <div className="mx-auto max-w-[960px] pb-8" {...groupPanel}>
       <header className="mm-gap-head">
         <div className="min-w-0 space-y-2">
           <h1 className="mm-t-h1">{t("gap.title")}</h1>
@@ -765,6 +822,24 @@ export function MirrorView() {
           ) : null}
         </div>
       </header>
+
+      {framing ? (
+        <section className="mm-framing" aria-label={t("framing.aria")} data-framing={framing.mode}>
+          <span className="mm-pill">{framing.badge}</span>
+          <h2>{framing.headline}</h2>
+          <p>{framing.body}</p>
+          {framing.entries && framing.entries.length > 0 ? (
+            <ul>
+              {framing.entries.map((entry, i) => (
+                <li key={`${entry.label}-${i}`}>
+                  <strong className="font-semibold text-ink">{entry.label}</strong> {entry.stanceLabel}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <p className="mm-framing-q">{framing.promptQuestion}</p>
+        </section>
+      ) : null}
 
       {hero && heroCard ? (
         <DivergenceHero

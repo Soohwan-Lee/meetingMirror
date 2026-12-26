@@ -47,10 +47,12 @@ export function MessageComposer({
     isResearchMode,
     studyCondition,
     recheckProbes,
+    recheckStaleByRow,
     exportRecheckPacketCode,
   } = useMeetingMirror();
   const generalMode = !isResearchMode && studyCondition === null;
-  const hasRecheckAnswers = Object.keys(recheckProbes).length > 0;
+  // The code carries only answers given to the current wording.
+  const hasRecheckAnswers = Object.keys(recheckProbes).some((id) => !recheckStaleByRow[id]);
   const me = focusProfile.name || focusPerson;
   // Direct minutes rewrites from /mirror flow into the message (never in study sessions).
   const rewrites = useMemo(

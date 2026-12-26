@@ -4,11 +4,13 @@ import {
   buildDecisionLedger,
   buildTurnDotMap,
   computeRowCollisions,
+  evaluateExecutionCompatibility,
   evaluateRowRepairState,
   extractNeutralTopics,
   getAttendeeProfiles,
   getRowCounterfactuals,
   getRowExecutionAudit,
+  getSamplePeerProbeStances,
   type MeetingDotMap,
 } from "@/lib/ledger";
 import { buildTomorrowStoryboard, type TomorrowStoryboard } from "@/lib/continuity";
@@ -59,6 +61,8 @@ export type DemoModel = {
   recordedLine: string;
   /** Missing conditions in the whole meeting, before anything is written in. */
   openCount: number;
+  /** Whether the sample team would start this line in clashing orders. */
+  sampleSplit: boolean;
   before: DemoState;
   /** The same line with every missing condition written in, or null when nothing can be. */
   after: (DemoState & { addedLines: string[] }) | null;
@@ -120,6 +124,13 @@ export function buildDemoModel(presetId: string, lang: Lang, focus?: string): De
   return {
     recordedLine: row.recordedAs || row.topicTitle,
     openCount: rows.reduce((sum, r) => sum + r.openConditions.length, 0),
+    sampleSplit:
+      evaluateExecutionCompatibility({
+        rowId: row.id,
+        peerChoices: getSamplePeerProbeStances(id, row),
+        sourceHint: "sample-simulation",
+        lang,
+      }).status === "incompatible",
     before: at({}),
     after: after?.storyboard.mode === "repaired" ? { ...after, addedLines: picks.map((o) => o.patchLine) } : null,
   };

@@ -28,8 +28,9 @@ import {
 /*
  * The updated notes: title, who was there, the decisions, and the lines
  * added under each one. The badge at the right says where a line stands:
- * still open, waiting for the team, or rechecked. Every added line is a
- * provenance anchor shared with the message clauses.
+ * still open, waiting for the team, rechecked, or marked done by hand (kept
+ * neutral). Every added line is a provenance anchor shared with the message
+ * clauses.
  */
 
 const STATUS_ORDER: DecisionResolutionStatus[] = ["needs-check", "sent", "resolved"];
@@ -127,9 +128,12 @@ export function NoteSheet({
             const edited = !resolved && (evaluation.activePatches.length > 0 || rewrite !== null);
             const stage = rowVerificationStates[c.rowId]?.stage ?? "open";
             const stillOpen = generalMode && hasWork && stage === "open";
-            const tone: StatusTone =
-              resolved || stage === "recheck-verified"
-                ? "done"
+            const rechecked = stage === "recheck-verified";
+            const selfMarked = resolved && !rechecked;
+            const tone: StatusTone = rechecked
+              ? "done"
+              : selfMarked
+                ? "self"
                 : stillOpen && resolution.status === "needs-check"
                   ? "open"
                   : "filled";
@@ -140,7 +144,8 @@ export function NoteSheet({
               <li
                 key={c.rowId}
                 className="mm-done-row"
-                data-resolved={resolved || stage === "recheck-verified" ? "true" : undefined}
+                data-resolved={rechecked ? "true" : undefined}
+                data-self={selfMarked ? "true" : undefined}
                 data-edited={edited ? "true" : undefined}
               >
                 <div className="mm-done-row-head">
@@ -160,11 +165,7 @@ export function NoteSheet({
                         onChange={(e) =>
                           setDecisionResolution(c.rowId, { status: e.target.value as DecisionResolutionStatus })
                         }
-                        data-status={
-                          resolution.status === "needs-check" && stage === "recheck-verified"
-                            ? "resolved"
-                            : resolution.status
-                        }
+                        data-status={resolution.status}
                         data-open={stillOpen && resolution.status === "needs-check" ? "true" : undefined}
                         data-tone={tone}
                         className="mm-done-status"

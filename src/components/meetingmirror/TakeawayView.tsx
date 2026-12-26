@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useMeetingMirror, type CheckInState, type PostProbeState } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
@@ -12,7 +12,7 @@ import { MessageComposer } from "./MessageComposer";
 import { ContinuityPanel } from "./ContinuityPanel";
 import type { ProvAnchor } from "./lib";
 import type { MessageKey } from "@/i18n/messages";
-import { ArrowLeftIcon, DownloadIcon, MoreIcon, RefreshIcon, RotateCcwIcon, XIcon } from "./icons";
+import { ArrowLeftIcon, DownloadIcon, LockIcon, MoreIcon, RefreshIcon, RotateCcwIcon, XIcon } from "./icons";
 import { Button, Chip, CopyButton, Dialog, Fold, GlassBar, LikertScale, Pills, Segmented } from "./primitives";
 import { markdownToPlain, MIN_REASON, writeClipboard } from "./lib";
 
@@ -37,6 +37,66 @@ function BulletList({ title, bullets }: { title: string; bullets: EvidenceBullet
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/* Mounts its children only while the fold around it is open, so nothing private sits in a shut page. */
+function WhileFoldOpen({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const fold = ref.current?.closest("details");
+    if (!fold) return;
+    const sync = () => setOpen(fold.open);
+    fold.addEventListener("toggle", sync);
+    return () => fold.removeEventListener("toggle", sync);
+  }, []);
+  return <div ref={ref}>{open ? children : null}</div>;
+}
+
+/* Saved practice questions. They stay out of notes, messages and codes. */
+function PrivateNotes() {
+  const { t } = useLang();
+  const { personalCards, personalHabits, setPersonalHabitObservedUse } = useMeetingMirror();
+  const saved = [...personalCards]
+    .sort((a, b) => a.order - b.order)
+    .flatMap((card) => {
+      const habit = personalHabits[card.rowId];
+      return habit?.savedIntention ? [{ card, habit }] : [];
+    });
+
+  return (
+    <div className="mm-done-private">
+      <p className="mm-help">{t("personal.foldHelp")}</p>
+      {saved.length > 0 ? (
+        <ul>
+          {saved.map(({ card, habit }) => {
+            const labelId = `private-use-${card.rowId}`;
+            return (
+              <li key={card.rowId}>
+                <p className="text-[15px] leading-6 text-ink">{habit.phrase || card.microHabit.defaultPhrase}</p>
+                <p className="mm-help">{card.microHabit.cue}</p>
+                <p id={labelId} className="mm-label">
+                  {t("personal.useQ")}
+                </p>
+                <Pills<"unset" | "used" | "skipped">
+                  labelledBy={labelId}
+                  value={habit.observedUse ?? "unset"}
+                  onChange={(v) => setPersonalHabitObservedUse(card.rowId, v)}
+                  options={[
+                    { value: "unset", label: t("personal.useUnset") },
+                    { value: "used", label: t("personal.useUsed") },
+                    { value: "skipped", label: t("personal.useSkipped") },
+                  ]}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="mm-help">{t("personal.foldEmpty")}</p>
+      )}
     </div>
   );
 }
@@ -85,6 +145,8 @@ export function TakeawayView() {
     applyRecommendedFixes,
     clearAllFixes,
     presetId,
+    rowVerificationStates,
+    studyViewMode,
   } = useMeetingMirror();
 
   const [format, setFormat] = useState<"md" | "text">("md");
@@ -138,22 +200,30 @@ export function TakeawayView() {
   }, [generalMode, decisionLedger, customMinutesRewrites, presetId, lang]);
   const hasAnyFix = activePatchCount > 0 || hasActiveRewrite;
   const anyConfirmed = decisionLedger.some((row) => row.resolution.status === "resolved");
+  // Marked done by hand and not rechecked. It adds no line, so no subline may say one is waiting.
+  const selfMarkedCount = decisionLedger.filter((row) => rowVerificationStates[row.id]?.stage === "self-marked").length;
   const headline: MessageKey = !generalMode
     ? "done.title"
-    : hasAnyFix || anyConfirmed
+    : hasAnyFix
       ? "done.gTitle"
       : hasUncovered
         ? "done.emptyTitle"
-        : "done.fineTitle";
+        : anyConfirmed
+          ? "done.gTitle"
+          : "done.fineTitle";
   const subline: MessageKey = !generalMode
     ? "done.sub"
-    : hasAnyFix || anyConfirmed
+    : hasAnyFix
       ? hasUncovered
         ? "done.partSub"
         : "done.gSub"
       : hasUncovered
         ? "done.emptySub"
-        : "done.fineSub";
+        : selfMarkedCount > 0
+          ? "map.countSelf"
+          : anyConfirmed
+            ? "done.gSub"
+            : "done.fineSub";
 
   const contestedItems = useMemo(() => {
     if (!analysis) return [];
@@ -368,7 +438,7 @@ export function TakeawayView() {
     <div className="mm-page mm-done" data-ink={studyCondition === "C0" ? "plain" : undefined}>
       <header className="mm-done-head">
         <h1 className={generalMode ? "mm-done-h1" : "mm-t-h1"}>{t(headline)}</h1>
-        <p className="mm-done-sub">{t(subline)}</p>
+        <p className="mm-done-sub">{t(subline, { n: selfMarkedCount })}</p>
         {headline === "done.emptyTitle" ? (
           <Button onClick={applyRecommendedFixes}>
             {t("done.fillAll")}
@@ -394,6 +464,23 @@ export function TakeawayView() {
       </div>
 
       {generalMode ? <ContinuityPanel /> : null}
+
+      {generalMode || studyViewMode === "split" ? (
+        <Fold
+          className="mt-4"
+          title={t("personal.foldTitle")}
+          meta={
+            <>
+              <LockIcon />
+              {t("personal.foldMeta")}
+            </>
+          }
+        >
+          <WhileFoldOpen>
+            <PrivateNotes />
+          </WhileFoldOpen>
+        </Fold>
+      ) : null}
 
       <section className="mm-done-more" aria-label={t("done.moreAria")}>
         {generalMode ? (

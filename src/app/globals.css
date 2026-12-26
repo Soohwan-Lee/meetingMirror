@@ -374,6 +374,10 @@
     --p-line: var(--emerald-line);
     --p-ink: var(--emerald-ink);
   }
+  .mm-pill[data-tone="self"] {
+    --p-bg: var(--well-2);
+    --p-ink: var(--ink-2);
+  }
   .mm-status {
     flex: none;
     width: 8px;
@@ -391,6 +395,9 @@
   .mm-status[data-tone="done"] {
     background: var(--emerald-dot);
   }
+  .mm-status[data-tone="self"] {
+    background: var(--ink-3);
+  }
   .mm-outcomeicon {
     display: inline-flex;
     flex: none;
@@ -407,6 +414,10 @@
   .mm-outcomeicon[data-status="slipped"] {
     background: var(--amber-bg);
     color: var(--amber-ink);
+  }
+  .mm-outcomeicon[data-status="unobserved"] {
+    background: var(--well-2);
+    color: var(--ink-2);
   }
   .mm-outcomeicon[data-status="recurred"] {
     background: var(--rose-bg);
@@ -821,6 +832,128 @@
   @media (pointer: coarse) {
     .mm-segmented[data-size] > button {
       min-height: 40px;
+    }
+  }
+
+  /* ---------------- Two lenses: Group View, Personal View ---------------- */
+  .mm-lens-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--well-2);
+  }
+  .mm-lens-tabs > button {
+    position: relative;
+    display: grid;
+    grid-template-columns: 18px minmax(0, auto);
+    align-content: center;
+    justify-content: center;
+    column-gap: 10px;
+    min-width: 0;
+    min-height: 56px;
+    padding: 7px 12px;
+    border-radius: 11px;
+    text-align: left;
+    color: var(--ink-3);
+    transition:
+      background-color var(--d-1) var(--ease-out),
+      color var(--d-1) var(--ease-out);
+  }
+  .mm-lens-tabs > button > svg {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .mm-lens-tabs > button:hover {
+    color: var(--ink);
+  }
+  .mm-lens-name {
+    font-size: 15.5px;
+    font-weight: var(--w-semi);
+    line-height: 21px;
+  }
+  .mm-lens-sub {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .mm-lens-tabs > button[aria-selected="true"] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+  }
+  .mm-lens-tabs > button[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 14px 0;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--ink);
+  }
+  .mm-lens-tabs > button[aria-selected="true"] .mm-lens-name {
+    font-weight: var(--w-bold);
+  }
+
+  /* ---------------- Would teammates pick the same? ---------------- */
+  .mm-room {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .mm-room > button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 64px;
+    padding: 10px 4px 9px;
+    border-radius: var(--r-ctl);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--ink-3);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 18px;
+    text-align: center;
+    color: var(--ink-2);
+    transition: background-color var(--d-1) var(--ease-out);
+  }
+  .mm-room > button:hover {
+    background: var(--well);
+  }
+  .mm-room > button[aria-disabled="true"] {
+    background: var(--well);
+    cursor: default;
+  }
+  .mm-room > button[aria-checked="true"] {
+    background: var(--canvas);
+    box-shadow: inset 0 0 0 2px var(--ink);
+    font-weight: var(--w-semi);
+    color: var(--ink);
+  }
+  .mm-room-dot {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px var(--ink-3);
+  }
+  .mm-room > button[aria-checked="true"] .mm-room-dot {
+    background: var(--ink);
+    box-shadow: none;
+    color: #ffffff;
+  }
+  @media (max-width: 479px) {
+    .mm-room {
+      gap: 4px;
+    }
+    .mm-room > button {
+      padding-inline: 2px;
+      font-size: 13px;
+      letter-spacing: -0.02em;
     }
   }
 

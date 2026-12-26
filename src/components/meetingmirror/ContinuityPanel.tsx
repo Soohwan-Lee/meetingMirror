@@ -19,7 +19,8 @@ import { Button, Segmented, Tabs, tabPanelProps } from "./primitives";
  *   diff   bring in the next meeting and see which lines held
  *   map    team-level patterns that keep coming back (no names, no scores)
  * Three outcomes, each with its own icon and colour: held, left out again,
- * became a problem.
+ * became a problem. Lines the next meeting never settled are counted apart, in
+ * neutral.
  */
 
 type ContTab = "check" | "diff" | "map";
@@ -307,6 +308,7 @@ function DiffTab() {
                 ["held", t("diff.held"), nextMeetingDrift.heldCount],
                 ["slipped", t("diff.slipped"), nextMeetingDrift.slippedCount],
                 ["recurred", t("diff.recurred"), nextMeetingDrift.recurredCount],
+                ["unobserved", t("diff.unobserved"), nextMeetingDrift.unobservedCount],
               ] as const
             ).map(([status, label, n]) => (
               <div key={status} className="mm-drift-cell" data-status={status}>

@@ -311,6 +311,8 @@ function statusChip(
   if (stage === "recheck-verified") {
     return { tone: "ok", label: t("map.done"), icon: <CheckIcon className="h-3 w-3" /> };
   }
+  // Closed by hand here: neutral, never the look of a team recheck.
+  if (stage === "self-marked") return { tone: "neutral", label: t("map.self") };
   if (audit.verdict === "repaired") {
     return { tone: "added", label: audit.verdictLabel, icon: <CheckIcon className="h-3 w-3" /> };
   }
@@ -434,21 +436,23 @@ export function GapCard({
     withinModeProbe,
     setWithinModeProbeItem,
     rowVerificationStates,
+    probesByRow,
   } = useMeetingMirror();
   const aligned = isRowExecutableAligned(c, audit);
   const status = statusChip(c, audit, t, rowVerificationStates[c.rowId]?.stage);
   const pair = audit.primaryPair;
   const composed = evaluation.composedTrack;
   const probe = useMemo(
-    () => (row ? getTopicConditionalProbe({ presetId, row, lang }) : null),
-    [presetId, row, lang],
+    () => (row ? (probesByRow[row.id] ?? getTopicConditionalProbe({ presetId, row, lang })) : null),
+    [probesByRow, presetId, row, lang],
   );
   const showProbe = Boolean(
     probe &&
       row &&
       (row.openConditions.length > 0 ||
         !aligned ||
-        rowVerificationStates[row.id]?.stage === "recheck-verified"),
+        rowVerificationStates[row.id]?.stage === "recheck-verified" ||
+        rowVerificationStates[row.id]?.stage === "self-marked"),
   );
   const rating = withinModeProbe[mediationMode];
   const probeLocked = Boolean(

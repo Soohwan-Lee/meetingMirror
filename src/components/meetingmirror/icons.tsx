@@ -164,6 +164,16 @@ export function CheckCircleIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
+/** Nothing was seen either way. */
+export function MinusCircleIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <Line className={className}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M8.5 12h7" />
+    </Line>
+  );
+}
+
 /** It came back open. */
 export function ReturnIcon({ className = "h-4 w-4" }: IconProps) {
   return (

@@ -61,6 +61,11 @@
   html:lang(ko) .mm-home-h1 {
     line-height: 1.28;
   }
+  /* The English lines are longer; this size keeps each on its own row. */
+  html:lang(en) .mm-home-h1 {
+    font-size: clamp(26px, 2.75vw, 40px);
+    line-height: 1.24;
+  }
   .mm-home-h1 > span {
     display: block;
     text-wrap: balance;
@@ -208,6 +213,112 @@
     .mm-show-line {
       font-size: 18px;
       line-height: 28px;
+    }
+  }
+
+  /* Both views share one grid cell, so switching never moves the page. */
+  .mm-show-lens-tabs {
+    margin: 10px 10px 0;
+  }
+  .mm-show-panels {
+    display: grid;
+  }
+  .mm-show-panels > [role="tabpanel"] {
+    display: flex;
+    grid-area: 1 / 1;
+    flex-direction: column;
+    min-width: 0;
+    border-radius: 0 0 18px 18px;
+  }
+  .mm-show-panels > [data-off="true"] {
+    visibility: hidden;
+  }
+  .mm-show-panels .mm-show-foot {
+    margin-top: auto;
+  }
+  .mm-show-mine {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+    margin: 10px;
+    padding: 18px;
+    border-radius: 12px;
+    background: var(--well);
+  }
+  .mm-show-mine-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--ink-2);
+  }
+  .mm-show-mine-head > span:first-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mm-show-mine .mm-pill {
+    background: var(--well-2);
+  }
+  .mm-show-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0;
+  }
+  .mm-show-pair > div,
+  .mm-show-say {
+    min-width: 0;
+    padding: 16px 18px;
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .mm-show-pair dt,
+  .mm-show-say > p:first-child {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--ink-3);
+  }
+  .mm-show-pair dd {
+    margin: 4px 0 0;
+    font-size: 18px;
+    font-weight: var(--w-bold);
+    line-height: 27px;
+    letter-spacing: -0.02em;
+  }
+  .mm-show-say > p + p {
+    margin-top: 4px;
+    font-size: 16px;
+    line-height: 26px;
+  }
+  .mm-show-mine > .mm-btn {
+    align-self: flex-start;
+    margin-top: auto;
+  }
+  @media (max-width: 639px) {
+    /* One column: let each view take its own height. */
+    .mm-show-panels > [data-off="true"] {
+      display: none;
+    }
+    .mm-show-mine {
+      margin: 8px;
+      padding: 14px;
+    }
+    .mm-show-pair > div,
+    .mm-show-say {
+      padding: 14px;
+    }
+    .mm-show-pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .mm-show-pair dd {
+      font-size: 16px;
+      line-height: 24px;
     }
   }
 

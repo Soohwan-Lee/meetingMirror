@@ -11,10 +11,13 @@ import {
 import type { Moment } from "@/lib/meetingmirror";
 import type { LikertValue } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
+import type { MessageKey } from "@/i18n/messages";
 import {
   ArrowRightIcon,
   CheckIcon,
   ChevronDownIcon,
+  LockIcon,
+  UsersIcon,
   XIcon,
 } from "./icons";
 import { getInitials, TKI_AXES, type WhoTone } from "./lib";
@@ -344,6 +347,136 @@ export function tabPanelProps(idBase: string, value: string) {
     "aria-labelledby": `${idBase}-tab-${value}`,
     tabIndex: 0,
   };
+}
+
+/* ---------------- The two lenses: Group View and Personal View ---------------- */
+
+export function LensTabs({
+  value,
+  onChange,
+  idBase,
+  className = "",
+}: {
+  value: "group" | "personal";
+  onChange: (value: "group" | "personal") => void;
+  idBase: string;
+  className?: string;
+}) {
+  const { t } = useLang();
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const options = [
+    { value: "group" as const, Icon: UsersIcon, name: t("lens.group"), sub: t("lens.groupSub") },
+    { value: "personal" as const, Icon: LockIcon, name: t("lens.personal"), sub: t("lens.personalSub") },
+  ];
+  function onKey(e: KeyboardEvent<HTMLButtonElement>, i: number) {
+    const next =
+      e.key === "ArrowRight" || e.key === "ArrowLeft" ? 1 - i : e.key === "Home" ? 0 : e.key === "End" ? 1 : null;
+    if (next === null) return;
+    e.preventDefault();
+    onChange(options[next].value);
+    refs.current[next]?.focus();
+  }
+  return (
+    <div role="tablist" aria-label={t("lens.aria")} className={`mm-lens-tabs ${className}`}>
+      {options.map(({ value: v, Icon, name, sub }, i) => (
+        <button
+          key={v}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+          type="button"
+          role="tab"
+          id={`${idBase}-tab-${v}`}
+          aria-selected={v === value}
+          aria-controls={`${idBase}-panel-${v}`}
+          tabIndex={v === value ? 0 : -1}
+          onClick={() => onChange(v)}
+          onKeyDown={(e) => onKey(e, i)}
+        >
+          <Icon className="h-[18px] w-[18px]" />
+          <span className="mm-lens-name">{name}</span>
+          <span className="mm-lens-sub">{sub}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------- Would teammates pick the same? One tap, five points ---------------- */
+
+export type RoomPick = { belief: "same" | "different" | "unsure"; confidence: 50 | 75 | 90 };
+
+const ROOM_STEPS: Array<RoomPick & { key: MessageKey }> = [
+  { belief: "same", confidence: 90, key: "room.same90" },
+  { belief: "same", confidence: 75, key: "room.same75" },
+  { belief: "unsure", confidence: 50, key: "room.unsure50" },
+  { belief: "different", confidence: 75, key: "room.different75" },
+  { belief: "different", confidence: 90, key: "room.different90" },
+];
+
+function roomIndex(pick: RoomPick | null | undefined): number {
+  if (!pick) return -1;
+  return ROOM_STEPS.findIndex(
+    (s) => s.belief === pick.belief && (pick.belief === "unsure" || s.confidence === pick.confidence),
+  );
+}
+
+/** The wording of a stored pick, e.g. "Surely same". */
+export function roomPickKey(pick: RoomPick | null | undefined): MessageKey | null {
+  return ROOM_STEPS[roomIndex(pick)]?.key ?? null;
+}
+
+/**
+ * Arrow keys only move focus here: a pick is final once the results have
+ * been seen and can move the page on, so it takes a click, Enter or Space.
+ */
+export function RoomScale({
+  value,
+  onChange,
+  labelledBy,
+  locked = false,
+}: {
+  value: RoomPick | null;
+  onChange: (pick: RoomPick) => void;
+  labelledBy: string;
+  /** Shows the pick but takes no new one. */
+  locked?: boolean;
+}) {
+  const { t } = useLang();
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const at = roomIndex(value);
+  function onKey(e: KeyboardEvent<HTMLButtonElement>, i: number) {
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    refs.current[(i + step + ROOM_STEPS.length) % ROOM_STEPS.length]?.focus();
+  }
+  return (
+    <div role="radiogroup" aria-labelledby={labelledBy} aria-disabled={locked || undefined} className="mm-room">
+      {ROOM_STEPS.map((s, i) => (
+        <button
+          key={s.key}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+          type="button"
+          role="radio"
+          aria-checked={i === at}
+          tabIndex={i === at || (at < 0 && i === 0) ? 0 : -1}
+          aria-disabled={locked || undefined}
+          onClick={() => {
+            if (!locked) onChange({ belief: s.belief, confidence: s.confidence });
+          }}
+          onKeyDown={(e) => onKey(e, i)}
+        >
+          <span className="mm-room-dot" aria-hidden="true">
+            {i === at ? <CheckIcon className="h-3 w-3" /> : null}
+          </span>
+          <span>{t(s.key)}</span>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /* ---------------- Option card ---------------- */

@@ -14,17 +14,20 @@ import { writeClipboard } from "./lib";
  * from the transcript: it is what a person intends, not what was said. Once
  * the line is filled in, the same scene is asked again of the revised line,
  * and teammates' answers travel as short codes. Sample answers appear only
- * when asked for, and are always labelled as samples.
+ * when asked for, and are always labelled as samples. Marking a line done by
+ * hand is shown beside the three stages, never as one of them.
  */
 
-const STAGES: VerificationStage[] = ["open", "model-aligned", "recheck-verified"];
+type MeterStage = Exclude<VerificationStage, "self-marked">;
+
+const STAGES: MeterStage[] = ["open", "model-aligned", "recheck-verified"];
 const STAGE_KEY = {
   open: "intent.stage1",
   "model-aligned": "intent.stage2",
   "recheck-verified": "intent.stage3",
-} as const;
+} as const satisfies Record<MeterStage, string>;
 
-export function StageMeter({ stage }: { stage: VerificationStage }) {
+export function StageMeter({ stage }: { stage: MeterStage }) {
   const { t } = useLang();
   const at = STAGES.indexOf(stage);
   return (
@@ -63,17 +66,24 @@ export function ExecutionProbe({ probe }: { probe: TopicConditionalProbe }) {
     setSamplePeerProbesActive,
     rowCompatibilities,
     rowVerificationStates,
+    recheckStaleByRow,
     validTeamPackets,
+    groupFramingExplicit,
+    groupFramingMode,
   } = useMeetingMirror();
 
   const generalMode = !isResearchMode && studyCondition === null;
   const isProtectedView =
     mediationMode === "mediated" ||
+    (groupFramingExplicit && groupFramingMode === "anon") ||
     ((studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked);
   const verification = rowVerificationStates[probe.rowId];
   const stage: VerificationStage = verification?.stage ?? "open";
+  const selfMarked = stage === "self-marked";
+  const meterStage: MeterStage =
+    stage === "self-marked" ? (verification?.modelAligned ? "model-aligned" : "open") : stage;
   const canRecheck =
-    stage !== "open" &&
+    verification?.modelAligned === true &&
     (generalMode || (mirrorMode === "rashomon" && studyCondition !== "C1"));
   const [recheckOpen, setRecheckOpen] = useState(false);
   const [code, setCode] = useState("");
@@ -83,7 +93,9 @@ export function ExecutionProbe({ probe }: { probe: TopicConditionalProbe }) {
   // Taking the fix back also takes the recheck away.
   const rechecking = recheckOpen && canRecheck;
   const answers = rechecking ? recheckProbes : conditionalProbes;
-  const answer = answers[probe.rowId] ?? null;
+  // An answer given to an earlier wording of the line no longer counts.
+  const stale = rechecking && Boolean(recheckStaleByRow[probe.rowId]);
+  const answer = stale ? null : (answers[probe.rowId] ?? null);
   const compat = rechecking
     ? rowCompatibilities[probe.rowId]?.recheck ?? null
     : rowCompatibilities[probe.rowId]?.initial ?? null;
@@ -136,9 +148,21 @@ export function ExecutionProbe({ probe }: { probe: TopicConditionalProbe }) {
         <h3 id={groupId} className="mm-stage-h">
           {rechecking ? t("intent.recheckTitle") : t("intent.title")}
         </h3>
-        <StageMeter stage={stage} />
+        <div className="mm-probe-marks">
+          <StageMeter stage={meterStage} />
+          {selfMarked ? (
+            <span className="mm-pill" data-tone="self">
+              {t("intent.selfMarked")}
+            </span>
+          ) : null}
+        </div>
       </div>
       <p className="mm-probe-scene">{probe.vignette}</p>
+      {stale ? (
+        <p className="mm-probe-stale" role="status">
+          {t("intent.stale")}
+        </p>
+      ) : null}
 
       <div className="mm-probe-options" role="group" aria-labelledby={groupId}>
         {probe.options.map((opt) => {
@@ -164,6 +188,11 @@ export function ExecutionProbe({ probe }: { probe: TopicConditionalProbe }) {
         <p className="mm-probe-result" data-status={compat?.status} aria-live="polite">
           {compat && (answer || sampled || compat.source === "observed-team") ? (
             <>
+              {compat.status === "draft-mismatch" || compat.status === "deadlock-risk" ? (
+                <span className="mm-pill" data-tone="filled">
+                  {compat.status === "draft-mismatch" ? t("intent.stDraft") : t("intent.stDeadlock")}
+                </span>
+              ) : null}
               <strong>{compat.headline}</strong> <span>{compat.detail}</span>
             </>
           ) : (

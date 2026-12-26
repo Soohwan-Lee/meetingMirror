@@ -249,6 +249,8 @@ export function SetupView() {
     facilitatorUnlocked,
     setFacilitatorUnlocked,
     presetId,
+    actualMinutes,
+    setActualMinutes,
     startSession,
     startDirectAudit,
     hasResumableSession,
@@ -266,7 +268,7 @@ export function SetupView() {
   const researchOn = isResearchMode || studyCondition !== null;
   const isBlindCondition = studyCondition === "C1" || studyCondition === "C2";
   const showParticipantEntry = isBlindCondition && !facilitatorUnlocked;
-  const exampleRoute = isBlindCondition ? "/predict" : "/mirror";
+  const exampleRoute = isBlindCondition && !facilitatorUnlocked ? "/predict" : "/mirror";
 
   const heroPreset = TRANSCRIPT_PRESETS[0];
   const heroFocus = useMemo(() => getPresetBriefBundle(heroPreset.id, lang).defaultFocus, [heroPreset.id, lang]);
@@ -325,9 +327,21 @@ export function SetupView() {
     if (/\.(txt|vtt|srt)$/i.test(file.name)) handleMineChange(await file.text());
   }
 
-  function handleStartExample(id: string, seat: string) {
+  /* A new session locks the study again; an unlocked facilitator going straight to the results stays unlocked. */
+  function startAudit(id: string | undefined, seat: string) {
     startDirectAudit(id, seat);
+    if (isBlindCondition && facilitatorUnlocked) setFacilitatorUnlocked(true);
+  }
+
+  function handleStartExample(id: string, seat: string) {
+    startAudit(id, seat);
     router.push(exampleRoute);
+  }
+
+  /** The hero example, read check first. */
+  function handleTryRead() {
+    startDirectAudit(heroPreset.id, heroFocus);
+    router.push("/predict");
   }
 
   /** Own notes, straight to the gaps (or the C0 summary baseline). */
@@ -338,7 +352,7 @@ export function SetupView() {
       router.push("/mirror");
       return;
     }
-    startDirectAudit(undefined, focusPerson);
+    startAudit(undefined, focusPerson);
     router.push("/mirror");
   }
 
@@ -483,7 +497,7 @@ export function SetupView() {
               </Button>
             </div>
           </div>
-          <ShowcaseWindow presetId={heroPreset.id} focus={heroFocus} />
+          <ShowcaseWindow presetId={heroPreset.id} focus={heroFocus} onTryRead={handleTryRead} />
         </section>
       ) : null}
 
@@ -552,6 +566,32 @@ export function SetupView() {
                 )}
               </p>
             </div>
+
+            {studyCondition === null ? (
+              <details className="group mm-home-context [&_summary::-webkit-details-marker]:hidden">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[15px] font-bold text-ink">
+                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    {t("own.actual")}
+                    {actualMinutes.trim() ? <span className="mm-help">{t("own.actualOn")}</span> : null}
+                  </span>
+                  <ChevronDownIcon className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="space-y-2 pb-4">
+                  <textarea
+                    value={actualMinutes}
+                    onChange={(e) => setActualMinutes(e.target.value)}
+                    rows={5}
+                    placeholder={t("own.actualPh")}
+                    aria-label={t("own.actual")}
+                    aria-describedby="mine-actual-help"
+                    className="mm-field"
+                  />
+                  <p id="mine-actual-help" className="mm-help">
+                    {t("own.actualHelp")}
+                  </p>
+                </div>
+              </details>
+            ) : null}
 
             {mineTurns > 0 ? (
               <div className="space-y-2">

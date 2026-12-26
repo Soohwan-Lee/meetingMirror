@@ -1,5 +1,326 @@
 /* Step 2, the dry-run. Everything stays inside @layer components. */
 @layer components {
+  /* ---------------- Lens switcher and the study framing note ---------------- */
+  .mm-lens {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: calc(1120px + 2 * var(--gutter));
+    margin: 0 auto;
+    padding: 20px var(--gutter) 0;
+  }
+  .mm-lens[data-study="true"] {
+    max-width: 960px;
+    padding: 0 0 12px;
+  }
+  .mm-framing {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+    padding: 20px 24px;
+    border: 1px solid var(--hair);
+    border-radius: var(--r-card);
+    background: var(--surface);
+  }
+  .mm-framing > h2 {
+    font-size: 18px;
+    font-weight: var(--w-bold);
+    line-height: 27px;
+    letter-spacing: -0.015em;
+  }
+  .mm-framing > p {
+    font-size: 15px;
+    line-height: 24px;
+    color: var(--ink-2);
+  }
+  .mm-framing > .mm-framing-q {
+    font-weight: var(--w-semi);
+    color: var(--ink);
+  }
+  .mm-framing > .mm-pill {
+    align-self: flex-start;
+  }
+  .mm-framing > ul {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--well);
+    font-size: 15px;
+    line-height: 24px;
+    list-style: none;
+  }
+
+  /* ==================================================================
+     Personal View: the same rail and stage, set into a quiet well.
+     Ink only. Emerald would claim a team recheck, so it never appears.
+     ================================================================== */
+  .mm-personal {
+    max-width: 1200px;
+    margin: 16px auto 40px;
+    padding: 20px;
+    border-radius: 20px;
+    background: var(--well);
+  }
+  .mm-personal-lock {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+    padding: 11px 16px;
+    border-radius: 12px;
+    background: var(--well-2);
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--ink-2);
+  }
+  .mm-personal-lock > svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+  .mm-personal-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .mm-personal-title {
+    margin-bottom: 12px;
+    font-size: 20px;
+    font-weight: var(--w-bold);
+    line-height: 28px;
+    letter-spacing: -0.02em;
+  }
+  .mm-personal-lines {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .mm-personal-pick {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+    transition: background-color var(--d-1) var(--ease-out);
+  }
+  .mm-personal-num {
+    font-family: var(--font-num);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 20px;
+    color: var(--ink-3);
+  }
+  .mm-personal-text {
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--ink-2);
+  }
+  .mm-personal-pick[aria-current="true"] .mm-personal-text {
+    font-weight: var(--w-semi);
+    color: var(--ink);
+  }
+  .mm-personal-state {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 20px;
+    color: var(--ink-3);
+  }
+  .mm-personal-pick[aria-current="true"] .mm-personal-state {
+    color: var(--ink-2);
+  }
+  .mm-personal-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    animation: mm-fade var(--d-3) var(--ease-out) both;
+  }
+  .mm-personal-stage > .mm-card {
+    padding: 24px 28px;
+  }
+  .mm-personal-line {
+    scroll-margin-top: calc(var(--header-h) + 80px);
+    font-size: 21px;
+    font-weight: var(--w-bold);
+    line-height: 31px;
+    letter-spacing: -0.02em;
+  }
+  .mm-personal-line:focus,
+  .mm-personal-line:focus-visible {
+    outline: none;
+  }
+  .mm-personal-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 14px 0 0;
+  }
+  .mm-personal-pair > div {
+    min-width: 0;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--well);
+  }
+  .mm-personal-pair dt {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--ink-3);
+  }
+  .mm-personal-pair dd {
+    margin: 3px 0 0;
+    font-size: 16px;
+    font-weight: var(--w-semi);
+    line-height: 25px;
+  }
+  .mm-personal-pair dd + dd {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 22px;
+    color: var(--ink-2);
+  }
+  .mm-personal-say {
+    margin-top: 14px;
+    font-size: 15px;
+    line-height: 24px;
+    color: var(--ink-2);
+  }
+  .mm-personal-say > strong {
+    display: block;
+    font-weight: var(--w-semi);
+    color: var(--ink);
+  }
+  .mm-personal-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .mm-personal-stack > .mm-field,
+  .mm-personal-stack > .mm-room,
+  .mm-personal-stack > .mm-stage-quote {
+    width: 100%;
+  }
+  .mm-personal-stack > .mm-stage-quote {
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: var(--well);
+  }
+  .mm-personal-keep[aria-pressed="true"] {
+    background: var(--canvas);
+    box-shadow: inset 0 0 0 1.5px var(--ink);
+  }
+  .mm-personal-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  @media (min-width: 1024px) {
+    .mm-personal {
+      padding: 24px;
+    }
+    .mm-personal-grid {
+      grid-template-columns: 304px minmax(0, 780px);
+      align-items: start;
+      justify-content: center;
+      gap: 36px;
+    }
+    .mm-personal-rail {
+      position: sticky;
+      top: calc(var(--header-h) + 24px);
+    }
+    .mm-personal-lines {
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mm-personal-pick {
+      grid-template-columns: 24px minmax(0, 1fr);
+      gap: 4px 6px;
+      padding: 14px 16px;
+      border: 1px solid transparent;
+      border-radius: 14px;
+    }
+    .mm-personal-pick:hover {
+      background: var(--well-2);
+    }
+    .mm-personal-pick[aria-current="true"] {
+      border-color: var(--hair);
+      background: var(--surface);
+      box-shadow: var(--shadow-card);
+    }
+    .mm-personal-state {
+      grid-column: 2;
+    }
+  }
+  @media (max-width: 1023px) {
+    .mm-personal {
+      margin-inline: var(--gutter);
+    }
+    .mm-personal-lines {
+      gap: 3px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--well-2);
+    }
+    .mm-personal-lines > li {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    .mm-personal-pick {
+      justify-items: center;
+      align-content: start;
+      height: 100%;
+      min-height: 52px;
+      padding: 6px 4px;
+      border-radius: 9px;
+      text-align: center;
+    }
+    .mm-personal-pick[aria-current="true"] {
+      background: var(--surface);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+    }
+    .mm-personal-state {
+      font-size: 12.5px;
+      line-height: 17px;
+      letter-spacing: -0.02em;
+    }
+    .mm-personal-text {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+  @media (max-width: 639px) {
+    .mm-personal {
+      margin-inline: 8px;
+      padding: 12px;
+    }
+    .mm-personal-stage > .mm-card {
+      padding: 20px 18px;
+    }
+    .mm-personal-line {
+      font-size: 19px;
+      line-height: 29px;
+    }
+    .mm-personal-pair {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+    .mm-personal-bar > .mm-btn {
+      flex: 1;
+    }
+  }
+
   /* ==================================================================
      General mode: decisions in a rail, one dry-run at a time
      ================================================================== */
@@ -434,6 +755,9 @@
   .mm-stage-steps > span[data-tone="filled"] {
     background: var(--amber-dot);
   }
+  .mm-stage-steps > span[data-tone="self"] {
+    background: var(--ink-3);
+  }
   .mm-stage-steps > span[data-tone="done"] {
     background: var(--emerald-dot);
   }
@@ -576,6 +900,29 @@
     display: block;
     font-weight: var(--w-semi);
     color: var(--ink);
+  }
+  .mm-probe-result > .mm-pill {
+    margin-bottom: 6px;
+  }
+  .mm-probe-result[data-status="draft-mismatch"] strong,
+  .mm-probe-result[data-status="deadlock-risk"] strong {
+    color: var(--amber-ink);
+  }
+  .mm-probe-marks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .mm-probe-stale {
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-left: 3px solid var(--amber-dot);
+    border-radius: 0 var(--r-chip) var(--r-chip) 0;
+    background: var(--amber-bg);
+    font-size: 14.5px;
+    line-height: 22px;
+    color: var(--ink-2);
   }
   .mm-probe-result[data-status="incompatible"] strong {
     color: var(--rose-ink);

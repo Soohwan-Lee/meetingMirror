@@ -75,15 +75,22 @@ export function LineStage({
   onInspect: (rowId: string, turnId?: string | null) => void;
 }) {
   const { t, lang } = useLang();
-  const { presetId, selectCounterfactual, rowVerificationStates } = useMeetingMirror();
+  const { presetId, selectCounterfactual, rowVerificationStates, probesByRow, setDecisionResolution } =
+    useMeetingMirror();
   const [editing, setEditing] = useState(false);
   const [whoView, setWhoView] = useState(false);
   const { text, push } = useRewriteDraft(workbench);
-  const probe = useMemo(() => (row ? getTopicConditionalProbe({ presetId, row, lang }) : null), [presetId, row, lang]);
+  const probe = useMemo(
+    () => (row ? (probesByRow[row.id] ?? getTopicConditionalProbe({ presetId, row, lang })) : null),
+    [probesByRow, presetId, row, lang],
+  );
 
   const { storyboard, rewrite, original, sample, liveEval } = workbench;
   const confirmed = row?.resolution.status === "resolved";
-  const verified = rowVerificationStates[c.rowId]?.stage === "recheck-verified";
+  const verification = rowVerificationStates[c.rowId];
+  const verified = verification?.stage === "recheck-verified";
+  // Closed by hand: not the same thing as rechecked by the team.
+  const selfMarked = verification?.stage === "self-marked";
   const fixed = storyboard.mode === "repaired";
   const canMark = openTotal > 0;
   const choosable = canMark
@@ -109,10 +116,19 @@ export function LineStage({
   ) : null;
 
   return (
-    <section className="mm-stage" aria-labelledby={headingId} data-fixed={fixed || !canMark ? "true" : undefined}>
+    <section
+      className="mm-stage"
+      aria-labelledby={headingId}
+      data-fixed={(selfMarked ? verification.modelAligned : fixed || !canMark) ? "true" : undefined}
+    >
       {/* 1. The decision, and what was said about it */}
       <div className="mm-card mm-stage-decision">
         <span className="mm-pill">{position}</span>
+        {selfMarked ? (
+          <span className="mm-pill ml-1.5" data-tone="self">
+            {t("map.self")}
+          </span>
+        ) : null}
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className="mm-stage-line">
           {liveEval.isEdited && rewrite ? rewrite : original}
         </h2>
@@ -162,7 +178,7 @@ export function LineStage({
       <div className="mm-card mm-stage-tray" role="group" aria-labelledby={fillId}>
         <div className="mm-stage-tray-head">
           <h3 id={fillId} className="mm-stage-h">
-            {canMark ? t("gap.fillTitle") : t("gap.fillNone")}
+            {canMark ? t("gap.fillTitle") : selfMarked ? t("map.self") : t("gap.fillNone")}
           </h3>
           {canMark ? (
             <button
@@ -202,7 +218,25 @@ export function LineStage({
             </div>
           </div>
         ) : !canMark ? (
-          <p className="mm-stage-fine">{confirmed ? t("gap.lineConfirmed") : t("gap.lineFine")}</p>
+          <>
+            <p className="mm-stage-fine">
+              {verified ? t("map.done") : confirmed ? t("gap.lineConfirmed") : t("gap.lineFine")}
+            </p>
+            {selfMarked && row && row.openConditions.length > 0 ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-3"
+                onClick={() => {
+                  setDecisionResolution(row.id, { status: "needs-check" });
+                  // This button goes away, so focus returns to the line.
+                  headingRef.current?.focus({ preventScroll: true });
+                }}
+              >
+                {t("gap.reopen")}
+              </Button>
+            ) : null}
+          </>
         ) : (
           <>
             {liveEval.isEdited ? (
@@ -257,7 +291,7 @@ export function LineStage({
       </div>
 
       {/* 4. Would everyone start the same way? */}
-      {probe && (openTotal > 0 || verified) ? (
+      {probe && (openTotal > 0 || verified || (selfMarked && Boolean(row?.openConditions.length))) ? (
         <div className="mm-card">
           <ExecutionProbe key={probe.rowId} probe={probe} />
         </div>

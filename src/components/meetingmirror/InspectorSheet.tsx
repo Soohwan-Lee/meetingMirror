@@ -90,6 +90,8 @@ export function InspectorSheet({
     withinModeProbe,
     setWithinModeProbeItem,
     setActiveTurnId,
+    groupFramingExplicit,
+    groupFramingMode,
   } = useMeetingMirror();
 
   const [showAll, setShowAll] = useState(false);
@@ -107,7 +109,9 @@ export function InspectorSheet({
   const moment = momentId ? analysis?.moments.find((m) => m.id === momentId) ?? null : null;
   const me = analysis?.focusPerson || focusPerson;
 
-  const namesLocked = (studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked;
+  const namesLocked =
+    ((studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked) ||
+    (groupFramingExplicit && groupFramingMode === "anon");
   const isProtected = mediationMode === "mediated" || namesLocked;
 
   const roleOf = useMemo(() => {

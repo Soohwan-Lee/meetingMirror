@@ -57,6 +57,8 @@ export function TeamPacketPanel({
     mediationMode,
     studyCondition,
     facilitatorUnlocked,
+    groupFramingExplicit,
+    groupFramingMode,
     teamPacketsSimulated,
     importTeamPacket,
     removeTeamPacket,
@@ -71,6 +73,7 @@ export function TeamPacketPanel({
   // F3: Seal participant counts, gauges, pin counts, and Peeked/Pure Blind tags in protected view.
   const isProtectedView =
     mediationMode === "mediated" ||
+    (groupFramingExplicit && groupFramingMode === "anon") ||
     ((studyCondition === "C1" || studyCondition === "C2") &&
       !facilitatorUnlocked);
 

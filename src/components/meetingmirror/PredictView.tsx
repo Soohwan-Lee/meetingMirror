@@ -22,16 +22,19 @@ import {
   PersonAvatar,
   Pills,
   RoleTag,
+  RoomScale,
+  roomPickKey,
   Segmented,
+  type RoomPick,
 } from "./primitives";
 import { isSameName, shortMeetingMeta, writeClipboard } from "./lib";
 
 /*
  * Step 2 — My read (optional).
  *
- * General mode: "with only this line, what would you do first tomorrow?"
- * One notes line per card, tactile option cards, one card in focus at a
- * time, a mini lane once chosen. No transcript, no peek dialog.
+ * General mode: "with only this line, what would you do first tomorrow?",
+ * then "would teammates pick the same?". One notes line per card, one card
+ * in focus at a time, a mini lane once chosen. No transcript, no peek dialog.
  *
  * Research mode (?mode=research, C1, C2): strict pure-blind recall. Only
  * neutral topic titles (never the recorded line), masked conversation
@@ -74,6 +77,10 @@ export function PredictView() {
     setPinJot,
     topicActionChoices,
     setTopicActionChoice,
+    roomExpectations,
+    roomExpectationsFrozenAt,
+    setRoomExpectation,
+    setActiveMirrorLens,
     recordBlindRecallCompleted,
     recordKeyboardScrubUsed,
     retryAnalyze,
@@ -91,6 +98,9 @@ export function PredictView() {
   const flowWrapRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const briefRef = useRef<HTMLDivElement>(null);
+  const advanceTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(advanceTimer.current), []);
 
   const blindProtocol = studyCondition === "C1" || studyCondition === "C2";
   const researchRecall = isResearchMode || blindProtocol;
@@ -158,7 +168,22 @@ export function PredictView() {
 
   if (!isHydrated || parsedTranscript.turns.length === 0) return null;
 
-  const doneCount = topics.filter((tp) => Boolean(topicActionChoices[tp.id])).length;
+  const rowIdFor = (topicId: string) => decisionLedger.find((r) => r.topicId === topicId)?.id ?? null;
+  /* A read made before the results were seen can't be changed afterwards. */
+  const isLocked = (rowId: string) =>
+    roomExpectationsFrozenAt !== null && roomExpectations[rowId]?.timing === "before-mirror";
+  const isUnsure = (topicId: string, optionId: string) =>
+    specs.get(topicId)?.actionOptions.find((o) => o.id === optionId)?.polarity === "unsure";
+  /* General mode: an action, plus a read of the team when there is one to ask for. */
+  const isFinished = (topicId: string) => {
+    const choice = topicActionChoices[topicId];
+    if (!choice) return false;
+    const rowId = rowIdFor(topicId);
+    return !rowId || Boolean(roomExpectations[rowId]) || isUnsure(topicId, choice);
+  };
+  const doneCount = topics.filter((tp) =>
+    researchRecall ? Boolean(topicActionChoices[tp.id]) : isFinished(tp.id),
+  ).length;
   const plan = getMyPlanTrack({ topics, specs, topicActionChoices });
   const planByTopic = new Map(plan.map((stop) => [stop.topicId, stop]));
   const waiting = waitingToAdvance && isAnalyzing;
@@ -172,6 +197,7 @@ export function PredictView() {
 
   function handleProceed() {
     recordBlindRecallCompleted();
+    if (!researchRecall && Object.keys(roomExpectations).length > 0) setActiveMirrorLens("personal");
     if (analysis) {
       router.push("/mirror");
       return;
@@ -181,6 +207,7 @@ export function PredictView() {
   }
 
   function handleSkip() {
+    if (!researchRecall) setActiveMirrorLens("group");
     if (analysis) {
       router.push("/mirror");
       return;
@@ -246,16 +273,41 @@ export function PredictView() {
   /* ================================================================ */
   if (!researchRecall) {
     const recordedByTopic = new Map(decisionLedger.map((r) => [r.topicId, r.recordedAs]));
-    const firstOpen = topics.find((tp) => !topicActionChoices[tp.id])?.id ?? null;
+    const firstOpen = topics.find((tp) => !isFinished(tp.id))?.id ?? null;
     const currentId = activeId === "none" ? null : activeId ?? firstOpen;
+
+    const nextOpen = (topicId: string) => {
+      const idx = topics.findIndex((tp) => tp.id === topicId);
+      const next =
+        topics.slice(idx + 1).find((tp) => !isFinished(tp.id)) ??
+        topics.slice(0, idx).find((tp) => !isFinished(tp.id));
+      return next ? next.id : "none";
+    };
+
+    const openCard = (topicId: string) => {
+      window.clearTimeout(advanceTimer.current);
+      setActiveId(topicId);
+    };
 
     const choose = (topicId: string, optionId: string) => {
       setTopicActionChoice(topicId, optionId);
-      const idx = topics.findIndex((tp) => tp.id === topicId);
-      const next =
-        topics.slice(idx + 1).find((tp) => !topicActionChoices[tp.id]) ??
-        topics.slice(0, idx).find((tp) => !topicActionChoices[tp.id]);
-      setActiveId(next ? next.id : "none");
+      // Stay for the second question, unless there is none left to answer.
+      const rowId = rowIdFor(topicId);
+      const stay = rowId !== null && !isUnsure(topicId, optionId) && !isLocked(rowId);
+      openCard(stay ? topicId : nextOpen(topicId));
+      if (stay) {
+        // On a phone the second question opens under the bar.
+        requestAnimationFrame(() =>
+          document.getElementById(`room-${topicId}`)?.parentElement?.scrollIntoView({ block: "nearest" }),
+        );
+      }
+    };
+
+    const pickRoom = (topicId: string, rowId: string, pick: RoomPick) => {
+      setRoomExpectation(rowId, pick);
+      openCard(topicId);
+      const next = nextOpen(topicId);
+      advanceTimer.current = window.setTimeout(() => setActiveId(next), 260);
     };
 
     const order = plan
@@ -280,7 +332,11 @@ export function PredictView() {
           {topics.map((topic) => {
             const spec = specs.get(topic.id);
             const chosen = topicActionChoices[topic.id] ?? null;
-            const state = topic.id === currentId ? "active" : chosen ? "done" : "todo";
+            const finished = isFinished(topic.id);
+            const state = topic.id === currentId ? "active" : finished ? "done" : "todo";
+            const rowId = rowIdFor(topic.id);
+            const askRoom = rowId && chosen && !isUnsure(topic.id, chosen) ? rowId : null;
+            const roomKey = askRoom ? roomPickKey(roomExpectations[askRoom]) : null;
             const line = recordedByTopic.get(topic.id) || topic.neutralTitle;
             const stop = planByTopic.get(topic.id);
             const main = spec?.actionOptions.filter((o) => o.polarity !== "unsure") ?? [];
@@ -295,8 +351,8 @@ export function PredictView() {
                 <div className="mm-read-card-head">
                   <span className="mm-t-xs">{t("read.topicOf", { n: topic.order, total: topics.length })}</span>
                   {state !== "active" ? (
-                    <button type="button" className="mm-textlink ml-auto text-[13px]" onClick={() => setActiveId(topic.id)}>
-                      {chosen ? t("read.edit") : t("read.pick")}
+                    <button type="button" className="mm-textlink ml-auto text-[13px]" onClick={() => openCard(topic.id)}>
+                      {finished ? t("read.edit") : t("read.pick")}
                     </button>
                   ) : null}
                 </div>
@@ -306,7 +362,7 @@ export function PredictView() {
 
                 {state === "active" && spec ? (
                   <div className="mm-read-body">
-                    <p id={`q-${topic.id}`} className="mm-help">
+                    <p id={`q-${topic.id}`} className="mm-read-q">
                       {spec.questionPrompt}
                     </p>
                     <div role="radiogroup" aria-labelledby={`q-${topic.id}`} className="space-y-3">
@@ -337,6 +393,20 @@ export function PredictView() {
                         </button>
                       ) : null}
                     </div>
+                    {askRoom ? (
+                      <div className="mm-read-room">
+                        <p id={`room-${topic.id}`} className="mm-read-q">
+                          {t("room.q")}
+                        </p>
+                        <RoomScale
+                          value={roomExpectations[askRoom] ?? null}
+                          onChange={(pick) => pickRoom(topic.id, askRoom, pick)}
+                          labelledBy={`room-${topic.id}`}
+                          locked={isLocked(askRoom)}
+                        />
+                        <p className="mm-help">{t(isLocked(askRoom) ? "room.locked" : "room.private")}</p>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
 
@@ -354,6 +424,11 @@ export function PredictView() {
                         ]}
                       />
                     )}
+                    {state === "done" && roomKey ? (
+                      <p className="mm-help mt-2">
+                        {t("room.mine")} {t(roomKey)}
+                      </p>
+                    ) : null}
                   </div>
                 ) : null}
               </li>
@@ -368,7 +443,7 @@ export function PredictView() {
             <>
               <span className="mm-read-progress" aria-hidden="true">
                 {topics.map((tp) => (
-                  <span key={tp.id} data-on={topicActionChoices[tp.id] ? "true" : undefined} />
+                  <span key={tp.id} data-on={isFinished(tp.id) ? "true" : undefined} />
                 ))}
               </span>
               <span className="mm-count shrink-0">{t("read.progress", { n: doneCount, total: topics.length })}</span>
@@ -517,6 +592,8 @@ export function PredictView() {
               const spec = specs.get(topic.id);
               const chosen = topicActionChoices[topic.id] ?? null;
               const stop = planByTopic.get(topic.id);
+              const rowId = rowIdFor(topic.id);
+              const askRoom = rowId && chosen && !isUnsure(topic.id, chosen) ? rowId : null;
               return (
                 <li
                   key={topic.id}
@@ -556,6 +633,20 @@ export function PredictView() {
                               ]}
                             />
                           )
+                        ) : null}
+                        {askRoom ? (
+                          <div className="mm-read-room">
+                            <p id={`room-${topic.id}`} className="mm-read-q">
+                              {t("room.q")}
+                            </p>
+                            <RoomScale
+                              value={roomExpectations[askRoom] ?? null}
+                              onChange={(pick) => setRoomExpectation(askRoom, pick)}
+                              labelledBy={`room-${topic.id}`}
+                          locked={isLocked(askRoom)}
+                            />
+                            <p className="mm-help">{t(isLocked(askRoom) ? "room.locked" : "room.privateStudy")}</p>
+                          </div>
                         ) : null}
                       </>
                     ) : null}
