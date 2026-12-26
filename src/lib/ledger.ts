@@ -123,7 +123,13 @@ export type DecisionLedgerRow = {
   linkedMomentId: string | null;
   linkedHotspotId: string | null;
   recordedAs: string;
-  recordedSource: "ai-summary-draft" | "custom-notes";
+  recordedSource:
+    | "actual-minutes"
+    | "draft-extracted"
+    | "ai-summary-draft"
+    | "custom-notes";
+  actualMinutesMatchedTurnIds?: string[];
+  actualMinutesGrounded?: boolean;
   myMemoryFeel: TopicFeel;
   myPinSummary: {
     pinnedCount: number;
@@ -2813,6 +2819,186 @@ function computeTopicAssumptionAndFeelSignals(params: {
   };
 }
 
+const MINUTES_BULLET_PREFIX_RE =
+  /^(?:[-*•·‣▪▫◦—–]\s+|\[\s*[xX ]?\s*\]\s+|\d+[.)]\s+|#+\s+)/;
+const MINUTES_DIVIDER_RE = /^[-=_*·\s]+$/;
+const MINUTES_HEADING_ONLY_RE =
+  /^(?:회의록|결정\s*사항|결정|요약|안건|메모|meeting\s*notes|minutes|decisions|summary|action\s*items|notes)\s*[:：]?$/i;
+const KO_PARTICLE_SUFFIX_RE =
+  /(?:에서|에게|으로|부터|까지|처럼|보다|은|는|이|가|을|를|에|의|로|도|만|과|와)$/;
+
+export function parseActualMinutesLines(actualMinutes: string): string[] {
+  if (!actualMinutes || !actualMinutes.trim()) return [];
+  const rawLines = actualMinutes.replace(/\r\n/g, "\n").split(/\n+/);
+  const out: string[] = [];
+  for (const raw of rawLines) {
+    let cleaned = raw.trim();
+    if (!cleaned || MINUTES_DIVIDER_RE.test(cleaned)) continue;
+    while (MINUTES_BULLET_PREFIX_RE.test(cleaned)) {
+      cleaned = cleaned.replace(MINUTES_BULLET_PREFIX_RE, "").trim();
+    }
+    cleaned = cleaned.replace(/\s+/g, " ").trim();
+    if (cleaned.length < 2) continue;
+    if (MINUTES_DIVIDER_RE.test(cleaned) || MINUTES_HEADING_ONLY_RE.test(cleaned)) {
+      continue;
+    }
+    out.push(cleaned);
+  }
+  return out;
+}
+
+function tokenizeMinutesMatch(text: string): string[] {
+  const cleaned = text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
+    .split(/\s+/)
+    .map((tok) => tok.trim())
+    .filter(Boolean);
+
+  const out = new Set<string>();
+  for (const tok of cleaned) {
+    if (/^\d+$/.test(tok)) continue;
+    const isHangul = /[\uAC00-\uD7A3]/.test(tok);
+    if (isHangul ? tok.length < 2 : tok.length < 3) continue;
+    if (CUSTOM_STOPWORDS_EN.has(tok) || CUSTOM_STOPWORDS_KO.has(tok)) continue;
+    out.add(tok);
+    if (isHangul && tok.length >= 3) {
+      const stem = tok.replace(KO_PARTICLE_SUFFIX_RE, "");
+      if (stem.length >= 2 && !CUSTOM_STOPWORDS_KO.has(stem)) {
+        out.add(stem);
+      }
+    }
+  }
+  return Array.from(out);
+}
+
+function countMinutesTokenOverlap(lineTokens: string[], targetTokens: string[]): number {
+  if (lineTokens.length === 0 || targetTokens.length === 0) return 0;
+  let score = 0;
+  const matched = new Set<string>();
+  for (const lt of lineTokens) {
+    if (matched.has(lt)) continue;
+    const ltHangul = /[\uAC00-\uD7A3]/.test(lt);
+    const minSub = ltHangul ? 2 : 4;
+    const hit = targetTokens.some((tt) => {
+      if (lt === tt) return true;
+      if (lt.length >= minSub && tt.length >= minSub) {
+        return lt.startsWith(tt) || tt.startsWith(lt);
+      }
+      return false;
+    });
+    if (hit) {
+      matched.add(lt);
+      score += 1;
+    }
+  }
+  return score;
+}
+
+function matchMinutesLineToTurns(
+  line: string,
+  topicTurns: TranscriptTurn[],
+  allTurns: TranscriptTurn[],
+): { matchedTurnIds: string[]; grounded: boolean } {
+  const lineTokens = tokenizeMinutesMatch(line);
+  if (lineTokens.length === 0) {
+    return { matchedTurnIds: [], grounded: false };
+  }
+
+  const scoreTurns = (pool: TranscriptTurn[]): string[] => {
+    const scored: Array<{ id: string; score: number; idx: number }> = [];
+    for (const turn of pool) {
+      if (turn.isMinimalResponse) continue;
+      const turnTokens = tokenizeMinutesMatch(turn.text);
+      const score = countMinutesTokenOverlap(lineTokens, turnTokens);
+      if (score >= 1) {
+        scored.push({ id: turn.id, score, idx: turn.index });
+      }
+    }
+    scored.sort((a, b) => b.score - a.score || a.idx - b.idx);
+    return scored.slice(0, 3).map((s) => s.id);
+  };
+
+  const topicHits = scoreTurns(topicTurns);
+  if (topicHits.length > 0) {
+    return { matchedTurnIds: topicHits, grounded: true };
+  }
+  const allHits = scoreTurns(allTurns);
+  if (allHits.length > 0) {
+    return { matchedTurnIds: allHits, grounded: true };
+  }
+  return { matchedTurnIds: [], grounded: false };
+}
+
+function assignActualMinutesLinesToTopics(params: {
+  lines: string[];
+  topics: TopicChapter[];
+  turnsById: Map<string, TranscriptTurn>;
+  presetTopics?: PresetTopicSpec[];
+  lang: "en" | "ko";
+}): Map<number, string> {
+  const { lines, topics, turnsById, presetTopics, lang } = params;
+  const assigned = new Map<number, string>();
+  if (lines.length === 0 || topics.length === 0) return assigned;
+
+  const lineTokenList = lines.map((line) => tokenizeMinutesMatch(line));
+  const topicTokenList = topics.map((topic) => {
+    const topicText = topic.turnIds
+      .map((tid) => turnsById.get(tid)?.text ?? "")
+      .join(" ");
+    const presetSpec = presetTopics?.find(
+      (pt) => pt.id === topic.id || pt.order === topic.order,
+    );
+    const combined = [
+      topic.neutralTitle,
+      presetSpec?.recordedAs[lang] ?? "",
+      topicText,
+    ].join(" ");
+    return tokenizeMinutesMatch(combined);
+  });
+
+  const pairs: Array<{ topicIdx: number; lineIdx: number; score: number }> = [];
+  for (let tIdx = 0; tIdx < topics.length; tIdx += 1) {
+    for (let lIdx = 0; lIdx < lines.length; lIdx += 1) {
+      const score = countMinutesTokenOverlap(
+        lineTokenList[lIdx],
+        topicTokenList[tIdx],
+      );
+      if (score > 0) {
+        pairs.push({ topicIdx: tIdx, lineIdx: lIdx, score });
+      }
+    }
+  }
+  pairs.sort(
+    (a, b) =>
+      b.score - a.score || a.topicIdx - b.topicIdx || a.lineIdx - b.lineIdx,
+  );
+
+  const usedTopics = new Set<number>();
+  const usedLines = new Set<number>();
+  for (const pair of pairs) {
+    if (usedTopics.has(pair.topicIdx) || usedLines.has(pair.lineIdx)) continue;
+    usedTopics.add(pair.topicIdx);
+    usedLines.add(pair.lineIdx);
+    assigned.set(pair.topicIdx, lines[pair.lineIdx]);
+  }
+
+  let nextLineIdx = 0;
+  for (let tIdx = 0; tIdx < topics.length; tIdx += 1) {
+    if (usedTopics.has(tIdx)) continue;
+    while (nextLineIdx < lines.length && usedLines.has(nextLineIdx)) {
+      nextLineIdx += 1;
+    }
+    if (nextLineIdx >= lines.length) break;
+    usedTopics.add(tIdx);
+    usedLines.add(nextLineIdx);
+    assigned.set(tIdx, lines[nextLineIdx]);
+    nextLineIdx += 1;
+  }
+
+  return assigned;
+}
+
 export function buildDecisionLedger(params: {
   presetId: string;
   topics: TopicChapter[];
@@ -2831,6 +3017,7 @@ export function buildDecisionLedger(params: {
   >;
   decisionResolutions: Record<string, DecisionResolutionRecord>;
   peerPackets?: BlindPinPacket[];
+  actualMinutes?: string;
   revealComparison: boolean;
   lang: "en" | "ko";
 }): DecisionLedgerRow[] {
@@ -2849,6 +3036,7 @@ export function buildDecisionLedger(params: {
     reflections,
     decisionResolutions,
     peerPackets,
+    actualMinutes,
     revealComparison,
     lang,
   } = params;
@@ -2859,6 +3047,19 @@ export function buildDecisionLedger(params: {
   const allSpeakers = parsedTranscript.speakers.map((s) => s.name);
   const effectivePresetId = resolveEffectivePresetId(presetId, parsedTranscript);
   const spec = PRESET_META_MAP[effectivePresetId];
+  const actualMinutesLines = actualMinutes?.trim()
+    ? parseActualMinutesLines(actualMinutes)
+    : [];
+  const actualMinutesByTopicIdx =
+    revealComparison && actualMinutesLines.length > 0
+      ? assignActualMinutesLinesToTopics({
+          lines: actualMinutesLines,
+          topics,
+          turnsById,
+          presetTopics: spec?.topics,
+          lang,
+        })
+      : new Map<number, string>();
 
   const moments = analysis?.moments ?? [];
   const hotspots = rashomonPack?.hotspots ?? [];
@@ -2881,7 +3082,7 @@ export function buildDecisionLedger(params: {
           : []
       : [];
 
-  return topics.map((topic) => {
+  return topics.map((topic, topicIdx) => {
     const rowId = `decision-${topic.order}`;
     const linkedMoment = findBestTurnEntityMatch(
       topic,
@@ -2923,7 +3124,7 @@ export function buildDecisionLedger(params: {
         linkedMomentId,
         linkedHotspotId,
         recordedAs: "",
-        recordedSource: "ai-summary-draft",
+        recordedSource: "draft-extracted",
         myMemoryFeel,
         myPinSummary,
         myNextStepLabel: nextStepLabel,
@@ -2944,9 +3145,21 @@ export function buildDecisionLedger(params: {
     const customRecorded = presetTopicSpec
       ? null
       : buildCustomRecordedAs(topic, turnsById, allSpeakers, lang);
-    const recordedAs = presetTopicSpec
-      ? presetTopicSpec.recordedAs[lang]
-      : customRecorded!.recordedAs;
+    const matchedActualLine = actualMinutesByTopicIdx.get(topicIdx);
+    const topicTurnsForMatch = topic.turnIds
+      .map((tid) => turnsById.get(tid))
+      .filter((t): t is TranscriptTurn => Boolean(t));
+    const actualMinutesMatch = matchedActualLine
+      ? matchMinutesLineToTurns(matchedActualLine, topicTurnsForMatch, turns)
+      : null;
+    const recordedAs = matchedActualLine
+      ? matchedActualLine
+      : presetTopicSpec
+        ? presetTopicSpec.recordedAs[lang]
+        : customRecorded!.recordedAs;
+    const recordedSource: DecisionLedgerRow["recordedSource"] = matchedActualLine
+      ? "actual-minutes"
+      : "draft-extracted";
 
     const openConditions: OpenConditionItem[] = presetTopicSpec
       ? presetTopicSpec.openConditions.map((cond) => {
@@ -3068,7 +3281,13 @@ export function buildDecisionLedger(params: {
       linkedMomentId,
       linkedHotspotId,
       recordedAs,
-      recordedSource: "ai-summary-draft",
+      recordedSource,
+      ...(actualMinutesMatch
+        ? {
+            actualMinutesMatchedTurnIds: actualMinutesMatch.matchedTurnIds,
+            actualMinutesGrounded: actualMinutesMatch.grounded,
+          }
+        : {}),
       myMemoryFeel,
       myPinSummary,
       myNextStepLabel: nextStepLabel,
@@ -3228,7 +3447,6 @@ export function buildMinutesPatch(params: {
 
   if (hasCounterfactualFilter) {
     for (const row of rows) {
-      if (row.resolution.status === "resolved") continue;
       const chosenLines: string[] = [];
       for (const cond of row.openConditions) {
         const chosenId = selectedCounterfactuals[cond.id];
@@ -3320,6 +3538,9 @@ export function buildMinutesPatch(params: {
         r.ledgerStatus === "contested"),
   );
   const allTrulyResolved = unresolvedOpenRows.length === 0;
+  const hasSelfMarkedUncovered = rows.some(
+    (r) => r.resolution.status === "resolved" && r.openConditions.length > 0,
+  );
   const noStrategySelectedYet =
     hasCounterfactualFilter && blocks.length === 0 && !allTrulyResolved;
 
@@ -3335,9 +3556,13 @@ export function buildMinutesPatch(params: {
           ? ko
             ? "> 아직 선택한 보완 제안(+ 칩)이 없어요. 확인할 실행 조건이 남아 있으니 회의록에서 추가할 제안을 골라 주세요."
             : "> No patch proposals (+ chips) selected yet. Open conditions remain—pick a proposal on the note to include it."
-          : ko
-            ? "모든 실행 조건이 확인 완료되어 추가할 보완 줄이 없어요."
-            : "All execution conditions are confirmed—no pending patch lines needed."
+          : hasSelfMarkedUncovered
+            ? ko
+              ? "직접 완료 표시한 줄만 있어 추가할 보완 줄이 없어요."
+              : "Only self-marked lines remain—no pending patch lines to add."
+            : ko
+              ? "모든 실행 조건이 확인 완료되어 추가할 보완 줄이 없어요."
+              : "All execution conditions are confirmed—no pending patch lines needed."
       }`,
     };
   }
@@ -3539,7 +3764,6 @@ export function buildRoleFollowUpClauses(
   const seenClauses = new Set<string>();
   if (hasCounterfactualFilter) {
     for (const row of rows) {
-      if (row.resolution.status === "resolved") continue;
       for (const cond of row.openConditions) {
         const chosenId = selectedCounterfactuals[cond.id];
         if (!chosenId) continue;
@@ -3575,7 +3799,6 @@ export function buildRoleFollowUpClauses(
 
   if (customMinutesRewrites) {
     for (const row of rows) {
-      if (row.resolution.status === "resolved") continue;
       const rawDraft = customMinutesRewrites[row.id];
       if (!rawDraft || !rawDraft.trim()) continue;
       const redline = evaluateLiveMinutesRewrite({
@@ -3642,12 +3865,55 @@ export function buildRoleFollowUpClauses(
         r.ledgerStatus === "contested"),
   );
   const allTrulyResolved = unresolvedOpenRows.length === 0;
+  const hasSelfMarkedUncovered = rows.some(
+    (r) => r.resolution.status === "resolved" && r.openConditions.length > 0,
+  );
   const hasSelectedPatches = selectedPatchClauses.length > 0;
 
-  if (allTrulyResolved) {
+  if (allTrulyResolved && !hasSelectedPatches) {
     let opener = "";
     let closer = "";
     let plainText = "";
+
+    if (hasSelfMarkedUncovered) {
+      if (channel === "spoken") {
+        opener = ko
+          ? `오늘 "${brief.title}" 항목은 직접 완료 표시해 두었어요. 혹시 빠진 확인 기준이 있으면 시작 전에 알려 주세요.`
+          : `I marked the items from "${brief.title}" done on my end. Let me know before kickoff if anything still needs a quick check.`;
+        plainText = opener;
+      } else if (channel === "email") {
+        if (ko) {
+          const subject = `제목: [${brief.title}] 직접 완료 표시 공유`;
+          const greeting =
+            audience === "team-channel" ? "안녕하세요, 팀 여러분." : "안녕하세요.";
+          const body = `오늘 "${brief.title}" 항목은 우선 직접 완료 표시해 두었어요. 시작 전에 함께 더 볼 기준이 있다면 편하게 알려 주세요.`;
+          opener = body;
+          closer = "감사합니다.";
+          plainText = [subject, "", greeting, body, "", closer].join("\n");
+        } else {
+          const subject = `Subject: [${brief.title}] Marked done on my end`;
+          const greeting = audience === "team-channel" ? "Hi everyone," : "Hi,";
+          const body = `I marked the items from "${brief.title}" done on my end. Let me know before kickoff if anything still needs a quick check.`;
+          opener = body;
+          closer = "Thanks,";
+          plainText = [subject, "", greeting, body, "", closer].join("\n");
+        }
+      } else {
+        opener = ko
+          ? `오늘 "${brief.title}" 항목은 직접 완료 표시해 두었어요. 시작 전에 더 맞춰 볼 기준이 있다면 편하게 알려 주세요.`
+          : `I marked the items from "${brief.title}" done on my end. Let me know before kickoff if anything still needs a quick check.`;
+        plainText = opener;
+      }
+
+      return {
+        opener,
+        clauses: [],
+        closer,
+        plainText,
+        isAllResolved: true,
+        hasSelectedPatches: false,
+      };
+    }
 
     if (channel === "spoken") {
       opener = ko
@@ -3719,9 +3985,8 @@ export function buildRoleFollowUpClauses(
   const pendingRows = hasSelectedPatches
     ? rows.filter(
         (r) =>
-          r.resolution.status !== "resolved" &&
-          (rewriteRowIds.has(r.id) ||
-            r.openConditions.some((c) => Boolean(selectedCounterfactuals?.[c.id]))),
+          rewriteRowIds.has(r.id) ||
+          r.openConditions.some((c) => Boolean(selectedCounterfactuals?.[c.id])),
       )
     : unresolvedOpenRows;
 
@@ -8045,18 +8310,15 @@ export function getRowExecutionAudit(params: {
   }
 
   const allConditionsCovered =
-    row?.resolution.status === "resolved" ||
-    (openConditions.length > 0
+    openConditions.length > 0
       ? openConditions.every(
           (c) =>
             Boolean(selectedCounterfactuals[c.id]) ||
             satisfiedConditionIds.has(c.id),
         )
-      : Boolean(liveRedline?.isEdited && liveRedline.allClosed));
+      : Boolean(liveRedline?.isEdited && liveRedline.allClosed);
   const repairedByRewrite =
-    allConditionsCovered &&
-    satisfiedConditionIds.size > 0 &&
-    row?.resolution.status !== "resolved";
+    allConditionsCovered && satisfiedConditionIds.size > 0;
 
   let verdict: MinutesExecutionAudit["verdict"];
   if (allConditionsCovered) {
@@ -8779,7 +9041,11 @@ export type EvidenceSourceKind =
   | "sample-simulation"
   | "inferred-transcript";
 
-export type VerificationStage = "open" | "model-aligned" | "recheck-verified";
+export type VerificationStage =
+  | "open"
+  | "model-aligned"
+  | "self-marked"
+  | "recheck-verified";
 
 export type ConditionalProbeOption = {
   stance: ConditionalActionStance;
@@ -8798,9 +9064,16 @@ export type TopicConditionalProbe = {
   options: ConditionalProbeOption[];
 };
 
+export type ExecutionCompatibilityStatus =
+  | "incompatible"
+  | "compatible"
+  | "draft-mismatch"
+  | "deadlock-risk"
+  | "insufficient-data";
+
 export type ExecutionCompatibilityResult = {
   rowId: string;
-  status: "incompatible" | "compatible" | "insufficient-data";
+  status: ExecutionCompatibilityStatus;
   source: EvidenceSourceKind;
   observedCount: number;
   proceedCount: number;
@@ -8981,7 +9254,6 @@ export function buildTurnDotMap(params: {
     }
 
     const isRowVerified =
-      row.resolution.status === "resolved" ||
       rowVerificationStates[row.id]?.stage === "recheck-verified";
 
     // Assign exactly one anchor turn per open condition on this row
@@ -10024,10 +10296,92 @@ function isConditionalActionStance(
   );
 }
 
+const REQUIRED_GATE_RE =
+  /먼저\s*확인|확인\s*(?:뒤|후)|점검\s*(?:뒤|후)|기준.*먼저|승인\s*(?:뒤|후)|보류|멈추|확정\s*전|확인하고\s*(?:시작|진행|발송|보내)|확인한\s*(?:뒤|후)|점검한\s*(?:뒤|후)|\bbefore\s+(?:sending|starting|launching|shipping|moving|announcing|posting)\b|\bafter\s+(?:checking|confirming|verifying|reviewing|approving|testing)\b|\bhold\s+until\b|\bwait\s+until\b|\bcheck\s+first\b|\bverify\s+first\b|\bconfirm\s+first\b/i;
+
+const REQUIRED_PROCEED_RE =
+  /바로\s*(?:진행|시작|발송|배포|보내|열기|띄우)|먼저\s*(?:진행|시작|발송|배포|움직)|\bstart\s+now\b|\bproceed\s+immediately\b|\bgo\s+ahead\s+now\b|\bship\s+immediately\b|\bsend\s+(?:right\s+away|immediately)\b|\blaunch\s+now\b/i;
+
+export function inferRequiredStanceForRow(params: {
+  row: DecisionLedgerRow;
+  selectedCounterfactuals?: Record<string, string>;
+  customMinutesRewrites?: Record<string, string>;
+  presetId?: string;
+  lang: "en" | "ko";
+}): "gate" | "proceed" | "any" {
+  const {
+    row,
+    selectedCounterfactuals = {},
+    customMinutesRewrites = {},
+    presetId = "custom",
+    lang,
+  } = params;
+
+  const rawRewrite = customMinutesRewrites[row.id]?.trim() ?? "";
+  if (rawRewrite.length > 0) {
+    if (REQUIRED_GATE_RE.test(rawRewrite)) return "gate";
+    if (REQUIRED_PROCEED_RE.test(rawRewrite)) return "proceed";
+    return "any";
+  }
+
+  const activeCfs: Array<{ posture: "gate" | "parallel"; patchLine: string }> =
+    [];
+  for (const cond of row.openConditions) {
+    const cfId = selectedCounterfactuals[cond.id];
+    if (!cfId) continue;
+    const presetPair =
+      presetId !== "custom" ? PRESET_COUNTERFACTUALS_MAP[cond.id] : undefined;
+    if (presetPair) {
+      const idx = presetPair.findIndex((spec) => spec.id === cfId);
+      if (idx >= 0) {
+        const spec = presetPair[idx];
+        activeCfs.push({
+          posture: spec.posture ?? (idx === 0 ? "gate" : "parallel"),
+          patchLine: spec.patchLine[lang],
+        });
+        continue;
+      }
+    }
+    const customPair = buildCustomCounterfactualsForCondition(
+      cond,
+      row.topicTitle,
+      lang,
+    );
+    const matchedCustom = customPair.find((opt) => opt.id === cfId);
+    if (matchedCustom) {
+      activeCfs.push({
+        posture: matchedCustom.posture,
+        patchLine: matchedCustom.patchLine,
+      });
+    }
+  }
+
+  if (activeCfs.length > 0) {
+    if (
+      activeCfs.some(
+        (cf) => cf.posture === "gate" || REQUIRED_GATE_RE.test(cf.patchLine),
+      )
+    ) {
+      return "gate";
+    }
+    if (
+      activeCfs.some(
+        (cf) =>
+          cf.posture === "parallel" || REQUIRED_PROCEED_RE.test(cf.patchLine),
+      )
+    ) {
+      return "proceed";
+    }
+  }
+
+  return "any";
+}
+
 export function evaluateExecutionCompatibility(params: {
   rowId: string;
   selfChoice?: ConditionalActionStance | null;
   peerChoices?: Array<ConditionalActionStance | null | undefined>;
+  requiredStance?: "gate" | "proceed" | "any";
   sourceHint?: EvidenceSourceKind;
   protectSmallTeam?: boolean;
   lang: "en" | "ko";
@@ -10036,6 +10390,7 @@ export function evaluateExecutionCompatibility(params: {
     rowId,
     selfChoice = null,
     peerChoices = [],
+    requiredStance = "any",
     sourceHint,
     protectSmallTeam = true,
     lang,
@@ -10081,11 +10436,17 @@ export function evaluateExecutionCompatibility(params: {
     source = "inferred-transcript";
   }
 
-  let status: ExecutionCompatibilityResult["status"];
+  let status: ExecutionCompatibilityStatus;
   if (observedCount < 2) {
     status = "insufficient-data";
   } else if (proceedCount >= 1 && (gateCount >= 1 || clarifyCount >= 1)) {
     status = "incompatible";
+  } else if (requiredStance === "gate" && proceedCount === observedCount) {
+    status = "draft-mismatch";
+  } else if (requiredStance === "proceed" && gateCount === observedCount) {
+    status = "draft-mismatch";
+  } else if (clarifyCount === observedCount) {
+    status = "deadlock-risk";
   } else {
     status = "compatible";
   }
@@ -10115,6 +10476,29 @@ export function evaluateExecutionCompatibility(params: {
         : ko
           ? "누구의 느낌이나 성향 문제가 아니라, 지금 바로 시작할지 먼저 확인할지 실행 순서가 어긋나 있어요."
           : "This is not about feelings or style — the execution order itself splits between starting now and checking first.";
+  } else if (status === "draft-mismatch") {
+    if (requiredStance === "gate") {
+      headline = ko
+        ? "수정한 회의록은 확인이 먼저인데, 응답은 바로 진행으로 몰렸어요"
+        : "The edited line asks to check first, yet replies chose to start now";
+      detail = ko
+        ? "문장의 확인 조건과 실제 실행 선택이 어긋나 있어요. 문장을 다시 보거나 팀과 순서를 맞춰 주세요."
+        : "The written pre-check rule does not match the chosen action order. Revisit the note or align the sequence together.";
+    } else {
+      headline = ko
+        ? "수정한 회의록은 바로 진행인데, 응답은 확인 후 시작으로 몰렸어요"
+        : "The edited line says start now, yet replies chose to check first";
+      detail = ko
+        ? "바로 진행하자는 문장과 실제 실행 선택이 어긋나 있어요. 사전 확인 조건을 문장에 적거나 순서를 다시 맞춰 주세요."
+        : "The start-now wording conflicts with the chosen hold step. Write the check condition in or re-align the order.";
+    }
+  } else if (status === "deadlock-risk") {
+    headline = ko
+      ? "먼저 물어보려는 응답만 모여 실행이 멈출 수 있어요"
+      : "Every active reply waits to ask first, so work could stall";
+    detail = ko
+      ? "서로 확인을 기다리느라 먼저 움직이는 쪽이 비어 있어요. 누가 언제 확인할지 한 줄을 정해 주세요."
+      : "No one is queued to take the first step yet. Add one owner and check time to keep work moving.";
   } else if (status === "compatible") {
     if (proceedCount >= 2 && gateCount === 0 && clarifyCount === 0) {
       headline = ko
@@ -10135,15 +10519,15 @@ export function evaluateExecutionCompatibility(params: {
           : "No incompatible action order appeared under the same trigger.";
   } else {
     headline = ko
-      ? "실행 순서가 맞는지 보기엔 아직 응답이 모자라요"
+      ? "순서가 맞는지 보려면 팀원 답이 더 필요해요"
       : "More independent answers are needed to check execution compatibility";
     detail =
       outOfScopeCount > 0 && observedCount === 0
         ? ko
-          ? "역할 밖이거나 보류한 응답은 충돌이나 합의로 치지 않아요. 담당하는 쪽의 독립 응답을 더 모아 주세요."
+          ? "역할 밖이거나 보류한 응답은 충돌이나 합의로 치지 않아요. 담당하는 쪽의 팀원 답을 더 모아 주세요."
           : "Out-of-scope answers do not count as conflict or agreement. Gather answers from roles involved in this step."
         : ko
-          ? "독립적인 행동 선택이 더 모여야 실제로 엇갈리는지 알 수 있어요. 역할 밖 응답은 계산에서 빠져요."
+          ? "실제로 움직일 팀원 답이 더 모여야 순서가 엇갈리는지 볼 수 있어요. 역할 밖 응답은 계산에서 빠져요."
           : "We need more independent action choices before calling alignment or conflict. Out-of-scope answers are excluded.";
   }
 
@@ -10197,12 +10581,14 @@ export function buildRowVerificationState(params: {
     (evaluation?.activePatches.length ?? 0) > 0 ||
     Boolean(liveRedline?.isEdited && liveRedline.hasAnyClosed);
 
-  const modelAligned =
+  const hasInternalOrderConflict = Boolean(evaluation?.hasInternalOrderConflict);
+  const allOpenCovered =
     row.openConditions.length > 0
       ? row.openConditions.every(
           (c) => coveredByPatch.has(c.id) || coveredByRedline.has(c.id),
         )
       : true;
+  const modelAligned = !hasInternalOrderConflict && allOpenCovered;
 
   const hasObservedTeamRecheck = Boolean(
     modelAligned &&
@@ -10211,14 +10597,15 @@ export function buildRowVerificationState(params: {
       recheckCompatibility.observedCount >= 2 &&
       hasRealPeers !== false,
   );
-  const teamRechecked =
-    hasObservedTeamRecheck || row.resolution.status === "resolved";
+  const teamRechecked = hasObservedTeamRecheck;
 
-  const stage: VerificationStage = teamRechecked
+  const stage: VerificationStage = hasObservedTeamRecheck
     ? "recheck-verified"
-    : modelAligned
-      ? "model-aligned"
-      : "open";
+    : row.resolution.status === "resolved"
+      ? "self-marked"
+      : modelAligned
+        ? "model-aligned"
+        : "open";
 
   let source: EvidenceSourceKind;
   if (
@@ -10244,13 +10631,16 @@ export function buildRowVerificationState(params: {
 
   if (stage === "recheck-verified") {
     statusLabel = ko ? "팀 재확인까지 끝났어요" : "Re-verified by team";
-    detailLabel = hasObservedTeamRecheck
-      ? ko
-        ? "조건을 바꾼 뒤 같은 상황에서 다시 확인해 서로 부딪히는 순서가 없음을 봤어요."
-        : "Independent recheck under the same trigger confirmed no conflicting execution order."
-      : ko
-        ? "팀에서 확인 완료로 표시해 회의록에 반영된 상태예요."
-        : "Marked confirmed by the team and reflected in the updated line.";
+    detailLabel = ko
+      ? "조건을 바꾼 뒤 같은 상황에서 다시 확인해 서로 부딪히는 순서가 없음을 봤어요."
+      : "Independent recheck under the same trigger confirmed no conflicting execution order.";
+  } else if (stage === "self-marked") {
+    statusLabel = ko
+      ? "직접 완료 표시 · 팀 재확인 전"
+      : "Marked done · awaiting team recheck";
+    detailLabel = ko
+      ? "직접 완료로 표시했지만, 팀원 재확인은 아직 남아 있어요."
+      : "Marked done locally; independent team recheck is still needed.";
   } else if (stage === "model-aligned") {
     statusLabel = ko
       ? "조건을 넣었어요 · 팀 재확인 전"
@@ -10260,9 +10650,17 @@ export function buildRowVerificationState(params: {
         ? ko
           ? "문장은 채웠지만 재확인 응답에서 아직 실행 순서가 엇갈려요. 조건을 한 번 더 다듬어 주세요."
           : "The line is updated, yet recheck answers still clash. Refine the condition before closing."
-        : ko
-          ? "빠진 조건 문장은 채웠어요. 실제로 같은 순서로 움직이는지 팀 재확인이 아직 필요해요."
-          : "The missing condition is written in. Independent team recheck is still needed before marking verified.";
+        : recheckCompatibility?.status === "draft-mismatch"
+          ? ko
+            ? "문장은 채웠지만 재확인 응답이 수정한 기준과 어긋나요. 문장이나 실행 순서를 한 번 더 맞춰 주세요."
+            : "The line is updated, yet recheck replies do not match the edited rule. Revisit the wording or order."
+          : recheckCompatibility?.status === "deadlock-risk"
+            ? ko
+              ? "문장은 채웠지만 재확인 응답이 확인 대기에 머물러 있어요. 먼저 확인할 담당과 시점을 적어 주세요."
+              : "The line is updated, yet recheck replies wait to clarify. Name who checks first and when."
+            : ko
+              ? "빠진 조건 문장은 채웠어요. 실제로 같은 순서로 움직이는지 팀 재확인이 아직 필요해요."
+              : "The missing condition is written in. Independent team recheck is still needed before marking verified.";
   } else {
     statusLabel = ko ? "아직 비어 있어요" : "Still open";
     detailLabel = lineUpdated

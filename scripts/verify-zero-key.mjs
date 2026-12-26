@@ -41,6 +41,8 @@ const {
   computeRashomonSummary,
   computeRecheckSignature,
   computeRowRecheckSignature,
+  computeMinutesHash,
+  computeDraftBoundRowSignature,
   computeTranscriptHash,
   createBlindPinPacket,
   encodePacketCode,
@@ -102,10 +104,22 @@ const {
   buildTurnDotMap,
   getTopicConditionalProbe,
   evaluateExecutionCompatibility,
+  inferRequiredStanceForRow,
+  parseActualMinutesLines,
   buildRowVerificationState,
   getSamplePeerProbeStances,
 } = await import(
   pathToFileURL(path.join(REPO_ROOT, "src", "lib", "ledger.ts")).href
+);
+const {
+  PROBE_VERSION,
+  containsProbeTextLeak,
+  computeProbeInputHash,
+  buildPersonalMirrorReport,
+  buildGroupFramingView,
+  buildDynamicProbeFallback,
+} = await import(
+  pathToFileURL(path.join(REPO_ROOT, "src", "lib", "personal.ts")).href
 );
 const {
   evaluateLiveMinutesRewrite,
@@ -4366,7 +4380,7 @@ Alex: We can monitor staging right after deploy.`;
           }
         }
 
-        // 3c. Resolved row excludes its selectedCounterfactuals from patch & follow-up
+        // 3c. Ver.22 honest self-marked contract: hand-closed rows preserve chosen counterfactuals in patch & follow-up (matching NoteSheet)
         const resolvedRows = baseRows.map((r) =>
           r.id === row0.id
             ? {
@@ -4400,15 +4414,15 @@ Alex: We can monitor staging right after deploy.`;
           selectedCounterfactuals: { [cond0.id]: cfA.id },
         });
         if (
-          resolvedPatch.blocks.length !== 0 ||
-          resolvedDraft.includes(cfA.followUpClause)
+          resolvedPatch.blocks.length !== 1 ||
+          !resolvedDraft.includes(cfA.followUpClause)
         ) {
           throw new Error(
-            `[S17] ${preset.id}/${lang} resolved row counterfactual was not excluded`,
+            `[S17] ${preset.id}/${lang} chosen counterfactual on self-marked row vanished from patch/follow-up`,
           );
         }
 
-        // 3c-2. Marking ALL rows "resolved" DOES emit the confirmed wrap-up for both patch & follow-up
+        // 3c-2. Marking ALL rows "resolved" with uncovered open conditions emits neutral self-marked wrap-up (NEVER claims confirmed!)
         const allResolvedRows = baseRows.map((r) => ({
           ...r,
           resolution: {
@@ -4433,15 +4447,19 @@ Alex: We can monitor staging right after deploy.`;
           lang,
           selectedCounterfactuals: {},
         });
-        const CONFIRMED_WRAPUP_RE =
-          lang === "ko" ? /확인\s*완료|모두\s*(?:확인|정리)/ : /confirmed/i;
+        const SELF_MARKED_WRAPUP_RE =
+          lang === "ko" ? /직접\s*완료\s*표시/ : /self-marked|marked.*done/i;
+        const OVERCLAIM_CONFIRMED_RE =
+          lang === "ko" ? /확인\s*완료/ : /all execution (?:conditions|checks) (?:are|look) confirmed/i;
         if (
           allResolvedPatch.blocks.length !== 0 ||
-          !CONFIRMED_WRAPUP_RE.test(allResolvedPatch.markdownText) ||
-          !CONFIRMED_WRAPUP_RE.test(allResolvedDraft)
+          !SELF_MARKED_WRAPUP_RE.test(allResolvedPatch.markdownText) ||
+          OVERCLAIM_CONFIRMED_RE.test(allResolvedPatch.markdownText) ||
+          !SELF_MARKED_WRAPUP_RE.test(allResolvedDraft) ||
+          OVERCLAIM_CONFIRMED_RE.test(allResolvedDraft)
         ) {
           throw new Error(
-            `[S17] ${preset.id}/${lang} all-resolved rows failed to emit confirmed wrap-up`,
+            `[S17] ${preset.id}/${lang} all-self-marked rows failed neutral self-marked wrap-up`,
           );
         }
       }
@@ -8344,7 +8362,7 @@ Alex: We can monitor staging right after deploy.`;
             );
           }
 
-          // Resolving row 0 turns pilot-cond-1 & pilot-cond-2 -> kept
+          // Ver.22 anti-self-grading: resolving row 0 locally (self-marked) MUST NOT upgrade dots to kept!
           const resolvedRows = ledgerRows.map((r, idx) =>
             idx === 0
               ? {
@@ -8361,13 +8379,13 @@ Alex: We can monitor staging right after deploy.`;
             lang,
           });
           if (
-            resolvedMap.keptCount !== 9 ||
-            resolvedMap.droppedCount !== 3 ||
+            resolvedMap.keptCount !== 7 ||
+            resolvedMap.droppedCount !== 5 ||
             resolvedMap.waitingCount !== 0 ||
             resolvedMap.passedCount !== 8
           ) {
             throw new Error(
-              `[S21/pilot-dot-resolved/${lang}] expected 9/3/0/8, got ${JSON.stringify({
+              `[S21/pilot-dot-resolved/${lang}] self-marked must stay 7/5/0/8 (never spoof kept), got ${JSON.stringify({
                 kept: resolvedMap.keptCount,
                 dropped: resolvedMap.droppedCount,
                 waiting: resolvedMap.waitingCount,
@@ -9131,7 +9149,1141 @@ Alex: We can monitor staging right after deploy.`;
     );
   }
 
-  console.log(`MeetingMirror Zero-Key Verification (${rows.length}/21 PASS):`);
+  // S22: Ver.22.0 Split Mirror — Actual Minutes Audit, /api/probe Grounding, Strict Anti-Self-Grading,
+  //      Draft-Bound Recheck Sigs, Personal Privacy & Disclosure Suppression, and Unobserved Week-2 Drift
+  {
+    const s22EmptyPred = {
+      predictedDissentClosed: null,
+      predictedQuietSpeaker: "",
+      intendedStance: "",
+      intendedNote: "",
+      markedTurnIds: [],
+      pinFeels: {},
+      peekedTranscript: false,
+    };
+    const stripComments = (source) =>
+      source
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+    const pilot = TRANSCRIPT_PRESETS[0];
+    const pilotParsedKo = parseTranscript(pilot.transcriptKo);
+    const pilotTopicsKo = extractNeutralTopics({
+      presetId: pilot.id,
+      parsedTranscript: pilotParsedKo,
+      lang: "ko",
+    });
+
+    // (a) actualMinutes vs draft-extracted audit + grounded vs unmatched lines
+    {
+      const draftRows = buildDecisionLedger({
+        presetId: pilot.id,
+        topics: pilotTopicsKo,
+        parsedTranscript: pilotParsedKo,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "solo",
+        focusPerson: pilot.defaultFocusKo,
+        prediction: s22EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang: "ko",
+      });
+      if (!draftRows.every((r) => r.recordedSource === "draft-extracted")) {
+        throw new Error(
+          `[S22/a/draft-extracted] expected all rows draft-extracted, got ${draftRows.map((r) => r.recordedSource).join(",")}`,
+        );
+      }
+
+      const customMinutesKo = [
+        "- 사내 라운지로 행사 장소를 확정하고 초대 안내를 준비한다",
+        "- 양자컴퓨터 우주선 엔진 예산을 다음 분기에 승인한다",
+      ].join("\n");
+      const parsedLines = parseActualMinutesLines(customMinutesKo);
+      if (parsedLines.length !== 2) {
+        throw new Error(
+          `[S22/a/parse-lines] expected 2 parsed lines, got ${parsedLines.length}`,
+        );
+      }
+      const actualRows = buildDecisionLedger({
+        presetId: pilot.id,
+        topics: pilotTopicsKo,
+        parsedTranscript: pilotParsedKo,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "solo",
+        focusPerson: pilot.defaultFocusKo,
+        prediction: s22EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        actualMinutes: customMinutesKo,
+        revealComparison: true,
+        lang: "ko",
+      });
+      const groundedRow = actualRows.find(
+        (r) =>
+          r.recordedSource === "actual-minutes" &&
+          r.recordedAs.includes("사내 라운지"),
+      );
+      const unmatchedRow = actualRows.find(
+        (r) =>
+          r.recordedSource === "actual-minutes" &&
+          r.recordedAs.includes("우주선 엔진"),
+      );
+      if (
+        !groundedRow ||
+        groundedRow.actualMinutesGrounded !== true ||
+        !Array.isArray(groundedRow.actualMinutesMatchedTurnIds) ||
+        groundedRow.actualMinutesMatchedTurnIds.length === 0
+      ) {
+        throw new Error(
+          `[S22/a/grounded] expected grounded actual-minutes row with turnIds, got ${JSON.stringify(groundedRow)}`,
+        );
+      }
+      if (
+        !unmatchedRow ||
+        unmatchedRow.actualMinutesGrounded !== false ||
+        (unmatchedRow.actualMinutesMatchedTurnIds?.length ?? 0) !== 0
+      ) {
+        throw new Error(
+          `[S22/a/unmatched] expected unmatched actual-minutes row marked actualMinutesGrounded=false, got ${JSON.stringify(unmatchedRow)}`,
+        );
+      }
+    }
+
+    // (b) POST /api/probe zero-key grounded fallback (KO & EN, with and without actualMinutes + 400 validation)
+    {
+      const emptyProbeRes = await fetch(`http://127.0.0.1:${PORT}/api/probe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transcript: "   ", lang: "ko" }),
+      });
+      if (emptyProbeRes.status !== 400) {
+        throw new Error(
+          `[S22/b/probe-400] expected 400 on empty transcript, got ${emptyProbeRes.status}`,
+        );
+      }
+
+      const customTranscriptEn = [
+        "[00:12] Maya: Let's ship the onboarding checklist on Friday.",
+        "[00:25] Devon: Before we send it, should we verify the signup emails first?",
+        "[00:34] Maya: Okay, sounds good—",
+        "[00:36] Priya: Let's move on to the launch invite then.",
+      ].join("\n");
+      const customMinutesEn =
+        "- Ship onboarding checklist on Friday right away.";
+
+      for (const tc of [
+        {
+          label: "ko-draft",
+          transcript: pilot.transcriptKo,
+          actualMinutes: "",
+          focusPerson: pilot.defaultFocusKo,
+          lang: "ko",
+          expectedSourceKind: "draft-extracted",
+        },
+        {
+          label: "en-actual",
+          transcript: customTranscriptEn,
+          actualMinutes: customMinutesEn,
+          focusPerson: "Maya",
+          lang: "en",
+          expectedSourceKind: "actual-minutes",
+        },
+      ]) {
+        const res = await postJson("/api/probe", {
+          transcript: tc.transcript,
+          actualMinutes: tc.actualMinutes || undefined,
+          focusPerson: tc.focusPerson,
+          lang: tc.lang,
+        });
+        const expectedHash = computeProbeInputHash(
+          tc.transcript,
+          tc.actualMinutes,
+          tc.lang,
+        );
+        const parsedTc = parseTranscript(tc.transcript);
+        const turnsById = new Map(parsedTc.turns.map((t) => [t.id, t]));
+        if (
+          res.source !== "fallback" ||
+          res.probeVersion !== PROBE_VERSION ||
+          res.inputHash !== expectedHash ||
+          !Array.isArray(res.rows) ||
+          res.rows.length === 0
+        ) {
+          throw new Error(
+            `[S22/b/${tc.label}] invalid /api/probe response: ${JSON.stringify(res)}`,
+          );
+        }
+        const actualCount = res.rows.filter(
+          (r) => r.sourceKind === "actual-minutes",
+        ).length;
+        if (tc.expectedSourceKind === "actual-minutes") {
+          if (actualCount < 1) {
+            throw new Error(
+              `[S22/b/${tc.label}] expected at least one sourceKind=actual-minutes row, got 0`,
+            );
+          }
+        } else {
+          for (const r of res.rows) {
+            if (r.sourceKind !== "draft-extracted") {
+              throw new Error(
+                `[S22/b/${tc.label}] expected sourceKind=draft-extracted, got ${r.sourceKind}`,
+              );
+            }
+          }
+        }
+        for (const r of res.rows) {
+          if (r.missedMomentTurnId) {
+            const tr = turnsById.get(r.missedMomentTurnId);
+            if (
+              !tr ||
+              tr.speaker.toLowerCase() !== tc.focusPerson.toLowerCase() ||
+              tr.timestamp !== r.missedMomentTimestamp
+            ) {
+              throw new Error(
+                `[S22/b/${tc.label}] ungrounded missedMomentTurnId=${r.missedMomentTurnId}`,
+              );
+            }
+          }
+          const texts = [
+            r.topicTitle,
+            r.missingCondition,
+            r.probePrompt,
+            r.proceedLabel,
+            r.gateLabel,
+            r.clarifyLabel,
+            r.outOfScopeLabel,
+            r.microHabitCue,
+            r.microHabitPhrase,
+          ];
+          for (const txt of texts) {
+            if (!txt || containsProbeTextLeak(txt)) {
+              throw new Error(
+                `[S22/b/${tc.label}] leaked or empty probe field: ${txt}`,
+              );
+            }
+          }
+        }
+      }
+
+      // Direct fallback helper sanity + 1-line actualMinutes MUST NOT duplicate across all 3 topics + no generic '논의 구간 1'
+      const directFb = buildDynamicProbeFallback({
+        transcript: customTranscriptEn,
+        actualMinutes: customMinutesEn,
+        focusPerson: "Maya",
+        lang: "en",
+      });
+      if (directFb.source !== "fallback" || directFb.rows.length === 0) {
+        throw new Error("[S22/b/direct-fallback] empty fallback");
+      }
+      const oneLineMinutesKo =
+        "- 사내 라운지로 행사 장소를 확정하고 초대 안내를 준비한다";
+      const multiTopicFb = buildDynamicProbeFallback({
+        transcript: pilot.transcriptKo,
+        actualMinutes: oneLineMinutesKo,
+        focusPerson: pilot.defaultFocusKo,
+        lang: "ko",
+      });
+      const actualCount = multiTopicFb.rows.filter(
+        (r) => r.sourceKind === "actual-minutes",
+      ).length;
+      const draftCount = multiTopicFb.rows.filter(
+        (r) => r.sourceKind === "draft-extracted",
+      ).length;
+      if (actualCount !== 1 || draftCount < 2) {
+        throw new Error(
+          `[S22/b/one-line-isolation] 1-line actualMinutes duplicated across topics: actual=${actualCount} draft=${draftCount}`,
+        );
+      }
+      const customKoTx = [
+        "[00:10] 민수: 서버 점검 전에 공지부터 올릴까요?",
+        "[00:20] 지영: 점검 끝나고 올리는 게 안전해요.",
+        "[00:30] 현우: 그럼 내일 오전에 다시 보죠.",
+      ].join("\n");
+      const customKoFb = buildDynamicProbeFallback({
+        transcript: customKoTx,
+        focusPerson: "민수",
+        lang: "ko",
+      });
+      if (
+        customKoFb.rows.some((r) => /논의\s*구간\s*\d+/.test(r.probePrompt))
+      ) {
+        throw new Error(
+          `[S22/b/no-generic-topic] generic '논의 구간 1' leaked into probePrompt: ${JSON.stringify(customKoFb.rows)}`,
+        );
+      }
+    }
+
+    // (c) self-marked NEVER spoofs recheck-verified across buildRowVerificationState + buildTurnDotMap + buildTomorrowStoryboard
+    {
+      const baseRows = buildDecisionLedger({
+        presetId: pilot.id,
+        topics: pilotTopicsKo,
+        parsedTranscript: pilotParsedKo,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "solo",
+        focusPerson: pilot.defaultFocusKo,
+        prediction: s22EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang: "ko",
+      });
+      const selfMarkedRow = {
+        ...baseRows[0],
+        resolution: {
+          status: "resolved",
+          note: "marked done locally",
+          updatedAt: new Date().toISOString(),
+        },
+      };
+      const selfMarkedState = buildRowVerificationState({
+        row: selfMarkedRow,
+        evaluation: null,
+        liveRedline: null,
+        initialCompatibility: null,
+        recheckCompatibility: null,
+        hasRealPeers: false,
+        lang: "ko",
+      });
+      if (
+        selfMarkedState.stage !== "self-marked" ||
+        selfMarkedState.teamRechecked !== false
+      ) {
+        throw new Error(
+          `[S22/c/state] self-marked spoofed verification: ${JSON.stringify(selfMarkedState)}`,
+        );
+      }
+
+      const selfMarkedDotMap = buildTurnDotMap({
+        presetId: pilot.id,
+        parsedTranscript: pilotParsedKo,
+        topics: pilotTopicsKo,
+        rows: [selfMarkedRow, ...baseRows.slice(1)],
+        rowVerificationStates: { [selfMarkedRow.id]: selfMarkedState },
+        lang: "ko",
+      });
+      if (selfMarkedDotMap.keptCount !== 7 || selfMarkedDotMap.droppedCount !== 5) {
+        throw new Error(
+          `[S22/c/dotmap] self-marked spoofed kept dots: ${JSON.stringify({
+            kept: selfMarkedDotMap.keptCount,
+            dropped: selfMarkedDotMap.droppedCount,
+          })}`,
+        );
+      }
+
+      const collisions = computeRowCollisions({
+        presetId: pilot.id,
+        rows: [selfMarkedRow],
+        topics: pilotTopicsKo,
+        topicActionChoices: {},
+        peerPackets: [],
+        parsedTranscript: pilotParsedKo,
+        prediction: s22EmptyPred,
+        mirrorMode: "solo",
+        studyCondition: null,
+        focusPerson: pilot.defaultFocusKo,
+        analysis: null,
+        rashomonPack: null,
+        lang: "ko",
+      });
+      const audit0 = getRowExecutionAudit({
+        presetId: pilot.id,
+        row: selfMarkedRow,
+        collision: collisions[0],
+        turns: pilotParsedKo.turns,
+        lang: "ko",
+      });
+      if (audit0.verdict === "repaired") {
+        throw new Error(
+          `[S22/c/audit] hand-closed row with uncovered gaps spoofed verdict=repaired: ${JSON.stringify(audit0)}`,
+        );
+      }
+      const sbSelfMarked = buildTomorrowStoryboard({
+        presetId: pilot.id,
+        row: selfMarkedRow,
+        audit: audit0,
+        turns: pilotParsedKo.turns,
+        lang: "ko",
+      });
+      if (
+        sbSelfMarked.verificationStage !== "self-marked" ||
+        sbSelfMarked.isHypothetical !== true
+      ) {
+        throw new Error(
+          `[S22/c/storyboard] self-marked spoofed storyboard: ${JSON.stringify({
+            stage: sbSelfMarked.verificationStage,
+            hyp: sbSelfMarked.isHypothetical,
+          })}`,
+        );
+      }
+
+      // Only real observed compatible team recheck + modelAligned=true upgrades to recheck-verified
+      const rowCfs = getRowCounterfactuals({
+        presetId: pilot.id,
+        parsedTranscript: pilotParsedKo,
+        row: selfMarkedRow,
+        lang: "ko",
+      });
+      const selectedAll = {};
+      for (const cond of selfMarkedRow.openConditions) {
+        const firstOpt = rowCfs.find((o) => o.conditionId === cond.id);
+        if (firstOpt) selectedAll[cond.id] = firstOpt.id;
+      }
+      const evalRepaired = evaluateRowRepairState({
+        row: selfMarkedRow,
+        collision: collisions[0],
+        selectedCounterfactuals: selectedAll,
+        lang: "ko",
+      });
+      const compatObserved = evaluateExecutionCompatibility({
+        rowId: selfMarkedRow.id,
+        selfChoice: "gate",
+        peerChoices: ["gate", "gate"],
+        requiredStance: "gate",
+        sourceHint: "observed-team",
+        lang: "ko",
+      });
+      const verifiedState = buildRowVerificationState({
+        row: selfMarkedRow,
+        evaluation: evalRepaired,
+        recheckCompatibility: compatObserved,
+        hasRealPeers: true,
+        lang: "ko",
+      });
+      const sbVerified = buildTomorrowStoryboard({
+        presetId: pilot.id,
+        row: selfMarkedRow,
+        audit: audit0,
+        evaluation: evalRepaired,
+        turns: pilotParsedKo.turns,
+        verificationState: verifiedState,
+        lang: "ko",
+      });
+      if (
+        verifiedState.stage !== "recheck-verified" ||
+        verifiedState.teamRechecked !== true ||
+        sbVerified.verificationStage !== "recheck-verified" ||
+        sbVerified.isHypothetical !== false
+      ) {
+        throw new Error(
+          `[S22/c/verified] observed team recheck failed to verify: state=${verifiedState.stage} sb=${sbVerified.verificationStage}`,
+        );
+      }
+
+      // P0: hasInternalOrderConflict MUST block modelAligned and NEVER promote to recheck-verified
+      const conflictedEval = {
+        ...evalRepaired,
+        hasInternalOrderConflict: true,
+      };
+      const conflictedState = buildRowVerificationState({
+        row: { ...selfMarkedRow, resolution: { status: "needs-check", note: "", updatedAt: null } },
+        evaluation: conflictedEval,
+        recheckCompatibility: compatObserved,
+        hasRealPeers: true,
+        lang: "ko",
+      });
+      if (
+        conflictedState.modelAligned !== false ||
+        conflictedState.stage === "recheck-verified" ||
+        conflictedState.teamRechecked !== false
+      ) {
+        throw new Error(
+          `[S22/c/internal-conflict] hasInternalOrderConflict failed to block recheck-verified: ${JSON.stringify(conflictedState)}`,
+        );
+      }
+    }
+
+    // (d) draft-mismatch + deadlock-risk + preserved insufficient-data + inferRequiredStanceForRow
+    {
+      for (const lang of ["ko", "en"]) {
+        const mismatchGate = evaluateExecutionCompatibility({
+          rowId: "decision-1",
+          selfChoice: "proceed",
+          peerChoices: ["proceed"],
+          requiredStance: "gate",
+          sourceHint: "observed-team",
+          lang,
+        });
+        const mismatchProceed = evaluateExecutionCompatibility({
+          rowId: "decision-1",
+          selfChoice: "gate",
+          peerChoices: ["gate"],
+          requiredStance: "proceed",
+          sourceHint: "observed-team",
+          lang,
+        });
+        const deadlock = evaluateExecutionCompatibility({
+          rowId: "decision-1",
+          selfChoice: "clarify",
+          peerChoices: ["clarify"],
+          requiredStance: "any",
+          sourceHint: "observed-team",
+          lang,
+        });
+        const insufficient = evaluateExecutionCompatibility({
+          rowId: "decision-1",
+          selfChoice: "gate",
+          peerChoices: ["out-of-scope", "out-of-scope"],
+          requiredStance: "gate",
+          sourceHint: "observed-team",
+          lang,
+        });
+        if (
+          mismatchGate.status !== "draft-mismatch" ||
+          mismatchProceed.status !== "draft-mismatch" ||
+          deadlock.status !== "deadlock-risk" ||
+          insufficient.status !== "insufficient-data"
+        ) {
+          throw new Error(
+            `[S22/d/compat/${lang}] unexpected statuses: ${JSON.stringify({
+              mismatchGate: mismatchGate.status,
+              mismatchProceed: mismatchProceed.status,
+              deadlock: deadlock.status,
+              insufficient: insufficient.status,
+            })}`,
+          );
+        }
+        for (const r of [mismatchGate, mismatchProceed, deadlock, insufficient]) {
+          const safety = validateRepairTextSafety(`${r.headline} ${r.detail}`, []);
+          if (!safety.safe || containsProbeTextLeak(`${r.headline} ${r.detail}`)) {
+            throw new Error(
+              `[S22/d/safety/${lang}] leak in ${r.status}: ${r.headline} ${r.detail}`,
+            );
+          }
+        }
+      }
+
+      const sampleRow = buildDecisionLedger({
+        presetId: pilot.id,
+        topics: pilotTopicsKo,
+        parsedTranscript: pilotParsedKo,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "solo",
+        focusPerson: pilot.defaultFocusKo,
+        prediction: s22EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang: "ko",
+      })[0];
+      const reqGate = inferRequiredStanceForRow({
+        row: sampleRow,
+        customMinutesRewrites: {
+          [sampleRow.id]: "좌석과 마이크를 먼저 확인한 뒤 초대 안내를 보낸다.",
+        },
+        presetId: pilot.id,
+        lang: "ko",
+      });
+      const reqProceed = inferRequiredStanceForRow({
+        row: sampleRow,
+        customMinutesRewrites: {
+          [sampleRow.id]: "초대 안내부터 바로 진행하고 나머지는 나중에 본다.",
+        },
+        presetId: pilot.id,
+        lang: "ko",
+      });
+      const reqAny = inferRequiredStanceForRow({
+        row: sampleRow,
+        presetId: pilot.id,
+        lang: "ko",
+      });
+      if (reqGate !== "gate" || reqProceed !== "proceed" || reqAny !== "any") {
+        throw new Error(
+          `[S22/d/infer] expected gate/proceed/any, got ${reqGate}/${reqProceed}/${reqAny}`,
+        );
+      }
+    }
+
+    // (e) Draft-bound recheckProbeDraftSigs invalidates stale answers + Provider v7 & zero localStorage
+    {
+      const txHashA = computeTranscriptHash(pilotParsedKo.turns);
+      const minHashA = computeMinutesHash("- 사내 라운지로 확정");
+      const minHashB = computeMinutesHash("- 외부 카페로 변경");
+      const sigEdit1 = computeDraftBoundRowSignature({
+        transcriptHash: txHashA,
+        minutesHash: minHashA,
+        rowId: "decision-1",
+        conditionIds: ["pilot-cond-1", "pilot-cond-2"],
+        selectedCounterfactuals: { "pilot-cond-1": "cf-1" },
+        customMinutesRewrites: {},
+      });
+      const sigOtherRowEdit = computeDraftBoundRowSignature({
+        transcriptHash: txHashA,
+        minutesHash: minHashA,
+        rowId: "decision-1",
+        conditionIds: ["pilot-cond-1", "pilot-cond-2"],
+        selectedCounterfactuals: {
+          "pilot-cond-1": "cf-1",
+          "pilot-cond-3": "cf-other",
+        },
+        customMinutesRewrites: {},
+      });
+      const sigChangedEdit = computeDraftBoundRowSignature({
+        transcriptHash: txHashA,
+        minutesHash: minHashA,
+        rowId: "decision-1",
+        conditionIds: ["pilot-cond-1", "pilot-cond-2"],
+        selectedCounterfactuals: { "pilot-cond-1": "cf-2" },
+        customMinutesRewrites: {},
+      });
+      const sigChangedMinutes = computeDraftBoundRowSignature({
+        transcriptHash: txHashA,
+        minutesHash: minHashB,
+        rowId: "decision-1",
+        conditionIds: ["pilot-cond-1", "pilot-cond-2"],
+        selectedCounterfactuals: { "pilot-cond-1": "cf-1" },
+        customMinutesRewrites: {},
+      });
+      if (
+        !sigEdit1 ||
+        sigEdit1 !== sigOtherRowEdit ||
+        sigEdit1 === sigChangedEdit ||
+        sigEdit1 === sigChangedMinutes
+      ) {
+        throw new Error(
+          `[S22/e/draft-sig] signature binding/isolation failed: ${JSON.stringify({
+            sigEdit1,
+            sigOtherRowEdit,
+            sigChangedEdit,
+            sigChangedMinutes,
+          })}`,
+        );
+      }
+
+      const providerSrc = fs.readFileSync(
+        path.join(REPO_ROOT, "src", "context", "MeetingMirrorProvider.tsx"),
+        "utf8",
+      );
+      const personalSrc = fs.readFileSync(
+        path.join(REPO_ROOT, "src", "lib", "personal.ts"),
+        "utf8",
+      );
+      const probeRouteSrc = fs.readFileSync(
+        path.join(REPO_ROOT, "src", "app", "api", "probe", "route.ts"),
+        "utf8",
+      );
+      for (const [label, src] of [
+        ["MeetingMirrorProvider.tsx", providerSrc],
+        ["personal.ts", personalSrc],
+        ["api/probe/route.ts", probeRouteSrc],
+      ]) {
+        if (/\blocalStorage\b/.test(stripComments(src))) {
+          throw new Error(`[S22/e/no-localStorage] found in ${label}`);
+        }
+      }
+      if (
+        !providerSrc.includes('"meetingmirror:v7"') ||
+        !providerSrc.includes("recheckProbeDraftSigs") ||
+        !providerSrc.includes("roomExpectationsFrozenAt") ||
+        !providerSrc.includes("preMirrorTopicActions") ||
+        !providerSrc.includes("groupFramingExplicit") ||
+        !providerSrc.includes("splitMirror") ||
+        !providerSrc.includes("pkt.topicActions") ||
+        providerSrc.includes("practicedHabitCount")
+      ) {
+        throw new Error(
+          "[S22/e/provider-wiring] Ver.22 provider wiring or zero-practicedHabitCount invariant failed in MeetingMirrorProvider.tsx",
+        );
+      }
+    }
+
+    // (f) roomExpectations & personalHabits NEVER leak into mm-packet-v1 (encode or decode)
+    {
+      const pkt = createBlindPinPacket({
+        turns: pilotParsedKo.turns,
+        speaker: pilot.defaultFocusKo,
+        prediction: s22EmptyPred,
+        packetPhase: "recheck",
+        conditionalProbes: { "decision-1": "gate" },
+        recheckProbes: { "decision-1": "gate" },
+        rowRecheckSignatures: { "decision-1": "abcd1234" },
+      });
+      const encoded = encodePacketCode(pkt);
+      const decoded = decodeBlindPinPacket(encoded);
+      if (
+        !decoded.ok ||
+        "roomExpectations" in pkt ||
+        "personalHabits" in pkt ||
+        "roomExpectations" in decoded.packet ||
+        "personalHabits" in decoded.packet
+      ) {
+        throw new Error("[S22/f/packet-privacy] personal data leaked into packet");
+      }
+      // Injecting forbidden fields into raw JSON must be stripped by decodeBlindPinPacket
+      const poisonedJson = JSON.stringify({
+        ...pkt,
+        roomExpectations: {
+          "decision-1": { belief: "same", confidence: 90, timing: "before-mirror" },
+        },
+        personalHabits: {
+          "decision-1": { rowId: "decision-1", phrase: "secret", savedIntention: true },
+        },
+      });
+      const decodedPoisoned = decodeBlindPinPacket(poisonedJson);
+      if (
+        !decodedPoisoned.ok ||
+        "roomExpectations" in decodedPoisoned.packet ||
+        "personalHabits" in decodedPoisoned.packet
+      ) {
+        throw new Error(
+          "[S22/f/packet-strip] decodeBlindPinPacket failed to strip private personal fields",
+        );
+      }
+    }
+
+    // (g) Small-group disclosure suppression (2-speaker & 1-peer) + focusPerson-only missedMoment + Step 2 action + Group Framing
+    {
+      const twoSpeakerTx = [
+        "[00:10] 민수: 내일 바로 안내 메일 보낼까요?",
+        "[00:15] 지영: 네.",
+        "[00:22] 지영: 사실 좌석 확인이 먼저 필요해요.",
+      ].join("\n");
+      const parsed2 = parseTranscript(twoSpeakerTx);
+      const topics2 = extractNeutralTopics({
+        presetId: "custom",
+        parsedTranscript: parsed2,
+        lang: "ko",
+      });
+      const rows2 = buildDecisionLedger({
+        presetId: "custom",
+        topics: topics2,
+        parsedTranscript: parsed2,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "solo",
+        focusPerson: "지영",
+        prediction: s22EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang: "ko",
+      });
+      const row2Id = rows2[0].id;
+      const cards2 = buildPersonalMirrorReport({
+        presetId: "custom",
+        parsedTranscript: parsed2,
+        focusPerson: "지영",
+        decisionLedger: rows2,
+        conditionalProbes: { [row2Id]: "gate" },
+        myTopicActionsByRow: {
+          [row2Id]: { label: "좌석 먼저 확인하기", polarity: "gate" },
+        },
+        roomExpectations: {
+          [row2Id]: { belief: "same", confidence: 90, timing: "before-mirror" },
+        },
+        rowCompatibilities: {
+          [row2Id]: evaluateExecutionCompatibility({
+            rowId: row2Id,
+            selfChoice: "gate",
+            peerChoices: ["proceed"],
+            sourceHint: "observed-team",
+            lang: "ko",
+          }),
+        },
+        peerStancesByRow: {
+          [row2Id]: [{ speaker: "민수", stance: "proceed" }],
+        },
+        lang: "ko",
+      });
+      if (cards2[0].basis === "observed-team") {
+        throw new Error(
+          `[S22/g/2-speaker-suppression] 2-speaker meeting leaked observed-team basis`,
+        );
+      }
+      if (cards2[0].myActionLabel !== "좌석 먼저 확인하기") {
+        throw new Error(
+          `[S22/g/step2-label] expected Step 2 action label, got ${cards2[0].myActionLabel}`,
+        );
+      }
+      if (cards2[0].missedMoment) {
+        const mmTurn = parsed2.turns.find(
+          (t) => t.id === cards2[0].missedMoment.turnId,
+        );
+        if (!mmTurn || mmTurn.speaker !== "지영") {
+          throw new Error(
+            `[S22/g/focus-only-moment] missedMoment attributed wrong speaker: ${JSON.stringify(cards2[0].missedMoment)}`,
+          );
+        }
+        if (
+          /고개를\s*끄덕|quick\s+nod/i.test(
+            cards2[0].missedMoment.speakerRoleNote,
+          )
+        ) {
+          throw new Error(
+            `[S22/g/no-nod] unsupported nod phrasing in speakerRoleNote: ${cards2[0].missedMoment.speakerRoleNote}`,
+          );
+        }
+      }
+
+      // 4-speaker meeting: 1 peer -> suppressed; >=2 peers -> observed-team, gate+clarify NOT split, proceed vs gate IS split
+      const rowsPilot = buildDecisionLedger({
+        presetId: pilot.id,
+        topics: pilotTopicsKo,
+        parsedTranscript: pilotParsedKo,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "solo",
+        focusPerson: pilot.defaultFocusKo,
+        prediction: s22EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang: "ko",
+      });
+      const r1 = rowsPilot[0].id;
+      const r2 = rowsPilot[1].id;
+      const r3 = rowsPilot[2].id;
+      const cardsPilot = buildPersonalMirrorReport({
+        presetId: pilot.id,
+        parsedTranscript: pilotParsedKo,
+        focusPerson: pilot.defaultFocusKo,
+        decisionLedger: rowsPilot,
+        conditionalProbes: {},
+        myTopicActionsByRow: {
+          [r1]: { label: "바로 초대 보내기", polarity: "proceed" },
+          [r2]: { label: "길 안내 먼저 확인", polarity: "gate" },
+          [r3]: { label: "인원 상한 먼저 확인", polarity: "gate" },
+        },
+        roomExpectations: {
+          [r1]: { belief: "same", confidence: 90, timing: "before-mirror" },
+          [r2]: { belief: "same", confidence: 75, timing: "before-mirror" },
+          [r3]: { belief: "unsure", confidence: 90, timing: "before-mirror" },
+        },
+        rowCompatibilities: {
+          [r1]: evaluateExecutionCompatibility({
+            rowId: r1,
+            selfChoice: "proceed",
+            peerChoices: ["gate", "gate"],
+            sourceHint: "observed-team",
+            lang: "ko",
+          }),
+          [r2]: evaluateExecutionCompatibility({
+            rowId: r2,
+            selfChoice: "gate",
+            peerChoices: ["gate", "clarify"],
+            sourceHint: "observed-team",
+            lang: "ko",
+          }),
+          [r3]: evaluateExecutionCompatibility({
+            rowId: r3,
+            selfChoice: "gate",
+            peerChoices: ["proceed"],
+            sourceHint: "observed-team",
+            lang: "ko",
+          }),
+        },
+        peerStancesByRow: {
+          [r1]: [
+            { speaker: "지수", stance: "gate" },
+            { speaker: "민준", stance: "gate" },
+          ],
+          [r2]: [
+            { speaker: "지수", stance: "gate" },
+            { speaker: "민준", stance: "clarify" },
+          ],
+          [r3]: [{ speaker: "지수", stance: "proceed" }],
+        },
+        lang: "ko",
+      });
+      if (
+        cardsPilot[0].basis !== "observed-team" ||
+        cardsPilot[0].outcome !== "blind-spot" ||
+        cardsPilot[1].basis !== "observed-team" ||
+        cardsPilot[1].teamState !== "aligned" ||
+        cardsPilot[1].outcome !== "calibrated-match" ||
+        cardsPilot[2].basis === "observed-team" ||
+        cardsPilot[2].myExpectation?.confidence !== 50
+      ) {
+        throw new Error(
+          `[S22/g/calibration] unexpected personal cards: ${JSON.stringify(
+            cardsPilot.map((c) => ({
+              rowId: c.rowId,
+              basis: c.basis,
+              teamState: c.teamState,
+              outcome: c.outcome,
+              conf: c.myExpectation?.confidence,
+            })),
+          )}`,
+        );
+      }
+
+      // P0: defer vs proceed MUST NOT be calibrated-match; unsure own action -> unobservable; non-observed-team -> unobservable
+      const cardsEdge = buildPersonalMirrorReport({
+        presetId: pilot.id,
+        parsedTranscript: pilotParsedKo,
+        focusPerson: pilot.defaultFocusKo,
+        decisionLedger: rowsPilot,
+        conditionalProbes: {},
+        myTopicActionsByRow: {
+          [r1]: { label: "먼저 조율하기", polarity: "defer" },
+          [r2]: { label: "잘 모르겠어요", polarity: "unsure" },
+          [r3]: { label: "바로 진행", polarity: "proceed" },
+        },
+        roomExpectations: {
+          [r1]: { belief: "same", confidence: 90, timing: "before-mirror" },
+          [r2]: { belief: "same", confidence: 90, timing: "before-mirror" },
+          [r3]: { belief: "same", confidence: 90, timing: "before-mirror" },
+        },
+        rowCompatibilities: {
+          [r1]: evaluateExecutionCompatibility({
+            rowId: r1,
+            selfChoice: "clarify",
+            peerChoices: ["proceed", "proceed"],
+            sourceHint: "observed-team",
+            lang: "ko",
+          }),
+          [r2]: evaluateExecutionCompatibility({
+            rowId: r2,
+            selfChoice: null,
+            peerChoices: ["gate", "gate"],
+            sourceHint: "observed-team",
+            lang: "ko",
+          }),
+          [r3]: evaluateExecutionCompatibility({
+            rowId: r3,
+            selfChoice: "proceed",
+            peerChoices: ["gate", "gate"],
+            sourceHint: "sample-simulation",
+            lang: "ko",
+          }),
+        },
+        peerStancesByRow: {
+          [r1]: [
+            { speaker: "지수", stance: "proceed" },
+            { speaker: "민준", stance: "proceed" },
+          ],
+          [r2]: [
+            { speaker: "지수", stance: "gate" },
+            { speaker: "민준", stance: "gate" },
+          ],
+          [r3]: [],
+        },
+        lang: "ko",
+      });
+      if (
+        cardsEdge[0].outcome !== "blind-spot" ||
+        cardsEdge[1].outcome !== "unobservable" ||
+        cardsEdge[2].basis !== "sample-simulation" ||
+        cardsEdge[2].outcome !== "unobservable"
+      ) {
+        throw new Error(
+          `[S22/g/defer-unsure-basis] expected blind-spot/unobservable/unobservable, got ${JSON.stringify(
+            cardsEdge.map((c) => ({ rowId: c.rowId, basis: c.basis, outcome: c.outcome })),
+          )}`,
+        );
+      }
+
+      // Privacy & low-threat copy check across all Personal cards
+      const peerNamesKo = ["지수", "민준", "현아"];
+      for (const card of cardsPilot) {
+        const joined = [
+          card.recordedLine,
+          card.teamSplitSummary,
+          card.calibrationHeadline,
+          card.calibrationDetail,
+          card.missedMoment?.quote ?? "",
+          card.missedMoment?.observation ?? "",
+          card.microHabit.cue,
+          card.microHabit.defaultPhrase,
+          card.microHabit.whyItWorks,
+        ].join(" ");
+        if (
+          containsProbeTextLeak(joined) ||
+          /내\s*착각|착각\s*발견/.test(joined) ||
+          peerNamesKo.some((n) => joined.includes(n))
+        ) {
+          throw new Error(
+            `[S22/g/privacy-tone] leak in Personal card ${card.rowId}: ${joined}`,
+          );
+        }
+      }
+
+      // Group framing modes: artifact vs anon vs raw
+      const compatSplit = evaluateExecutionCompatibility({
+        rowId: r1,
+        selfChoice: "proceed",
+        peerChoices: ["gate", "clarify"],
+        sourceHint: "observed-team",
+        lang: "ko",
+      });
+      const peersForFraming = [
+        { speaker: "지수", stance: "gate" },
+        { speaker: "민준", stance: "clarify" },
+      ];
+      const fArtifact = buildGroupFramingView({
+        mode: "artifact",
+        row: rowsPilot[0],
+        compatibility: compatSplit,
+        peerStances: peersForFraming,
+        myStance: "proceed",
+        focusPerson: pilot.defaultFocusKo,
+        lang: "ko",
+      });
+      const fAnon = buildGroupFramingView({
+        mode: "anon",
+        row: rowsPilot[0],
+        compatibility: compatSplit,
+        peerStances: peersForFraming,
+        myStance: "proceed",
+        focusPerson: pilot.defaultFocusKo,
+        lang: "ko",
+      });
+      const fRaw = buildGroupFramingView({
+        mode: "raw",
+        row: rowsPilot[0],
+        compatibility: compatSplit,
+        peerStances: peersForFraming,
+        myStance: "proceed",
+        focusPerson: pilot.defaultFocusKo,
+        lang: "ko",
+      });
+      const anonText = `${fAnon.headline} ${fAnon.body} ${(fAnon.entries ?? []).map((e) => `${e.label} ${e.stanceLabel}`).join(" ")}`;
+      if (
+        fArtifact.entries !== undefined ||
+        containsProbeTextLeak(`${fArtifact.headline} ${fArtifact.body}`) ||
+        !fAnon.entries ||
+        containsProbeTextLeak(anonText) ||
+        peerNamesKo.some((n) => anonText.includes(n)) ||
+        !fRaw.entries ||
+        !fRaw.entries.some((e) => e.label === "지수")
+      ) {
+        throw new Error(
+          `[S22/g/framing] group framing contract violation: ${JSON.stringify({ fArtifact, fAnon, fRaw })}`,
+        );
+      }
+    }
+
+    // (h) Week-2 drift unobserved classification (both zero-mention AND outcome-less casual mention) & denominator exclusion
+    {
+      const prevRowsDrift = [
+        {
+          id: "decision-1",
+          topicId: "topic-1",
+          order: 1,
+          topicTitle: "Launch checks",
+          displayTitle: "Launch checks",
+          timestampRange: "00:10",
+          linkedMomentId: null,
+          linkedHotspotId: null,
+          recordedAs: "Run launch checks",
+          recordedSource: "draft-extracted",
+          myMemoryFeel: "unset",
+          myPinSummary: { pinnedCount: 0, dominantFeel: null },
+          myNextStepLabel: "",
+          openConditions: [
+            {
+              id: "c-held",
+              label: "Venue sound check",
+              why: "check",
+              evidenceTurnIds: ["turn-1"],
+              timestamps: ["00:10"],
+            },
+            {
+              id: "c-casual",
+              label: "Parking directions",
+              why: "check",
+              evidenceTurnIds: ["turn-2"],
+              timestamps: ["00:20"],
+            },
+            {
+              id: "c-silent",
+              label: "Catering budget",
+              why: "check",
+              evidenceTurnIds: ["turn-3"],
+              timestamps: ["00:30"],
+            },
+          ],
+          teamSignal: "solo",
+          assumptionGap: "unknown",
+          myStance: "unset",
+          myCounterReason: "",
+          ledgerStatus: "needs-check",
+          resolution: { status: "needs-check", note: "", updatedAt: null },
+        },
+      ];
+      const week2UnobsTx = [
+        "[00:15] Alex: The venue sound check is finished and confirmed ready.",
+        "[00:45] Sam: By the way, someone asked about parking directions earlier.",
+      ].join("\n");
+      const driftReport = analyzeNextMeetingDrift({
+        presetId: "custom",
+        prevRows: prevRowsDrift,
+        selectedCounterfactuals: { "c-held": "cf-1", "c-casual": "cf-2" },
+        customMinutesRewrites: {},
+        nextTranscript: week2UnobsTx,
+        isDemoWeek2: false,
+        lang: "en",
+      });
+      const heldItem = driftReport.items.find((i) => i.conditionId === "c-held");
+      const casualItem = driftReport.items.find((i) => i.conditionId === "c-casual");
+      const silentItem = driftReport.items.find((i) => i.conditionId === "c-silent");
+      if (
+        heldItem?.status !== "held" ||
+        casualItem?.status !== "unobserved" ||
+        silentItem?.status !== "unobserved" ||
+        driftReport.unobservedCount !== 2 ||
+        driftReport.observableCount !== 1 ||
+        driftReport.slippedCount !== 0
+      ) {
+        throw new Error(
+          `[S22/h/unobserved] unexpected drift classification: ${JSON.stringify(driftReport)}`,
+        );
+      }
+
+      const contRec = buildCurrentContinuityRecord({
+        id: "s22-unobserved-denom",
+        presetId: "custom",
+        title: "Unobserved Denominator Check",
+        rows: prevRowsDrift,
+        turns: [],
+        selectedCounterfactuals: { "c-held": "cf-1", "c-casual": "cf-2" },
+        customMinutesRewrites: {},
+        realityChecks: {},
+        nextMeetingDrift: driftReport,
+        lang: "en",
+      });
+      // Only c-held is observable (repaired); c-casual (repaired, unobserved) and c-silent (unrepaired, unobserved) MUST be excluded from denominator!
+      if (
+        contRec.repairedTrackedCount !== 1 ||
+        contRec.repairedHeldOrPreventedCount !== 1 ||
+        contRec.unrepairedTrackedCount !== 0 ||
+        contRec.driftUnobservedCount !== 2
+      ) {
+        throw new Error(
+          `[S22/h/denominator] unobserved leaked into tracked denominator: ${JSON.stringify(contRec)}`,
+        );
+      }
+    }
+
+    rows.push(
+      `[PASS] S22 (v22-split-mirror-anti-self-grading-and-privacy) actual_minutes=OK api_probe=OK self_marked_isolation=OK compat_states=OK draft_sigs=OK privacy_boundary=OK disclosure_suppression=OK unobserved_drift=OK`,
+    );
+  }
+
+  console.log(`MeetingMirror Zero-Key Verification (${rows.length}/22 PASS):`);
   for (const line of rows) {
     console.log(line);
   }

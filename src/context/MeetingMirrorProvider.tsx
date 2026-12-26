@@ -33,6 +33,8 @@ import {
 } from "@/lib/transcript";
 import {
   buildMergedRashomonPack,
+  computeDraftBoundRowSignature,
+  computeMinutesHash,
   computeRashomonSummary,
   computeRecheckSignature,
   computeRowRecheckSignature,
@@ -67,7 +69,9 @@ import {
   getPresetBriefBundle,
   getRowCounterfactuals,
   getSamplePeerProbeStances,
+  getTopicConditionalProbe,
   getTopicExecutionSpec,
+  inferRequiredStanceForRow,
   sanitizeStudyExportFields,
   shouldResetOnIdentitySwitch,
   type AttendeeProfile,
@@ -78,6 +82,7 @@ import {
   type DecisionResolutionRecord,
   type EvidenceSourceKind,
   type ExecutionCompatibilityResult,
+  type ExecutionCompatibilityStatus,
   type MeetingBrief,
   type MeetingDotMap,
   type NextActionPlan,
@@ -98,6 +103,25 @@ import {
   type VerificationStage,
 } from "@/lib/ledger";
 import {
+  buildGroupFramingView,
+  buildPersonalMirrorReport,
+  computeProbeInputHash,
+  PROBE_VERSION,
+  type CalibrationOutcome,
+  type ComparisonBasis,
+  type ConfidenceLevel,
+  type DynamicProbeResponse,
+  type DynamicProbeRow,
+  type GroupFramingMode,
+  type GroupFramingView,
+  type PersonalCalibrationCard,
+  type PersonalHabitDraft,
+  type RoomBelief,
+  type RoomExpectation,
+  type SplitMirrorLens,
+  type StudyViewMode,
+} from "@/lib/personal";
+import {
   analyzeNextMeetingDrift,
   buildCurrentContinuityRecord,
   evaluateLiveMinutesRewrite,
@@ -110,23 +134,37 @@ import { useLang } from "@/i18n/LanguageProvider";
 
 export type {
   AttendeeProfile,
+  CalibrationOutcome,
   CollisionDimension,
+  ComparisonBasis,
   ConditionalActionStance,
+  ConfidenceLevel,
   CounterfactualOption,
   CustomAttendeeRoleInput,
   DecisionLedgerRow,
   DecisionResolutionRecord,
+  DynamicProbeResponse,
+  DynamicProbeRow,
   EvidenceSourceKind,
   ExecutionCompatibilityResult,
+  ExecutionCompatibilityStatus,
+  GroupFramingMode,
+  GroupFramingView,
   MeetingBrief,
   MeetingDotMap,
   NextActionPlan,
   NextMeetingDriftReport,
+  PersonalCalibrationCard,
+  PersonalHabitDraft,
   RealityCheckOutcome,
+  RoomBelief,
+  RoomExpectation,
   RowCollisionKind,
   RowCollisionResult,
   RowVerificationState,
   SessionContinuityRecord,
+  SplitMirrorLens,
+  StudyViewMode,
   TopicActionOption,
   TopicChapter,
   TopicConditionalProbe,
@@ -228,6 +266,28 @@ export type ExecutionVerificationTelemetry = {
   executionConflictRate: number | null;
 };
 
+export type SplitMirrorConfidenceBucket = {
+  total: number;
+  blindSpot: number;
+  calibrated: number;
+};
+
+export type SplitMirrorTelemetry = {
+  framingMode: GroupFramingMode;
+  framingExplicit: boolean;
+  studyViewMode: StudyViewMode;
+  minutesSourceKind: "actual-minutes" | "draft-extracted";
+  roomExpectationsCount: number;
+  validCalibrationCount: number;
+  blindSpotCount: number;
+  byConfidence: Record<"50" | "75" | "90", SplitMirrorConfidenceBucket>;
+  personalViewVisits: number;
+  savedIntentionCount: number;
+  observedHabitUsedCount: number;
+  selfMarkedRowCount: number;
+  teamRecheckedRowCount: number;
+};
+
 export type StudyTelemetryExport = {
   exportedAt: string;
   version: "mm-study-v1";
@@ -255,9 +315,11 @@ export type StudyTelemetryExport = {
   withinModeProbe: WithinModeProbeState;
   telemetry: StudyTelemetry;
   executionVerification?: ExecutionVerificationTelemetry;
+  splitMirror?: SplitMirrorTelemetry;
 };
 
-const STORAGE_KEY = "meetingmirror:v6";
+const STORAGE_KEY = "meetingmirror:v7";
+const LEGACY_STORAGE_KEY_V6 = "meetingmirror:v6";
 const LEGACY_STORAGE_KEY_V5 = "meetingmirror:v5";
 const LEGACY_STORAGE_KEY_V4 = "meetingmirror:v4";
 const LEGACY_STORAGE_KEY_V3 = "meetingmirror:v3";
@@ -281,6 +343,73 @@ function sanitizeStoredProbeMap(
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (k.trim() && isConditionalActionStanceValue(v)) {
       out[k] = v;
+    }
+  }
+  return out;
+}
+
+function sanitizeStoredRoomExpectations(
+  raw: unknown,
+): Record<string, RoomExpectation> {
+  const out: Record<string, RoomExpectation> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!k.trim() || !v || typeof v !== "object" || Array.isArray(v)) continue;
+    const obj = v as Partial<RoomExpectation>;
+    const belief: RoomBelief | null =
+      obj.belief === "same" ||
+      obj.belief === "different" ||
+      obj.belief === "unsure"
+        ? obj.belief
+        : null;
+    if (!belief) continue;
+    const confidence: ConfidenceLevel =
+      belief === "unsure"
+        ? 50
+        : obj.confidence === 90 || obj.confidence === 75 || obj.confidence === 50
+          ? obj.confidence
+          : 50;
+    const timing: RoomExpectation["timing"] =
+      obj.timing === "before-mirror" ? "before-mirror" : "after-mirror";
+    out[k] = { belief, confidence, timing };
+  }
+  return out;
+}
+
+function sanitizeStoredPersonalHabits(
+  raw: unknown,
+): Record<string, PersonalHabitDraft> {
+  const out: Record<string, PersonalHabitDraft> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!k.trim() || !v || typeof v !== "object" || Array.isArray(v)) continue;
+    const obj = v as Partial<PersonalHabitDraft>;
+    const observedUse: PersonalHabitDraft["observedUse"] =
+      obj.observedUse === "used" ||
+      obj.observedUse === "skipped" ||
+      obj.observedUse === "unset"
+        ? obj.observedUse
+        : "unset";
+    out[k] = {
+      rowId: typeof obj.rowId === "string" && obj.rowId.trim() ? obj.rowId : k,
+      phrase: typeof obj.phrase === "string" ? obj.phrase : "",
+      savedIntention: Boolean(obj.savedIntention),
+      observedUse,
+      updatedAt:
+        typeof obj.updatedAt === "string" && obj.updatedAt
+          ? obj.updatedAt
+          : new Date(0).toISOString(),
+    };
+  }
+  return out;
+}
+
+function sanitizeStoredStringMap(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (k.trim() && typeof v === "string" && v.trim()) {
+      out[k] = v.trim();
     }
   }
   return out;
@@ -328,6 +457,8 @@ function readUrlStudyParams(): {
   urlCond: StudyCondition;
   urlPid: string;
   urlTeam: string;
+  urlFraming: GroupFramingMode | null;
+  urlViews: StudyViewMode | null;
 } {
   if (typeof window === "undefined") {
     return {
@@ -335,6 +466,8 @@ function readUrlStudyParams(): {
       urlCond: null,
       urlPid: "",
       urlTeam: "",
+      urlFraming: null,
+      urlViews: null,
     };
   }
   try {
@@ -345,11 +478,23 @@ function readUrlStudyParams(): {
       rawCond === "C0" || rawCond === "C1" || rawCond === "C2"
         ? rawCond
         : null;
+    const rawFraming = params.get("framing")?.trim().toLowerCase();
+    const urlFraming: GroupFramingMode | null =
+      rawFraming === "raw" ||
+      rawFraming === "anon" ||
+      rawFraming === "artifact"
+        ? rawFraming
+        : null;
+    const rawViews = params.get("views")?.trim().toLowerCase();
+    const urlViews: StudyViewMode | null =
+      rawViews === "split" || rawViews === "group-only" ? rawViews : null;
     return {
       hasResearchParam: rawMode === "research",
       urlCond,
       urlPid: params.get("pid")?.trim() ?? "",
       urlTeam: params.get("team")?.trim() ?? "",
+      urlFraming,
+      urlViews,
     };
   } catch {
     return {
@@ -357,6 +502,8 @@ function readUrlStudyParams(): {
       urlCond: null,
       urlPid: "",
       urlTeam: "",
+      urlFraming: null,
+      urlViews: null,
     };
   }
 }
@@ -466,6 +613,17 @@ type PersistShape = {
   recheckProbes: Record<string, ConditionalActionStance>;
   recheckPackets: BlindPinPacket[];
   samplePeerProbesActive: boolean;
+  actualMinutes: string;
+  roomExpectations: Record<string, RoomExpectation>;
+  roomExpectationsFrozenAt: string | null;
+  preMirrorTopicActions: Record<string, string>;
+  personalHabits: Record<string, PersonalHabitDraft>;
+  activeMirrorLens: SplitMirrorLens;
+  groupFramingMode: GroupFramingMode;
+  groupFramingExplicit: boolean;
+  studyViewMode: StudyViewMode;
+  recheckProbeDraftSigs: Record<string, string>;
+  personalViewVisits: number;
 };
 
 type MeetingMirrorContextValue = {
@@ -663,6 +821,36 @@ type MeetingMirrorContextValue = {
       recheck: ExecutionCompatibilityResult | null;
     }
   >;
+  actualMinutes: string;
+  setActualMinutes: (text: string) => void;
+  minutesSourceKind: "actual-minutes" | "draft-extracted";
+  roomExpectations: Record<string, RoomExpectation>;
+  setRoomExpectation: (
+    rowId: string,
+    exp: Pick<RoomExpectation, "belief" | "confidence">,
+  ) => void;
+  clearRoomExpectation: (rowId: string) => void;
+  roomExpectationsFrozenAt: string | null;
+  personalHabits: Record<string, PersonalHabitDraft>;
+  setPersonalHabit: (rowId: string, phrase: string) => void;
+  togglePersonalHabitIntention: (rowId: string) => void;
+  setPersonalHabitObservedUse: (
+    rowId: string,
+    use: "unset" | "used" | "skipped",
+  ) => void;
+  activeMirrorLens: SplitMirrorLens;
+  setActiveMirrorLens: (lens: SplitMirrorLens) => void;
+  groupFramingMode: GroupFramingMode;
+  setGroupFramingMode: (mode: GroupFramingMode) => void;
+  groupFramingExplicit: boolean;
+  studyViewMode: StudyViewMode;
+  personalCards: PersonalCalibrationCard[];
+  probesByRow: Record<string, TopicConditionalProbe>;
+  groupFramingByRow: Record<string, GroupFramingView>;
+  dynamicProbes: Record<string, DynamicProbeRow>;
+  dynamicProbeStatus: "idle" | "loading" | "ready" | "fallback";
+  recheckProbeDraftSigs: Record<string, string>;
+  recheckStaleByRow: Record<string, boolean>;
   activeMomentId: string | null;
   setActiveMomentId: (id: string | null) => void;
   activeMoment: Moment | null;
@@ -724,7 +912,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const initialPreset = TRANSCRIPT_PRESETS[0];
 
   const [presetId, setPresetId] = useState<string>(initialPreset.id);
-  const [focusPerson, setFocusPerson] = useState<string>(
+  const [focusPerson, setFocusPersonState] = useState<string>(
     initialPreset.defaultFocusKo,
   );
   const [transcript, setTranscriptState] = useState<string>(
@@ -842,6 +1030,37 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const [recheckPackets, setRecheckPackets] = useState<BlindPinPacket[]>([]);
   const [samplePeerProbesActive, setSamplePeerProbesActiveState] =
     useState<boolean>(false);
+  const [actualMinutes, setActualMinutesState] = useState<string>("");
+  const [roomExpectations, setRoomExpectations] = useState<
+    Record<string, RoomExpectation>
+  >({});
+  const [roomExpectationsFrozenAt, setRoomExpectationsFrozenAt] = useState<
+    string | null
+  >(null);
+  const [preMirrorTopicActions, setPreMirrorTopicActions] = useState<
+    Record<string, string>
+  >({});
+  const [personalHabits, setPersonalHabits] = useState<
+    Record<string, PersonalHabitDraft>
+  >({});
+  const [activeMirrorLens, setActiveMirrorLensState] =
+    useState<SplitMirrorLens>("group");
+  const [groupFramingMode, setGroupFramingModeState] =
+    useState<GroupFramingMode>("artifact");
+  const [groupFramingExplicit, setGroupFramingExplicit] =
+    useState<boolean>(false);
+  const [studyViewMode, setStudyViewModeState] =
+    useState<StudyViewMode>("split");
+  const [recheckProbeDraftSigs, setRecheckProbeDraftSigs] = useState<
+    Record<string, string>
+  >({});
+  const [personalViewVisits, setPersonalViewVisits] = useState<number>(0);
+  const [dynamicProbes, setDynamicProbes] = useState<
+    Record<string, DynamicProbeRow>
+  >({});
+  const [dynamicProbeStatus, setDynamicProbeStatus] = useState<
+    "idle" | "loading" | "ready" | "fallback"
+  >("idle");
   const [inspectorSelection, setInspectorSelection] = useState<{
     rowId: string;
     turnId?: string | null;
@@ -853,8 +1072,14 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const [isCheckingFollowUp, setIsCheckingFollowUp] = useState(false);
   const [error, setError] = useState("");
   const analyzeSeqRef = useRef(0);
+  const probeSeqRef = useRef(0);
+  const lastProbeHashRef = useRef("");
+  const probeAbortRef = useRef<AbortController | null>(null);
 
   const resetR3Progress = useCallback(() => {
+    probeSeqRef.current += 1;
+    probeAbortRef.current?.abort();
+    probeAbortRef.current = null;
     setTopicFeels({});
     setTopicActionChoices({});
     setNextActionPlanState("unset");
@@ -869,8 +1094,18 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setNextMeetingDriftActive(false);
     setConditionalProbes({});
     setRecheckProbes({});
+    setRecheckProbeDraftSigs({});
     setRecheckPackets([]);
     setSamplePeerProbesActiveState(false);
+    setRoomExpectations({});
+    setRoomExpectationsFrozenAt(null);
+    setPreMirrorTopicActions({});
+    setPersonalHabits({});
+    setActiveMirrorLensState("group");
+    setPersonalViewVisits(0);
+    setDynamicProbes({});
+    setDynamicProbeStatus("idle");
+    lastProbeHashRef.current = "";
     setInspectorSelection(null);
     setTelemetry((t) => ({
       ...t,
@@ -881,6 +1116,30 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       patchToggledCount: 0,
       counterfactualSwitchedCount: 0,
     }));
+  }, []);
+
+  const setFocusPerson = useCallback((nextValue: string) => {
+    setFocusPersonState((prev) => {
+      if (prev.trim().toLowerCase() !== nextValue.trim().toLowerCase()) {
+        probeSeqRef.current += 1;
+        probeAbortRef.current?.abort();
+        probeAbortRef.current = null;
+        lastProbeHashRef.current = "";
+        setDynamicProbes({});
+        setDynamicProbeStatus("idle");
+        setRoomExpectations({});
+        setRoomExpectationsFrozenAt(null);
+        setPreMirrorTopicActions({});
+        setPersonalHabits({});
+        setRecheckProbeDraftSigs({});
+        setConditionalProbes({});
+        setRecheckProbes({});
+        setTopicActionChoices({});
+        setActiveMirrorLensState("group");
+        setPersonalViewVisits(0);
+      }
+      return nextValue;
+    });
   }, []);
 
   const resetSensitiveStudyGates = useCallback(
@@ -912,6 +1171,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     try {
       const raw =
         sessionStorage.getItem(STORAGE_KEY) ??
+        sessionStorage.getItem(LEGACY_STORAGE_KEY_V6) ??
         sessionStorage.getItem(LEGACY_STORAGE_KEY_V5) ??
         sessionStorage.getItem(LEGACY_STORAGE_KEY_V4) ??
         sessionStorage.getItem(LEGACY_STORAGE_KEY_V3);
@@ -927,7 +1187,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
             : TRANSCRIPT_PRESETS[0].transcriptKo;
         if (typeof saved.presetId === "string") setPresetId(saved.presetId);
         if (typeof saved.focusPerson === "string")
-          setFocusPerson(saved.focusPerson);
+          setFocusPersonState(saved.focusPerson);
         if (typeof saved.transcript === "string")
           setTranscriptState(saved.transcript);
         if (typeof saved.meetingGoal === "string")
@@ -1259,6 +1519,62 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         ) {
           setSamplePeerProbesActiveState(saved.samplePeerProbesActive);
         }
+        if (typeof saved.actualMinutes === "string") {
+          setActualMinutesState(saved.actualMinutes);
+        }
+        if (saved.roomExpectations) {
+          setRoomExpectations(
+            sanitizeStoredRoomExpectations(saved.roomExpectations),
+          );
+        }
+        if (
+          typeof saved.roomExpectationsFrozenAt === "string" ||
+          saved.roomExpectationsFrozenAt === null
+        ) {
+          setRoomExpectationsFrozenAt(saved.roomExpectationsFrozenAt ?? null);
+        }
+        if (saved.preMirrorTopicActions) {
+          setPreMirrorTopicActions(
+            sanitizeStoredStringMap(saved.preMirrorTopicActions),
+          );
+        }
+        if (saved.personalHabits) {
+          setPersonalHabits(sanitizeStoredPersonalHabits(saved.personalHabits));
+        }
+        if (
+          saved.activeMirrorLens === "group" ||
+          saved.activeMirrorLens === "personal"
+        ) {
+          setActiveMirrorLensState(saved.activeMirrorLens);
+        }
+        if (
+          saved.groupFramingMode === "raw" ||
+          saved.groupFramingMode === "anon" ||
+          saved.groupFramingMode === "artifact"
+        ) {
+          setGroupFramingModeState(saved.groupFramingMode);
+        }
+        if (typeof saved.groupFramingExplicit === "boolean") {
+          setGroupFramingExplicit(saved.groupFramingExplicit);
+        }
+        if (
+          saved.studyViewMode === "split" ||
+          saved.studyViewMode === "group-only"
+        ) {
+          setStudyViewModeState(saved.studyViewMode);
+        }
+        if (saved.recheckProbeDraftSigs) {
+          setRecheckProbeDraftSigs(
+            sanitizeStoredStringMap(saved.recheckProbeDraftSigs),
+          );
+        }
+        if (
+          typeof saved.personalViewVisits === "number" &&
+          Number.isFinite(saved.personalViewVisits) &&
+          saved.personalViewVisits >= 0
+        ) {
+          setPersonalViewVisits(Math.floor(saved.personalViewVisits));
+        }
         if (saved.telemetry && typeof saved.telemetry === "object") {
           const base = createInitialTelemetry(savedTeamId);
           const rawTel = saved.telemetry;
@@ -1428,7 +1744,14 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       // ignore corrupt session cache
     }
 
-    const { hasResearchParam, urlCond, urlPid, urlTeam } = readUrlStudyParams();
+    const {
+      hasResearchParam,
+      urlCond,
+      urlPid,
+      urlTeam,
+      urlFraming,
+      urlViews,
+    } = readUrlStudyParams();
 
     const condChanged = urlCond !== null && urlCond !== savedCondition;
     const pidClearedOnStudyLink =
@@ -1438,6 +1761,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     const pidChanged =
       (Boolean(urlPid) && urlPid !== savedPid) || pidClearedOnStudyLink;
     const teamChanged = Boolean(urlTeam) && urlTeam !== savedTeamId;
+    const effectiveResearchMode =
+      hasResearchParam || urlCond !== null || savedIsResearchMode;
+    const effectiveCond: StudyCondition = urlCond ?? savedCondition;
 
     if (hasResearchParam || urlCond !== null) {
       setIsResearchMode(true);
@@ -1469,6 +1795,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     const enteredResearchMode = hasResearchParam && !savedIsResearchMode;
     if (condChanged || pidChanged || teamChanged || enteredResearchMode) {
       resetSensitiveStudyGates();
+      setActualMinutesState("");
+      setGroupFramingModeState("artifact");
+      setGroupFramingExplicit(false);
       setCustomAttendeeRoles({});
       setHasStartedSession(false);
       setPredictionState(emptyPrediction());
@@ -1494,6 +1823,47 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       }
       setTelemetry(createInitialTelemetry(urlTeam || (teamChanged ? "" : savedTeamId)));
     }
+
+    if (effectiveCond !== null) {
+      // Study conditions hide the actual-minutes input, so never carry over pasted minutes into a study run
+      setActualMinutesState("");
+    }
+
+    // Apply ?framing and ?views guards strictly per Section 6 & Designer contract
+    if (!effectiveResearchMode || effectiveCond === "C0") {
+      setGroupFramingModeState("artifact");
+      setGroupFramingExplicit(false);
+    } else if (urlFraming !== null) {
+      const guardedFraming: GroupFramingMode =
+        urlFraming === "raw" &&
+        (effectiveCond === "C1" || effectiveCond === "C2")
+          ? "anon"
+          : urlFraming;
+      setGroupFramingModeState(guardedFraming);
+      setGroupFramingExplicit(true);
+    }
+
+    if (effectiveCond === "C0") {
+      setStudyViewModeState("group-only");
+      setActiveMirrorLensState("group");
+    } else if (urlViews !== null) {
+      setStudyViewModeState(urlViews);
+      if (urlViews === "group-only") {
+        setActiveMirrorLensState("group");
+      }
+    } else if (
+      (effectiveCond === "C1" || effectiveCond === "C2") &&
+      (condChanged ||
+        pidChanged ||
+        teamChanged ||
+        enteredResearchMode ||
+        !savedIsResearchMode)
+    ) {
+      setStudyViewModeState("group-only");
+      setActiveMirrorLensState("group");
+    } else if (!effectiveResearchMode) {
+      setStudyViewModeState("split");
+    }
     setIsHydrated(true);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [resetSensitiveStudyGates]);
@@ -1513,6 +1883,11 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       };
     });
     if (pathname.startsWith("/mirror")) {
+      setRoomExpectationsFrozenAt((cur) => {
+        if (cur !== null) return cur;
+        setPreMirrorTopicActions({ ...topicActionChoices });
+        return new Date().toISOString();
+      });
       setWithinModeProbe((cur) => {
         if (cur.exposureOrder.includes(mediationMode)) return cur;
         return {
@@ -1522,7 +1897,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       });
     }
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [pathname, mediationMode]);
+  }, [pathname, mediationMode, topicActionChoices]);
 
   // Automatically switch unmodified preset transcripts when toggling ENG/KOR before starting.
   useEffect(() => {
@@ -1540,7 +1915,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       focusPerson === matched.defaultFocusKo ||
       focusPerson === matched.defaultFocusEn
     ) {
-      setFocusPerson(
+      setFocusPersonState(
         lang === "ko" ? matched.defaultFocusKo : matched.defaultFocusEn,
       );
     }
@@ -1637,6 +2012,17 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         recheckProbes,
         recheckPackets,
         samplePeerProbesActive,
+        actualMinutes,
+        roomExpectations,
+        roomExpectationsFrozenAt,
+        preMirrorTopicActions,
+        personalHabits,
+        activeMirrorLens,
+        groupFramingMode,
+        groupFramingExplicit,
+        studyViewMode,
+        recheckProbeDraftSigs,
+        personalViewVisits,
       };
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
@@ -1702,6 +2088,17 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     recheckProbes,
     recheckPackets,
     samplePeerProbesActive,
+    actualMinutes,
+    roomExpectations,
+    roomExpectationsFrozenAt,
+    preMirrorTopicActions,
+    personalHabits,
+    activeMirrorLens,
+    groupFramingMode,
+    groupFramingExplicit,
+    studyViewMode,
+    recheckProbeDraftSigs,
+    personalViewVisits,
   ]);
 
   const parsedTranscript = useMemo(
@@ -1773,7 +2170,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       }
 
       if (patch.nextFocusPerson !== focusPerson) {
-        setFocusPerson(patch.nextFocusPerson);
+        setFocusPersonState(patch.nextFocusPerson);
       }
     },
     [
@@ -1943,6 +2340,14 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     [attendeeProfiles, focusPerson, lang],
   );
 
+  const minutesSourceKind: "actual-minutes" | "draft-extracted" =
+    actualMinutes.trim().length > 0 ? "actual-minutes" : "draft-extracted";
+
+  const minutesHash = useMemo(
+    () => computeMinutesHash(actualMinutes),
+    [actualMinutes],
+  );
+
   const recallDecisionLedger = useMemo(
     () =>
       buildDecisionLedger({
@@ -1960,6 +2365,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         reflections,
         decisionResolutions,
         peerPackets: validTeamPackets,
+        actualMinutes: actualMinutes.trim() ? actualMinutes : undefined,
         revealComparison: false,
         lang,
       }),
@@ -1978,6 +2384,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       reflections,
       decisionResolutions,
       validTeamPackets,
+      actualMinutes,
       lang,
     ],
   );
@@ -1999,6 +2406,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         reflections,
         decisionResolutions,
         peerPackets: validTeamPackets,
+        actualMinutes: actualMinutes.trim() ? actualMinutes : undefined,
         revealComparison: true,
         lang,
       }),
@@ -2017,6 +2425,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       reflections,
       decisionResolutions,
       validTeamPackets,
+      actualMinutes,
       lang,
     ],
   );
@@ -2077,6 +2486,86 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     [recheckPackets, transcriptHash, focusPerson],
   );
 
+  const currentRowDraftSigs = useMemo(() => {
+    const allowRewrites = !isResearchMode && studyCondition === null;
+    const activeRewrites = allowRewrites ? customMinutesRewrites : {};
+    const out: Record<string, string> = {};
+    for (const row of decisionLedger) {
+      out[row.id] = computeDraftBoundRowSignature({
+        transcriptHash,
+        minutesHash,
+        rowId: row.id,
+        conditionIds: row.openConditions.map((c) => c.id),
+        selectedCounterfactuals,
+        customMinutesRewrites: activeRewrites,
+      });
+    }
+    return out;
+  }, [
+    decisionLedger,
+    transcriptHash,
+    minutesHash,
+    selectedCounterfactuals,
+    customMinutesRewrites,
+    isResearchMode,
+    studyCondition,
+  ]);
+
+  const recheckStaleByRow = useMemo(() => {
+    const out: Record<string, boolean> = {};
+    for (const row of decisionLedger) {
+      const hasAnswer = Boolean(
+        recheckProbes[row.id] ?? recheckProbes[row.topicId],
+      );
+      if (!hasAnswer) {
+        out[row.id] = false;
+        continue;
+      }
+      const curSig = currentRowDraftSigs[row.id] ?? "";
+      const boundSig = recheckProbeDraftSigs[row.id] ?? "";
+      out[row.id] = !curSig || boundSig !== curSig;
+    }
+    return out;
+  }, [decisionLedger, recheckProbes, currentRowDraftSigs, recheckProbeDraftSigs]);
+
+  const peerStancesByRow = useMemo(() => {
+    const out: Record<
+      string,
+      Array<{ speaker: string; stance: ConditionalActionStance }>
+    > = {};
+    // Strictly pre-edit initial teammate packets (NEVER backfill pre-edit calibration from post-edit recheckPackets!)
+    const realInitialPackets = teamPacketsSimulated ? [] : validTeamPackets;
+    const mapActionPolarityToStance = (
+      polarity: PacketActionPolarity | undefined,
+    ): ConditionalActionStance | null => {
+      if (polarity === "proceed") return "proceed";
+      if (polarity === "gate") return "gate";
+      if (polarity === "defer") return "clarify";
+      if (polarity === "unsure") return "out-of-scope";
+      return null;
+    };
+    for (const row of decisionLedger) {
+      const bySpeaker = new Map<
+        string,
+        { speaker: string; stance: ConditionalActionStance }
+      >();
+      for (const pkt of realInitialPackets) {
+        const key = pkt.speaker.trim().toLowerCase();
+        const stance =
+          pkt.conditionalProbes?.[row.id] ??
+          pkt.conditionalProbes?.[row.topicId] ??
+          mapActionPolarityToStance(
+            pkt.topicActions?.[row.topicId] ?? pkt.topicActions?.[row.id],
+          );
+        if (key && stance) {
+          bySpeaker.set(key, { speaker: pkt.speaker.trim(), stance });
+        }
+      }
+      out[row.id] = Array.from(bySpeaker.values());
+    }
+    return out;
+  }, [decisionLedger, teamPacketsSimulated, validTeamPackets]);
+
   const rowCompatibilities = useMemo(() => {
     const out: Record<
       string,
@@ -2092,10 +2581,6 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       presetId !== "custom";
     const allowRewrites = !isResearchMode && studyCondition === null;
     const activeRewrites = allowRewrites ? customMinutesRewrites : {};
-    const currentGlobalSig = computeRecheckSignature(
-      selectedCounterfactuals,
-      activeRewrites,
-    );
     const protectSmallTeam =
       isResearchMode ||
       studyCondition !== null ||
@@ -2107,29 +2592,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         conditionalProbes[row.id] ?? conditionalProbes[row.topicId] ?? null;
 
       // Real initial peer probes (never mixed with sample simulation)
-      const realPeerInitialMap = new Map<string, ConditionalActionStance>();
-      for (const pkt of realInitialPackets) {
-        const key = pkt.speaker.trim().toLowerCase();
-        const stance =
-          pkt.conditionalProbes?.[row.id] ??
-          pkt.conditionalProbes?.[row.topicId] ??
-          null;
-        if (key && stance) {
-          realPeerInitialMap.set(key, stance);
-        }
-      }
-      for (const pkt of validRecheckPackets) {
-        const key = pkt.speaker.trim().toLowerCase();
-        if (!key || realPeerInitialMap.has(key)) continue;
-        const stance =
-          pkt.conditionalProbes?.[row.id] ??
-          pkt.conditionalProbes?.[row.topicId] ??
-          null;
-        if (stance) {
-          realPeerInitialMap.set(key, stance);
-        }
-      }
-      const realPeerInitialChoices = Array.from(realPeerInitialMap.values());
+      const realPeerInitialChoices = (peerStancesByRow[row.id] ?? []).map(
+        (entry) => entry.stance,
+      );
 
       let initial: ExecutionCompatibilityResult;
       if (realPeerInitialChoices.length > 0) {
@@ -2166,8 +2631,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         });
       }
 
-      // Independent recheck compatibility (strictly real observed packets matching THIS row's current fix signature)
-      const currentRowSig = computeRowRecheckSignature(
+      // Independent recheck compatibility (strictly real observed packets matching THIS row's current draft-bound signature)
+      const currentDraftRowSig = currentRowDraftSigs[row.id] ?? "";
+      const legacyRowSig = computeRowRecheckSignature(
         row.id,
         row.openConditions.map((c) => c.id),
         selectedCounterfactuals,
@@ -2175,23 +2641,25 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       );
       const matchesRowRecheck = (pkt: BlindPinPacket): boolean => {
         if (pkt.packetPhase !== "recheck") return false;
-        if (!currentRowSig) return false;
+        if (!currentDraftRowSig) return false;
         const pktRowSig =
           pkt.rowRecheckSignatures?.[row.id] ??
           pkt.rowRecheckSignatures?.[row.topicId] ??
           "";
-        if (pktRowSig) {
-          return pktRowSig === currentRowSig;
-        }
-        return Boolean(
-          pkt.recheckSignature &&
-            currentGlobalSig &&
-            pkt.recheckSignature === currentGlobalSig,
-        );
+        if (!pktRowSig) return false;
+        if (pktRowSig === currentDraftRowSig) return true;
+        // Backward compatibility for legacy v20 packets when no actualMinutes hash is present
+        return Boolean(!minutesHash && legacyRowSig && pktRowSig === legacyRowSig);
       };
 
-      const selfRecheck =
+      const rawSelfRecheck =
         recheckProbes[row.id] ?? recheckProbes[row.topicId] ?? null;
+      const selfBoundSig = recheckProbeDraftSigs[row.id] ?? "";
+      const selfRecheck =
+        rawSelfRecheck && currentDraftRowSig && selfBoundSig === currentDraftRowSig
+          ? rawSelfRecheck
+          : null;
+
       const peerRecheckMap = new Map<string, ConditionalActionStance>();
       for (const pkt of realInitialPackets) {
         if (!matchesRowRecheck(pkt)) continue;
@@ -2212,12 +2680,20 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         }
       }
       const peerRecheckChoices = Array.from(peerRecheckMap.values());
+      const requiredStance = inferRequiredStanceForRow({
+        row,
+        selectedCounterfactuals,
+        customMinutesRewrites: activeRewrites,
+        presetId,
+        lang,
+      });
       const recheck =
         selfRecheck || peerRecheckChoices.length > 0
           ? evaluateExecutionCompatibility({
               rowId: row.id,
               selfChoice: selfRecheck,
               peerChoices: peerRecheckChoices,
+              requiredStance,
               sourceHint:
                 peerRecheckChoices.length > 0
                   ? "observed-team"
@@ -2234,6 +2710,10 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     decisionLedger,
     conditionalProbes,
     recheckProbes,
+    recheckProbeDraftSigs,
+    currentRowDraftSigs,
+    minutesHash,
+    peerStancesByRow,
     selectedCounterfactuals,
     customMinutesRewrites,
     validTeamPackets,
@@ -2301,6 +2781,255 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     validTeamPackets.length,
     validRecheckPackets.length,
     presetId,
+    lang,
+  ]);
+
+  // Effective framing & view guards (Section 6 + Designer contract)
+  const effectiveGroupFramingMode: GroupFramingMode = useMemo(() => {
+    if (!isResearchMode || studyCondition === "C0") return "artifact";
+    if (
+      (studyCondition === "C1" || studyCondition === "C2") &&
+      groupFramingMode === "raw"
+    ) {
+      return "anon";
+    }
+    return groupFramingMode;
+  }, [isResearchMode, studyCondition, groupFramingMode]);
+
+  const effectiveGroupFramingExplicit =
+    isResearchMode && studyCondition !== "C0" && groupFramingExplicit;
+
+  const effectiveStudyViewMode: StudyViewMode = useMemo(() => {
+    if (studyCondition === "C0") return "group-only";
+    if (!isResearchMode && studyCondition === null) return "split";
+    return studyViewMode;
+  }, [isResearchMode, studyCondition, studyViewMode]);
+
+  const effectiveActiveMirrorLens: SplitMirrorLens =
+    effectiveStudyViewMode === "group-only" ? "group" : activeMirrorLens;
+
+  // Populate dynamic probes asynchronously via POST /api/probe for custom transcripts or actual minutes
+  useEffect(() => {
+    if (!isHydrated || !hasStartedSession) return;
+    const needsDynamicProbe =
+      presetId === "custom" || actualMinutes.trim().length > 0;
+    if (!needsDynamicProbe || parsedTranscript.turns.length === 0) {
+      probeAbortRef.current?.abort();
+      probeAbortRef.current = null;
+      if (lastProbeHashRef.current !== "") {
+        lastProbeHashRef.current = "";
+        setDynamicProbes({});
+        setDynamicProbeStatus("idle");
+      }
+      return;
+    }
+
+    const expectedHash = computeProbeInputHash(transcript, actualMinutes, lang);
+    const requestKey = `${PROBE_VERSION}|${expectedHash}|${focusPerson.trim().toLowerCase()}|${presetId}`;
+    if (lastProbeHashRef.current === requestKey) return;
+    lastProbeHashRef.current = requestKey;
+
+    probeAbortRef.current?.abort();
+    const controller = new AbortController();
+    probeAbortRef.current = controller;
+    const seq = ++probeSeqRef.current;
+
+    setDynamicProbeStatus("loading");
+
+    void fetch("/api/probe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        transcript,
+        actualMinutes: actualMinutes.trim() || undefined,
+        focusPerson: focusPerson.trim() || undefined,
+        lang,
+        presetId,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: DynamicProbeResponse | null) => {
+        if (seq !== probeSeqRef.current || controller.signal.aborted) return;
+        if (
+          !data ||
+          !Array.isArray(data.rows) ||
+          data.inputHash !== expectedHash ||
+          data.probeVersion !== PROBE_VERSION
+        ) {
+          setDynamicProbeStatus("fallback");
+          return;
+        }
+        const byRow: Record<string, DynamicProbeRow> = {};
+        for (const r of data.rows) {
+          if (r?.rowId) byRow[r.rowId] = r;
+        }
+        setDynamicProbes(byRow);
+        setDynamicProbeStatus(data.source === "openai" ? "ready" : "fallback");
+      })
+      .catch(() => {
+        if (seq !== probeSeqRef.current || controller.signal.aborted) return;
+        setDynamicProbeStatus("fallback");
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [
+    isHydrated,
+    hasStartedSession,
+    presetId,
+    actualMinutes,
+    transcript,
+    focusPerson,
+    lang,
+    parsedTranscript.turns.length,
+  ]);
+
+  const probesByRow = useMemo(() => {
+    const out: Record<string, TopicConditionalProbe> = {};
+    const genericTitleRe = /^(?:논의\s*구간|안건|결정|topic|discussion|decision)\s*#?\d+$/i;
+    for (const row of decisionLedger) {
+      const base = getTopicConditionalProbe({ presetId, row, lang });
+      const dyn = dynamicProbes[row.id];
+      const shouldApplyDyn =
+        Boolean(dyn) &&
+        (dynamicProbeStatus === "ready" ||
+          dyn.sourceKind === "actual-minutes" ||
+          !genericTitleRe.test(dyn.topicTitle.trim()));
+      if (!dyn || !shouldApplyDyn) {
+        out[row.id] = base;
+        continue;
+      }
+      out[row.id] = {
+        ...base,
+        minutesLine: dyn.recordedLine || base.minutesLine,
+        vignette: dyn.probePrompt || base.vignette,
+        options: base.options.map((opt) => {
+          if (opt.stance === "proceed" && dyn.proceedLabel) {
+            return { ...opt, label: dyn.proceedLabel };
+          }
+          if (opt.stance === "gate" && dyn.gateLabel) {
+            return { ...opt, label: dyn.gateLabel };
+          }
+          if (opt.stance === "clarify" && dyn.clarifyLabel) {
+            return { ...opt, label: dyn.clarifyLabel };
+          }
+          if (opt.stance === "out-of-scope" && dyn.outOfScopeLabel) {
+            return { ...opt, label: dyn.outOfScopeLabel };
+          }
+          return opt;
+        }),
+      };
+    }
+    return out;
+  }, [decisionLedger, presetId, lang, dynamicProbes, dynamicProbeStatus]);
+
+  const myTopicActionsByRow = useMemo(() => {
+    const out: Record<
+      string,
+      { label: string; polarity: "proceed" | "gate" | "defer" | "unsure" }
+    > = {};
+    const sourceChoices =
+      roomExpectationsFrozenAt !== null
+        ? preMirrorTopicActions
+        : topicActionChoices;
+    const topicById = new Map(topics.map((t) => [t.id, t]));
+    for (const row of decisionLedger) {
+      const chosenId = sourceChoices[row.topicId];
+      if (!chosenId) continue;
+      const topic = topicById.get(row.topicId);
+      if (!topic) continue;
+      const spec = getTopicExecutionSpec({
+        presetId,
+        parsedTranscript,
+        topic,
+        lang,
+      });
+      const matched = spec.actionOptions.find((o) => o.id === chosenId);
+      if (matched) {
+        out[row.id] = { label: matched.label, polarity: matched.polarity };
+      }
+    }
+    return out;
+  }, [
+    decisionLedger,
+    topics,
+    topicActionChoices,
+    preMirrorTopicActions,
+    roomExpectationsFrozenAt,
+    presetId,
+    parsedTranscript,
+    lang,
+  ]);
+
+  const personalCards = useMemo(() => {
+    const initialCompatByRow: Record<string, ExecutionCompatibilityResult> = {};
+    for (const [rowId, entry] of Object.entries(rowCompatibilities)) {
+      initialCompatByRow[rowId] = entry.initial;
+    }
+    const collisionByRow: Record<string, RowCollisionResult> = {};
+    for (const col of orderedRowCollisions) {
+      collisionByRow[col.rowId] = col;
+    }
+    return buildPersonalMirrorReport({
+      presetId,
+      parsedTranscript,
+      focusPerson,
+      decisionLedger,
+      conditionalProbes,
+      myTopicActionsByRow,
+      roomExpectations,
+      rowCompatibilities: initialCompatByRow,
+      rowCollisions: collisionByRow,
+      peerStancesByRow,
+      probesByRow,
+      customProbesByRow: dynamicProbes,
+      protectSpeakerNames: isResearchMode && studyCondition === "C2",
+      lang,
+    });
+  }, [
+    presetId,
+    parsedTranscript,
+    focusPerson,
+    decisionLedger,
+    conditionalProbes,
+    myTopicActionsByRow,
+    roomExpectations,
+    rowCompatibilities,
+    orderedRowCollisions,
+    peerStancesByRow,
+    probesByRow,
+    dynamicProbes,
+    isResearchMode,
+    studyCondition,
+    lang,
+  ]);
+
+  const groupFramingByRow = useMemo(() => {
+    const out: Record<string, GroupFramingView> = {};
+    for (const row of decisionLedger) {
+      const compat = rowCompatibilities[row.id]?.initial;
+      if (!compat) continue;
+      out[row.id] = buildGroupFramingView({
+        mode: effectiveGroupFramingMode,
+        row,
+        compatibility: compat,
+        peerStances: peerStancesByRow[row.id] ?? [],
+        myStance:
+          conditionalProbes[row.id] ?? conditionalProbes[row.topicId] ?? null,
+        focusPerson,
+        lang,
+      });
+    }
+    return out;
+  }, [
+    decisionLedger,
+    rowCompatibilities,
+    effectiveGroupFramingMode,
+    peerStancesByRow,
+    conditionalProbes,
+    focusPerson,
     lang,
   ]);
 
@@ -2424,9 +3153,10 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       setTranscriptState(
         lang === "ko" ? preset.transcriptKo : preset.transcriptEn,
       );
-      setFocusPerson(
+      setFocusPersonState(
         lang === "ko" ? preset.defaultFocusKo : preset.defaultFocusEn,
       );
+      setActualMinutesState("");
       setMeetingGoal(
         lang === "ko" ? preset.meetingGoalKo : preset.meetingGoalEn,
       );
@@ -2489,6 +3219,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       setPinJots({});
       setCarriedBridges([]);
       resetSensitiveStudyGates();
+      setActualMinutesState("");
+      setGroupFramingModeState("artifact");
+      setGroupFramingExplicit(false);
       setCustomAttendeeRoles({});
       setAnalysis(null);
       setActiveMomentId(null);
@@ -2517,6 +3250,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const hasActiveSessionProgress =
     hasStartedSession ||
     analysis !== null ||
+    actualMinutes.trim().length > 0 ||
+    Object.keys(roomExpectations).length > 0 ||
+    Object.keys(personalHabits).length > 0 ||
     prediction.markedTurnIds.length > 0 ||
     Object.values(topicFeels).some((v) => v !== "unset") ||
     Object.keys(topicActionChoices).length > 0 ||
@@ -2606,6 +3342,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       if (cond !== null) {
         setIsResearchMode(true);
         setSamplePeerProbesActiveState(false);
+        setActualMinutesState("");
       } else {
         const { hasResearchParam } = readUrlStudyParams();
         setIsResearchMode(hasResearchParam);
@@ -2616,13 +3353,33 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       if (cond === "C0") {
         setMirrorModeState("solo");
         setPureBlindModeState(false);
+        setGroupFramingModeState("artifact");
+        setGroupFramingExplicit(false);
+        setStudyViewModeState("group-only");
+        setActiveMirrorLensState("group");
       } else if (cond === "C1") {
         setMirrorModeState("solo");
         setPureBlindModeState(true);
+        const nextViews: StudyViewMode =
+          readUrlStudyParams().urlViews ?? "group-only";
+        setStudyViewModeState(nextViews);
+        if (nextViews === "group-only") {
+          setActiveMirrorLensState("group");
+        }
       } else if (cond === "C2") {
         setMirrorModeState("rashomon");
         setPureBlindModeState(true);
         setMediationModeState("mediated");
+        const nextViews: StudyViewMode =
+          readUrlStudyParams().urlViews ?? "group-only";
+        setStudyViewModeState(nextViews);
+        if (nextViews === "group-only") {
+          setActiveMirrorLensState("group");
+        }
+      } else {
+        setGroupFramingModeState("artifact");
+        setGroupFramingExplicit(false);
+        setStudyViewModeState("split");
       }
     },
     [
@@ -2754,6 +3511,19 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       }));
 
       if (option) {
+        if (option.polarity === "unsure" && roomExpectationsFrozenAt === null) {
+          const matchedRowId =
+            decisionLedger.find((r) => r.topicId === topicId)?.id ??
+            (topic ? `decision-${topic.order}` : null);
+          if (matchedRowId) {
+            setRoomExpectations((cur) => {
+              if (!(matchedRowId in cur)) return cur;
+              const next = { ...cur };
+              delete next[matchedRowId];
+              return next;
+            });
+          }
+        }
         setTopicFeels((cur) => {
           const next = { ...cur, [topicId]: option.impliedFeel };
           const topicRecallCount = Object.values(next).filter(
@@ -2775,7 +3545,14 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [topics, presetId, parsedTranscript, lang],
+    [
+      topics,
+      presetId,
+      parsedTranscript,
+      lang,
+      roomExpectationsFrozenAt,
+      decisionLedger,
+    ],
   );
 
   const selectCounterfactual = useCallback(
@@ -3059,20 +3836,193 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const setActualMinutes = useCallback((text: string) => {
+    setActualMinutesState(text);
+  }, []);
+
+  const setRoomExpectation = useCallback(
+    (rowId: string, exp: Pick<RoomExpectation, "belief" | "confidence">) => {
+      if (!rowId) return;
+      const belief: RoomBelief =
+        exp.belief === "same" ||
+        exp.belief === "different" ||
+        exp.belief === "unsure"
+          ? exp.belief
+          : "unsure";
+      const confidence: ConfidenceLevel =
+        belief === "unsure"
+          ? 50
+          : exp.confidence === 90 || exp.confidence === 75 || exp.confidence === 50
+            ? exp.confidence
+            : 50;
+
+      setRoomExpectations((cur) => {
+        const existing = cur[rowId];
+        // NEVER overwrite a frozen before-mirror expectation once /mirror has been viewed
+        if (
+          roomExpectationsFrozenAt !== null &&
+          existing?.timing === "before-mirror"
+        ) {
+          return cur;
+        }
+        const timing: RoomExpectation["timing"] =
+          roomExpectationsFrozenAt === null ? "before-mirror" : "after-mirror";
+        return {
+          ...cur,
+          [rowId]: { belief, confidence, timing },
+        };
+      });
+    },
+    [roomExpectationsFrozenAt],
+  );
+
+  const clearRoomExpectation = useCallback(
+    (rowId: string) => {
+      if (!rowId) return;
+      setRoomExpectations((cur) => {
+        const existing = cur[rowId];
+        if (!existing) return cur;
+        if (
+          roomExpectationsFrozenAt !== null &&
+          existing.timing === "before-mirror"
+        ) {
+          return cur;
+        }
+        const next = { ...cur };
+        delete next[rowId];
+        return next;
+      });
+    },
+    [roomExpectationsFrozenAt],
+  );
+
+  const setPersonalHabit = useCallback((rowId: string, phrase: string) => {
+    if (!rowId) return;
+    setPersonalHabits((cur) => {
+      const existing = cur[rowId];
+      return {
+        ...cur,
+        [rowId]: {
+          rowId,
+          phrase,
+          savedIntention: existing?.savedIntention ?? false,
+          observedUse: existing?.observedUse ?? "unset",
+          updatedAt: new Date().toISOString(),
+        },
+      };
+    });
+  }, []);
+
+  const togglePersonalHabitIntention = useCallback(
+    (rowId: string) => {
+      if (!rowId) return;
+      const defaultPhrase =
+        personalCards.find((c) => c.rowId === rowId)?.microHabit
+          .defaultPhrase ?? "";
+      setPersonalHabits((cur) => {
+        const existing = cur[rowId];
+        return {
+          ...cur,
+          [rowId]: {
+            rowId,
+            phrase: existing?.phrase ?? defaultPhrase,
+            savedIntention: !(existing?.savedIntention ?? false),
+            observedUse: existing?.observedUse ?? "unset",
+            updatedAt: new Date().toISOString(),
+          },
+        };
+      });
+    },
+    [personalCards],
+  );
+
+  const setPersonalHabitObservedUse = useCallback(
+    (rowId: string, use: "unset" | "used" | "skipped") => {
+      if (!rowId) return;
+      const defaultPhrase =
+        personalCards.find((c) => c.rowId === rowId)?.microHabit
+          .defaultPhrase ?? "";
+      setPersonalHabits((cur) => {
+        const existing = cur[rowId];
+        return {
+          ...cur,
+          [rowId]: {
+            rowId,
+            phrase: existing?.phrase ?? defaultPhrase,
+            savedIntention: existing?.savedIntention ?? false,
+            observedUse: use,
+            updatedAt: new Date().toISOString(),
+          },
+        };
+      });
+    },
+    [personalCards],
+  );
+
+  const setActiveMirrorLens = useCallback(
+    (lens: SplitMirrorLens) => {
+      if (effectiveStudyViewMode === "group-only" && lens === "personal") {
+        return;
+      }
+      setActiveMirrorLensState((prev) => {
+        if (lens === "personal" && prev !== "personal") {
+          setPersonalViewVisits((count) => count + 1);
+        }
+        return lens;
+      });
+    },
+    [effectiveStudyViewMode],
+  );
+
+  const setGroupFramingMode = useCallback(
+    (mode: GroupFramingMode) => {
+      if (!isResearchMode || studyCondition === "C0") {
+        setGroupFramingModeState("artifact");
+        return;
+      }
+      if (
+        (studyCondition === "C1" || studyCondition === "C2") &&
+        mode === "raw"
+      ) {
+        setGroupFramingModeState("anon");
+        return;
+      }
+      setGroupFramingModeState(mode);
+    },
+    [isResearchMode, studyCondition],
+  );
+
   const setRecheckProbe = useCallback(
     (rowId: string, stance: ConditionalActionStance | null) => {
       if (!rowId) return;
-      setRecheckProbes((cur) => {
-        if (stance === null) {
+      if (stance === null) {
+        setRecheckProbes((cur) => {
+          if (!(rowId in cur)) return cur;
+          const next = { ...cur };
+          delete next[rowId];
+          return next;
+        });
+        setRecheckProbeDraftSigs((cur) => {
+          if (!(rowId in cur)) return cur;
+          const next = { ...cur };
+          delete next[rowId];
+          return next;
+        });
+        return;
+      }
+      const boundSig = currentRowDraftSigs[rowId] ?? "";
+      setRecheckProbes((cur) => ({ ...cur, [rowId]: stance }));
+      setRecheckProbeDraftSigs((cur) => {
+        if (!boundSig) {
           if (!(rowId in cur)) return cur;
           const next = { ...cur };
           delete next[rowId];
           return next;
         }
-        return { ...cur, [rowId]: stance };
+        return { ...cur, [rowId]: boundSig };
       });
     },
-    [],
+    [currentRowDraftSigs],
   );
 
   const setSamplePeerProbesActive = useCallback(
@@ -3112,10 +4062,6 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       const hashMismatch = pkt.transcriptHash !== transcriptHash;
       const allowRewrites = !isResearchMode && studyCondition === null;
       const activeRewrites = allowRewrites ? customMinutesRewrites : {};
-      const currentGlobalSig = computeRecheckSignature(
-        selectedCounterfactuals,
-        activeRewrites,
-      );
       let anyRowMatches = false;
       if (!hashMismatch) {
         for (const row of decisionLedger) {
@@ -3123,23 +4069,22 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
             pkt.recheckProbes?.[row.id] ?? pkt.recheckProbes?.[row.topicId],
           );
           if (!hasProbeForRow) continue;
-          const currentRowSig = computeRowRecheckSignature(
+          const currentDraftRowSig = currentRowDraftSigs[row.id] ?? "";
+          if (!currentDraftRowSig) continue;
+          const legacyRowSig = computeRowRecheckSignature(
             row.id,
             row.openConditions.map((c) => c.id),
             selectedCounterfactuals,
             activeRewrites,
           );
-          if (!currentRowSig) continue;
           const pktRowSig =
             pkt.rowRecheckSignatures?.[row.id] ??
             pkt.rowRecheckSignatures?.[row.topicId] ??
             "";
           if (
-            (pktRowSig && pktRowSig === currentRowSig) ||
-            (!pktRowSig &&
-              pkt.recheckSignature &&
-              currentGlobalSig &&
-              pkt.recheckSignature === currentGlobalSig)
+            pktRowSig &&
+            (pktRowSig === currentDraftRowSig ||
+              (!minutesHash && legacyRowSig && pktRowSig === legacyRowSig))
           ) {
             anyRowMatches = true;
             break;
@@ -3170,6 +4115,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       customMinutesRewrites,
       selectedCounterfactuals,
       decisionLedger,
+      currentRowDraftSigs,
+      minutesHash,
     ],
   );
 
@@ -3184,16 +4131,15 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       selectedCounterfactuals,
       activeRewrites,
     );
+    const freshRecheckProbes: Record<string, ConditionalActionStance> = {};
     const rowRecheckSignatures: Record<string, string> = {};
     for (const row of decisionLedger) {
-      const rowSig = computeRowRecheckSignature(
-        row.id,
-        row.openConditions.map((c) => c.id),
-        selectedCounterfactuals,
-        activeRewrites,
-      );
-      if (rowSig) {
-        rowRecheckSignatures[row.id] = rowSig;
+      const stance = recheckProbes[row.id];
+      const currentDraftRowSig = currentRowDraftSigs[row.id] ?? "";
+      const boundSig = recheckProbeDraftSigs[row.id] ?? "";
+      if (stance && currentDraftRowSig && boundSig === currentDraftRowSig) {
+        freshRecheckProbes[row.id] = stance;
+        rowRecheckSignatures[row.id] = currentDraftRowSig;
       }
     }
     const pkt = createBlindPinPacket({
@@ -3205,7 +4151,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       nextActionPlan,
       packetPhase: "recheck",
       conditionalProbes,
-      recheckProbes,
+      ...(Object.keys(freshRecheckProbes).length > 0
+        ? { recheckProbes: freshRecheckProbes }
+        : {}),
       ...(signature ? { recheckSignature: signature } : {}),
       ...(Object.keys(rowRecheckSignatures).length > 0
         ? { rowRecheckSignatures }
@@ -3218,6 +4166,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     selectedCounterfactuals,
     customMinutesRewrites,
     decisionLedger,
+    currentRowDraftSigs,
+    recheckProbeDraftSigs,
     parsedTranscript.turns,
     focusPerson,
     prediction,
@@ -3733,7 +4683,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
 
       setPresetId(preset.id);
       setTranscriptState(nextTranscript);
-      setFocusPerson(nextFocus);
+      setFocusPersonState(nextFocus);
+      setActualMinutesState("");
       setMeetingGoal(nextGoal);
       setDecisionNeeded(
         getPresetBriefBundle(preset.id, lang).brief.decisionNeeded,
@@ -3776,8 +4727,23 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         Boolean(trimmedFocus) && !isSameSpeakerName(trimmedFocus, focusPerson);
       const nextFocus = trimmedFocus || focusPerson;
       if (seatChanged) {
-        setFocusPerson(trimmedFocus);
+        probeSeqRef.current += 1;
+        probeAbortRef.current?.abort();
+        probeAbortRef.current = null;
+        lastProbeHashRef.current = "";
+        setDynamicProbes({});
+        setDynamicProbeStatus("idle");
+        setFocusPersonState(trimmedFocus);
         setTopicActionChoices({});
+        setPreMirrorTopicActions({});
+        setRoomExpectations({});
+        setRoomExpectationsFrozenAt(null);
+        setPersonalHabits({});
+        setRecheckProbeDraftSigs({});
+        setConditionalProbes({});
+        setRecheckProbes({});
+        setActiveMirrorLensState("group");
+        setPersonalViewVisits(0);
       }
       if (!hasStartedSession) {
         beginSessionRun();
@@ -4183,6 +5149,66 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           : null,
     };
 
+    const validCalibrationCards = personalCards.filter(
+      (c) =>
+        c.myExpectation?.timing === "before-mirror" &&
+        c.basis === "observed-team" &&
+        c.outcome !== "unpredicted" &&
+        c.outcome !== "unobservable",
+    );
+    const byConfidence: Record<"50" | "75" | "90", SplitMirrorConfidenceBucket> =
+      {
+        "50": { total: 0, blindSpot: 0, calibrated: 0 },
+        "75": { total: 0, blindSpot: 0, calibrated: 0 },
+        "90": { total: 0, blindSpot: 0, calibrated: 0 },
+      };
+    for (const card of validCalibrationCards) {
+      const confKey = String(card.myExpectation?.confidence ?? 50) as
+        | "50"
+        | "75"
+        | "90";
+      const bucket = byConfidence[confKey];
+      if (!bucket) continue;
+      bucket.total += 1;
+      if (card.outcome === "blind-spot") {
+        bucket.blindSpot += 1;
+      } else if (
+        card.outcome === "calibrated-match" ||
+        card.outcome === "calibrated-split"
+      ) {
+        bucket.calibrated += 1;
+      }
+    }
+    const savedIntentionCount = Object.values(personalHabits).filter(
+      (h) => h.savedIntention,
+    ).length;
+    const observedHabitUsedCount = Object.values(personalHabits).filter(
+      (h) => h.observedUse === "used",
+    ).length;
+    const selfMarkedRowCount = Object.values(rowVerificationStates).filter(
+      (state) => state.stage === "self-marked",
+    ).length;
+    const teamRecheckedRowCount = Object.values(rowVerificationStates).filter(
+      (state) => state.stage === "recheck-verified",
+    ).length;
+    const splitMirror: SplitMirrorTelemetry = {
+      framingMode: effectiveGroupFramingMode,
+      framingExplicit: effectiveGroupFramingExplicit,
+      studyViewMode: effectiveStudyViewMode,
+      minutesSourceKind,
+      roomExpectationsCount: Object.keys(roomExpectations).length,
+      validCalibrationCount: validCalibrationCards.length,
+      blindSpotCount: validCalibrationCards.filter(
+        (c) => c.outcome === "blind-spot",
+      ).length,
+      byConfidence,
+      personalViewVisits,
+      savedIntentionCount,
+      observedHabitUsedCount,
+      selfMarkedRowCount,
+      teamRecheckedRowCount,
+    };
+
     return {
       exportedAt: new Date().toISOString(),
       version: "mm-study-v1",
@@ -4210,6 +5236,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       withinModeProbe,
       telemetry: telemetrySnapshot,
       executionVerification,
+      splitMirror,
     };
   }, [
     parsedTranscript.speakers,
@@ -4245,6 +5272,14 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     withinModeProbe,
     rowCompatibilities,
     rowVerificationStates,
+    personalCards,
+    personalHabits,
+    effectiveGroupFramingMode,
+    effectiveGroupFramingExplicit,
+    effectiveStudyViewMode,
+    minutesSourceKind,
+    roomExpectations,
+    personalViewVisits,
   ]);
 
   const hasTopicRecall =
@@ -4313,6 +5348,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     resetSensitiveStudyGates({
       preserveSessionHistory: !isResearchMode && studyCondition === null,
     });
+    setActualMinutesState("");
     setCustomAttendeeRoles({});
     setUiFlags(createInitialUiFlags());
     setAnalysis(null);
@@ -4470,6 +5506,30 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     dotMap,
     rowVerificationStates,
     rowCompatibilities,
+    actualMinutes,
+    setActualMinutes,
+    minutesSourceKind,
+    roomExpectations,
+    setRoomExpectation,
+    clearRoomExpectation,
+    roomExpectationsFrozenAt,
+    personalHabits,
+    setPersonalHabit,
+    togglePersonalHabitIntention,
+    setPersonalHabitObservedUse,
+    activeMirrorLens: effectiveActiveMirrorLens,
+    setActiveMirrorLens,
+    groupFramingMode: effectiveGroupFramingMode,
+    setGroupFramingMode,
+    groupFramingExplicit: effectiveGroupFramingExplicit,
+    studyViewMode: effectiveStudyViewMode,
+    personalCards,
+    probesByRow,
+    groupFramingByRow,
+    dynamicProbes,
+    dynamicProbeStatus,
+    recheckProbeDraftSigs,
+    recheckStaleByRow,
     activeMomentId,
     setActiveMomentId,
     activeMoment,

@@ -1203,6 +1203,66 @@ export function computeRecheckSignature(
   return hash.toString(16).padStart(8, "0");
 }
 
+export function computeMinutesHash(actualMinutes: string): string {
+  const normalized = actualMinutes
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => line.trim().replace(/\s+/g, " "))
+    .filter(Boolean)
+    .join("\n");
+  if (!normalized) return "";
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash ^= normalized.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
+export function computeDraftBoundRowSignature(params: {
+  transcriptHash: string;
+  minutesHash?: string;
+  rowId: string;
+  conditionIds: string[];
+  selectedCounterfactuals: Record<string, string>;
+  customMinutesRewrites: Record<string, string>;
+}): string {
+  const cleanRowId = params.rowId.trim();
+  const cleanTranscriptHash = params.transcriptHash.trim();
+  const cleanMinutesHash = params.minutesHash?.trim() ?? "";
+  const condSet = new Set(
+    params.conditionIds.map((c) => c.trim()).filter(Boolean),
+  );
+  const cfParts = Array.from(condSet)
+    .sort((a, b) => a.localeCompare(b))
+    .map((cid) => {
+      const val = params.selectedCounterfactuals[cid]?.trim();
+      return val ? `cf:${cid}=${val}` : "";
+    })
+    .filter(Boolean);
+  const rawRewrite = cleanRowId
+    ? params.customMinutesRewrites[cleanRowId]?.trim()
+    : "";
+  const rwPart = rawRewrite
+    ? [`rw:${cleanRowId}=${rawRewrite.replace(/\s+/g, " ")}`]
+    : [];
+  if (cfParts.length === 0 && rwPart.length === 0) return "";
+  const basisParts = [
+    `tx:${cleanTranscriptHash}`,
+    ...(cleanMinutesHash ? [`mn:${cleanMinutesHash}`] : []),
+    `row:${cleanRowId}`,
+    ...cfParts,
+    ...rwPart,
+  ];
+  const basis = basisParts.join("\n");
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < basis.length; i += 1) {
+    hash ^= basis.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
 export function computeRowRecheckSignature(
   rowId: string,
   conditionIds: string[],

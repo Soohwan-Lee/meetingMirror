@@ -86,7 +86,7 @@ export type RealityCheckOutcome =
   | "split-happened"
   | "pending";
 
-export type DriftItemStatus = "held" | "slipped" | "recurred";
+export type DriftItemStatus = "held" | "slipped" | "recurred" | "unobserved";
 
 export type DecisionDriftItem = {
   id: string;
@@ -112,6 +112,8 @@ export type NextMeetingDriftReport = {
   heldCount: number;
   slippedCount: number;
   recurredCount: number;
+  unobservedCount: number;
+  observableCount: number;
   summaryLine: string;
   items: DecisionDriftItem[];
 };
@@ -138,6 +140,7 @@ export type SessionContinuityRecord = {
   driftHeldCount: number;
   driftSlippedCount: number;
   driftRecurredCount: number;
+  driftUnobservedCount?: number;
   repairedTrackedCount: number;
   repairedHeldOrPreventedCount: number;
   unrepairedTrackedCount: number;
@@ -1717,21 +1720,33 @@ const PRESET_TRACK_LABELS: Record<
 > = {
   "pilot-direction": {
     "topic-1": {
-      split: { ko: "먼저 확인했어야 해요", en: "Needed before invites" },
+      split: {
+        ko: "먼저 확인하면 엇갈림을 줄일 수 있어요",
+        en: "Checking first avoids the clash",
+      },
       repaired: { ko: "확인 뒤 전달", en: "Ready handoff" },
     },
     "topic-2": {
-      split: { ko: "약도를 같이 붙였어야 해요", en: "Needed inside invite" },
+      split: {
+        ko: "약도를 같이 붙이면 엇갈림을 줄일 수 있어요",
+        en: "Adding directions avoids the clash",
+      },
       repaired: { ko: "확인 뒤 안내 완료", en: "Ready handoff" },
     },
     "topic-3": {
-      split: { ko: "정원을 먼저 걸었어야 해요", en: "Needed before sign-up" },
+      split: {
+        ko: "정원을 먼저 정하면 엇갈림을 줄일 수 있어요",
+        en: "Setting the cap first avoids the clash",
+      },
       repaired: { ko: "기준 설정 뒤 공개", en: "Ready handoff" },
     },
   },
   "design-critique": {
     "topic-1": {
-      split: { ko: "짧은 안을 먼저 봤어야 해요", en: "Needed before launch" },
+      split: {
+        ko: "짧은 안을 먼저 보면 엇갈림을 줄일 수 있어요",
+        en: "Reviewing a shorter draft first avoids the clash",
+      },
       repaired: { ko: "비교 뒤 게시", en: "Ready handoff" },
     },
     "topic-2": {
@@ -2005,7 +2020,7 @@ export function buildTomorrowStoryboard(params: {
     verificationStage ??
     verificationState?.stage ??
     (row.resolution.status === "resolved"
-      ? "recheck-verified"
+      ? "self-marked"
       : repaired
         ? "model-aligned"
         : "open");
@@ -2015,13 +2030,17 @@ export function buildTomorrowStoryboard(params: {
       ? ko
         ? "팀 재확인 완료"
         : "Re-verified order"
-      : effectiveStage === "model-aligned"
+      : effectiveStage === "self-marked"
         ? ko
-          ? "예상 시뮬레이션 · 팀 재확인 전"
-          : "Expected order · awaiting recheck"
-        : ko
-          ? "예상 엇갈림 · 회의록 기준"
-          : "Expected split · based on minutes";
+          ? "직접 완료 표시 · 팀 재확인 전"
+          : "Marked done · awaiting team recheck"
+        : effectiveStage === "model-aligned"
+          ? ko
+            ? "예상 시뮬레이션 · 팀 재확인 전"
+            : "Expected order · awaiting recheck"
+          : ko
+            ? "예상 엇갈림 · 회의록 기준"
+            : "Expected split · based on minutes";
 
   const effectivePresetId = resolveEffectivePresetId(presetId, {
     turns,
@@ -2062,7 +2081,9 @@ export function buildTomorrowStoryboard(params: {
       : undefined;
   const splitLinkLabel = mask(
     presetTrackSpec?.split[lang] ??
-      (ko ? "먼저 확인했어야 해요" : "Needed first"),
+      (ko
+        ? "먼저 확인하면 엇갈림을 줄일 수 있어요"
+        : "Checking first avoids the clash"),
   );
   const repairedLinkLabel = mask(
     presetTrackSpec?.repaired[lang] ??
@@ -2653,10 +2674,10 @@ export function analyzeNextMeetingDrift(params: {
               ? "The added Week 1 check held cleanly before the next meeting."
               : "Completed and confirmed before the next check-in.";
         } else {
-          status = "slipped";
+          status = "unobserved";
           explanation = ko
-            ? "대화에서 잠깐 지나갔지만 완료 여부는 아직 확인되지 않았어요."
-            : "Mentioned briefly, though completion still isn't confirmed.";
+            ? "대화에서 스쳐 지나갔지만 완료 여부는 확인되지 않았어요."
+            : "Mentioned briefly, with no clear outcome yet.";
         }
 
         const excerpt =
@@ -2668,10 +2689,10 @@ export function analyzeNextMeetingDrift(params: {
           excerpt,
         };
       } else {
-        status = "slipped";
+        status = "unobserved";
         explanation = ko
-          ? "이번 후속 회의에서는 언급조차 되지 않아 또 넘어갔어요."
-          : "Never brought up in this follow-up meeting, so it slipped quietly.";
+          ? "이번 후속 회의에서는 언급되지 않아 아직 확인 전이에요."
+          : "Not brought up in this follow-up meeting yet.";
       }
 
       const statusLabel =
@@ -2683,9 +2704,13 @@ export function analyzeNextMeetingDrift(params: {
             ? ko
               ? "실제로 문제됨"
               : "Hit a snag"
-            : ko
-              ? "또 미뤄짐"
-              : "Slipped again";
+            : status === "unobserved"
+              ? ko
+                ? "후속 회의에서 언급 없음"
+                : "Not observed yet"
+              : ko
+                ? "또 미뤄짐"
+                : "Slipped again";
 
       items.push({
         id: `drift-${cond.id}`,
@@ -2705,10 +2730,17 @@ export function analyzeNextMeetingDrift(params: {
   const heldCount = items.filter((i) => i.status === "held").length;
   const slippedCount = items.filter((i) => i.status === "slipped").length;
   const recurredCount = items.filter((i) => i.status === "recurred").length;
+  const unobservedCount = items.filter((i) => i.status === "unobserved").length;
+  const observableCount = items.length - unobservedCount;
 
-  const summaryLine = ko
-    ? `지난 회의에서 빠졌던 곳 ${items.length}개 중 지켜짐 ${heldCount}건, 또 미뤄짐 ${slippedCount}건, 실제 문제 ${recurredCount}건이에요.`
-    : `Out of ${items.length} open checks: ${heldCount} held, ${slippedCount} slipped again, and ${recurredCount} hit a snag.`;
+  const summaryLine =
+    unobservedCount > 0
+      ? ko
+        ? `지난 회의에서 빠졌던 곳 ${items.length}개 중 지켜짐 ${heldCount}건, 또 미뤄짐 ${slippedCount}건, 실제 문제 ${recurredCount}건, 확인 전 ${unobservedCount}건이에요.`
+        : `Out of ${items.length} open checks: ${heldCount} held, ${slippedCount} slipped again, ${recurredCount} hit a snag, and ${unobservedCount} not observed yet.`
+      : ko
+        ? `지난 회의에서 빠졌던 곳 ${items.length}개 중 지켜짐 ${heldCount}건, 또 미뤄짐 ${slippedCount}건, 실제 문제 ${recurredCount}건이에요.`
+        : `Out of ${items.length} open checks: ${heldCount} held, ${slippedCount} slipped again, and ${recurredCount} hit a snag.`;
 
   return {
     source: isDemoWeek2 ? "demo-week2" : "custom-followup",
@@ -2716,6 +2748,8 @@ export function analyzeNextMeetingDrift(params: {
     heldCount,
     slippedCount,
     recurredCount,
+    unobservedCount,
+    observableCount,
     summaryLine,
     items,
   };
@@ -2865,20 +2899,30 @@ export function buildCurrentContinuityRecord(params: {
       if (outcome === "prevented") realityPreventedCount += 1;
       if (outcome === "split-happened") realitySplitCount += 1;
 
+      const hasExplicitReality =
+        outcome === "prevented" || outcome === "split-happened";
+      const hasObservableDrift =
+        driftStatus === "held" ||
+        driftStatus === "slipped" ||
+        driftStatus === "recurred";
+      const isObservable = hasExplicitReality || hasObservableDrift;
+
       const isPreventedOrHeld =
         outcome === "prevented" || driftStatus === "held";
       const isSplitOrRecurred =
         outcome === "split-happened" || driftStatus === "recurred";
 
-      if (isRepaired) {
-        repairedTrackedCount += 1;
-        if (isPreventedOrHeld && !isSplitOrRecurred) {
-          repairedHeldOrPreventedCount += 1;
-        }
-      } else {
-        unrepairedTrackedCount += 1;
-        if (isSplitOrRecurred) {
-          unrepairedSplitOrRecurredCount += 1;
+      if (isObservable) {
+        if (isRepaired) {
+          repairedTrackedCount += 1;
+          if (isPreventedOrHeld && !isSplitOrRecurred) {
+            repairedHeldOrPreventedCount += 1;
+          }
+        } else {
+          unrepairedTrackedCount += 1;
+          if (isSplitOrRecurred) {
+            unrepairedSplitOrRecurredCount += 1;
+          }
         }
       }
     }
@@ -2914,6 +2958,7 @@ export function buildCurrentContinuityRecord(params: {
     driftHeldCount: nextMeetingDrift?.heldCount ?? 0,
     driftSlippedCount: nextMeetingDrift?.slippedCount ?? 0,
     driftRecurredCount: nextMeetingDrift?.recurredCount ?? 0,
+    driftUnobservedCount: nextMeetingDrift?.unobservedCount ?? 0,
     repairedTrackedCount,
     repairedHeldOrPreventedCount,
     unrepairedTrackedCount,
