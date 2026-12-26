@@ -1,15 +1,15 @@
 <div align="center">
 
-<img src="src/app/icon.svg" alt="MeetingMirror Tomorrow Dry-Run Mark" width="44" height="44" />
+<img src="src/app/icon.svg" alt="MeetingMirror Split Mirror Mark" width="44" height="44" />
 
 # MeetingMirror
 
-**One line in the notes. Two different tomorrows.**
-*회의록은 한 줄인데, 내일 아침은 두 갈래예요.*
+**Fix the notes together. Check your hunch in private.**
+*회의록은 팀과 맞추고, 내 예상은 나만 봐요.*
 
-A 1-minute pre-execution dry-run for meeting notes—showing how tomorrow morning splits when a conversation precondition is left off the notes, letting you add the missing condition in one tap, testing what teammates would actually do first under the same trigger, and verifying alignment through independent per-row signed team recheck.
+A **Split Mirror** workspace for post-meeting alignment and meeting-habit training—routing hidden post-meeting divergences into two privacy-separated lenses: a face-saving **Group View** that externalizes missing conditions onto shared meeting notes and next-morning action order, and a strictly private **Personal View** that calibrates your own blind spots against anonymized team reality and builds a reusable one-line habit for your next meeting.
 
-[Live Demo](https://meeting-training.vercel.app) · [Visual Walkthrough](#visual-walkthrough) · [Tomorrow Dry-Run Model](#the-tomorrow-dry-run-model) · [How It Works](#how-it-works) · [Team Recheck & Research Mode](#team-recheck--research-mode) · [Architecture](#architecture) · [Quick Start](#getting-started)
+[Live Demo](https://meeting-training.vercel.app) · [Visual Walkthrough](#visual-walkthrough) · [Split Mirror Model](#the-split-mirror-model) · [How It Works](#how-it-works) · [Team Recheck & Research Mode](#team-recheck--research-mode) · [Architecture](#architecture) · [Quick Start](#getting-started)
 
 <br />
 
@@ -18,12 +18,12 @@ A 1-minute pre-execution dry-run for meeting notes—showing how tomorrow mornin
 ![React](https://img.shields.io/badge/React-19-18181B?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-374151?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-111827?style=flat-square&logo=tailwindcss&logoColor=38bdf8)
-![Zero-Key Verify](https://img.shields.io/badge/Zero--Key%20Suite-21%2F21%20PASS-047857?style=flat-square)
+![Zero-Key Verify](https://img.shields.io/badge/Zero--Key%20Suite-22%2F22%20PASS-047857?style=flat-square)
 ![i18n](https://img.shields.io/badge/Bilingual-EN%20%2F%20KO-374151?style=flat-square)
 
 <br />
 
-<img src="docs/screenshots/01-setup.png" alt="MeetingMirror Ver.21.0 — Tomorrow Dry-Run homepage showing a one-line meeting note beside two conflicting next-morning action cards" width="960" />
+<img src="docs/screenshots/01-setup.png" alt="MeetingMirror Ver.22.0 — Split Mirror homepage with Group View and Personal View interactive preview" width="960" />
 
 </div>
 
@@ -31,8 +31,8 @@ A 1-minute pre-execution dry-run for meeting notes—showing how tomorrow mornin
 
 ## Table of Contents
 
-- [The Problem: One-Line Notes, Two Different Tomorrows](#the-problem-one-line-notes-two-different-tomorrows)
-- [The Tomorrow Dry-Run Model](#the-tomorrow-dry-run-model)
+- [The Problem: Detection Alone Is Not Enough](#the-problem-detection-alone-is-not-enough)
+- [The Split Mirror Model](#the-split-mirror-model)
 - [Visual Walkthrough](#visual-walkthrough)
 - [How It Works](#how-it-works)
 - [Team Recheck & Research Mode](#team-recheck--research-mode)
@@ -46,28 +46,35 @@ A 1-minute pre-execution dry-run for meeting notes—showing how tomorrow mornin
 
 ---
 
-## The Problem: One-Line Notes, Two Different Tomorrows
+## The Problem: Detection Alone Is Not Enough
 
-Most meeting AI tools assume every conversation reduces cleanly to **one consensus summary**. When a fast closing (*"Let's lock the lounge and send invites"*) cuts off a precondition (*"Last time we sent invites before checking chairs and mics..."*), standard notes preserve the *what* and silently drop the *what first*.
+Most meeting AI tools assume every conversation reduces cleanly to **one consensus summary**. Even when post-meeting diagnostic probes detect hidden disagreements (e.g., *Illusion of Alignment*, EMNLP 2026), surfacing raw *"Alice disagreed with Bob"* results directly to a small team triggers **defensiveness, blame, and hierarchy-driven conformity**—while fixing notes alone creates tool dependency without helping collaborators notice future blind spots on their own.
 
-Even worse, tools that merely flag omissions and auto-mark a local edit as "resolved" grade their own homework—never checking whether teammates would actually start in compatible order tomorrow morning.
-
-| Paradigm | Compresses to Single Summary | Dry-Runs Tomorrow's Action Order | Tests Independent Execution Choices | Separates Draft Fix from Team Recheck |
+| Paradigm | Audits Actual Written Notes | Face-Saving Group Framing | Private 2nd-Order Calibration & Habit Training | Honest 4-State Anti-Self-Grading |
 | --- | --- | --- | --- | --- |
-| **Summary AI** *(Otter, Read.ai, Granola)* | Yes | No *(smooths over hesitation)* | No | No |
-| **Summary Provenance Audits** | Links quotes | Static omission highlight only | No | No |
-| **Single-User Coach** *(MeetingCoach, tAIfa)* | Yes | No *(upfront verdict)* | No | No |
-| **MeetingMirror (`Ver.21.0`)** | **No** *(decision vs. transcript check)* | **Yes** *(side-by-side Tomorrow Morning Cards)* | **Yes** *(4-stance Conditional Probe)* | **Yes** *(`open` rose → `model-aligned` amber → `recheck-verified` emerald)* |
+| **Summary AI** *(Otter, Read.ai, Granola)* | No | No *(smooths over hesitation)* | No | No |
+| **Detection-Only Probing** *(EMNLP 2026)* | Transcript only | Raw divergent choices only | No *(no post-detection framing or training)* | No |
+| **Single-User Coach** *(MeetingCoach, tAIfa)* | No | No *(public/upfront scorecards)* | Passive AI verdicts only | No |
+| **MeetingMirror (`Ver.22.0`)** | **Yes** *(actual notes + dynamic `/api/probe`)* | **Yes** *(Group View: shared note conditions & sequence)* | **Yes** *(Personal View: private expectation calibration + next-meeting habit)* | **Yes** *(`open` → `model-aligned` → `self-marked` ≠ `recheck-verified`)* |
 
 ---
 
-## The Tomorrow Dry-Run Model
+## The Split Mirror Model
 
-MeetingMirror treats every meeting-notes line as a **testable pre-execution contract** across three clear visual states—using calm, high-contrast semantic tones (**Rose** = open split · **Amber** = filled locally, awaiting team recheck · **Emerald** = verified by team):
+MeetingMirror separates **public face-saving team alignment** from **private individual calibration training** across two dedicated lenses built on the same meeting transcript and optional actual written notes:
 
-1. **Transcript Provenance ≠ Participant Intent:** Spoken turns from the meeting power each decision's verbatim quote and clickable evidence bar (`buildTurnDotMap`), while each person's next-morning action under an ambiguous trigger is collected separately via the **Conditional Execution Probe** (`getTopicConditionalProbe`).
-2. **Role Division ≠ Execution Clash:** Picking *"Not my call"* (`out-of-scope`) never counts as a conflict or false consensus; only incompatible actions under the same trigger (*proceed immediately* vs. *wait for a prerequisite / clarify*) flag an execution clash (`evaluateExecutionCompatibility`).
-3. **Draft Alignment ≠ Team Verification (Anti-Self-Grading):** Selecting a missing condition or rewriting a line moves a decision from **`1 Open`** *(rose)* to **`2 Filled in (expected)`** *(amber, explicitly marked hypothetical)*. A decision reaches **`3 Team rechecked`** *(emerald)* **only** when teammates swap matching per-row signed `MM1:` recheck codes confirming compatible first steps on that exact revision—or when the team explicitly confirms it. Changing or removing a fix immediately invalidates stale signatures.
+1. **Group View (`그룹뷰 · 팀과 맞추기` — Public, Face-Saving Alignment):**
+   - Reframes hidden divergences away from people and onto **missing meeting-note conditions and tomorrow's action order**.
+   - Supports auditing **real actual meeting notes** (`actualMinutes`) alongside transcripts via `POST /api/probe` (with grounded zero-key fallback), 1-tap condition cards, live keystroke rewrites, and a 4-stance **Conditional Execution Probe**.
+   - **Honest 4-State Anti-Self-Grading (`buildRowVerificationState`):**
+     - `open` *(Rose)* — Preconditions omitted from the notes.
+     - `model-aligned` *(Amber)* — Filled locally (explicitly hypothetical; blocks promotion if conflicting switches create `hasInternalOrderConflict`).
+     - `self-marked` *(Neutral Slate)* — Manually marked done by one user; **never spoofs team recheck** and provides an inline reopen action.
+     - `recheck-verified` *(Emerald)* — Reached **only** via real observed independent teammate `MM1:` recheck matching draft-bound signatures (`recheckProbeDraftSigs`) with compatible, draft-compliant first moves (`draft-mismatch` and `deadlock-risk` block false agreement).
+2. **Personal View (`개인뷰 · 나만 보기` — Strictly Private Calibration Training):**
+   - Rendered in calm monochrome paper (`data-ink="plain"`, zero evidence ticks, zero emerald, zero seat switching) with an explicit privacy notice (*"Only you see this · Never included in team messages or codes"*).
+   - **2nd-Order Calibration:** Compares your pre-mirror 2-tap prediction & confidence (`Surely same` .. `Surely different`, frozen on `/mirror` exposure) against **anonymized team reality** (`observed-team` requires `>= 2` independent pre-edit teammate responses to prevent small-team re-identification; never names teammates or headcounts).
+   - **Self-Anchored Moment & Micro-Habit:** Quotes **only your own verified verbatim turn** (with teammate names scrubbed) and helps you draft & save an intention (`savedIntention`) for one reusable question to ask in your next meeting—tracked separately from actual follow-up `observedUse` (`used` / `skipped`) and kept collapsed by default on `/takeaway`.
 
 ---
 
@@ -76,30 +83,38 @@ MeetingMirror treats every meeting-notes line as a **testable pre-execution cont
 <table>
   <tr>
     <td width="50%">
-      <b>1 · Notes (<code>/</code>)</b><br/>
-      Asymmetric Warm Paper hero pairing a live one-line note with side-by-side <i>Tomorrow Morning Cards</i> (<code>09:10 Taeyun</code> vs. <code>09:40 Jisu</code>) and a 1-tap toggle that re-orders tomorrow in real time.
+      <b>1 · Home — Split Mirror Hero (<code>/</code>)</b><br/>
+      Live dual-tab preview letting visitors toggle between <b>Group View</b> (1-tap condition fix re-ordering tomorrow) and <b>Personal View</b> (private expectation check + next-meeting line), plus 4 everyday meetings and custom transcript + optional actual notes upload.
       <br/><br/>
-      <img src="docs/screenshots/01-setup.png" alt="Step 1 Notes — Tomorrow Dry-Run homepage with live interactive morning split preview" />
+      <img src="docs/screenshots/01-setup.png" alt="Step 1 Home — Split Mirror hero with Group View and Personal View preview" />
     </td>
     <td width="50%">
-      <b>2 · Dry-Run (<code>/mirror</code>)</b><br/>
-      Calm 2-column workspace: sticky decision rail with clickable evidence ticks on the left, paired with spacious cards for verbatim evidence, Tomorrow Morning Cards, 1-tap condition options, and the 3-stage Conditional Execution Probe on the right.
+      <b>2 · 2-Tap Blind Check (<code>/predict</code>)</b><br/>
+      Calm monochrome sheet (<code>data-ink="plain"</code>, zero conflict tints or ticks): pick your first move, then tap a 5-point room expectation scale (<code>Surely same</code> .. <code>Surely different</code>). Frozen automatically once results open.
       <br/><br/>
-      <img src="docs/screenshots/03-mirror.png" alt="Step 2 Dry-Run — Decision rail, Tomorrow Morning Cards, selectable condition fixes, and Execution Probe" />
+      <img src="docs/screenshots/02-predict.png" alt="Step 2 Blind Check — 2-tap first move and 5-point room expectation scale" />
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <b>3 · Send (<code>/takeaway</code>)</b><br/>
-      Clean white Edited Notes card (emerald confirmed bars, amber awaiting-recheck bars, zero strike-through) beside a dark graphite (<code>#18181B</code>) team message card with neutral check-in framing and Week-2 drift tracking.
+      <b>3A · Group View (<code>/mirror</code>)</b><br/>
+      Sticky left Decision Rail with clickable evidence ticks paired with verbatim quotes, Tomorrow Morning Cards, selectable condition fixes, live rewrite, and 4-state anti-self-grading <code>ExecutionProbe</code>.
       <br/><br/>
-      <img src="docs/screenshots/04-takeaway.png" alt="Step 3 Send — Edited Notes card beside dark graphite Team Message card" />
+      <img src="docs/screenshots/03-mirror.png" alt="Step 3A Group View — Decision rail, Tomorrow Morning Cards, condition fixes, and ExecutionProbe" />
     </td>
     <td width="50%">
-      <b>Research Pure Blind Recall (<code>/predict</code>)</b><br/>
-      Under <code>?mode=research&amp;condition=C1|C2</code>, verbatim dialogue, evidence ticks, and all rose/amber/emerald cues stay sealed until participants record independent recall.
+      <b>3B · Personal View (<code>/mirror</code>)</b><br/>
+      Strictly private monochrome training mirror comparing your frozen hunch against anonymized <code>observed-team</code> answers (zero speaker names), a verified own-turn revisit, and an editable next-meeting question.
       <br/><br/>
-      <img src="docs/screenshots/02-predict.png" alt="Research Step 2 — Pure Blind Recall with calm monochrome neutrality" />
+      <img src="docs/screenshots/03b-personal.png" alt="Step 3B Personal View — Private calibration card, own-turn revisit, and next-meeting micro-habit" />
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
+      <b>4 · Send &amp; Carryover (<code>/takeaway</code>)</b><br/>
+      Edited Notes card (honest neutral <code>self-marked</code> pills vs. emerald team-rechecked bars) beside a dark graphite (<code>#18181B</code>) face-saving team message card, Week-2 Drift Diff (<code>held</code> / <code>slipped</code> / <code>recurred</code> / <code>unobserved</code>), and a collapsed-by-default private next-meeting memo fold.
+      <br/><br/>
+      <img src="docs/screenshots/04-takeaway.png" alt="Step 4 Send — Edited Notes card, dark graphite team message card, Week-2 continuity, and collapsed private memo fold" width="960" />
     </td>
   </tr>
 </table>
@@ -110,31 +125,31 @@ MeetingMirror treats every meeting-notes line as a **testable pre-execution cont
 
 ```mermaid
 flowchart LR
-    N["1 · Notes (/)\nInteractive Tomorrow Dry-Run preview,\n4 everyday meetings, or .txt / .vtt / .srt"] --> M["2 · Dry-Run (/mirror)\nDecision Rail + Tomorrow Morning Cards\nSelectable fixes · Live rewrite · ExecutionProbe"]
-    N -. "Optional 30s read\nor C1/C2 blind study" .-> P["Pure Blind Recall (/predict)\nZero conflict colours · Zero evidence ticks"]
-    P -.-> M
-    M -. "Per-row signed MM1:\nRecheck exchange" .-> M
-    M --> S["3 · Send (/takeaway)\nEdited Notes + Neutral Team Message\nWeek-2 Drift Diff & Team Blind-Spot Map"]
+    N["1 · Notes (/)\nSplit Mirror hero preview,\n4 everyday meetings, or\ntranscript + optional actual notes"] --> P["2 · Blind Check (/predict)\n2-tap first move + 5-point\nroom expectation (frozen pre-mirror)"]
+    N -. "Skip straight to notes" .-> M
+    P --> M["3 · Split Mirror (/mirror)\nGroup View: missing conditions & 4-state recheck\nPersonal View: private calibration & 1-line habit"]
+    M -. "Draft-bound signed MM1:\nRecheck exchange" .-> M
+    M --> S["4 · Send (/takeaway)\nEdited Notes + Face-Saving Message\nWeek-2 Drift (incl. unobserved) + Collapsed Private Memo"]
 ```
 
 | Step | Route | What You Do | Underlying Engine |
 | --- | --- | --- | --- |
-| **1 · Notes** | `/` | Toggle *"Check first, then send"* on the live Dry-Run card to see tomorrow re-order in real time, pick from 4 zero-jargon everyday meetings (*Open Demo Event*, *Spring Sale*, *Team Offsite*, *Late-Delivery Review*), or drop a `.txt`, Zoom/Teams `.vtt`, `.srt`, or Clova log. | Deterministic multi-format parser (`transcript.ts`, `cadence.ts`) + `buildTurnDotMap()` + `buildTomorrowStoryboard()` while running `/api/analyze`. |
-| **2 · Dry-Run** | `/mirror` | Walk through each decision `01 → 02 → 03`: inspect the verbatim quote and clickable evidence ticks, preview how tomorrow's 3 morning steps clash or align, pick a missing condition card (or click **Write it myself** for live keystroke slot checking), answer the 4-stance **Conditional Execution Probe**, and swap per-row signed `MM1:` recheck codes to upgrade from amber Stage `2` *(expected)* to emerald Stage `3` *(team rechecked)*. | `ledger.ts` (`buildTurnDotMap`, `getTopicConditionalProbe`, `evaluateExecutionCompatibility`, `buildRowVerificationState`) + `continuity.ts` (`TomorrowTrack`, live redline linter) + `InspectorSheet` with `>= 8` char counter-read guard. |
-| **3 · Send** | `/takeaway` | Copy added lines, track confirmed rows (emerald, zero strike-through) vs. waiting rows (amber), copy a Slack/Email/In-person message defaulting to a face-saving **neutral notes-check** frame, share your recheck code, and compare against next week's transcript in **Check it again next week**. | Clause-linked composer (`buildRoleFollowUpClauses`, `validateRepairTextSafety`) + deterministic Week-2 drift diff (`held` / `slipped` / `recurred`) + behavior-level recurring blind-spot map. |
+| **1 · Notes** | `/` | Toggle **Group View** and **Personal View** on the live hero card, pick from 4 everyday meetings (*Open Demo Event*, *Spring Sale*, *Team Offsite*, *Late-Delivery Review*), or paste/drop a `.txt`/`.vtt`/`.srt`/Clova log with optional **actual meeting notes**. | `transcript.ts`, `cadence.ts`, `buildDecisionLedger(actualMinutes)`, `POST /api/probe`, `POST /api/analyze`. |
+| **2 · Blind Check** | `/predict` | Answer 2 quick taps per decision (your first move + 5-point room expectation) in calm plain ink (`data-ink="plain"`). Frozen automatically on first `/mirror` exposure; mandatory Pure Blind Recall in `C1`/`C2`. | `MeetingMirrorProvider` (`topicActionChoices`, `roomExpectations`, `preMirrorTopicActions`, `roomExpectationsFrozenAt`). |
+| **3 · Split Mirror** | `/mirror` | Switch cleanly between **Group View** (condition fixes, live rewrite, 4-state `ExecutionProbe` with `draft-mismatch`/`deadlock-risk`/`self-marked` separation, and draft-bound `MM1:` recheck) and **Personal View** (private calibration, verified own-turn revisit, and next-meeting habit). | `personal.ts` (`buildPersonalMirrorReport`, `buildGroupFramingView`), `ledger.ts` (`buildTurnDotMap`, `evaluateExecutionCompatibility`, `buildRowVerificationState`), `continuity.ts` (`TomorrowTrack`, live redline). |
+| **4 · Send** | `/takeaway` | Copy added lines, copy a neutral check-in message (zero red buttons, private habits strictly excluded), track Week-2 drift (`held` / `slipped` / `recurred` / `unobserved`), and review saved habits inside a collapsed-by-default private fold. | `buildRoleFollowUpClauses`, `validateRepairTextSafety`, `analyzeNextMeetingDrift`, `buildTeamBlindSpotMap`. |
 
 ---
 
 ## Team Recheck & Research Mode
 
-MeetingMirror supports zero-backend multi-party verification and controlled HCI studies:
+MeetingMirror supports zero-backend multi-party verification and controlled HCI/CSCW studies:
 
-- **Per-Row Signed Recheck Protocol (`mm-packet-v1`):** Teammates swap UTF-8-safe `MM1:` codes (or `.json`) carrying an irreversible FNV-1a `transcriptHash`, categorical recall picks, `conditionalProbes`, `recheckProbes`, and per-row `rowRecheckSignatures`—never raw transcript utterances or rewritten prose. Changing a fix on Row 1 invalidates only Row 1's signature while preserving Row 2's verification; removing a fix immediately reverts the row to `open`.
-- **Controlled Study Instrumentation (`?mode=research` · `?condition=C0|C1|C2&pid=P01`):**
-  - `C0` *(Plain Summary Baseline)* — Neutral monochrome summary only (`data-ink="plain"`); zero rose/amber/emerald cues or evidence ticks.
-  - `C1` *(Solo Pure-Blind)* — Enforces masked `/predict` recall before `/mirror`, mounts `<ExecutionProbe>` without sample simulation or team-code exchange, and enforces `>= 8` char Anti-Collusion counter-reads.
-  - `C2` *(Multi-Party Protective Mediation)* — Enforces masked `/predict` + peer packet readiness gate + speaker- & headcount-anonymized mediation (`roomConsensusIllusion`, `mediatedSummary`, `namesLocked`, inline `W1–W3` probes locked to `targetHotspotId`).
-  - Exports allowlisted `mm-study-v1` JSON telemetry (including `executionVerification` conflict & recheck metrics; zero raw transcript or private jot text) and aggregates batches into a **59-column** CSV via `npm run study:csv`.
+- **Privacy-Strict Packet Protocol (`mm-packet-v1`):** Teammates swap UTF-8-safe `MM1:` codes (or `.json`) carrying an irreversible FNV-1a `transcriptHash`, categorical recall picks (`topicActions`), `conditionalProbes`, `recheckProbes`, and draft-bound per-row `rowRecheckSignatures`. **Private `roomExpectations` and `personalHabits` are strictly excluded from team packets**, and editing a row immediately invalidates stale recheck answers in both evaluation and export.
+- **Controlled Study Framing & View Arms:**
+  - **Framing comparison (`?mode=research&framing=raw|anon|artifact`):** Compares speaker-attributed `raw` baseline (strictly gated to authorized research sessions without locked conditions), fully speaker-anonymized `anon` across Hero/Timeline/GapCards/Quotes, and default condition-centered `artifact` framing. Bare `?framing=raw` outside research mode is forced back to `artifact`.
+  - **View comparison (`?views=group-only|split`):** Defaults to `split` in general mode and `group-only` under `C1`/`C2` unless `?views=split` is passed (`C0` never shows lenses).
+  - **Legacy `C0`/`C1`/`C2` & `mm-study-v1` Export:** Preserves full backward compatibility for `C0` (plain monochrome summary), `C1` (solo pure-blind), and `C2` (multi-party protective mediation with readiness gate & `W1–W3`), exporting allowlisted `mm-study-v1` JSON (with confidence-bucketed `splitMirror` calibration stats separating `savedIntentionCount` from `observedHabitUsedCount`) and 59-column CSV aggregation via `npm run study:csv`.
 
 ---
 
@@ -144,16 +159,16 @@ Diagnostic labels remain strictly inside `internalAnalysis` and the collapsed re
 
 | Dimension | Reference | Operationalization |
 | --- | --- | --- |
-| **False Consensus & Divergent Action** | Pluralistic Ignorance; *Illusion of Transparency* (Gilovich, 1998); *Signal Amplification Bias* (Vorauer, 1998) | Maps omitted preconditions directly to next-morning order clashes and independent conditional action choices. |
-| **Non-Defensive Calibration** | Feedback Intervention Theory (Kluger & DeNisi, 1996); SOKA (Vazire, 2010) | Highlights **order mismatches and missing conditions**, never people; zero personality scores or fixed-trait labels. |
-| **Anti-Collusion & Small-Team Safety** | *Motivated Reasoning* (Kunda, 1990); Protective Abstraction | Disputing requires an `>= 8` char grounded rationale preserved in `"Disputed & set aside"`; protected mediation & recheck omit speaker names and exact headcounts. |
-| **Transfer to Next Meeting** | Implementation Intentions (Gollwitzer, 1999) | Converts open gaps into face-saving check-in messages, `When → Then` cues, Week-2 drift tracking, and behavior-level team blind-spot maps. |
+| **Hidden Divergence Beyond Detection** | *Illusion of Alignment* (Liu et al., EMNLP 2026); Grounding in Communication (Clark & Brennan, 1991) | Extends post-meeting diagnostic probing into how teams safely frame, negotiate, and re-verify divergent next-morning actions. |
+| **Public Face-Saving, Private Calibration** | Face-work (Goffman, 1955); Feedback Intervention Theory (Kluger & DeNisi, 1996) | Group View focuses strictly on missing note conditions and sequence (low face threat); Personal View privately calibrates 2nd-order room expectations on verified own turns. |
+| **Anti-Self-Grading & Small-Team Safety** | *Motivated Reasoning* (Kunda, 1990); Disclosure Suppression | Separates `self-marked` from `recheck-verified`, blocks conflicting fixes/stale signatures, requires `>= 2` independent peers for `observed-team`, and preserves `>= 8` char `"Disputed & set aside"`. |
+| **Tool-Free Behavioral Transfer** | Implementation Intentions (Gollwitzer, 1999) | Separates next-meeting phrasing `savedIntention` from actual follow-up `observedUse` and Week-2 `unobserved`-aware drift tracking. |
 
 ---
 
 ## Architecture
 
-Next.js 16 App Router (`React 19` + `TypeScript 5` + `Tailwind CSS v4`) with `sessionStorage`-only client state (`meetingmirror:v6`) and strict-schema OpenAI endpoints:
+Next.js 16 App Router (`React 19` + `TypeScript 5` + `Tailwind CSS v4`) with `sessionStorage`-only client state (`meetingmirror:v7`) and strict-schema OpenAI endpoints:
 
 ```text
 src/
@@ -161,36 +176,39 @@ src/
 │   ├── icon.svg                       # Split-to-aligned geometric mirror brand mark
 │   ├── layout.tsx                     # Plus Jakarta Sans, Noto Sans KR, JetBrains Mono (timestamps only)
 │   ├── globals.css & styles/*.css     # @layer tokens, base, components ("Warm Paper & Calm Ink" system)
-│   ├── page.tsx                       # Step 1 · SetupView (Notes)
-│   ├── predict/page.tsx               # Optional Read Check / Research Pure Blind Recall (plain monochrome)
-│   ├── mirror/page.tsx                # Step 2 · MirrorView (Decision Rail + LineStage / Study GapCard)
-│   ├── takeaway/page.tsx              # Step 3 · TakeawayView (NoteSheet + Graphite Card + ContinuityPanel)
+│   ├── page.tsx                       # Step 1 · SetupView (Split Mirror Home + actual notes input)
+│   ├── predict/page.tsx               # Step 2 · PredictView (2-tap blind check / Pure Blind Recall)
+│   ├── mirror/page.tsx                # Step 3 · MirrorView (Dual-Lens Group View + Personal View)
+│   ├── takeaway/page.tsx              # Step 4 · TakeawayView (NoteSheet + Graphite Card + Private Fold)
 │   └── api/
+│       ├── probe/route.ts             # POST — dynamic LLM/fallback probes grounded in transcript & actual notes
 │       ├── analyze/route.ts           # POST — numbered [turn-N] transcript → AnalysisResult
 │       ├── mediate/route.ts           # POST — speaker- & headcount-anonymized team mediation
 │       ├── refine/route.ts            # POST — refine-moment & recompose-portrait
 │       └── follow-up/route.ts         # POST — later-transcript cue detection
 ├── components/meetingmirror/
 │   ├── HeaderNav.tsx                  # 56px frosted alabaster header (3-step general / 4-step study)
-│   ├── SetupView.tsx & ShowcaseWindow.tsx # Asymmetric Dry-Run hero + interactive Tomorrow preview card
-│   ├── ScenarioBento.tsx & demoModel.ts   # 2×2 everyday meetings grid with missing-condition badges
-│   ├── DotMap.tsx & LineStage.tsx     # Sticky Decision Rail (clickable evidence ticks) + spacious Dry-Run cards
-│   ├── TomorrowTrack.tsx              # Side-by-side Tomorrow Morning Cards + rose/amber/emerald order banner
-│   ├── ExecutionProbe.tsx             # 4-stance Conditional Probe, 3-stage pill stepper & signed MM1: recheck
+│   ├── SetupView.tsx & ShowcaseWindow.tsx # Split Mirror hero (Group/Personal preview) + actual-notes composer
+│   ├── ScenarioBento.tsx & demoModel.ts   # 2×2 everyday meetings grid
+│   ├── PredictView.tsx                # 2-tap first move + 5-point room expectation (data-ink="plain")
+│   ├── MirrorView.tsx & PersonalMirrorView.tsx # Dual-Lens switcher, Group View, strictly private Personal View
+│   ├── DotMap.tsx & LineStage.tsx     # Sticky Decision Rail + spacious Group View cards + inline reopen
+│   ├── TomorrowTrack.tsx              # Side-by-side Tomorrow Morning Cards + calm forward-looking copy
+│   ├── ExecutionProbe.tsx             # 4-stance probe, 4-state honesty, draft-mismatch/deadlock/stale notices
 │   ├── TomorrowWorkbench.tsx & marks.tsx # Per-person order view, live keystroke checks, proposal helpers
-│   ├── NoteSheet.tsx                  # Edited Notes card (emerald confirmed / amber waiting / rose open)
+│   ├── NoteSheet.tsx                  # Edited Notes card (neutral self-marked vs. emerald team-rechecked)
 │   ├── MessageComposer.tsx            # Dark graphite card (#18181B) with neutral check-in & recheck code
-│   ├── ContinuityPanel.tsx            # Week-2 drift summary (held/slipped/recurred), reality check, blind spots
-│   ├── GapCard.tsx & MeetingScoreTimeline.tsx # Research views, inline C2 mediation & W1–W3 probes
-│   ├── InspectorSheet.tsx & TeamPacketPanel.tsx # Full transcript drawer & MM1: team merge
-│   └── PredictView.tsx                # Clean monochrome recall sheet
-├── context/MeetingMirrorProvider.tsx  # Client state (sessionStorage meetingmirror:v6 only)
-├── i18n/messages.ts                   # 1:1 EN / KO parity (506 keys each, Toss ~해요 Korean copy)
+│   ├── ContinuityPanel.tsx            # Week-2 drift (held/slipped/recurred/unobserved), reality check, blind spots
+│   ├── GapCard.tsx & MeetingScoreTimeline.tsx # Research views, framing arms, inline C2 mediation & W1–W3
+│   └── InspectorSheet.tsx & TeamPacketPanel.tsx # Full transcript drawer & MM1: team merge
+├── context/MeetingMirrorProvider.tsx  # Client state (sessionStorage meetingmirror:v7 only)
+├── i18n/messages.ts                   # 1:1 EN / KO parity (583 keys each, Toss ~해요 Korean copy)
 └── lib/
+    ├── personal.ts                    # Personal calibration, disclosure suppression, Group framing & /api/probe fallback
     ├── transcript.ts & cadence.ts     # Multi-format parser, cutoff/minimal signals, 4 everyday presets
-    ├── ledger.ts                      # Evidence map, conditional probe, compatibility, 3-state verification, safety
-    ├── continuity.ts                  # TomorrowTrack storyboard, live redline linter, Week-2 drift & blind spots
-    ├── rashomon.ts                    # MM1: packet protocol, per-row recheck signatures & protective merge
+    ├── ledger.ts                      # Actual-notes audit, dot map, probe compatibility, 4-state verification
+    ├── continuity.ts                  # TomorrowTrack storyboard, live redline linter, unobserved-aware Week-2 drift
+    ├── rashomon.ts                    # MM1: packet protocol (strict privacy allowlist), draft-bound signatures
     └── meetingmirror.ts               # Domain types, strict OpenAI JSON schemas, zero-key mock engine
 ```
 
@@ -198,9 +216,10 @@ src/
 
 | Endpoint | Purpose | Zero-Key Fallback |
 | --- | --- | --- |
-| `POST /api/analyze` | Parses numbered `[turn-N]` transcript lines into turn-anchored `AnalysisResult` (`gpt-5.4-mini`, `strict: true`). | Deterministic perspective-aware mock engine (`createMockAnalysis`). |
-| `POST /api/mediate` | Synthesizes speaker- and headcount-anonymized `mediatedSummary` + `bridgeQuestion` for merged team hotspots. | Deterministic `createMockMediation()` with name/headcount sanitizer. |
-| `POST /api/refine` | Applies `confirmed` / `intent-gap` / `contested` stances (preserving counter-reads) and recomposes behavior-level habits. | Deterministic local refinement & recomposition. |
+| `POST /api/probe` | Generates turn-grounded diagnostic probes, missing conditions, and personal micro-habits from any transcript + optional `actualMinutes` (`gpt-5.4-mini`, `strict: true`). | Grounded `buildDynamicProbeFallback()` verifying turns/timestamps and `sourceKind`. |
+| `POST /api/analyze` | Parses numbered `[turn-N]` transcript lines into turn-anchored `AnalysisResult`. | Deterministic perspective-aware mock engine (`createMockAnalysis`). |
+| `POST /api/mediate` | Synthesizes speaker- and headcount-anonymized `mediatedSummary` + `bridgeQuestion`. | Deterministic `createMockMediation()` with name/headcount sanitizer. |
+| `POST /api/refine` | Applies `confirmed` / `intent-gap` / `contested` stances (preserving counter-reads) and recomposes habits. | Deterministic local refinement & recomposition. |
 | `POST /api/follow-up` | Checks a later transcript for whether a committed cue or condition held. | Deterministic lexical & quote matcher. |
 
 ---
@@ -212,7 +231,7 @@ npm install
 npm run dev
 ```
 
-Open **[http://localhost:3000](http://localhost:3000)**. No API key is required—every built-in scenario, custom transcript upload, interactive Tomorrow Dry-Run, live minutes rewrite, conditional execution probe, signed `MM1:` recheck swap, and Week-2 drift diff runs end-to-end deterministically out of the box.
+Open **[http://localhost:3000](http://localhost:3000)**. No API key is required—every built-in scenario, custom transcript + actual meeting notes upload, Group View dry-run, Personal View calibration & micro-habit rehearsal, signed `MM1:` recheck swap, and Week-2 drift diff runs end-to-end deterministically out of the box.
 
 ---
 
@@ -235,15 +254,15 @@ cp .env.example .env.local
 
 ## Privacy & Design Invariants
 
-- **`sessionStorage`-only persistence:** Transcripts, blind/recheck packets, conditional probes, rewrites, study state, and continuity records live strictly in `sessionStorage` (`meetingmirror:v6` with automatic migration from `v5`/`v4`/`v3`)—never `localStorage` (which stores only the UI language key `meetingmirror:lang`) and never a persistent database.
-- **Speaker- & headcount-anonymized mediation and recheck:** Protected mediation outputs, repair drafts, and protected recheck code notices omit individual speaker names, exact headcounts/ratios, hidden theory tags (IPA/TKI), and UI emojis.
-- **Zero-contamination recall:** `/predict`, `C0`, and study entry (`/?mode=research`) render with `data-ink="plain"`—omitting all rose/amber/emerald cues and evidence ticks so participants are never primed before independent recall.
+- **`sessionStorage`-only persistence:** Transcripts, actual meeting notes, blind/recheck packets, room expectations, personal habits, rewrites, study state, and continuity records live strictly in `sessionStorage` (`meetingmirror:v7` with automatic migration from `v6`/`v5`/`v4`/`v3`)—never `localStorage` (which stores only the UI language key `meetingmirror:lang`) and never a persistent database.
+- **Strict Group vs. Personal privacy boundary:** `roomExpectations` and `personalHabits` never enter `MM1:` share codes, copied notes, or team messages; Personal View suppresses team splits under `< 2` independent peers or `<= 2` speakers and quotes only verified turns by `focusPerson`; private training memos stay collapsed and unmounted by default on `/takeaway`.
+- **Zero-contamination recall:** `/predict`, Personal View, `C0`, and study entry (`/?mode=research`) render with `data-ink="plain"`—omitting all rose/amber/emerald cues and evidence ticks.
 
 ---
 
 ## Verification
 
-Run lint, strict TypeScript production build, and the 21-scenario cross-platform zero-key verification suite (`S1–S21` covering APIs, multi-format parsing, `MM1:` packet protocol, P0 sealing, causal counterfactuals, verbatim provenance, execution audit, Tomorrow Simulator, live redline linter, neutral message framing, Week-2 drift, evidence map, Conditional Execution Probe, `TomorrowTrack`, and per-row signed Recheck verification):
+Run lint, strict TypeScript production build, and the 22-scenario cross-platform zero-key verification suite (`S1–S22` covering APIs, multi-format parsing, `MM1:` packet protocol, P0 sealing, causal counterfactuals, verbatim provenance, execution audit, Tomorrow Simulator, live redline linter, neutral message framing, Week-2 `unobserved`-aware drift, evidence map, Conditional Execution Probe, `TomorrowTrack`, and Ver.22 Split Mirror privacy, actual-notes audit, `/api/probe`, 4-state anti-self-grading, and calibration regressions):
 
 ```bash
 npm run lint
