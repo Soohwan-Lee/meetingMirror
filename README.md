@@ -23,7 +23,7 @@ A **Split Mirror** workspace for post-meeting alignment and meeting-habit traini
 
 <br />
 
-<img src="docs/screenshots/01-setup.png" alt="MeetingMirror Ver.22.0 — Split Mirror homepage with Group View and Personal View interactive preview" width="960" />
+<img src="docs/screenshots/01-setup.png" alt="MeetingMirror Ver.24.0 — The Working Timetable Split Mirror homepage with Tomorrow Sequence Rail" width="960" />
 
 </div>
 
@@ -55,7 +55,7 @@ Most meeting AI tools assume every conversation reduces cleanly to **one consens
 | **Summary AI** *(Otter, Read.ai, Granola)* | No | No *(smooths over hesitation)* | No | No |
 | **Detection-Only Probing** *(EMNLP 2026)* | Transcript only | Raw divergent choices only | No *(no post-detection framing or training)* | No |
 | **Single-User Coach** *(MeetingCoach, tAIfa)* | No | No *(public/upfront scorecards)* | Passive AI verdicts only | No |
-| **MeetingMirror (`Ver.23.0`)** | **Yes** *(actual notes + dynamic `/api/probe`)* | **Yes** *(Group View: 2+1 guided note conditions & sequence)* | **Yes** *(Personal View: private expectation calibration + labelled sample team + next-meeting habit)* | **Yes** *(`open` → `model-aligned` → `self-marked` ≠ `recheck-verified`)* |
+| **MeetingMirror (`Ver.24.0`)** | **Yes** *(actual notes + dynamic `/api/probe`)* | **Yes** *(Group View: Tomorrow Sequence Rail + single ruled worksheet)* | **Yes** *(Personal View: recessed private study folio + labelled sample team + next-meeting habit)* | **Yes** *(`open` ○ → `model-aligned` ● dashed → `self-marked` ■ ≠ `recheck-verified` ● solid)* |
 
 ---
 
@@ -83,38 +83,38 @@ MeetingMirror separates **public face-saving team alignment** from **private ind
 <table>
   <tr>
     <td width="50%">
-      <b>1 · Home — Split Mirror Hero &amp; 3-Step Story (<code>/</code>)</b><br/>
-      Live dual-tab preview (<b>Group View</b> + <b>Personal View</b>) above an immediate 3-step <i>How does it work?</i> strip, 4 everyday meetings, and custom transcript + optional actual notes upload.
+      <b>1 · Home — Full-Width Split Mirror Hero &amp; Timetable Index (<code>/</code>)</b><br/>
+      Full-width display headline over a single-sheet dual-tab preview with the live <b>Tomorrow Sequence Rail</b>, an open hairline 3-step <i>How does it work?</i> index with real transcript snippets, a ruled 4-meeting timetable list, and borderless transcript + optional actual-notes input.
       <br/><br/>
-      <img src="docs/screenshots/01-setup.png" alt="Step 1 Home — Split Mirror hero and 3-step How It Works strip" />
+      <img src="docs/screenshots/01-setup.png" alt="Step 1 Home — Full-width Split Mirror hero, Tomorrow Sequence Rail, and ruled meeting list" />
     </td>
     <td width="50%">
-      <b>2 · My Guess — Numbered 2-Tap Check (<code>/predict</code>)</b><br/>
-      Calm monochrome sheet (<code>data-ink="plain"</code>, zero conflict tints or ticks): visible numbered steps ① first move and ② 5-point room expectation scale, frozen automatically once results open.
+      <b>2 · My Guess — Single-Column Timetable Check (<code>/predict</code>)</b><br/>
+      Pure warm monochrome sheet (<code>data-ink="plain"</code>, header included): baseline-aligned agenda indices, single-column timetable option rows, and a 5-ring hairline room expectation scale, frozen automatically once results open.
       <br/><br/>
-      <img src="docs/screenshots/02-predict.png" alt="Step 2 My Guess — numbered 2-tap first move and 5-point room expectation scale" />
+      <img src="docs/screenshots/02-predict.png" alt="Step 2 My Guess — Monochrome single-column timetable check and 5-ring room scale" />
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <b>3A · Group View — Guided 2+1 Check (<code>/mirror</code>)</b><br/>
-      Calm 2-column workspace: left rail with plain <i>missed remarks</i> link &amp; tucked <i>More</i> fold, paired with numbered cards ① <i>Why could this go two ways?</i>, ② <i>Add what's missing</i> (one condition at a time), and optional collapsed ③ team execution check.
+      <b>3A · Group View — Tomorrow Sequence Rail &amp; Unified Worksheet (<code>/mirror</code>)</b><br/>
+      Compressed 2-row workspace header over a flat ruled rail and one cohesive hairline worksheet: SVG <b>Tomorrow Sequence Rail</b> (<code>09:40 ↩ 09:10</code> return arc resolving into a dashed ochre rail), pen-blue condition choices, and optional collapsed team recheck.
       <br/><br/>
-      <img src="docs/screenshots/03-mirror.png" alt="Step 3A Group View — Calm 2+1 decision check with GuideStrip and progressive disclosure" />
+      <img src="docs/screenshots/03-mirror.png" alt="Step 3A Group View — Tomorrow Sequence Rail and unified editorial worksheet" />
     </td>
     <td width="50%">
-      <b>3B · Personal View — Private Calibration (<code>/mirror</code>)</b><br/>
-      Strictly private monochrome mirror comparing your frozen hunch against real anonymous team answers (or labelled sample answers on examples), a verified own-turn revisit, and an editable next-meeting question.
+      <b>3B · Personal View — Recessed Study Folio (<code>/mirror</code>)</b><br/>
+      Strictly private warm-monochrome folio (zero nested boxes, header drops pen accent) comparing your frozen hunch against real anonymous team answers (or labelled sample answers on examples), a verified own-turn revisit, and an editable next-meeting question.
       <br/><br/>
-      <img src="docs/screenshots/03b-personal.png" alt="Step 3B Personal View — Private numbered calibration cards with sample team comparison" />
+      <img src="docs/screenshots/03b-personal.png" alt="Step 3B Personal View — Recessed warm-monochrome study folio with sample team comparison" />
     </td>
   </tr>
   <tr>
     <td colspan="2">
       <b>4 · Send &amp; Carryover (<code>/takeaway</code>)</b><br/>
-      Edited Notes card beside the dark graphite (<code>#18181B</code>) face-saving team message card with explicit <i>nothing is sent automatically</i> reassurance, tab-storage notice, collapsed optional Week-2 drift fold, and collapsed unmounted private memo fold.
+      Edited Notes sheet with honest open-condition counts and full-tint <code>+</code> lines beside the warm espresso-charcoal (<code>#29211C</code>) face-saving message slab, followed by one unified flat hairline-ruled fold list for optional Week-2 drift and unmounted private memo.
       <br/><br/>
-      <img src="docs/screenshots/04-takeaway.png" alt="Step 4 Send — Edited Notes card, dark graphite message card, optional Week-2 fold, and collapsed private memo" width="960" />
+      <img src="docs/screenshots/04-takeaway.png" alt="Step 4 Send — Edited Notes sheet, warm charcoal message slab, and flat ruled fold list" width="960" />
     </td>
   </tr>
 </table>
@@ -174,8 +174,8 @@ Next.js 16 App Router (`React 19` + `TypeScript 5` + `Tailwind CSS v4`) with `se
 src/
 ├── app/
 │   ├── icon.svg                       # Split-to-aligned geometric mirror brand mark
-│   ├── layout.tsx                     # Plus Jakarta Sans, Noto Sans KR, JetBrains Mono (timestamps only)
-│   ├── globals.css & styles/*.css     # @layer tokens, base, components ("Warm Paper & Calm Ink" system)
+│   ├── layout.tsx                     # IBM Plex Sans, IBM Plex Sans KR, IBM Plex Mono (ASCII times only)
+│   ├── globals.css & styles/*.css     # @layer tokens, base, components ("The Working Timetable" system · DESIGN.md)
 │   ├── page.tsx                       # Step 1 · SetupView (Split Mirror Home + actual notes input)
 │   ├── predict/page.tsx               # Step 2 · PredictView (2-tap blind check / Pure Blind Recall)
 │   ├── mirror/page.tsx                # Step 3 · MirrorView (Dual-Lens Group View + Personal View)
@@ -187,17 +187,17 @@ src/
 │       ├── refine/route.ts            # POST — refine-moment & recompose-portrait
 │       └── follow-up/route.ts         # POST — later-transcript cue detection
 ├── components/meetingmirror/
-│   ├── HeaderNav.tsx                  # 56px frosted alabaster header (consistent 4 steps; descriptor hidden in study)
-│   ├── SetupView.tsx, ShowcaseWindow.tsx & HowItWorks.tsx # Split Mirror hero, 3-step visual strip & actual-notes composer
-│   ├── ScenarioBento.tsx & demoModel.ts   # 2×2 everyday meetings grid
-│   ├── PredictView.tsx                # Numbered 2-tap first move + 5-point room expectation (data-ink="plain")
-│   ├── MirrorView.tsx, PersonalMirrorView.tsx & GuideStrip.tsx # Dual-Lens switcher, dismissible guide, Group & Personal views
-│   ├── DotMap.tsx & LineStage.tsx     # Calm rail ('missed remarks' + More fold) & 2+1 progressive Group View cards
-│   ├── TomorrowTrack.tsx              # Side-by-side Tomorrow Morning Cards + calm forward-looking copy
+│   ├── HeaderNav.tsx                  # 56px opaque --well header (pen underline; monochrome on plain routes)
+│   ├── SetupView.tsx, ShowcaseWindow.tsx & HowItWorks.tsx # Full-width hero, live rail sheet, hairline 3-step index
+│   ├── ScenarioBento.tsx & demoModel.ts   # Ruled timetable list of 4 everyday meetings
+│   ├── PredictView.tsx                # Single-column timetable 2-tap check + 5-ring RoomScale (data-ink="plain")
+│   ├── MirrorView.tsx, PersonalMirrorView.tsx & GuideStrip.tsx # Compressed 2-row header, Group worksheet & recessed Personal folio
+│   ├── DotMap.tsx & LineStage.tsx     # Flat ruled rail & unified hairline Group worksheet
+│   ├── TomorrowTrack.tsx              # SVG Tomorrow Sequence Rail (split return arc / dashed ochre / square self / solid sage)
 │   ├── ExecutionProbe.tsx             # 4-stance probe (embedded single-pill mode in general / full stepper in study)
 │   ├── TomorrowWorkbench.tsx & marks.tsx # Per-person order view, live keystroke checks, proposal helpers
-│   ├── NoteSheet.tsx                  # Edited Notes card (neutral self-marked vs. emerald team-rechecked)
-│   ├── MessageComposer.tsx            # Dark graphite card (#18181B) with neutral check-in & no-auto-send reassurance
+│   ├── NoteSheet.tsx                  # Edited Notes sheet (+ full-tint lines, square self-marked vs. sage rechecked)
+│   ├── MessageComposer.tsx            # Warm charcoal slab (#29211C / #F4EDE3) with neutral check-in & no-auto-send notice
 │   ├── ContinuityPanel.tsx            # Collapsed optional Week-2 drift (held/slipped/recurred/unobserved), reality check, blind spots
 │   ├── GapCard.tsx & MeetingScoreTimeline.tsx # Research views, framing arms, inline C2 mediation & W1–W3
 │   └── InspectorSheet.tsx & TeamPacketPanel.tsx # Full transcript drawer & MM1: team merge
@@ -280,6 +280,7 @@ npm run study:csv -- <dir-or-files> --out study-export.csv
 
 ## Documentation & Archive
 
+- [`DESIGN.md`](DESIGN.md) — Visual design system contract (*The Working Timetable*, palette, 6-step type ramp, single-elevation law, Tomorrow Sequence Rail)
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — Engineering handoff guide, codebase map, data contracts, and invariants
 - [`docs/PRD.md`](docs/PRD.md) — Product requirements specification
 - [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md) — Contributor & AI coding-agent engineering rules

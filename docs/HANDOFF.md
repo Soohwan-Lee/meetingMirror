@@ -1,6 +1,6 @@
 # MeetingMirror — Engineering Handoff Guide
 
-Use this document to orient any coding agent or contributor before changing code in `meetingMirror`. Every symbol, route, constraint, and verification command below reflects the current production `Ver.23.0` (**Split Mirror: Group View + Personal View — First-Timer Clarity Overhaul, 4-Step Consistent Header, 3-Step Home Story, 2+1 Progressive Group Check, Labelled Sample Personal Calibration & Honest 4-State Anti-Self-Grading**) baseline.
+Use this document to orient any coding agent or contributor before changing code in `meetingMirror`. Every symbol, route, constraint, and verification command below reflects the current production `Ver.24.0` (**"The Working Timetable" — Split Mirror Design Craft Overhaul governed by [DESIGN.md](../DESIGN.md), IBM Plex Sans/KR/Mono, Tomorrow Sequence Rail, Single-Elevation Sheets & Honest 4-State Anti-Self-Grading**) baseline.
 
 ---
 
@@ -8,7 +8,7 @@ Use this document to orient any coding agent or contributor before changing code
 
 | Property | Value |
 | --- | --- |
-| **Canonical Concept** | `Ver.23.0` Split Mirror — Public Face-Saving Group Alignment + Private Calibration Training (*"Fix the notes together. Check your hunch in private."* / *"회의록은 팀과 맞추고, 내 예상은 나만 봐요."*) |
+| **Canonical Concept** | `Ver.24.0` Split Mirror (*The Working Timetable*) — Public Face-Saving Group Alignment + Private Calibration Training (*"Fix the notes together. Check your hunch in private."* / *"회의록은 팀과 맞추고, 내 예상은 나만 봐요."*) |
 | **Production URL** | `https://meeting-training.vercel.app` (Vercel, auto-deploys on push to `main`) |
 | **Framework Stack** | Next.js `16.2.6` (App Router, Turbopack), React `19.2.4`, TypeScript `5`, Tailwind CSS `v4` |
 | **LLM Integration** | OpenAI Responses API (`gpt-5.4-mini`, `text.format.type = "json_schema"`, `strict: true`) across `/api/probe`, `/api/analyze`, `/api/mediate`, `/api/refine`, `/api/follow-up` |
@@ -78,8 +78,8 @@ Use this document to orient any coding agent or contributor before changing code
 
 ## 4. Non-Negotiable Design & Technical Invariants
 
-1. **Warm Paper & Calm Ink Visual System:**
-   - Warm alabaster (`#F7F7F5`), pure white cards (`#FFFFFF`), recessed well (`#F3F3F0`), deep ink (`#111827`), muted slate (`#5B6270` WCAG AA `>= 5.08:1`), dark graphite card (`#18181B`), soft Rose/Amber/Emerald + neutral Slate (`self`) tints — **ZERO red-filled buttons**, **ZERO pixel/bitmap or serif fonts**, `@layer tokens, base, components` CSS, `Plus Jakarta Sans` + `Noto Sans KR` + timestamp-only `JetBrains Mono`, WCAG AA text (`>= 4.5:1`) & non-text (`>= 3.0:1`), zero gradients/glows, zero UI emojis, zero Hangul in mono, single-row `56px` `HeaderNav` at `1440px`.
+1. **The Working Timetable Visual System ([DESIGN.md](../DESIGN.md)):**
+   - Warm timetable stock (`#F6F3EC` canvas, `#FFFDF9` sheets, `#EEE9DF` well, `#E4DDD0` well-2), espresso ink (`#241D18` / `#4A4038` / `#62564B`, min text contrast `5.26:1`), blue-black pen accent (`#24476B` strictly for locus & choice, remapping to ink under `data-ink="plain"`), warm espresso-charcoal message slab (`#29211C` / `#F4EDE3` with dark-surface leading `1.72` & tracking compensation), and deuteranopia-safe shape+colour status inks (hollow rose ring `#BE5038`/`#943823`, solid ochre dot `#A26A14`/`#744A0B`, neutral square `self`, solid sage dot `#47795C`/`#2C5A42`) — **single elevation law** (1px hairline OR shadow, never both), zero nested passive boxes, zero eyebrow kickers, zero one-sided left bars on rounded boxes, zero `backdrop-filter`, **ZERO red-filled buttons**, **ZERO pixel/bitmap or serif fonts**, `@layer tokens, base, components` CSS, `IBM Plex Sans` + `IBM Plex Sans KR` (6-step type scale) + ASCII-timestamp-only `IBM Plex Mono`, WCAG AA text (`>= 4.5:1`) & non-text (`>= 3.0:1`), zero gradients/glows, zero UI emojis, zero Hangul in mono, single-row `56px` opaque `HeaderNav`. (`home.eyebrow` remains in `messages.ts` unused to preserve 650/650 key stability.)
 2. **Honest 4-State Anti-Self-Grading:**
    - `open` (rose) → `model-aligned` (amber, hypothetical, blocked on `hasInternalOrderConflict`) · `self-marked` (neutral slate, manual mark — NEVER spoofs `recheck-verified`) · `recheck-verified` (emerald, ONLY via real observed compatible team recheck matching draft-bound `recheckProbeDraftSigs`). Never mix `sample-simulation` with `observed-team`.
 3. **Strict Group vs. Personal Privacy Boundary:**
