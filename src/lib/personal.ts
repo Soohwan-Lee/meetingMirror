@@ -1286,18 +1286,26 @@ export function buildPersonalMirrorReport(args: {
           ? ko
             ? "이름을 가린 팀원 답에서 바로 시작과 확인 우선이 갈렸어요."
             : "Anonymized independent answers split between starting now and checking first."
-          : ko
-            ? "이름을 가린 팀원 답이 같은 방향으로 맞았어요."
-            : "Anonymized independent answers lined up on the same first step.";
+          : teamState === "aligned"
+            ? ko
+              ? "이름을 가린 팀원 답이 같은 방향으로 맞았어요."
+              : "Anonymized independent answers lined up on the same first step."
+            : ko
+              ? "이름을 가린 팀원 답만으로는 시작 순서가 같은지 아직 가리기 어려워요."
+              : "Anonymized teammate answers do not yet settle whether first steps line up.";
     } else if (basis === "sample-simulation") {
       teamSplitSummary =
         teamState === "split"
           ? ko
             ? "실제 팀원 답이 아닌 예시 미리보기에서는 시작 순서가 갈렸어요."
             : "In the sample preview (not real team answers), the first step split."
-          : ko
-            ? "실제 팀원 답이 아닌 예시 미리보기에서는 시작 순서가 같았어요."
-            : "In the sample preview (not real team answers), the first step lined up.";
+          : teamState === "aligned"
+            ? ko
+              ? "실제 팀원 답이 아닌 예시 미리보기에서는 시작 순서가 같았어요."
+              : "In the sample preview (not real team answers), the first step lined up."
+            : ko
+              ? "실제 팀원 답이 아닌 예시 미리보기에서는 시작 순서를 아직 단정하기 어려워요."
+              : "In the sample preview (not real team answers), the first step is not settled yet.";
     } else if (basis === "transcript") {
       teamSplitSummary = isSuppressedSmallRoom
         ? ko
