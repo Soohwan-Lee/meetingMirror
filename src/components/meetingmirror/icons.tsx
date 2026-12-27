@@ -34,11 +34,11 @@ function Line({ className = "h-4 w-4", children }: IconProps & { children: React
 export function BrandMark({ className = "h-7 w-7" }: IconProps) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="var(--ink)" />
+      <rect width="32" height="32" rx="8" fill="var(--pen)" />
       <path
         d="M5.5 16h3c4 0 3.5-5.5 7.5-5.5s3.5 5.5 7.5 5.5h3M8.5 16c4 0 3.5 5.5 7.5 5.5s3.5-5.5 7.5-5.5"
         fill="none"
-        stroke="#fff"
+        stroke="var(--surface)"
         strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"

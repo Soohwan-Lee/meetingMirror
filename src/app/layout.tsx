@@ -1,20 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Noto_Sans_KR, Plus_Jakarta_Sans } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_KR } from "next/font/google";
 import "./globals.css";
 import { MeetingMirrorProvider } from "@/context/MeetingMirrorProvider";
 import { HeaderNav } from "@/components/meetingmirror/HeaderNav";
 import { LanguageProvider } from "@/i18n/LanguageProvider";
 
-/* UI. Korean glyphs arrive in many small slices, so they are never preloaded. */
-const sans = Plus_Jakarta_Sans({
-  variable: "--font-print",
-  weight: ["500", "600", "700", "800"],
-  subsets: ["latin"],
-});
-const sansKr = Noto_Sans_KR({ variable: "--font-print-kr", weight: ["400", "500", "600", "700"], preload: false });
-/* Timestamps and numeric chips only, never Korean. Used at 500 and 600; the variable file
-   covers both, and Turbopack cannot load the fixed-weight ones. */
-const digits = JetBrains_Mono({ variable: "--font-digits", subsets: ["latin"] });
+/* One family in two scripts. Korean glyphs arrive in many small slices, so they are never
+   preloaded. */
+const sans = IBM_Plex_Sans({ variable: "--font-print", subsets: ["latin"] });
+const sansKr = IBM_Plex_Sans_KR({ variable: "--font-print-kr", weight: ["400", "500", "600"], preload: false });
+/* ASCII clock times and indices only, never Korean. */
+const digits = IBM_Plex_Mono({ variable: "--font-digits", weight: ["500", "600"], subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "MeetingMirror · 회의 뒤 맞춰보기",
@@ -23,7 +19,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F7F7F5",
+  themeColor: "#EEE9DF",
   colorScheme: "light",
 };
 

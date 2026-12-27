@@ -17,7 +17,7 @@ const GENERAL_LABELS: Record<string, MessageKey> = {
 };
 
 /**
- * One frosted 56px row at every width: brand and descriptor, steps,
+ * One opaque 56px row at every width: brand and descriptor, steps,
  * language and settings. Always the same four steps in general mode, so a
  * step keeps its number on every page; the study protocol keeps its own.
  */
@@ -36,6 +36,8 @@ export function HeaderNav() {
     telemetry,
     isResearchMode,
     topicActionChoices,
+    activeMirrorLens,
+    studyViewMode,
   } = useMeetingMirror();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -70,8 +72,13 @@ export function HeaderNav() {
   }, [menuOpen]);
 
   const isStudy = isResearchMode || studyCondition !== null;
-  // The read check and the C0 baseline must never hint at gaps, so the status colours are switched off there.
-  const plainInk = pathname === "/predict" || studyCondition === "C0";
+  // The header sits outside each page's own data-ink. The read check, Personal View, C0 and
+  // study entry are ink only, so the pen is switched off up here as well.
+  const plainInk =
+    pathname === "/predict" ||
+    studyCondition === "C0" ||
+    (isStudy && pathname === "/") ||
+    (pathname === "/mirror" && studyViewMode === "split" && activeMirrorLens === "personal");
   const steps: StepDef[] =
     studyCondition === "C0"
       ? STEPS.filter((s) => s.route !== "/predict").map((s, i) => ({ ...s, n: i + 1 }))
@@ -189,7 +196,7 @@ export function HeaderNav() {
                   className="mm-popover absolute right-0 top-[calc(100%+8px)] z-50 w-[min(320px,calc(100vw-24px))]"
                 >
                   <div className="mm-menu-section">
-                    <p className="text-[16px] font-bold text-ink">{t("settings.title")}</p>
+                    <p className="text-[1.0625rem] font-bold text-ink">{t("settings.title")}</p>
                   </div>
 
                   {studyCondition === null ? (
@@ -199,6 +206,7 @@ export function HeaderNav() {
                       </span>
                       <Segmented
                         label={t("settings.compare")}
+                        size="sm"
                         value={mirrorMode}
                         onChange={setMirrorMode}
                         options={[
@@ -225,7 +233,7 @@ export function HeaderNav() {
 
                   <div className="mm-menu-section">
                     <span className="mm-menu-label">{t("settings.privacyTitle")}</span>
-                    <p className="flex items-start gap-2 text-[13px] leading-5 text-ink-2">
+                    <p className="flex items-start gap-2 text-[0.8125rem] leading-5 text-ink-2">
                       <LockIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />
                       <span>{t("settings.privacyBody")}</span>
                     </p>

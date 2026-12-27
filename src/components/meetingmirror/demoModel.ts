@@ -1,5 +1,5 @@
 import { emptyPrediction } from "@/lib/meetingmirror";
-import { parseTranscript, TRANSCRIPT_PRESETS } from "@/lib/transcript";
+import { parseTranscript, TRANSCRIPT_PRESETS, type TranscriptTurn } from "@/lib/transcript";
 import {
   buildDecisionLedger,
   buildTurnDotMap,
@@ -59,6 +59,8 @@ type DemoState = { dots: MeetingDotMap; storyboard: TomorrowStoryboard };
 export type DemoModel = {
   /** The first line of the notes, word for word. */
   recordedLine: string;
+  /** The first two remarks of the meeting, word for word. */
+  openingTurns: TranscriptTurn[];
   /** Missing conditions in the whole meeting, before anything is written in. */
   openCount: number;
   /** Whether the sample team would start this line in clashing orders. */
@@ -123,6 +125,7 @@ export function buildDemoModel(presetId: string, lang: Lang, focus?: string): De
   const after = picks.length > 0 ? at(Object.fromEntries(picks.map((o) => [o.conditionId, o.id]))) : null;
   return {
     recordedLine: row.recordedAs || row.topicTitle,
+    openingTurns: parsed.turns.slice(0, 2),
     openCount: rows.reduce((sum, r) => sum + r.openConditions.length, 0),
     sampleSplit:
       evaluateExecutionCompatibility({

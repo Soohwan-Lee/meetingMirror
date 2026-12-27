@@ -5,11 +5,12 @@ import { useLang } from "@/i18n/LanguageProvider";
 import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
 import { getPresetBriefBundle, getPresetCardSummary } from "@/lib/ledger";
 import { buildPresetTurns } from "./demoModel";
+import { StatusDot } from "./DotMap";
 import { Avatar } from "./primitives";
 
 /*
- * Four everyday meetings, two by two. Each card shows the line its notes
- * kept and the condition they left out. The whole card starts the meeting;
+ * Four everyday meetings as a ruled list. Each row shows the line its notes
+ * kept and the condition they left out. The whole row starts the meeting;
  * each initial starts it from that person's place.
  * `plain` (study sessions) states the same facts with no conflict colour.
  */
@@ -34,7 +35,7 @@ export function ScenarioBento({
 
   return (
     <section aria-labelledby="bento-title">
-      <h2 id="bento-title" className="mm-t-h2">
+      <h2 id="bento-title" className="mm-t-h2 mm-home-h2">
         {plain ? t("bento.title") : t("bento.spot")}
       </h2>
       <ul className="mm-bento">
@@ -42,47 +43,50 @@ export function ScenarioBento({
           const titleId = `bento-${summary.presetId}`;
           return (
             <li key={summary.presetId} className="mm-bento-card" data-plain={plain ? "true" : undefined}>
-              <div className="mm-bento-head">
+              <span className="mm-bento-time">{summary.durationLabel}</span>
+              <div className="mm-bento-main">
+                <button
+                  type="button"
+                  className="mm-bento-open"
+                  onClick={() => onStart(summary.presetId, defaultFocus)}
+                  aria-describedby={titleId}
+                >
+                  {summary.recordedLine}
+                </button>
                 <h3 id={titleId} className="mm-bento-title">
                   {summary.title}
                 </h3>
-                <span className="mm-bento-time">{summary.durationLabel}</span>
               </div>
-              <button
-                type="button"
-                className="mm-bento-open"
-                onClick={() => onStart(summary.presetId, defaultFocus)}
-                aria-describedby={titleId}
-              >
-                {summary.recordedLine}
-              </button>
-              <p className="mm-bento-missing">
-                {t("bento.missing")}: {summary.missingSlotLabel}
-              </p>
-              <div className="mm-bento-foot">
+              <div className="mm-bento-facts">
+                <p className="mm-bento-missing">
+                  <StatusDot tone="open" />
+                  <span>
+                    {t("bento.missing")}: {summary.missingSlotLabel}
+                  </span>
+                </p>
                 <p className="mm-bento-count">
                   {turns ? t("bento.count", { n: turns.totalTurns, open: summary.gapCount }) : summary.missingLine}
                 </p>
-                <span className="mm-bento-seats" role="group" aria-labelledby={titleId}>
-                  {summary.attendees.map((a) => {
-                    const label = a.roleTag?.trim()
-                      ? t("bento.startAs", { name: a.name, role: a.roleTag })
-                      : t("home.startAsPlain", { name: a.name });
-                    return (
-                      <button
-                        key={a.name}
-                        type="button"
-                        className="mm-bento-seat"
-                        aria-label={label}
-                        title={label}
-                        onClick={() => onStart(summary.presetId, a.name)}
-                      >
-                        <Avatar name={a.name} />
-                      </button>
-                    );
-                  })}
-                </span>
               </div>
+              <span className="mm-bento-seats" role="group" aria-labelledby={titleId}>
+                {summary.attendees.map((a) => {
+                  const label = a.roleTag?.trim()
+                    ? t("bento.startAs", { name: a.name, role: a.roleTag })
+                    : t("home.startAsPlain", { name: a.name });
+                  return (
+                    <button
+                      key={a.name}
+                      type="button"
+                      className="mm-bento-seat"
+                      aria-label={label}
+                      title={label}
+                      onClick={() => onStart(summary.presetId, a.name)}
+                    >
+                      <Avatar name={a.name} />
+                    </button>
+                  );
+                })}
+              </span>
             </li>
           );
         })}

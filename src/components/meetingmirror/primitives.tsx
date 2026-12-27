@@ -28,7 +28,7 @@ import { getInitials, TKI_AXES, type WhoTone } from "./lib";
 
 /* ---------------- Button ---------------- */
 
-/** "light" is the one solid action on the dark message card. No variant is red. */
+/** "light" is the one solid action on the message slab. No variant is red. */
 type ButtonVariant = "primary" | "secondary" | "quiet" | "light";
 type ButtonSize = "sm" | "md" | "lg";
 
@@ -106,7 +106,7 @@ export function Switch({
   );
 }
 
-/* ---------------- Chip & eyebrow ---------------- */
+/* ---------------- Chip ---------------- */
 
 /** gap, cut: rose. added: amber, on paper only. ok: emerald, it really happened. */
 export type ChipTone = "neutral" | "gap" | "cut" | "added" | "ok" | "accent" | "outline";
@@ -132,10 +132,6 @@ export function Chip({
       {children}
     </span>
   );
-}
-
-export function Eyebrow({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <span className={`mm-eyebrow ${className}`}>{children}</span>;
 }
 
 /* ---------------- Avatars ---------------- */
@@ -393,7 +389,7 @@ export function LensTabs({
           onClick={() => onChange(v)}
           onKeyDown={(e) => onKey(e, i)}
         >
-          <Icon className="h-[18px] w-[18px]" />
+          <Icon className="h-4 w-4" />
           <span className="mm-lens-name">{name}</span>
           <span className="mm-lens-sub">{sub}</span>
         </button>
@@ -643,7 +639,10 @@ export function DocLine({
       </div>
       {added?.map((line, i) => (
         <div key={i} className="mm-docline-add">
-          {line}
+          <span className="mm-add-mark" aria-hidden="true">
+            +
+          </span>
+          <span>{line}</span>
         </div>
       ))}
     </div>
@@ -826,8 +825,8 @@ export function Dialog({
 /* ---------------- Disclosure, copy, likert ---------------- */
 
 /**
- * Disclosure card. Default: its own quiet surface. `inset`: a divider-
- * topped fold inside another surface (sheets, note footers).
+ * Disclosure row between two rules; neighbours share one. `inset`: only
+ * the top rule, for a fold inside another surface (sheets, note footers).
  */
 export function Fold({
   title,
@@ -987,9 +986,9 @@ export function LikertScale({
               onChange(values[next]);
               refs.current[next]?.focus();
             }}
-            className={`h-11 rounded-[10px] text-[15px] font-bold tabular-nums disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`h-11 rounded-[8px] text-[0.9375rem] font-bold disabled:cursor-not-allowed disabled:opacity-50 ${
               value === v
-                ? "bg-ink text-white"
+                ? "bg-pen text-surface"
                 : "bg-surface text-ink shadow-[inset_0_0_0_1px_var(--hair-3)] hover:bg-accent-tint"
             }`}
           >
@@ -997,7 +996,7 @@ export function LikertScale({
           </button>
         ))}
       </div>
-      <div className="flex justify-between text-xs text-muted">
+      <div className="flex justify-between text-[0.8125rem] text-muted">
         <span>{t("probe.low")}</span>
         <span>{t("probe.high")}</span>
       </div>
@@ -1015,11 +1014,11 @@ export function InteractionDynamicsPanel({ moment }: { moment: Moment }) {
   const axes = TKI_AXES[tkiMode] ?? TKI_AXES.mixed;
   return (
     <details className="group border-t border-hair [&_summary::-webkit-details-marker]:hidden">
-      <summary className="flex cursor-pointer list-none items-center justify-between py-3 text-[13px] text-muted hover:text-ink">
+      <summary className="flex cursor-pointer list-none items-center justify-between py-3 text-[0.8125rem] text-muted hover:text-ink">
         {t("dynamics.summary")}
         <ChevronDownIcon className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
       </summary>
-      <div className="space-y-4 pb-4 text-[13px] text-ink-2">
+      <div className="space-y-4 pb-4 text-[0.8125rem] text-ink-2">
         <div className="flex flex-wrap gap-1.5">
           {ipaFunctions.map((fn) => (
             <Chip key={fn}>{fn}</Chip>
@@ -1027,7 +1026,7 @@ export function InteractionDynamicsPanel({ moment }: { moment: Moment }) {
         </div>
         <div className="space-y-2">
           <p className="font-medium text-ink">
-            {t("dynamics.conflict")} <span className="text-xs text-muted">({tkiMode})</span>
+            {t("dynamics.conflict")} <span className="text-[0.8125rem] text-muted">({tkiMode})</span>
           </p>
           {(
             [
@@ -1036,7 +1035,7 @@ export function InteractionDynamicsPanel({ moment }: { moment: Moment }) {
             ] as const
           ).map(([label, v]) => (
             <div key={label}>
-              <div className="mb-1 flex justify-between text-xs text-muted">
+              <div className="mb-1 flex justify-between text-[0.8125rem] text-muted">
                 <span>{label}</span>
                 <span className="tabular-nums">{Math.round(v * 100)}%</span>
               </div>

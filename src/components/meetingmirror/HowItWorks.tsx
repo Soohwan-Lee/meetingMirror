@@ -1,89 +1,90 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, useMemo } from "react";
 import { useLang } from "@/i18n/LanguageProvider";
-import type { MessageKey } from "@/i18n/messages";
-import { ArrowRightIcon, LockIcon, UsersIcon } from "./icons";
+import { buildDemoModel } from "./demoModel";
+import { ProposalText } from "./marks";
 
 /*
- * Home: the whole route in three steps, each with a small drawing of the
- * screen it leads to. Nothing to click and nothing moves. The drawings are
- * decoration; the titles and sentences carry the meaning.
+ * Home: the whole route as a three-column index. Under each step sits a real
+ * scrap of the example it describes: its first two remarks, the guess scale
+ * with nothing picked (a filled ring would suggest an answer), and the line it
+ * adds. The scraps are decoration; the titles and sentences carry the meaning.
  */
 
-/** A conversation becomes a page of notes. */
-function AddPicture() {
-  return (
-    <>
-      <span className="mm-how-chat">
-        <span />
-        <span />
-      </span>
-      <ArrowRightIcon className="h-4 w-4" />
-      <span className="mm-how-sheet">
-        <span />
-        <span />
-        <span />
-      </span>
-    </>
-  );
-}
-
-/** Three choices, the middle one picked. */
-function GuessPicture() {
-  return (
-    <span className="mm-how-options">
-      <span />
-      <span data-on="true" />
-      <span />
-    </span>
-  );
-}
-
-/** The shared side and the private side. */
-function CheckPicture() {
-  const { t } = useLang();
-  return (
-    <span className="mm-how-tiles">
-      <span>
-        <UsersIcon className="h-4 w-4" />
-        {t("lens.groupSub")}
-      </span>
-      <span>
-        <LockIcon className="h-4 w-4" />
-        {t("lens.personalSub")}
-      </span>
-    </span>
-  );
-}
-
-const STEPS: Array<{ title: MessageKey; body: MessageKey; picture: () => ReactNode }> = [
-  { title: "how.s1", body: "how.s1Body", picture: AddPicture },
-  { title: "how.s2", body: "how.s2Body", picture: GuessPicture },
-  { title: "how.s3", body: "how.s3Body", picture: CheckPicture },
-];
-
-export function HowItWorks() {
-  const { t } = useLang();
+export function HowItWorks({ presetId, focus }: { presetId: string; focus?: string }) {
+  const { t, lang } = useLang();
   const titleId = useId();
+  const model = useMemo(() => buildDemoModel(presetId, lang, focus), [presetId, lang, focus]);
+  const added = model?.after?.addedLines[0];
+
+  const steps = [
+    {
+      title: t("how.s1"),
+      body: t("how.s1Body"),
+      scrap: (
+        <span className="mm-how-said">
+          {model?.openingTurns.map((turn) => (
+            <span key={turn.id}>
+              <span className="mm-t-ts">{turn.timestamp}</span>
+              <span>
+                {turn.speaker}: {turn.text}
+              </span>
+            </span>
+          ))}
+        </span>
+      ),
+    },
+    {
+      title: t("how.s2"),
+      body: t("how.s2Body"),
+      scrap: (
+        <span className="mm-how-scale">
+          <span className="mm-how-rings">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+          </span>
+          <span className="mm-how-ends">
+            <span>{t("room.same90")}</span>
+            <span>{t("room.different90")}</span>
+          </span>
+        </span>
+      ),
+    },
+    {
+      title: t("how.s3"),
+      body: t("how.s3Body"),
+      scrap: added ? (
+        <span className="mm-how-added">
+          <span className="mm-add-mark">+</span>
+          <span>
+            <ProposalText line={added} />
+          </span>
+        </span>
+      ) : null,
+    },
+  ];
 
   return (
     <section aria-labelledby={titleId}>
-      <h2 id={titleId} className="mm-t-h2">
+      <h2 id={titleId} className="mm-t-h2 mm-home-h2">
         {t("how.title")}
       </h2>
-      <ol className="mm-card mm-how">
-        {STEPS.map(({ title, body, picture: Picture }, i) => (
-          <li key={title} className="mm-how-step">
+      <ol className="mm-how">
+        {steps.map(({ title, body, scrap }, i) => (
+          <li key={title}>
             <div className="mm-how-head">
               <span className="mm-how-num" aria-hidden="true">
                 {i + 1}
               </span>
-              <h3>{t(title)}</h3>
+              <h3>{title}</h3>
             </div>
-            <p>{t(body)}</p>
-            <div className="mm-how-picture" aria-hidden="true">
-              <Picture />
+            <p>{body}</p>
+            <div className="mm-how-scrap" aria-hidden="true">
+              {scrap}
             </div>
           </li>
         ))}

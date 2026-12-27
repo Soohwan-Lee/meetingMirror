@@ -12,6 +12,16 @@
     gap: 40px;
     padding-top: 32px;
   }
+  .mm-home-h2 {
+    font-size: 1.625rem;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+  }
+  @media (max-width: 639px) {
+    .mm-home-h2 {
+      font-size: 1.375rem;
+    }
+  }
 
   /* ---------------- Continue where you left off ---------------- */
   .mm-home-resume {
@@ -20,84 +30,68 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px 16px;
-    margin: 20px 0 -72px;
-    padding: 10px 12px 10px 20px;
-    border: 1px solid var(--hair);
-    border-radius: 14px;
-    background: var(--surface);
-    font-size: 15px;
-    line-height: 22px;
+    margin-bottom: -72px;
+    padding: 0 0 12px;
+    border-bottom: 1px solid var(--hair-2);
+    font-size: var(--t-ui);
+    line-height: 1.6;
   }
   .mm-home[data-ink="plain"] .mm-home-resume {
     margin: 0;
   }
 
-  /* The hero and the three steps read as one opening. */
+  /* The headline, the demo and the three steps read as one opening. */
   .mm-home-lead {
     display: flex;
     flex-direction: column;
-    gap: 48px;
+    gap: 44px;
     min-width: 0;
   }
 
-  /* ---------------- Hero ---------------- */
+  /* ---------------- Lead ---------------- */
   .mm-home-hero {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    align-items: center;
-    gap: 40px;
-    padding-top: 36px;
-  }
-  .mm-home-hero-copy {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 20px;
-    min-width: 0;
-  }
-  .mm-pill.mm-home-eyebrow {
-    background: var(--well-2);
+    align-items: start;
+    gap: 28px;
+    padding-top: 20px;
   }
   .mm-home-h1 {
     margin: 0;
-    font-size: clamp(36px, 3.8vw, 52px);
+    font-size: var(--t-display);
     font-weight: var(--w-title);
-    line-height: 1.18;
+    line-height: 1.06;
     letter-spacing: -0.03em;
     word-break: keep-all;
   }
   html:lang(ko) .mm-home-h1 {
-    line-height: 1.28;
-  }
-  /* The English lines are longer; this size keeps each on its own row. */
-  html:lang(en) .mm-home-h1 {
-    font-size: clamp(26px, 2.75vw, 40px);
-    line-height: 1.24;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
   }
   .mm-home-h1 > span {
     display: block;
     text-wrap: balance;
   }
-  .mm-home-lede {
-    max-width: 30em;
-    margin-bottom: 8px;
-    font-size: 17px;
-    line-height: 28px;
-    color: var(--ink-2);
+  .mm-home-hero-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
+    min-width: 0;
   }
-  @media (max-width: 479px) {
-    .mm-home-h1 {
-      font-size: 32px;
-    }
+  .mm-home-lede {
+    font-size: var(--t-lead);
+    line-height: 1.65;
+    color: var(--ink-2);
   }
   @media (min-width: 1024px) {
     .mm-home-hero {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-      gap: 48px;
-      padding-top: 40px;
+      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+      gap: 32px 56px;
+      padding-top: 16px;
     }
-    html:lang(ko) .mm-home-h1 > span {
-      white-space: nowrap;
+    .mm-home-h1 {
+      grid-column: 1 / -1;
     }
   }
   @media (max-width: 1023px) {
@@ -109,188 +103,147 @@
     }
   }
 
-  /* ---------------- How it works ---------------- */
+  /* ---------------- How it works: a ruled index ---------------- */
   .mm-how {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    margin: 16px 0 0;
+    gap: 28px 40px;
+    margin: 18px 0 0;
     padding: 0;
     list-style: none;
   }
-  .mm-how-step {
+  .mm-how > li {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     min-width: 0;
-    padding: 20px 24px 24px;
-  }
-  .mm-how-step + .mm-how-step {
-    border-top: 1px solid var(--hair);
+    padding-top: 14px;
+    border-top: 1px solid var(--ctl);
   }
   .mm-how-head {
     display: flex;
-    align-items: flex-start;
-    gap: 10px;
-  }
-  .mm-how-num {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: var(--ink);
-    color: #ffffff;
-    font-size: 13px;
-    font-weight: var(--w-bold);
-    line-height: 1;
+    align-items: baseline;
   }
   .mm-how-head > h3 {
     min-width: 0;
-    font-size: 17px;
+    font-size: var(--t-lead);
     font-weight: var(--w-bold);
-    line-height: 24px;
-    letter-spacing: -0.015em;
+    line-height: 1.55;
+    letter-spacing: -0.005em;
   }
-  .mm-how-step > p {
-    font-size: 15px;
-    line-height: 23px;
+  .mm-how > li > p {
+    font-size: var(--t-ui);
+    line-height: 1.6;
     color: var(--ink-2);
   }
-  .mm-how-picture {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    height: 72px;
+  .mm-how-scrap {
     margin-top: auto;
-    padding: 10px 16px;
-    border-radius: 12px;
-    background: var(--well);
-    color: var(--ink-3);
+    padding-top: 12px;
+    font-size: var(--t-meta);
+    line-height: 20px;
+    color: var(--ink-2);
   }
-  .mm-how-chat,
-  .mm-how-sheet,
-  .mm-how-options {
-    display: flex;
-    flex-direction: column;
-  }
-  .mm-how-chat {
+  .mm-how-said {
+    display: grid;
     gap: 6px;
   }
-  .mm-how-chat > span {
-    width: 64px;
-    height: 16px;
-    border-radius: 8px 8px 8px 2px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair-3);
-  }
-  .mm-how-chat > span + span {
-    width: 48px;
-    margin-left: 16px;
-    border-radius: 8px 8px 2px 8px;
-  }
-  .mm-how-sheet {
-    justify-content: center;
-    gap: 7px;
-    width: 46px;
-    height: 52px;
-    padding: 0 9px;
-    border-radius: 6px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair-3);
-  }
-  .mm-how-sheet > span {
-    height: 3px;
-    border-radius: 2px;
-    background: var(--hair-3);
-  }
-  .mm-how-sheet > span:last-child {
-    width: 60%;
-  }
-  .mm-how-options {
-    gap: 4px;
-    width: min(180px, 100%);
-  }
-  .mm-how-options > span {
-    height: 14px;
-    border-radius: 5px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair-2);
-  }
-  .mm-how-options > span[data-on="true"] {
-    box-shadow: inset 0 0 0 1.5px var(--ink);
-  }
-  .mm-how-tiles {
+  .mm-how-said > span {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+  }
+  .mm-how-said > span > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mm-how-scale {
+    display: grid;
     gap: 8px;
-    width: 100%;
+    max-width: 300px;
   }
-  .mm-how-tiles > span {
+  .mm-how-rings {
+    position: relative;
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    min-width: 0;
-    height: 52px;
-    border-radius: 8px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair-2);
-    font-size: 13px;
-    font-weight: var(--w-semi);
-    line-height: 16px;
-    color: var(--ink-2);
-    text-align: center;
+    justify-content: space-between;
   }
-  .mm-how-end {
-    margin-top: 12px;
-    text-align: center;
+  .mm-how-rings::before {
+    content: "";
+    position: absolute;
+    inset: 5px 0 auto;
+    border-top: 1px solid var(--ctl);
+  }
+  .mm-how-rings > span {
+    position: relative;
+    width: 11px;
+    height: 11px;
+    border: 1.5px solid var(--ctl);
+    border-radius: 50%;
+    background: var(--canvas);
+  }
+  .mm-how-ends {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mm-how-added {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr);
+    gap: 8px;
+    color: var(--ink);
+  }
+  .mm-help.mm-how-end {
+    margin-top: 28px;
+    font-size: var(--t-ui);
+    color: var(--ink-2);
   }
   @media (min-width: 768px) {
     .mm-how {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .mm-how-step + .mm-how-step {
-      border-top: 0;
-      border-left: 1px solid var(--hair);
-    }
   }
 
-  /* ---------------- The idea on one card ---------------- */
+  /* ---------------- The idea on one sheet ---------------- */
   .mm-show {
+    --show-x: 28px;
     min-width: 0;
     margin: 0;
-    border: 1px solid var(--hair);
-    border-radius: 18px;
+    border: 1px solid var(--hair-2);
+    border-radius: var(--r-card);
     background: var(--surface);
-    box-shadow: var(--shadow-lift);
+  }
+  .mm-show-lens-tabs {
+    margin-inline: var(--show-x);
+    border-bottom: 1px solid var(--hair-2);
+  }
+  .mm-show-lens-tabs > button {
+    margin-bottom: -1px;
   }
   .mm-show-zone {
-    padding: 17px 28px;
-  }
-  .mm-show .mm-tmr-frame {
-    margin-top: 10px;
+    padding: 18px var(--show-x);
   }
   .mm-show-zone + .mm-show-zone {
-    border-top: 1px solid var(--hair);
+    margin-inline: var(--show-x);
+    padding-inline: 0;
+    border-top: 1px solid var(--hair-2);
   }
   .mm-show-label,
   .mm-show .mm-tmr-title {
-    font-size: 14.5px;
-    font-weight: var(--w-semi);
-    line-height: 22px;
+    font-size: var(--t-meta);
+    font-weight: 500;
+    line-height: 1.54;
     letter-spacing: 0;
     color: var(--ink-3);
   }
   .mm-show-line {
-    margin-top: 10px;
-    font-size: 20px;
+    margin-top: 4px;
+    font-size: var(--t-line);
     font-weight: var(--w-bold);
-    line-height: 30px;
-    letter-spacing: -0.02em;
+    line-height: 1.42;
+    letter-spacing: -0.016em;
+  }
+  .mm-show .mm-tmr-order {
+    margin-top: 4px;
   }
   .mm-show-add {
     display: grid;
@@ -311,64 +264,22 @@
     overflow: hidden;
     list-style: none;
   }
-  .mm-show-add li {
-    margin-top: 8px;
-    padding: 8px 14px;
-    border-left: 3px solid var(--amber-dot);
-    border-radius: 0 var(--r-chip) var(--r-chip) 0;
-    background: var(--amber-bg);
-    font-size: 15px;
-    line-height: 23px;
-    color: var(--ink-2);
-  }
-  /* The switch is the one thing to try, so its row is the loudest in the card. */
   .mm-show-foot {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 14px 28px;
-    border-top: 1px solid var(--hair);
-    border-radius: 0 0 18px 18px;
-    background: var(--well);
+    margin: 0 var(--show-x);
+    padding: 14px 0;
+    border-top: 1px solid var(--hair-2);
   }
   .mm-show-try {
-    font-size: 16px;
+    font-size: var(--t-ui);
     font-weight: var(--w-bold);
-    line-height: 24px;
-  }
-  .mm-show-switch {
-    width: 52px;
-    height: 30px;
-  }
-  .mm-show-switch::after {
-    width: 24px;
-    height: 24px;
-  }
-  .mm-show-switch[aria-checked="true"]::after {
-    transform: translateX(22px);
-  }
-  @media (max-width: 639px) {
-    .mm-show-zone {
-      padding: 18px;
-    }
-    .mm-show-foot {
-      padding: 16px 18px;
-    }
-    .mm-show-line {
-      font-size: 18px;
-      line-height: 28px;
-    }
+    line-height: 1.6;
   }
 
   /* Both views share one grid cell, so switching never moves the page. */
-  .mm-show-lens-tabs {
-    margin: 10px 10px 0;
-  }
-  .mm-lens-tabs.mm-show-lens-tabs > button {
-    min-height: 48px;
-    padding-block: 4px;
-  }
   .mm-show-panels {
     display: grid;
   }
@@ -377,7 +288,6 @@
     grid-area: 1 / 1;
     flex-direction: column;
     min-width: 0;
-    border-radius: 0 0 18px 18px;
   }
   .mm-show-panels > [data-off="true"] {
     visibility: hidden;
@@ -389,226 +299,222 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 12px;
-    margin: 10px;
-    padding: 16px 18px;
-    border-radius: 12px;
-    background: var(--well);
+    gap: 16px;
+    padding: 18px var(--show-x) 20px;
   }
   .mm-show-mine-head {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 14px;
-    line-height: 22px;
-    color: var(--ink-2);
+    font-size: var(--t-meta);
+    font-weight: 500;
+    line-height: 1.54;
+    color: var(--ink-3);
   }
   .mm-show-pair {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
     margin: 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--hair-2);
   }
-  .mm-show-pair > div,
-  .mm-show-say {
+  .mm-show-pair > div {
     min-width: 0;
-    padding: 12px 16px;
-    border: 1px solid var(--hair);
-    border-radius: 12px;
-    background: var(--surface);
+  }
+  .mm-show-pair > div + div {
+    padding-left: 24px;
+    border-left: 1px solid var(--hair-2);
   }
   .mm-show-pair dt,
   .mm-show-say > p:first-child {
-    font-size: 14px;
+    font-size: var(--t-meta);
     font-weight: 500;
-    line-height: 22px;
+    line-height: 1.54;
     color: var(--ink-3);
   }
   .mm-show-pair dd {
-    margin: 4px 0 0;
-    font-size: 18px;
+    margin: 2px 0 0;
+    font-size: var(--t-lead);
     font-weight: var(--w-bold);
-    line-height: 27px;
-    letter-spacing: -0.02em;
+    line-height: 1.55;
+    letter-spacing: -0.005em;
   }
   .mm-show-learn {
-    font-size: 15.5px;
-    font-weight: var(--w-semi);
-    line-height: 24px;
+    font-size: var(--t-ui);
+    line-height: 1.6;
+    color: var(--ink-2);
+  }
+  .mm-show-say {
+    padding-top: 16px;
+    border-top: 1px solid var(--hair-2);
   }
   .mm-show-say > p + p {
-    margin-top: 4px;
-    font-size: 16px;
-    line-height: 26px;
+    margin-top: 2px;
+    font-size: var(--t-lead);
+    line-height: 1.55;
   }
   .mm-show-mine > .mm-btn {
     align-self: flex-start;
     margin-top: auto;
   }
   @media (max-width: 639px) {
+    .mm-show {
+      --show-x: 18px;
+    }
+    .mm-show-lens-tabs {
+      padding-top: 6px;
+    }
+    .mm-show-line {
+      font-size: 1.25rem;
+    }
     /* One column: let each view take its own height. */
     .mm-show-panels > [data-off="true"] {
       display: none;
     }
-    .mm-show-mine {
-      margin: 8px;
-      padding: 14px;
+    .mm-show-pair > div + div {
+      padding-left: 16px;
     }
-    .mm-show-pair > div,
-    .mm-show-say {
-      padding: 14px;
-    }
-    .mm-show-pair {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .mm-show-pair dd {
-      font-size: 16px;
-      line-height: 24px;
+    .mm-show-pair > div:first-child {
+      padding-right: 12px;
     }
   }
 
-  /* ---------------- Example meetings ---------------- */
+  /* ---------------- Example meetings: a ruled list ---------------- */
   .mm-bento {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    margin: 24px 0 0;
+    margin: 18px 0 0;
     padding: 0;
+    border-top: 1px solid var(--ctl);
     list-style: none;
-  }
-  @media (min-width: 768px) {
-    .mm-bento {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
   }
   .mm-bento-card {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 24px;
-    border: 1px solid var(--hair);
-    border-radius: var(--r-card);
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
-    transition:
-      transform var(--d-2) var(--ease-out),
-      border-color var(--d-2) var(--ease-out),
-      box-shadow var(--d-2) var(--ease-out);
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 10px 12px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--hair-2);
+    transition: background-color var(--d-1) var(--ease-out);
   }
+  .mm-bento-card > :not(.mm-bento-time) {
+    grid-column: 2;
+  }
+  /* The row answers with its ground and never moves. */
   .mm-bento-card:hover {
-    border-color: var(--hair-3);
-    box-shadow: var(--shadow-lift);
-    transform: translateY(-2px);
+    background: var(--well);
   }
-  .mm-bento-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    width: 100%;
-  }
-  .mm-bento-title {
-    font-size: 14.5px;
-    font-weight: var(--w-semi);
-    line-height: 22px;
-    color: var(--ink-3);
+  .mm-bento-card:hover .mm-bento-open {
+    text-decoration: underline;
+    text-decoration-color: var(--ctl);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
   }
   .mm-bento-time {
-    flex: none;
-    padding: 0 8px;
-    border-radius: 6px;
-    background: var(--well);
-    font-size: 13px;
+    font-size: var(--t-meta);
     font-weight: 500;
-    line-height: 24px;
-    color: var(--ink-2);
+    line-height: 26px;
+    white-space: nowrap;
+    color: var(--ink-3);
+  }
+  .mm-bento-main,
+  .mm-bento-facts {
+    min-width: 0;
   }
   .mm-bento-open {
-    font-size: 19px;
+    font-size: var(--t-lead);
     font-weight: var(--w-bold);
-    line-height: 29px;
-    letter-spacing: -0.02em;
+    line-height: 26px;
+    letter-spacing: -0.005em;
     text-align: left;
     text-wrap: pretty;
   }
-  /* The sentence is the button; its hit area is the whole card. */
+  /* The sentence is the button; its hit area is the whole row. */
   .mm-bento-open::after {
     content: "";
     position: absolute;
     inset: 0;
-    border-radius: inherit;
   }
   .mm-bento-open:focus-visible {
     outline: none;
   }
   .mm-bento-open:focus-visible::after {
-    border-radius: var(--r-card);
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
+    border-radius: var(--r-chip);
+    outline: 2px solid var(--pen);
+    outline-offset: -2px;
+  }
+  .mm-bento-title,
+  .mm-bento-count {
+    font-size: var(--t-meta);
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--ink-3);
   }
   .mm-bento-missing {
-    padding: 4px 10px;
-    border-radius: var(--r-chip);
-    background: var(--rose-bg);
-    font-size: 14px;
+    display: grid;
+    grid-template-columns: 9px minmax(0, 1fr);
+    gap: 8px;
+    font-size: var(--t-ui);
     font-weight: 500;
-    line-height: 21px;
+    line-height: 26px;
     color: var(--rose-ink);
   }
+  .mm-bento-missing > .mm-status {
+    margin-top: 8.5px;
+  }
   .mm-bento-card[data-plain="true"] .mm-bento-missing {
-    background: var(--well);
+    grid-template-columns: minmax(0, 1fr);
     color: var(--ink-2);
   }
-  .mm-bento-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    width: 100%;
-    margin-top: auto;
-    padding-top: 4px;
-  }
-  .mm-bento-count {
-    font-size: 13.5px;
-    font-variant-numeric: tabular-nums;
-    line-height: 20px;
-    color: var(--ink-3);
+  .mm-bento-card[data-plain="true"] .mm-status {
+    display: none;
   }
   .mm-bento-seats {
     position: relative;
     z-index: 1;
     display: flex;
-    flex: none;
-    gap: 4px;
+    gap: 2px;
+    margin-left: -7px;
   }
   .mm-bento-seat {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 32px;
-    height: 36px;
-    border-radius: var(--r-chip);
+    width: 44px;
+    height: 44px;
+    border-radius: var(--r-ctl);
   }
   .mm-bento-seat:hover .mm-avatar {
-    background: var(--ink);
-    color: #ffffff;
+    box-shadow: 0 0 0 1.5px var(--pen);
+    color: var(--ink);
   }
-  @media (max-width: 639px) {
+  @media (min-width: 900px) {
     .mm-bento-card {
-      padding: 20px 18px;
+      grid-template-columns: 52px minmax(0, 1fr) 280px 176px;
+      align-items: start;
+      gap: 24px;
+      padding: 18px 12px;
+    }
+    .mm-bento-card > :not(.mm-bento-time) {
+      grid-column: auto;
+    }
+    .mm-bento-seats {
+      gap: 0;
+      margin: 2px 0 0;
+    }
+  }
+  /* A mouse can take a tighter target; a finger never does. */
+  @media (min-width: 900px) and (pointer: fine) {
+    .mm-bento-card {
+      grid-template-columns: 52px minmax(0, 1fr) 280px 144px;
     }
     .mm-bento-seat {
-      min-width: 36px;
-      height: 44px;
+      width: 36px;
     }
   }
 
-  /* ---------------- Own notes ---------------- */
+  /* ---------------- Own notes: written straight on the page ---------------- */
   .mm-home-own {
     display: grid;
-    gap: 24px 48px;
+    gap: 24px 56px;
     scroll-margin-top: calc(var(--header-h) + 24px);
   }
   .mm-home-own-intro {
@@ -624,25 +530,17 @@
     .mm-home-own {
       grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
     }
-    .mm-home-own-intro {
-      padding-top: 24px;
-    }
   }
   .mm-home-page {
     display: flex;
     flex-direction: column;
     gap: 20px;
-    padding: 24px 28px 28px;
-    transition: border-color var(--d-1) var(--ease-out);
+    min-width: 0;
+    border-radius: var(--r-ctl);
   }
   .mm-home-page[data-dragging="true"] {
-    border-color: var(--ink);
-    background: var(--canvas);
-  }
-  @media (max-width: 639px) {
-    .mm-home-page {
-      padding: 18px;
-    }
+    outline: 2px solid var(--pen);
+    outline-offset: 12px;
   }
   .mm-home-page-head {
     display: flex;
@@ -657,7 +555,7 @@
     cursor: pointer;
   }
   .mm-home-upload:focus-within {
-    outline: 2px solid var(--ink);
+    outline: 2px solid var(--pen);
     outline-offset: 2px;
   }
   .mm-field.mm-home-paste {
@@ -665,10 +563,14 @@
     min-height: 180px;
     padding: 14px 16px;
     resize: vertical;
-    line-height: 27px;
+    line-height: 1.7;
   }
   .mm-home-context {
-    border-block: 1px solid var(--hair);
+    border-block: 1px solid var(--hair-2);
+  }
+  .mm-home-context + .mm-home-context {
+    margin-top: -20px;
+    border-top: 0;
   }
   .mm-home-seatchip {
     display: inline-flex;
@@ -679,16 +581,16 @@
     padding: 6px 14px 6px 9px;
     border-radius: var(--r-ctl);
     background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--hair-2);
-    font-size: 15px;
+    box-shadow: inset 0 0 0 1px var(--ctl);
+    font-size: var(--t-ui);
     font-weight: 500;
   }
   .mm-home-seatchip:hover {
-    box-shadow: inset 0 0 0 1px var(--hair-3);
+    background: var(--canvas);
   }
   .mm-home-seatchip[aria-checked="true"] {
-    background: var(--canvas);
-    box-shadow: inset 0 0 0 1.5px var(--ink);
+    background: var(--pen-bg);
+    box-shadow: inset 0 0 0 1.5px var(--pen);
     font-weight: var(--w-semi);
   }
 }

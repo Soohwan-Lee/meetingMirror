@@ -10,7 +10,7 @@ import { Button, LensTabs, Switch } from "./primitives";
 import { TomorrowTrack } from "./TomorrowTrack";
 
 /*
- * Home: the whole idea on one card, seen through its two views.
+ * Home: the whole idea on one sheet, seen through its two views.
  *   Group View     what the notes say, tomorrow morning as written, and one
  *                  switch that writes the missing conditions in.
  *   Personal View  one hunch about the team beside what the sample team
@@ -58,7 +58,12 @@ export function ShowcaseWindow({
   });
 
   return (
-    <figure className="mm-show" aria-label={t("showcase.aria")} data-fixed={filled ? "true" : undefined}>
+    <figure
+      className="mm-show"
+      aria-label={t("showcase.aria")}
+      data-fixed={filled ? "true" : undefined}
+      data-ink={lens === "personal" ? "plain" : undefined}
+    >
       <LensTabs className="mm-show-lens-tabs" value={lens} onChange={setLens} idBase={lensId} />
       <div className="mm-show-panels">
         <div {...panel("group")}>
@@ -70,7 +75,12 @@ export function ShowcaseWindow({
                 <ul>
                   {added.map((line) => (
                     <li key={line}>
-                      <ProposalText line={line} />
+                      <span className="mm-add-mark" aria-hidden="true">
+                        +
+                      </span>
+                      <span>
+                        <ProposalText line={line} />
+                      </span>
                     </li>
                   ))}
                 </ul>

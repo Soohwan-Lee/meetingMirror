@@ -40,7 +40,7 @@ function readUrlHasPid(): boolean {
   }
 }
 
-/** Two short lines, each on its own row at every width. */
+/** Two short sentences, each starting its own row. */
 function Headline() {
   const { t } = useLang();
   return (
@@ -116,7 +116,7 @@ function SeatPicker({
               type="button"
               aria-expanded={showOther}
               onClick={() => setShowOther((v) => !v)}
-              className="mm-textlink px-1 text-[14px]"
+              className="mm-textlink px-1"
             >
               {t("home.otherName")}
             </button>
@@ -163,7 +163,7 @@ function ResearcherSettings({ defaultOpen }: { defaultOpen: boolean }) {
 
   return (
     <details open={defaultOpen} className="group mm-surface [&_summary::-webkit-details-marker]:hidden">
-      <summary className="flex h-12 cursor-pointer items-center justify-between gap-3 px-5 text-[15px] font-bold text-ink">
+      <summary className="flex h-12 cursor-pointer items-center justify-between gap-3 px-5 text-[0.9375rem] font-bold text-ink">
         <span className="inline-flex items-center gap-2">
           <SlidersIcon className="h-4 w-4" />
           {t("study.drawerTitle")}
@@ -432,7 +432,7 @@ export function SetupView() {
           <button
             type="button"
             onClick={() => setFacilitatorUnlocked(true)}
-            className="inline-flex min-h-8 items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink"
+            className="inline-flex min-h-8 items-center gap-1.5 text-[0.8125rem] text-ink-2 hover:text-ink"
           >
             <SlidersIcon className="h-3.5 w-3.5" />
             {t("study.settings")}
@@ -495,9 +495,8 @@ export function SetupView() {
       {!researchOn ? (
         <div className="mm-home-lead">
           <section className="mm-home-hero" aria-labelledby="home-title">
+            <Headline />
             <div className="mm-home-hero-copy">
-              <p className="mm-pill mm-home-eyebrow">{t("home.eyebrow")}</p>
-              <Headline />
               <p className="mm-home-lede">{t("home.lede")}</p>
               <div className="flex flex-wrap items-center gap-3">
                 <Button size="lg" onClick={handleTryRead}>
@@ -507,13 +506,13 @@ export function SetupView() {
                   {t("home.ctaOwn")}
                 </Button>
               </div>
-              <button type="button" className="mm-textlink text-[14.5px]" onClick={handleExampleResults}>
+              <button type="button" className="mm-textlink" onClick={handleExampleResults}>
                 {t("home.ctaDirect")}
               </button>
             </div>
             <ShowcaseWindow presetId={heroPreset.id} focus={heroFocus} onTryRead={handleTryRead} />
           </section>
-          <HowItWorks />
+          <HowItWorks presetId={heroPreset.id} focus={heroFocus} />
         </div>
       ) : null}
 
@@ -526,14 +525,14 @@ export function SetupView() {
         aria-labelledby="own-title"
       >
           <div className="mm-home-own-intro">
-            <h2 id="own-title" className="mm-t-h2">
+            <h2 id="own-title" className="mm-t-h2 mm-home-h2">
               {t("own.title")}
             </h2>
             <p>{t("own.body")}</p>
           </div>
 
           <div
-            className="mm-card mm-home-page"
+            className="mm-home-page"
             data-dragging={dragging ? "true" : undefined}
             onDragOver={(e) => {
               if (!e.dataTransfer.types.includes("Files")) return;
@@ -585,7 +584,7 @@ export function SetupView() {
 
             {studyCondition === null ? (
               <details className="group mm-home-context [&_summary::-webkit-details-marker]:hidden">
-                <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[15px] font-bold text-ink">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[0.9375rem] font-bold text-ink">
                   <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                     {t("own.actual")}
                     {actualMinutes.trim() ? <span className="mm-help">{t("own.actualOn")}</span> : null}
@@ -625,7 +624,7 @@ export function SetupView() {
             ) : null}
 
             <details className="group mm-home-context [&_summary::-webkit-details-marker]:hidden">
-              <summary className="flex h-11 cursor-pointer items-center justify-between gap-3 text-[15px] font-bold text-ink">
+              <summary className="flex h-11 cursor-pointer items-center justify-between gap-3 text-[0.9375rem] font-bold text-ink">
                 {t("home.addContext")}
                 <ChevronDownIcon className="h-4 w-4 text-muted transition-transform group-open:rotate-180" />
               </summary>
@@ -663,7 +662,7 @@ export function SetupView() {
                             key={sp.name}
                             className="grid items-center gap-2 sm:grid-cols-[minmax(0,140px)_minmax(0,1fr)_minmax(0,1.4fr)]"
                           >
-                            <span className="flex min-w-0 items-center gap-2 text-[14px] text-ink">
+                            <span className="flex min-w-0 items-center gap-2 text-[0.9375rem] text-ink">
                               <Avatar
                                 name={sp.name}
                                 who={isMe ? "me" : "1"}
@@ -684,7 +683,7 @@ export function SetupView() {
                                 if (isMe) setRole(e.target.value);
                               }}
                               placeholder={suggestion?.roleTag || t("home.roleTag")}
-                              className="mm-field !min-h-10 !text-[14px]"
+                              className="mm-field"
                             />
                             <input
                               type="text"
@@ -698,7 +697,7 @@ export function SetupView() {
                                 })
                               }
                               placeholder={suggestion?.stake || t("home.stake")}
-                              className="mm-field !min-h-10 !text-[14px]"
+                              className="mm-field"
                             />
                           </li>
                         );
