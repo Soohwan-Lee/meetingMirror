@@ -11,6 +11,9 @@ import { Button, RoomScale, roomPickKey, type RoomPick } from "./primitives";
 /*
  * Personal View: my read next to what can be compared, one decision at a
  * time. Ink only, no names, and nothing is shown before I have a read.
+ * General mode numbers the three cards, can compare against labelled sample
+ * answers (never scored) and ends on the way back to the shared notes. Study
+ * mode keeps its own wording and layout.
  */
 
 const TITLE_KEY: Record<ComparisonBasis, MessageKey> = {
@@ -18,6 +21,13 @@ const TITLE_KEY: Record<ComparisonBasis, MessageKey> = {
   transcript: "personal.compareTalk",
   "sample-simulation": "personal.compareSample",
   none: "personal.compareNone",
+};
+
+const G_TITLE_KEY: Record<ComparisonBasis, MessageKey> = {
+  "observed-team": "personal.gCompareTeam",
+  transcript: "personal.gCompareTalk",
+  "sample-simulation": "personal.gCompareSample",
+  none: "personal.gCompareNone",
 };
 
 const OTHER_KEY: Record<ComparisonBasis, MessageKey> = {
@@ -37,6 +47,16 @@ function outcomeKey({ outcome, basis, teamState }: PersonalCalibrationCard): Mes
   if (outcome === "blind-spot") return "personal.oBlind";
   if (outcome === "over-cautious") return "personal.oOver";
   return "personal.oAsRead";
+}
+
+/** Sample answers say how the sample team split, never whether the read was right. */
+function sampleHeadlineKey({ basis, teamState }: PersonalCalibrationCard): MessageKey | null {
+  if (basis !== "sample-simulation") return null;
+  return teamState === "split"
+    ? "personal.gSampleSplit"
+    : teamState === "aligned"
+      ? "personal.gSampleSame"
+      : null;
 }
 
 function mostUseful(cards: PersonalCalibrationCard[]): string | null {
@@ -72,8 +92,13 @@ export function PersonalMirrorView({
     togglePersonalHabitIntention,
     isResearchMode,
     studyCondition,
+    presetId,
+    validTeamPackets,
+    setSamplePeerProbesActive,
   } = useMeetingMirror();
+  const generalMode = !isResearchMode && studyCondition === null;
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const resultRef = useRef<HTMLParagraphElement>(null);
 
   // Held from the first cards, so answering never jumps to another decision.
   const [defaultId, setDefaultId] = useState(() => mostUseful(cards));
@@ -89,7 +114,7 @@ export function PersonalMirrorView({
   const lock = (
     <div className="mm-personal-lock">
       <LockIcon />
-      <span>{t(isResearchMode || studyCondition ? "personal.privacyStudy" : "personal.privacy")}</span>
+      <span>{t(generalMode ? "personal.gPrivacy" : "personal.privacyStudy")}</span>
     </div>
   );
 
@@ -109,6 +134,24 @@ export function PersonalMirrorView({
   const saved = Boolean(personalHabits[rowId]?.savedIntention);
   const fixable = fixableIds.has(rowId);
   const questionId = `personal-room-${rowId}`;
+  const sampled = generalMode && Boolean(expectation) && basis === "sample-simulation";
+  const sampleHeadline = sampled ? sampleHeadlineKey(card) : null;
+  const canSample =
+    generalMode &&
+    Boolean(expectation) &&
+    presetId !== "custom" &&
+    validTeamPackets.length === 0 &&
+    (basis === "transcript" || basis === "none");
+  // Before a read there is nothing to set beside it, so the heading claims nothing.
+  const compareTitle = !generalMode ? TITLE_KEY[basis] : G_TITLE_KEY[expectation ? basis : "none"];
+  const headClass = generalMode ? "mm-stage-h mm-step-h" : "mm-stage-h";
+  const allRead = cards.every((c) => c.myExpectation);
+
+  /** The pressed control goes away, so the keyboard moves to the result. */
+  function showSample(on: boolean) {
+    setSamplePeerProbesActive(on);
+    requestAnimationFrame(() => resultRef.current?.focus());
+  }
 
   function onListKey(e: KeyboardEvent<HTMLOListElement>) {
     const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
@@ -147,7 +190,13 @@ export function PersonalMirrorView({
                     {String(c.order).padStart(2, "0")}
                   </span>
                   <span className="mm-personal-text">{c.recordedLine}</span>
-                  <span className="mm-personal-state">{t(outcomeKey(c))}</span>
+                  <span className="mm-personal-state">
+                    {t(
+                      generalMode && c.myExpectation && c.basis === "sample-simulation"
+                        ? "personal.gOSample"
+                        : outcomeKey(c),
+                    )}
+                  </span>
                 </button>
               </li>
             ))}
@@ -155,11 +204,11 @@ export function PersonalMirrorView({
         </div>
 
         <div className="mm-personal-stage" key={rowId}>
-          <div className="mm-card">
+          <div className="mm-card" data-step={generalMode ? "1" : undefined}>
             <h2 ref={headingRef} tabIndex={-1} className="mm-personal-line">
               {card.recordedLine}
             </h2>
-            <h3 className="mm-stage-h mt-4">{t(TITLE_KEY[basis])}</h3>
+            <h3 className={`${headClass} mt-4`}>{t(compareTitle)}</h3>
             {expectation ? (
               <dl className="mm-personal-pair">
                 <div>
@@ -174,10 +223,23 @@ export function PersonalMirrorView({
               </dl>
             ) : null}
             {expectation ? (
-              <p className="mm-personal-say">
-                <strong>{card.calibrationHeadline}</strong>
-                <span>{card.calibrationDetail}</span>
+              <p ref={resultRef} tabIndex={generalMode ? -1 : undefined} className="mm-personal-say">
+                <strong>{sampleHeadline ? t(sampleHeadline) : card.calibrationHeadline}</strong>
+                {sampleHeadline ? null : <span>{card.calibrationDetail}</span>}
               </p>
+            ) : null}
+            {sampled ? (
+              <p className="mm-personal-sample">
+                <span>{t("personal.gSampleNote")}</span>
+                <button type="button" className="mm-textlink" onClick={() => showSample(false)}>
+                  {t("personal.gSampleOff")}
+                </button>
+              </p>
+            ) : null}
+            {canSample ? (
+              <Button variant="secondary" className="mt-4" onClick={() => showSample(true)}>
+                {t("personal.gSampleCta")}
+              </Button>
             ) : null}
             {changeable ? (
               // Same slots before and after the first pick, so the scale keeps focus.
@@ -190,63 +252,108 @@ export function PersonalMirrorView({
                   onChange={(pick) => setRoomExpectation(rowId, pick)}
                   labelledBy={questionId}
                 />
-                <p className="mm-help">{t(expectation ? "personal.late" : "personal.pickFirst")}</p>
+                <p className="mm-help">
+                  {t(
+                    generalMode
+                      ? expectation
+                        ? "personal.gLate"
+                        : "personal.gPickFirst"
+                      : expectation
+                        ? "personal.late"
+                        : "personal.pickFirst",
+                  )}
+                </p>
               </div>
             ) : null}
           </div>
 
-          <div className="mm-card">
-            <h3 className="mm-stage-h">{t("personal.moment")}</h3>
-            {moment ? (
-              <div className="mm-personal-stack">
-                <div className="mm-stage-quote">
-                  <p className="mm-stage-quote-meta">
-                    <span className="mm-t-ts">{moment.timestamp}</span>
-                    <strong>{moment.speakerRoleNote}</strong>
-                  </p>
-                  <p>&ldquo;{moment.quote}&rdquo;</p>
-                </div>
-                {/* It can name the gap, so it waits for my read. */}
-                {expectation ? <p className="mm-help">{moment.observation}</p> : null}
+          {generalMode && !expectation ? (
+            <p className="mm-personal-locked">{t("personal.gLocked")}</p>
+          ) : (
+            <>
+              <div className="mm-card" data-step={generalMode ? "2" : undefined}>
+                <h3 className={headClass}>{t(generalMode ? "personal.gMoment" : "personal.moment")}</h3>
+                {moment ? (
+                  <div className="mm-personal-stack">
+                    <div className="mm-stage-quote">
+                      <p className="mm-stage-quote-meta">
+                        <span className="mm-t-ts">{moment.timestamp}</span>
+                        <strong>{moment.speakerRoleNote}</strong>
+                      </p>
+                      <p>&ldquo;{moment.quote}&rdquo;</p>
+                    </div>
+                    {/* It can name the gap, so it waits for my read. */}
+                    {expectation ? <p className="mm-help">{moment.observation}</p> : null}
+                  </div>
+                ) : (
+                  <p className="mm-help mt-3">{t("personal.momentNone")}</p>
+                )}
               </div>
-            ) : (
-              <p className="mm-help mt-3">{t("personal.momentNone")}</p>
-            )}
-          </div>
 
-          <div className="mm-card">
-            <h3 className="mm-stage-h">{t("personal.next")}</h3>
-            <div className="mm-personal-stack">
-              <p className="mm-label">{microHabit.cue}</p>
-              <textarea
-                className="mm-field"
-                rows={3}
-                aria-label={t("personal.nextEdit")}
-                value={personalHabits[rowId]?.phrase ?? microHabit.defaultPhrase}
-                onChange={(e) => setPersonalHabit(rowId, e.target.value)}
-              />
-              <p className="mm-help">{microHabit.whyItWorks}</p>
-              <Button
-                variant="secondary"
-                className="mm-personal-keep"
-                aria-pressed={saved}
-                leading={saved ? <CheckIcon className="h-4 w-4" /> : undefined}
-                onClick={() => togglePersonalHabitIntention(rowId)}
-              >
-                {t(saved ? "personal.saved" : "personal.save")}
-              </Button>
+              <div className="mm-card" data-step={generalMode ? "3" : undefined}>
+                <h3 className={headClass}>{t(generalMode ? "personal.gNext" : "personal.next")}</h3>
+                <div className="mm-personal-stack">
+                  <p className="mm-label">{microHabit.cue}</p>
+                  <textarea
+                    className="mm-field"
+                    rows={3}
+                    aria-label={t("personal.nextEdit")}
+                    value={personalHabits[rowId]?.phrase ?? microHabit.defaultPhrase}
+                    onChange={(e) => setPersonalHabit(rowId, e.target.value)}
+                  />
+                  <p className="mm-help">{microHabit.whyItWorks}</p>
+                  <Button
+                    variant="secondary"
+                    className="mm-personal-keep"
+                    aria-pressed={saved}
+                    leading={saved ? <CheckIcon className="h-4 w-4" /> : undefined}
+                    onClick={() => togglePersonalHabitIntention(rowId)}
+                  >
+                    {t(saved ? "personal.saved" : "personal.save")}
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {generalMode ? (
+            <div className="mm-personal-bridge">
+              {expectation && (fixable || (!next && allRead)) ? (
+                <p>{t(fixable ? "personal.gBridge" : "personal.gBridgeSend")}</p>
+              ) : null}
+              <div className="mm-personal-bar">
+                {!expectation || fixable ? (
+                  <Button
+                    variant={expectation ? "quiet" : "secondary"}
+                    onClick={next ? () => goNext(next.rowId) : onSend}
+                  >
+                    {t(next ? "personal.nextRow" : "personal.toSend")}
+                  </Button>
+                ) : next ? (
+                  <Button variant="quiet" onClick={onSend}>
+                    {t("personal.toSend")}
+                  </Button>
+                ) : null}
+                {!expectation ? null : fixable ? (
+                  <Button onClick={() => onFixInGroup(rowId)}>{t("personal.gToGroup")}</Button>
+                ) : (
+                  <Button onClick={next ? () => goNext(next.rowId) : onSend}>
+                    {t(next ? "personal.nextRow" : "personal.toSend")}
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
-
-          <div className="mm-personal-bar">
-            <Button
-              variant={fixable ? "secondary" : "primary"}
-              onClick={next ? () => goNext(next.rowId) : onSend}
-            >
-              {t(next ? "personal.nextRow" : "personal.toSend")}
-            </Button>
-            {fixable ? <Button onClick={() => onFixInGroup(rowId)}>{t("personal.toGroup")}</Button> : null}
-          </div>
+          ) : (
+            <div className="mm-personal-bar">
+              <Button
+                variant={fixable ? "secondary" : "primary"}
+                onClick={next ? () => goNext(next.rowId) : onSend}
+              >
+                {t(next ? "personal.nextRow" : "personal.toSend")}
+              </Button>
+              {fixable ? <Button onClick={() => onFixInGroup(rowId)}>{t("personal.toGroup")}</Button> : null}
+            </div>
+          )}
         </div>
       </div>
     </section>

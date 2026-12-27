@@ -284,8 +284,15 @@
   /* ================================================================
      Send
      ================================================================ */
-  .mm-done-head > .mm-btn {
+  .mm-done-head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
     margin-top: 10px;
+  }
+  .mm-done-session {
+    margin-top: 16px;
   }
   .mm-done-head {
     display: flex;
@@ -358,6 +365,11 @@
     line-height: 30px;
     letter-spacing: -0.02em;
     word-break: keep-all;
+  }
+  .mm-done-doc-sub {
+    font-size: 15px;
+    line-height: 24px;
+    color: var(--ink-2);
   }
   .mm-done-doc-meta {
     display: flex;
@@ -609,6 +621,18 @@
     font-weight: var(--w-bold);
     line-height: 26px;
     letter-spacing: -0.015em;
+  }
+  .mm-msgr-heading {
+    min-width: 0;
+    padding-bottom: 12px;
+  }
+  .mm-msgr[data-general="true"] .mm-msgr-channel {
+    align-self: flex-end;
+  }
+  .mm-msgr-after {
+    margin-top: 6px;
+    text-align: center;
+    word-break: keep-all;
   }
   .mm-msgr .mm-segmented {
     background: rgba(255, 255, 255, 0.07);
@@ -896,18 +920,9 @@
     display: flex;
     flex-direction: column;
     gap: 20px;
-    padding: 28px;
   }
-  .mm-cont-head {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+  .mm-cont-lead {
     color: var(--ink-2);
-  }
-  .mm-cont-head > h2 {
-    font-size: 20px;
-    line-height: 30px;
-    color: var(--ink);
   }
   .mm-cont-tabs {
     border-bottom: 1px solid var(--hair);
@@ -1257,9 +1272,6 @@
     }
     .mm-outcome > button {
       min-height: 44px;
-    }
-    .mm-cont-core {
-      padding: 20px 18px;
     }
     .mm-drift-sum {
       grid-template-columns: repeat(2, minmax(0, 1fr));

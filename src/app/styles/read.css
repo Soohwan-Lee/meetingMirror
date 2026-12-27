@@ -1,0 +1,98 @@
+/*
+ * General-mode /predict (.mm-guess). The research recall sheet shares some
+ * classes with this page, so every override here is scoped to .mm-guess.
+ * Ink only: nothing may hint at a gap or at a right answer.
+ */
+@layer components {
+  .mm-guess .mm-read-card {
+    scroll-margin-block: 72px 104px;
+  }
+
+  /* A card waiting its turn is one row, so the bottom bar never covers a tall one. */
+  .mm-guess .mm-read-card[data-state="todo"] {
+    padding-block: 12px;
+  }
+  .mm-guess-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .mm-guess-row > .mm-t-xs {
+    flex: none;
+    white-space: nowrap;
+  }
+  .mm-guess-line {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+  .mm-guess-row > .mm-textlink {
+    flex: none;
+  }
+
+  /* The two numbered questions */
+  .mm-guess .mm-read-body {
+    padding-top: 4px;
+  }
+  .mm-guess-q {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .mm-guess-q > .mm-read-q {
+    min-width: 0;
+    border-radius: 4px;
+  }
+  .mm-guess-num {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    font-size: 13px;
+    font-weight: var(--w-bold);
+    line-height: 1;
+  }
+  .mm-guess-num[data-state="current"] {
+    background: var(--ink);
+    color: #ffffff;
+  }
+  .mm-guess-num[data-state="answered"] {
+    background: var(--well-2);
+    color: var(--ink);
+  }
+  .mm-guess-num[data-state="waiting"] {
+    box-shadow: inset 0 0 0 1.5px var(--ink-3);
+    color: var(--ink-3);
+  }
+  .mm-guess .mm-read-room[data-waiting="true"] .mm-read-q {
+    color: var(--ink-3);
+  }
+
+  /* Progress, said in words beside the main button */
+  .mm-guess-feedback {
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    color: var(--ink-2);
+  }
+  @media (max-width: 479px) {
+    .mm-guess .mm-read-progress {
+      display: none;
+    }
+    /* Leave the sentence two lines at most beside the longer English button. */
+    .mm-guess .mm-glassbar .mm-btn[data-variant] {
+      padding-inline: 12px;
+      font-size: 14.5px;
+    }
+  }
+}

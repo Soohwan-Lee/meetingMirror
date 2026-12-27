@@ -2,10 +2,11 @@
 @import "./styles/home.css";
 @import "./styles/mirror.css";
 @import "./styles/steps.css";
+@import "./styles/read.css";
 @layer tokens, base, components;
 
 /* ==================================================================
-   MeetingMirror · Tomorrow Dry-Run (Ver.21)
+   MeetingMirror · Split Mirror (Ver.23)
    "Warm Paper & Calm Ink"
 
    One line in the notes, two different tomorrows. The page is quiet
@@ -54,7 +55,7 @@
     --rose-dot: #dc5050;
     --amber-bg: #fffbeb;
     --amber-line: #fde68a;
-    --amber-ink: #b45309;
+    --amber-ink: #92400e;
     --amber-dot: #d97706;
     --emerald-bg: #ecfdf5;
     --emerald-line: #a7f3d0;

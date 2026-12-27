@@ -14,7 +14,7 @@ import { TomorrowTrack } from "./TomorrowTrack";
  *   Group View     what the notes say, tomorrow morning as written, and one
  *                  switch that writes the missing conditions in.
  *   Personal View  one hunch about the team beside what the sample team
- *                  answered, on ink-only paper.
+ *                  answered, and what that says, on ink-only paper.
  */
 
 export function ShowcaseWindow({
@@ -24,7 +24,7 @@ export function ShowcaseWindow({
 }: {
   presetId: string;
   focus?: string;
-  /** Opens the read check on this example. */
+  /** Opens the guess step on this example. */
   onTryRead: () => void;
 }) {
   const { t, lang } = useLang();
@@ -41,8 +41,7 @@ export function ShowcaseWindow({
 
   const model = useMemo(() => buildDemoModel(presetId, lang, focus), [presetId, lang, focus]);
   if (!model) return null;
-  const shown = filled && model.after ? model.after : model.before;
-  const { dots, storyboard } = shown;
+  const { storyboard } = filled && model.after ? model.after : model.before;
   const added = model.after?.addedLines ?? [];
   const [first, second] = storyboard.beats;
 
@@ -64,16 +63,7 @@ export function ShowcaseWindow({
       <div className="mm-show-panels">
         <div {...panel("group")}>
           <div className="mm-show-zone">
-            <div className="mm-show-head">
-              <h2 className="mm-show-label">{t("showcase.noted")}</h2>
-              <span className="mm-show-badge">
-                {t("showcase.badge", {
-                  n: dots.totalTurns,
-                  lines: dots.groups.length,
-                  open: filled ? model.openCount - added.length : model.openCount,
-                })}
-              </span>
-            </div>
+            <h2 className="mm-show-label">{t("showcase.noted")}</h2>
             <p className="mm-show-line">{model.recordedLine}</p>
             {added.length > 0 ? (
               <div className="mm-show-add" data-open={filled ? "true" : undefined} aria-hidden={!filled}>
@@ -127,11 +117,8 @@ export function ShowcaseWindow({
         <div {...panel("personal")} data-ink="plain">
           <div className="mm-show-mine" role="group" aria-label={t("showcase.pAria")}>
             <p className="mm-show-mine-head">
-              <span>
-                <LockIcon className="h-4 w-4" />
-                {t("showcase.pNote")}
-              </span>
-              <span className="mm-pill">{t("showcase.pTag")}</span>
+              <LockIcon className="h-4 w-4" />
+              {t("showcase.pNote")}
             </p>
             <p className="mm-show-line !mt-0">{model.recordedLine}</p>
             <dl className="mm-show-pair">
@@ -144,6 +131,7 @@ export function ShowcaseWindow({
                 <dd>{model.sampleSplit ? t("showcase.pSplit") : t("showcase.pSame")}</dd>
               </div>
             </dl>
+            {model.sampleSplit ? <p className="mm-show-learn">{t("showcase.pLearn")}</p> : null}
             <div className="mm-show-say">
               <p>{t("showcase.pNext")}</p>
               <p>&ldquo;{t("showcase.pPhrase")}&rdquo;</p>

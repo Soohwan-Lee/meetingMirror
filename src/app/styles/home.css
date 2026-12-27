@@ -32,6 +32,14 @@
     margin: 0;
   }
 
+  /* The hero and the three steps read as one opening. */
+  .mm-home-lead {
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+    min-width: 0;
+  }
+
   /* ---------------- Hero ---------------- */
   .mm-home-hero {
     display: grid;
@@ -86,7 +94,7 @@
     .mm-home-hero {
       grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
       gap: 48px;
-      padding-top: 72px;
+      padding-top: 40px;
     }
     html:lang(ko) .mm-home-h1 > span {
       white-space: nowrap;
@@ -101,6 +109,156 @@
     }
   }
 
+  /* ---------------- How it works ---------------- */
+  .mm-how {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .mm-how-step {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 20px 24px 24px;
+  }
+  .mm-how-step + .mm-how-step {
+    border-top: 1px solid var(--hair);
+  }
+  .mm-how-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .mm-how-num {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: var(--w-bold);
+    line-height: 1;
+  }
+  .mm-how-head > h3 {
+    min-width: 0;
+    font-size: 17px;
+    font-weight: var(--w-bold);
+    line-height: 24px;
+    letter-spacing: -0.015em;
+  }
+  .mm-how-step > p {
+    font-size: 15px;
+    line-height: 23px;
+    color: var(--ink-2);
+  }
+  .mm-how-picture {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    height: 72px;
+    margin-top: auto;
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: var(--well);
+    color: var(--ink-3);
+  }
+  .mm-how-chat,
+  .mm-how-sheet,
+  .mm-how-options {
+    display: flex;
+    flex-direction: column;
+  }
+  .mm-how-chat {
+    gap: 6px;
+  }
+  .mm-how-chat > span {
+    width: 64px;
+    height: 16px;
+    border-radius: 8px 8px 8px 2px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--hair-3);
+  }
+  .mm-how-chat > span + span {
+    width: 48px;
+    margin-left: 16px;
+    border-radius: 8px 8px 2px 8px;
+  }
+  .mm-how-sheet {
+    justify-content: center;
+    gap: 7px;
+    width: 46px;
+    height: 52px;
+    padding: 0 9px;
+    border-radius: 6px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--hair-3);
+  }
+  .mm-how-sheet > span {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--hair-3);
+  }
+  .mm-how-sheet > span:last-child {
+    width: 60%;
+  }
+  .mm-how-options {
+    gap: 4px;
+    width: min(180px, 100%);
+  }
+  .mm-how-options > span {
+    height: 14px;
+    border-radius: 5px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--hair-2);
+  }
+  .mm-how-options > span[data-on="true"] {
+    box-shadow: inset 0 0 0 1.5px var(--ink);
+  }
+  .mm-how-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .mm-how-tiles > span {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    height: 52px;
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--hair-2);
+    font-size: 13px;
+    font-weight: var(--w-semi);
+    line-height: 16px;
+    color: var(--ink-2);
+    text-align: center;
+  }
+  .mm-how-end {
+    margin-top: 12px;
+    text-align: center;
+  }
+  @media (min-width: 768px) {
+    .mm-how {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .mm-how-step + .mm-how-step {
+      border-top: 0;
+      border-left: 1px solid var(--hair);
+    }
+  }
+
   /* ---------------- The idea on one card ---------------- */
   .mm-show {
     min-width: 0;
@@ -111,17 +269,13 @@
     box-shadow: var(--shadow-lift);
   }
   .mm-show-zone {
-    padding: 24px 28px;
+    padding: 17px 28px;
+  }
+  .mm-show .mm-tmr-frame {
+    margin-top: 10px;
   }
   .mm-show-zone + .mm-show-zone {
     border-top: 1px solid var(--hair);
-  }
-  .mm-show-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 16px;
   }
   .mm-show-label,
   .mm-show .mm-tmr-title {
@@ -130,16 +284,6 @@
     line-height: 22px;
     letter-spacing: 0;
     color: var(--ink-3);
-  }
-  .mm-show-badge {
-    padding: 2px 10px;
-    border-radius: var(--r-chip);
-    background: var(--well);
-    font-size: 13px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    line-height: 22px;
-    color: var(--ink-2);
   }
   .mm-show-line {
     margin-top: 10px;
@@ -177,19 +321,20 @@
     line-height: 23px;
     color: var(--ink-2);
   }
+  /* The switch is the one thing to try, so its row is the loudest in the card. */
   .mm-show-foot {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 18px 28px;
+    padding: 14px 28px;
     border-top: 1px solid var(--hair);
     border-radius: 0 0 18px 18px;
-    background: #fbfbfa;
+    background: var(--well);
   }
   .mm-show-try {
-    font-size: 15.5px;
-    font-weight: var(--w-semi);
+    font-size: 16px;
+    font-weight: var(--w-bold);
     line-height: 24px;
   }
   .mm-show-switch {
@@ -205,7 +350,7 @@
   }
   @media (max-width: 639px) {
     .mm-show-zone {
-      padding: 20px 18px;
+      padding: 18px;
     }
     .mm-show-foot {
       padding: 16px 18px;
@@ -219,6 +364,10 @@
   /* Both views share one grid cell, so switching never moves the page. */
   .mm-show-lens-tabs {
     margin: 10px 10px 0;
+  }
+  .mm-lens-tabs.mm-show-lens-tabs > button {
+    min-height: 48px;
+    padding-block: 4px;
   }
   .mm-show-panels {
     display: grid;
@@ -240,28 +389,19 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
     margin: 10px;
-    padding: 18px;
+    padding: 16px 18px;
     border-radius: 12px;
     background: var(--well);
   }
   .mm-show-mine-head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px 12px;
+    gap: 8px;
     font-size: 14px;
     line-height: 22px;
     color: var(--ink-2);
-  }
-  .mm-show-mine-head > span:first-child {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .mm-show-mine .mm-pill {
-    background: var(--well-2);
   }
   .mm-show-pair {
     display: grid;
@@ -272,7 +412,7 @@
   .mm-show-pair > div,
   .mm-show-say {
     min-width: 0;
-    padding: 16px 18px;
+    padding: 12px 16px;
     border: 1px solid var(--hair);
     border-radius: 12px;
     background: var(--surface);
@@ -290,6 +430,11 @@
     font-weight: var(--w-bold);
     line-height: 27px;
     letter-spacing: -0.02em;
+  }
+  .mm-show-learn {
+    font-size: 15.5px;
+    font-weight: var(--w-semi);
+    line-height: 24px;
   }
   .mm-show-say > p + p {
     margin-top: 4px;

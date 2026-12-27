@@ -141,22 +141,16 @@ export type DotMapLine = {
 export function DotMap({
   title,
   progress,
-  seat,
   lines,
-  total,
   activeId,
-  activeTurnId,
   onPick,
   onTurn,
   foot,
 }: {
   title: string;
   progress: ReactNode;
-  seat: ReactNode;
   lines: DotMapLine[];
-  total: number;
   activeId: string | null;
-  activeTurnId: string | null;
   onPick: (id: string) => void;
   onTurn: (id: string, turnId: string) => void;
   foot: ReactNode;
@@ -183,11 +177,12 @@ export function DotMap({
         <p className="mm-map-progress" aria-live="polite">
           {progress}
         </p>
-        {seat}
       </header>
       <ol className="mm-map-lines" onKeyDown={onKey}>
         {lines.map((line) => {
           const active = line.id === activeId;
+          // What was said but never made it into the line.
+          const missed = active ? line.dots.filter((d) => d.state === "dropped" || d.state === "waiting") : [];
           return (
             <li key={line.id} className="mm-map-line" data-active={active ? "true" : undefined} data-tone={line.tone}>
               <button
@@ -205,14 +200,15 @@ export function DotMap({
                   {line.status}
                 </span>
               </button>
-              <EvidenceBar
-                dots={line.dots}
-                total={total}
-                label={t("turn.groupAria", { n: line.order })}
-                verified={line.tone === "done"}
-                activeTurnId={active ? activeTurnId : null}
-                onPick={(dot) => onTurn(line.id, dot.turnId)}
-              />
+              {missed.length > 0 ? (
+                <button
+                  type="button"
+                  className="mm-textlink mm-map-quotes"
+                  onClick={() => onTurn(line.id, missed[0].turnId)}
+                >
+                  {t("map.gQuotes", { n: missed.length })}
+                </button>
+              ) : null}
             </li>
           );
         })}

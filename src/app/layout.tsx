@@ -17,9 +17,9 @@ const sansKr = Noto_Sans_KR({ variable: "--font-print-kr", weight: ["400", "500"
 const digits = JetBrains_Mono({ variable: "--font-digits", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "MeetingMirror · 내일 아침 리허설",
+  title: "MeetingMirror · 회의 뒤 맞춰보기",
   description:
-    "회의록은 한 줄인데 내일 아침은 두 갈래일 수 있어요. 보내기 전에 1분만 미리 돌려보고, 빠진 조건을 채워 보세요.",
+    "회의가 끝난 뒤 1분, 회의록에서 빠진 조건은 팀과 맞추고 내 예상은 혼자 돌아봐요.",
 };
 
 export const viewport: Viewport = {

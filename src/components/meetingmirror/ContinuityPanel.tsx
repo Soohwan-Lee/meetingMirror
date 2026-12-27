@@ -11,10 +11,11 @@ import {
 import { resolveEffectivePresetId } from "@/lib/ledger";
 import { OutcomeIcon } from "./DotMap";
 import { CheckIcon } from "./icons";
-import { Button, Segmented, Tabs, tabPanelProps } from "./primitives";
+import { Button, Fold, Segmented, Tabs, tabPanelProps } from "./primitives";
 
 /*
- * Next week, checked against this week (general mode only).
+ * Next week, checked against this week (general mode only). Optional, so it
+ * stays folded until there is something in it.
  *   check  a day later, mark how each open item actually went
  *   diff   bring in the next meeting and see which lines held
  *   map    team-level patterns that keep coming back (no names, no scores)
@@ -31,20 +32,19 @@ const TAB_BASE = "cont";
 
 export function ContinuityPanel() {
   const { t } = useLang();
-  const { presetId, parsedTranscript } = useMeetingMirror();
+  const { presetId, parsedTranscript, nextMeetingDrift, realityChecks } = useMeetingMirror();
   const isCustom = resolveEffectivePresetId(presetId, parsedTranscript) === "custom";
+  // Decided once: clearing a result must not shut the fold on the reader.
+  const [startOpen] = useState(
+    () => Boolean(nextMeetingDrift) || Object.values(realityChecks).some((v) => v && v !== "unset"),
+  );
   // Built-in examples open on the Week-2 comparison so the sample next meeting is one click away.
   const [tab, setTab] = useState<ContTab>(() => (isCustom ? "check" : "diff"));
 
   return (
-    <section className="mm-card mm-cont" aria-labelledby="cont-title">
+    <Fold className="mm-cont" title={t("cont.title")} meta={t("cont.optional")} defaultOpen={startOpen}>
       <div className="mm-cont-core">
-        <header className="mm-cont-head">
-          <h2 id="cont-title" className="mm-t-h2">
-            {t("cont.title")}
-          </h2>
-          <p className="mm-prose">{t("cont.sub")}</p>
-        </header>
+        <p className="mm-prose mm-cont-lead">{t("cont.sub")}</p>
         <div className="mm-cont-tabs">
           <Tabs<ContTab>
             idBase={TAB_BASE}
@@ -71,7 +71,7 @@ export function ContinuityPanel() {
           {tab === "check" ? <CheckTab /> : tab === "diff" ? <DiffTab /> : <MapTab />}
         </div>
       </div>
-    </section>
+    </Fold>
   );
 }
 
@@ -240,7 +240,7 @@ function DiffTab() {
         <p className="mm-help">{t("diff.help")}</p>
         <div className="mm-cont-bar-right">
           {!isCustom ? (
-            <Button size="sm" onClick={loadWeek2Demo}>
+            <Button variant="secondary" size="sm" onClick={loadWeek2Demo}>
               {t("diff.demo")}
             </Button>
           ) : null}

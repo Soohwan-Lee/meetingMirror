@@ -25,7 +25,8 @@ import { TeamPacketPanel } from "./TeamPacketPanel";
 import { DivergenceHero, GapCard, makePeopleDisplay, type DisplayQuote } from "./GapCard";
 import { conditionViews, quoteText, rowTitle } from "./SummaryDocument";
 import type { TomorrowWorkbenchData } from "./TomorrowWorkbench";
-import { DotMap, type DotMapLine, type StatusTone } from "./DotMap";
+import { DotMap, EvidenceBar, type DotMapLine, type StatusTone } from "./DotMap";
+import { GuideStrip } from "./GuideStrip";
 import { LineStage, type StageNext } from "./LineStage";
 import { ArrowLeftIcon, CheckIcon, ChevronDownIcon } from "./icons";
 import { PersonalMirrorView } from "./PersonalMirrorView";
@@ -37,8 +38,9 @@ const NOTHING: ReadonlySet<string> = new Set<string>();
 
 /*
  * Step 3, check.
- *   General mode: the decisions in a rail on the left (DotMap), the one being
- *   rehearsed on the right (LineStage). Evidence opens in a slide-over.
+ *   General mode: a short guide, the two tabs and one line on what this tab is
+ *   for; then the decisions in a rail on the left (DotMap) and the one being
+ *   checked on the right (LineStage). Evidence opens in a slide-over.
  *   Personal View (PersonalMirrorView) sits behind the second tab: the
  *   reader's own hunch about the team, never shared.
  *   Study mode: the divergence hero, the conversation strip and one gap card
@@ -92,6 +94,7 @@ export function MirrorView() {
     groupFramingExplicit,
     groupFramingMode,
     groupFramingByRow,
+    roomExpectations,
   } = useMeetingMirror();
 
   const [expandedOverride, setExpandedOverride] = useState<Record<string, boolean>>({});
@@ -543,8 +546,9 @@ export function MirrorView() {
     revealRow(rowId);
   }
 
+  // Study sessions only; general mode builds its own head around the same tabs.
   const lensTabs = hasLenses ? (
-    <div className="mm-lens" data-study={generalMode ? undefined : "true"}>
+    <div className="mm-lens" data-study="true">
       <LensTabs value={lens} onChange={setActiveMirrorLens} idBase="lens" />
     </div>
   ) : null;
@@ -617,7 +621,7 @@ export function MirrorView() {
       </Fold>
     ) : null;
 
-  /* ---------- general mode: the decision rail and the dry-run ---------- */
+  /* ---------- general mode: the guide, the decision rail and one decision ---------- */
   if (generalMode) {
     // Opens on the first line with something missing and stays there until the reader moves.
     const activeIndex = Math.max(
@@ -677,22 +681,45 @@ export function MirrorView() {
       onClick: () => (target ? goToLine(target.c.rowId) : router.push("/takeaway")),
     };
 
+    const lensHead = hasLenses ? (
+      <div className="mm-lens">
+        <GuideStrip
+          guessedFirst={Object.values(roomExpectations).some((e) => e?.timing === "before-mirror")}
+          fixed={hasAnyFix}
+          inPersonal={lens === "personal"}
+          onFix={() => {
+            const rowId = (gapRows.find((x) => x.openRemaining > 0) ?? gapRows[0] ?? cards[0])?.c.rowId;
+            if (rowId) fixInGroup(rowId);
+          }}
+          onPersonal={() => {
+            setActiveMirrorLens("personal");
+            requestAnimationFrame(() => document.getElementById("lens-tab-personal")?.focus());
+          }}
+          onSend={() => router.push("/takeaway")}
+        />
+        <LensTabs value={lens} onChange={setActiveMirrorLens} idBase="lens" />
+        {/* Personal View says what it is on its own lock bar. */}
+        {lens === "group" ? <p className="mm-lens-why">{t("lens.gGroupWhy")}</p> : null}
+      </div>
+    ) : null;
+
     if (lens === "personal") {
       return (
         <>
-          {lensTabs}
+          {lensHead}
           {personalView}
         </>
       );
     }
 
+    const activeLine = lines[activeIndex];
+
     return (
       <>
-      {lensTabs}
+      {lensHead}
       <div className="mm-mirror" {...groupPanel}>
         <DotMap
           title={meetingBrief.title}
-          total={dotMap.totalTurns}
           progress={
             counts.length > 0
               ? counts.join(" · ")
@@ -700,25 +727,22 @@ export function MirrorView() {
                 ? t("gap.progressFine")
                 : t("gap.progressDone")
           }
-          seat={
-            attendeeProfiles.length > 0 ? (
-              <SeatSwitcher
-                current={me}
-                seats={attendeeProfiles.map((a) => ({ name: a.name, roleTag: a.roleTag }))}
-                onPick={switchSeat}
-              />
-            ) : null
-          }
           lines={lines}
           activeId={active?.c.rowId ?? null}
-          activeTurnId={inspectorSelection?.turnId ?? null}
           onPick={setPickedLine}
           onTurn={(rowId, turnId) => {
             setPickedLine(rowId);
             inspect(rowId, turnId);
           }}
           foot={
-            <>
+            <Fold title={t("map.gMore")} className="mm-map-more">
+              {attendeeProfiles.length > 0 ? (
+                <SeatSwitcher
+                  current={me}
+                  seats={attendeeProfiles.map((a) => ({ name: a.name, roleTag: a.roleTag }))}
+                  onPick={switchSeat}
+                />
+              ) : null}
               {canFillAll ? (
                 <Button variant="secondary" size="sm" onClick={applyRecommendedFixes}>
                   {t("gap.fillAll")}
@@ -748,11 +772,24 @@ export function MirrorView() {
                   {t("mirror.teamCodes")}
                 </button>
               ) : null}
-            </>
+            </Fold>
           }
         />
         {timelineOpen || (teamCodes && teamCodesOpen) ? (
           <div className="mm-mirror-extra">
+            {timelineOpen && activeLine && activeLine.dots.length > 0 ? (
+              <div className="mm-card mm-map-evidence">
+                <p className="mm-help">{t("map.gLegend")}</p>
+                <EvidenceBar
+                  dots={activeLine.dots}
+                  total={dotMap.totalTurns}
+                  label={t("turn.groupAria", { n: activeLine.order })}
+                  verified={activeLine.tone === "done"}
+                  activeTurnId={inspectorSelection?.turnId ?? null}
+                  onPick={(dot) => inspect(activeLine.id, dot.turnId)}
+                />
+              </div>
+            ) : null}
             {timelineOpen ? timeline : null}
             {teamCodesOpen ? teamCodes : null}
           </div>
@@ -770,6 +807,7 @@ export function MirrorView() {
             composed={active.composed}
             coveredIds={active.byRewrite.size > 0 ? active.byRewrite : NOTHING}
             openTotal={active.openTotal}
+            openRemaining={active.openRemaining}
             people={people}
             teamNote={showTeam && validTeamPackets.length > 0 ? active.c.teamSignalLabel || null : null}
             position={t("gap.lineIndex", {

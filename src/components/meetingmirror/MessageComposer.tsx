@@ -69,6 +69,8 @@ export function MessageComposer({
   const neutral = generalMode && neutralFrame;
   const [editKey, setEditKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // The exact text last copied, so the closing line lasts only while it is unchanged.
+  const [copiedText, setCopiedText] = useState<string | null>(null);
   const [codeCopied, setCodeCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const codeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -141,6 +143,7 @@ export function MessageComposer({
   async function copy() {
     if (!(await writeClipboard(text))) return;
     recordRepairCopy("followup", `${audience}:${tone}:${channel}`);
+    setCopiedText(text);
     setCopied(true);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopied(false), 1800);
@@ -170,9 +173,18 @@ export function MessageComposer({
   return (
     <section className="mm-msgr" aria-labelledby="composer-title" data-general={generalMode ? "true" : undefined}>
       <header className="mm-msgr-head">
-        <h2 id="composer-title" className="mm-msgr-title">
-          {generalMode ? t("composer.gTitle") : t("composer.title")}
-        </h2>
+        {generalMode ? (
+          <div className="mm-msgr-heading">
+            <h2 id="composer-title" className="mm-msgr-title">
+              {t("composer.gTitle")}
+            </h2>
+            <p className="mm-msgr-note">{t("composer.gSub")}</p>
+          </div>
+        ) : (
+          <h2 id="composer-title" className="mm-msgr-title">
+            {t("composer.title")}
+          </h2>
+        )}
         <Segmented<FollowUpChannel>
           size="sm"
           className="mm-msgr-channel"
@@ -286,6 +298,11 @@ export function MessageComposer({
           {generalMode ? mobileExtra : null}
           {copyButton}
         </div>
+        {generalMode ? (
+          <p className="mm-msgr-note mm-msgr-after" aria-live="polite">
+            {copiedText === text ? t("composer.gCopied") : t("composer.gNoAutoSend")}
+          </p>
+        ) : null}
         {generalMode && out.hasSelectedPatches ? (
           <div className="mm-msgr-code">
             <button

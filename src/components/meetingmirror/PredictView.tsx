@@ -8,7 +8,7 @@ import { encodePacketCode, type PinFeel } from "@/lib/rashomon";
 import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
 import { getMyPlanTrack, getTopicExecutionSpec, type MyPlanTrackStop } from "@/lib/ledger";
 import { MeetingScoreTimeline, type FlowRange } from "./MeetingScoreTimeline";
-import { ArrowLeftIcon, ChevronDownIcon, DownloadIcon, EyeToggleIcon, RefreshIcon } from "./icons";
+import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, DownloadIcon, EyeToggleIcon, RefreshIcon } from "./icons";
 import {
   Button,
   CopyButton,
@@ -30,11 +30,12 @@ import {
 import { isSameName, shortMeetingMeta, writeClipboard } from "./lib";
 
 /*
- * Step 2 — My read (optional).
+ * Step 2 — My guess (optional).
  *
  * General mode: "with only this line, what would you do first tomorrow?",
- * then "would teammates pick the same?". One notes line per card, one card
- * in focus at a time, a mini lane once chosen. No transcript, no peek dialog.
+ * then "would teammates pick the same?". Both questions are numbered and in
+ * sight. One card in focus at a time, waiting cards on one row, a mini lane
+ * once chosen. No transcript, no peek dialog.
  *
  * Research mode (?mode=research, C1, C2): strict pure-blind recall. Only
  * neutral topic titles (never the recorded line), masked conversation
@@ -99,8 +100,24 @@ export function PredictView() {
   const popoverRef = useRef<HTMLDivElement>(null);
   const briefRef = useRef<HTMLDivElement>(null);
   const advanceTimer = useRef<number | undefined>(undefined);
+  /* General mode: the card that should take keyboard focus once it opens ("none": the main button). */
+  const focusAfterOpen = useRef<string | null>(null);
+  const ctaRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => () => window.clearTimeout(advanceTimer.current), []);
+
+  useEffect(() => {
+    const target = focusAfterOpen.current;
+    if (target === null || target !== activeId) return;
+    focusAfterOpen.current = null;
+    if (target === "none") {
+      ctaRef.current?.querySelector("button")?.focus({ preventScroll: true });
+      return;
+    }
+    const heading = document.getElementById(`q-${target}`);
+    heading?.focus({ preventScroll: true });
+    heading?.closest("li")?.scrollIntoView({ block: "nearest" });
+  }, [activeId]);
 
   const blindProtocol = studyCondition === "C1" || studyCondition === "C2";
   const researchRecall = isResearchMode || blindProtocol;
@@ -263,13 +280,18 @@ export function PredictView() {
   ) : null;
 
   const proceedButton = (
-    <Button onClick={handleProceed} disabled={waiting} leading={waiting ? <RefreshIcon className="h-4 w-4 animate-spin" /> : undefined}>
+    <Button
+      variant={!researchRecall && doneCount === 0 ? "secondary" : "primary"}
+      onClick={handleProceed}
+      disabled={waiting}
+      leading={waiting ? <RefreshIcon className="h-4 w-4 animate-spin" /> : undefined}
+    >
       {waiting ? t("common.loading") : researchRecall ? t("predict.cta") : t("read.cta")}
     </Button>
   );
 
   /* ================================================================ */
-  /* General mode — 30-second read check                               */
+  /* General mode — 30-second guess                                    */
   /* ================================================================ */
   if (!researchRecall) {
     const recordedByTopic = new Map(decisionLedger.map((r) => [r.topicId, r.recordedAs]));
@@ -289,33 +311,52 @@ export function PredictView() {
       setActiveId(topicId);
     };
 
+    /* "Change" and "Pick" leave the screen when pressed, so focus follows into the card. */
+    const openByHand = (topicId: string) => {
+      focusAfterOpen.current = topicId;
+      openCard(topicId);
+    };
+
+    /* Long enough to see the pick before the card closes. */
+    const advanceFrom = (topicId: string) => {
+      const next = nextOpen(topicId);
+      advanceTimer.current = window.setTimeout(() => {
+        focusAfterOpen.current = next;
+        setActiveId(next);
+      }, 450);
+    };
+
     const choose = (topicId: string, optionId: string) => {
       setTopicActionChoice(topicId, optionId);
       // Stay for the second question, unless there is none left to answer.
       const rowId = rowIdFor(topicId);
       const stay = rowId !== null && !isUnsure(topicId, optionId) && !isLocked(rowId);
-      openCard(stay ? topicId : nextOpen(topicId));
+      openCard(topicId);
       if (stay) {
-        // On a phone the second question opens under the bar.
+        // On a phone the second question sits under the bar.
         requestAnimationFrame(() =>
-          document.getElementById(`room-${topicId}`)?.parentElement?.scrollIntoView({ block: "nearest" }),
+          document.getElementById(`room-${topicId}`)?.closest(".mm-read-room")?.scrollIntoView({ block: "nearest" }),
         );
+      } else {
+        advanceFrom(topicId);
       }
     };
 
     const pickRoom = (topicId: string, rowId: string, pick: RoomPick) => {
       setRoomExpectation(rowId, pick);
       openCard(topicId);
-      const next = nextOpen(topicId);
-      advanceTimer.current = window.setTimeout(() => setActiveId(next), 260);
+      advanceFrom(topicId);
     };
 
-    const order = plan
-      .filter((s) => s.optionId)
-      .map((s) => (s.polarity === "unsure" || !s.firstStep ? "?" : s.firstStep));
+    const feedback =
+      doneCount === 0
+        ? t("read.fb0")
+        : doneCount >= topics.length
+          ? t("read.fbAll")
+          : t("read.fbSome", { n: doneCount, total: topics.length });
 
     return (
-      <div className="mm-page" data-ink="plain">
+      <div className="mm-page mm-guess" data-ink="plain">
         <div className="mx-auto max-w-[760px] pb-8">
         <div className="mm-read-top">
           <Eyebrow>{t("read.eyebrow")}</Eyebrow>
@@ -341,6 +382,7 @@ export function PredictView() {
             const stop = planByTopic.get(topic.id);
             const main = spec?.actionOptions.filter((o) => o.polarity !== "unsure") ?? [];
             const unsure = spec?.actionOptions.find((o) => o.polarity === "unsure") ?? null;
+            const agenda = t("read.topicOf", { n: topic.order, total: topics.length });
             return (
               <li
                 key={topic.id}
@@ -348,23 +390,45 @@ export function PredictView() {
                 className="mm-read-card scroll-mt-24"
                 data-state={state}
               >
-                <div className="mm-read-card-head">
-                  <span className="mm-t-xs">{t("read.topicOf", { n: topic.order, total: topics.length })}</span>
-                  {state !== "active" ? (
-                    <button type="button" className="mm-textlink ml-auto text-[13px]" onClick={() => openCard(topic.id)}>
-                      {finished ? t("read.edit") : t("read.pick")}
+                {state === "todo" ? (
+                  <div className="mm-guess-row">
+                    <span className="mm-t-xs">{agenda}</span>
+                    <span id={`line-${topic.id}`} className="mm-guess-line">
+                      {line}
+                    </span>
+                    <button
+                      type="button"
+                      className="mm-textlink text-[14px]"
+                      aria-describedby={`line-${topic.id}`}
+                      onClick={() => openByHand(topic.id)}
+                    >
+                      {t("read.pick")}
                     </button>
-                  ) : null}
-                </div>
-                <DocLine>
-                  <span className="mm-read-line">{line}</span>
-                </DocLine>
+                  </div>
+                ) : (
+                  <>
+                    <div className="mm-read-card-head">
+                      <span className="mm-t-xs">{agenda}</span>
+                      {state === "done" ? (
+                        <button type="button" className="mm-textlink ml-auto text-[13px]" onClick={() => openByHand(topic.id)}>
+                          {t("read.edit")}
+                        </button>
+                      ) : null}
+                    </div>
+                    <DocLine>
+                      <span className="mm-read-line">{line}</span>
+                    </DocLine>
+                  </>
+                )}
 
                 {state === "active" && spec ? (
                   <div className="mm-read-body">
-                    <p id={`q-${topic.id}`} className="mm-read-q">
-                      {spec.questionPrompt}
-                    </p>
+                    <div className="mm-guess-q">
+                      <GuessMark n={1} state={chosen ? "answered" : "current"} />
+                      <h2 id={`q-${topic.id}`} className="mm-read-q" tabIndex={-1}>
+                        {spec.questionPrompt}
+                      </h2>
+                    </div>
                     <div role="radiogroup" aria-labelledby={`q-${topic.id}`} className="space-y-3">
                       <div className="mm-read-options">
                         {main.map((opt) => (
@@ -393,24 +457,40 @@ export function PredictView() {
                         </button>
                       ) : null}
                     </div>
-                    {askRoom ? (
-                      <div className="mm-read-room">
-                        <p id={`room-${topic.id}`} className="mm-read-q">
-                          {t("room.q")}
-                        </p>
-                        <RoomScale
-                          value={roomExpectations[askRoom] ?? null}
-                          onChange={(pick) => pickRoom(topic.id, askRoom, pick)}
-                          labelledBy={`room-${topic.id}`}
-                          locked={isLocked(askRoom)}
-                        />
-                        <p className="mm-help">{t(isLocked(askRoom) ? "room.locked" : "room.private")}</p>
+                    {/* The second question is in sight from the start, so it never appears unannounced. */}
+                    {rowId ? (
+                      <div className="mm-read-room" data-waiting={chosen ? undefined : "true"}>
+                        {chosen && !askRoom ? (
+                          <p className="mm-help">{t("read.step2Skip")}</p>
+                        ) : (
+                          <>
+                            <div className="mm-guess-q">
+                              <GuessMark n={2} state={!askRoom ? "waiting" : roomKey ? "answered" : "current"} />
+                              <h2 id={`room-${topic.id}`} className="mm-read-q">
+                                {t("room.q")}
+                              </h2>
+                            </div>
+                            {askRoom ? (
+                              <>
+                                <RoomScale
+                                  value={roomExpectations[askRoom] ?? null}
+                                  onChange={(pick) => pickRoom(topic.id, askRoom, pick)}
+                                  labelledBy={`room-${topic.id}`}
+                                  locked={isLocked(askRoom)}
+                                />
+                                <p className="mm-help">{t(isLocked(askRoom) ? "room.locked" : "room.private")}</p>
+                              </>
+                            ) : (
+                              <p className="mm-help">{t("read.step2Wait")}</p>
+                            )}
+                          </>
+                        )}
                       </div>
                     ) : null}
                   </div>
                 ) : null}
 
-                {state !== "active" && stop?.optionId ? (
+                {state === "done" && stop?.optionId ? (
                   <div className="mm-read-mini">
                     {stop.polarity === "unsure" || !stop.firstStep ? (
                       <p className="mm-help">{t("read.fuzzy")}</p>
@@ -424,7 +504,7 @@ export function PredictView() {
                         ]}
                       />
                     )}
-                    {state === "done" && roomKey ? (
+                    {roomKey ? (
                       <p className="mm-help mt-2">
                         {t("room.mine")} {t(roomKey)}
                       </p>
@@ -446,15 +526,12 @@ export function PredictView() {
                   <span key={tp.id} data-on={isFinished(tp.id) ? "true" : undefined} />
                 ))}
               </span>
-              <span className="mm-count shrink-0">{t("read.progress", { n: doneCount, total: topics.length })}</span>
-              {order.length > 0 ? (
-                <span className="hidden min-w-0 truncate text-[13px] text-ink-3 md:inline">
-                  <span className="font-medium text-ink">{t("read.yourTomorrow")}</span> {order.join(" → ")}
-                </span>
-              ) : null}
+              <span className="mm-guess-feedback" aria-live="polite">
+                {feedback}
+              </span>
             </>
           }
-          right={proceedButton}
+          right={<span ref={ctaRef}>{proceedButton}</span>}
         />
         </div>
       </div>
@@ -847,6 +924,18 @@ export function PredictView() {
       ) : null}
       </div>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 1 and 2 beside the two questions; the headings carry the meaning.   */
+/* ------------------------------------------------------------------ */
+
+function GuessMark({ n, state }: { n: 1 | 2; state: "current" | "answered" | "waiting" }) {
+  return (
+    <span className="mm-guess-num" data-state={state} aria-hidden="true">
+      {state === "answered" ? <CheckIcon className="h-3.5 w-3.5" /> : n}
+    </span>
   );
 }
 

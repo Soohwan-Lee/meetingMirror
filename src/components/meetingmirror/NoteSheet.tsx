@@ -82,6 +82,31 @@ export function NoteSheet({
     resolved: t("status.resolved"),
   };
 
+  /** What has been written into a line so far: picked sentences, or the reader's own. */
+  function editsOf(c: (typeof collisions)[number]) {
+    const row = rowsById.get(c.rowId);
+    const evaluation = evaluateRowRepairState({ row, collision: c, selectedCounterfactuals, lang });
+    const rawRewrite = generalMode && row ? customMinutesRewrites[row.id] : undefined;
+    const rewrite =
+      row && rawRewrite?.trim() && evaluateLiveMinutesRewrite({ presetId, row, draftText: rawRewrite, lang }).isEdited
+        ? rawRewrite.trim()
+        : null;
+    const resolved = (decisionResolutions[c.rowId] ?? row?.resolution)?.status === "resolved";
+    return {
+      evaluation,
+      rewrite,
+      edited: !resolved && (evaluation.activePatches.length > 0 || rewrite !== null),
+      fillable: !resolved && Boolean(row?.openConditions.length),
+    };
+  }
+  const edits = generalMode ? collisions.map(editsOf) : [];
+  // With nothing missing there is no line to add, so nothing is promised.
+  const sheetNote = edits.some((e) => e.edited)
+    ? t("done.gSheetSub")
+    : edits.some((e) => e.fillable)
+      ? t("done.gSheetEmpty")
+      : null;
+
   return (
     <section className="mm-shell" aria-labelledby="done-doc-title" data-general={generalMode ? "true" : undefined}>
       <div className="mm-core mm-done-doc">
@@ -89,6 +114,7 @@ export function NoteSheet({
           <h2 id="done-doc-title" className="mm-done-doc-title">
             {meetingBrief.title}
           </h2>
+          {sheetNote ? <p className="mm-done-doc-sub">{sheetNote}</p> : null}
           <div className="mm-done-doc-meta">
             <span>{shortMeetingMeta(meetingBrief)}</span>
             {people.length > 0 ? (
@@ -109,7 +135,7 @@ export function NoteSheet({
           {collisions.map((c) => {
             const row = rowsById.get(c.rowId);
             const views = conditionViews(row, c, selectedCounterfactuals);
-            const evaluation = evaluateRowRepairState({ row, collision: c, selectedCounterfactuals, lang });
+            const { evaluation, rewrite, edited } = editsOf(c);
             const aligned = c.kind === "aligned";
             const resolution = decisionResolutions[c.rowId] ??
               row?.resolution ?? { status: "needs-check" as const, note: "", updatedAt: null };
@@ -119,13 +145,6 @@ export function NoteSheet({
             const hasStatus = hasWork || (resolved && views.length > 0);
             const rowLit = Boolean(anchor && anchor.rowId === c.rowId && !anchor.cfId);
             const choosable = views.filter((v) => v.options.length > 0);
-            const rawRewrite = generalMode && row ? customMinutesRewrites[row.id] : undefined;
-            const rewrite =
-              row && rawRewrite?.trim() &&
-              evaluateLiveMinutesRewrite({ presetId, row, draftText: rawRewrite, lang }).isEdited
-                ? rawRewrite.trim()
-                : null;
-            const edited = !resolved && (evaluation.activePatches.length > 0 || rewrite !== null);
             const stage = rowVerificationStates[c.rowId]?.stage ?? "open";
             const stillOpen = generalMode && hasWork && stage === "open";
             const rechecked = stage === "recheck-verified";

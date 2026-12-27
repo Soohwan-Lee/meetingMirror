@@ -1,4 +1,4 @@
-/* Step 2, the dry-run. Everything stays inside @layer components. */
+/* Step 2, check. Everything stays inside @layer components. */
 @layer components {
   /* ---------------- Lens switcher and the study framing note ---------------- */
   .mm-lens {
@@ -12,6 +12,114 @@
   .mm-lens[data-study="true"] {
     max-width: 960px;
     padding: 0 0 12px;
+  }
+  .mm-lens-why {
+    margin: 0;
+    padding-inline: 4px;
+    font-size: 14.5px;
+    line-height: 22px;
+    color: var(--ink-2);
+    word-break: keep-all;
+  }
+
+  /* First visit: three short steps and a way to close them (general mode) */
+  .mm-guide {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mm-guide-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .mm-guide-steps button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 32px;
+    padding: 0 8px 0 4px;
+    border-radius: var(--r-chip);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    text-align: left;
+    color: var(--ink-3);
+  }
+  .mm-guide-steps button:hover {
+    color: var(--ink);
+  }
+  .mm-guide-steps li[data-current="true"] button {
+    font-weight: var(--w-bold);
+    color: var(--ink);
+  }
+  .mm-guide-num {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--well-2);
+    font-size: 12px;
+    font-weight: var(--w-semi);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-2);
+  }
+  .mm-guide-steps li[data-current="true"] .mm-guide-num {
+    background: var(--ink);
+    color: #ffffff;
+  }
+  .mm-guide-count {
+    display: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .mm-guide-close {
+    flex: none;
+  }
+  @media (max-width: 639px) {
+    .mm-guide-steps li:not([data-current="true"]),
+    .mm-guide-steps .mm-guide-num {
+      display: none;
+    }
+    .mm-guide-count {
+      display: inline;
+    }
+  }
+
+  /* Numbered card headings (general mode). The number is the reading order. */
+  .mm-card[data-step="1"] {
+    --step: "1";
+  }
+  .mm-card[data-step="2"] {
+    --step: "2";
+  }
+  .mm-card[data-step="3"] {
+    --step: "3";
+  }
+  .mm-card[data-step] .mm-tmr-title::before,
+  .mm-card[data-step] .mm-step-h::before {
+    content: var(--step);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--ink);
+    font-size: 13px;
+    font-weight: var(--w-semi);
+    line-height: 1;
+    letter-spacing: 0;
+    vertical-align: 2px;
+    color: #ffffff;
   }
   .mm-framing {
     display: flex;
@@ -196,6 +304,46 @@
     font-weight: var(--w-semi);
     color: var(--ink);
   }
+  .mm-personal-say:focus {
+    outline: none;
+  }
+  .mm-personal-say:focus-visible {
+    border-radius: var(--r-chip);
+    outline: 2px solid var(--ink);
+    outline-offset: 4px;
+  }
+  .mm-personal-sample {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 14px;
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--ink-3);
+  }
+  .mm-personal-locked {
+    padding: 4px 4px 0;
+    font-size: 14.5px;
+    line-height: 22px;
+    color: var(--ink-3);
+    word-break: keep-all;
+  }
+  .mm-personal-bridge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px 20px;
+  }
+  .mm-personal-bridge > p {
+    flex: 1 1 260px;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 24px;
+    color: var(--ink-2);
+    word-break: keep-all;
+  }
   .mm-personal-stack {
     display: flex;
     flex-direction: column;
@@ -319,10 +467,13 @@
     .mm-personal-bar > .mm-btn {
       flex: 1;
     }
+    .mm-personal-bridge > .mm-personal-bar {
+      width: 100%;
+    }
   }
 
   /* ==================================================================
-     General mode: decisions in a rail, one dry-run at a time
+     General mode: decisions in a rail, one checked at a time
      ================================================================== */
   .mm-mirror {
     display: flex;
@@ -374,6 +525,32 @@
     align-items: center;
     gap: 6px 16px;
     font-size: 14px;
+  }
+
+  .mm-map-quotes {
+    margin: 4px 0 4px 30px;
+    font-size: 14px;
+  }
+  .mm-map-more {
+    width: 100%;
+  }
+  .mm-map-more > .mm-fold-sum {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 14.5px;
+  }
+  .mm-map-more > .mm-fold-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 0 16px 14px;
+  }
+  .mm-map-evidence {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 20px;
   }
 
   /* Evidence: one thin tick per remark */
@@ -436,7 +613,6 @@
   .mm-seat {
     position: relative;
     max-width: 100%;
-    margin-top: 6px;
   }
   .mm-seat-btn {
     display: inline-flex;
@@ -460,12 +636,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .mm-seat-menu {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    z-index: 30;
-    width: min(300px, calc(100vw - 32px));
+  /* In the flow: the rail scrolls, so a floating menu would be cut off. */
+  .mm-seat .mm-seat-menu {
+    position: static;
+    width: 100%;
+    margin-top: 6px;
     padding: 6px;
   }
   .mm-seat-item {
@@ -485,7 +660,7 @@
     background: var(--well);
   }
 
-  /* ---------------- The dry-run: four cards ---------------- */
+  /* ---------------- One decision: three numbered cards ---------------- */
   .mm-stage {
     display: flex;
     flex-direction: column;
@@ -535,22 +710,34 @@
   .mm-stage-quote-meta > strong {
     font-weight: var(--w-semi);
   }
-  .mm-stage-quote-meta .mm-ts-chip {
-    margin-left: -7px;
-    background: transparent;
+  .mm-stage-said > .mm-stage-quote > strong {
+    font-weight: var(--w-semi);
+    color: var(--ink);
   }
-  .mm-stage-quote-meta .mm-ts-chip:hover {
-    background: var(--well-2);
+  .mm-stage-said > .mm-stage-quote > .mm-t-ts {
+    margin-right: 4px;
   }
-  .mm-stage-said > .mm-textlink {
+  .mm-stage-said-links {
+    display: flex;
     flex: none;
+    gap: 16px;
+  }
+  .mm-stage-said-links > .mm-textlink {
     min-height: 24px;
     font-size: 14px;
     white-space: nowrap;
   }
-  .mm-stage-decision > .mm-help,
-  .mm-stage-decision > .mm-margin-note {
+  .mm-stage-marks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mm-stage-reason > .mm-help,
+  .mm-stage-reason > .mm-margin-note {
     margin-top: 12px;
+  }
+  .mm-stage-next {
+    margin-top: 14px;
   }
   .mm-stage-next .mm-fork {
     margin-top: 14px;
@@ -584,6 +771,96 @@
     font-size: 15px;
     font-weight: var(--w-semi);
     line-height: 23px;
+  }
+  /* A condition still waiting its turn, on one line */
+  .mm-stage-more {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 14px;
+    padding: 8px 14px;
+    border-radius: 12px;
+    background: var(--well);
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 22px;
+    text-align: left;
+    color: var(--ink-2);
+  }
+  .mm-stage-more + .mm-stage-more {
+    margin-top: 8px;
+  }
+  .mm-stage-more:hover {
+    background: var(--well-2);
+    color: var(--ink);
+  }
+  .mm-stage-more > span:not(.mm-status) {
+    flex: 1;
+    min-width: 0;
+  }
+  .mm-stage-more > svg {
+    flex: none;
+  }
+  .mm-stage-more + .mm-stage-choice {
+    margin-top: 22px;
+  }
+  .mm-stage-feedback {
+    margin-top: 14px;
+    padding: 10px 14px;
+    border: 1px solid var(--amber-line);
+    border-radius: 12px;
+    background: var(--amber-bg);
+    font-size: 14.5px;
+    font-weight: var(--w-semi);
+    line-height: 22px;
+    color: var(--amber-ink);
+  }
+  /* Always mounted, so the first message is announced too. */
+  .mm-stage-feedback:empty {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  /* Optional check with teammates, one row until opened */
+  .mm-stage > .mm-card.mm-stage-check {
+    padding: 0;
+  }
+  .mm-stage-check-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    padding: 18px 28px;
+    border-radius: var(--r-card);
+    text-align: left;
+  }
+  .mm-stage-check-btn:hover {
+    background: #fcfcfb;
+  }
+  .mm-stage-check-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    min-width: 0;
+  }
+  .mm-stage-check-text > .mm-help {
+    flex: 1 0 100%;
+    padding-left: 30px;
+    font-weight: 400;
+  }
+  .mm-stage-check-btn > svg {
+    flex: none;
+  }
+  .mm-stage-check[data-open="true"] .mm-fold-chev {
+    transform: rotate(180deg);
+  }
+  .mm-stage-check-body {
+    padding: 0 28px 26px;
   }
   .mm-stage-options {
     display: grid;
@@ -1067,9 +1344,6 @@
       justify-self: start;
       margin-top: 8px;
     }
-    .mm-map-line .mm-ev {
-      margin: 6px 0 0 27px;
-    }
     .mm-mirror-extra,
     .mm-stage {
       grid-column: 2;
@@ -1134,7 +1408,7 @@
       overflow: hidden;
       clip-path: inset(50%);
     }
-    .mm-map-line .mm-ev {
+    .mm-map-line .mm-map-quotes {
       display: none;
     }
     .mm-mirror-extra {
@@ -1168,8 +1442,11 @@
       flex-direction: column;
       align-items: flex-start;
     }
-    .mm-stage-said > .mm-textlink {
-      align-self: flex-end;
+    .mm-stage-check-btn {
+      padding: 16px 18px;
+    }
+    .mm-stage-check-body {
+      padding: 0 18px 20px;
     }
     .mm-stagemeter li {
       padding-inline: 7px;

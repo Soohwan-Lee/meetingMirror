@@ -16,6 +16,9 @@ import { writeClipboard } from "./lib";
  * and teammates' answers travel as short codes. Sample answers appear only
  * when asked for, and are always labelled as samples. Marking a line done by
  * hand is shown beside the three stages, never as one of them.
+ *
+ * Embedded (LineStage, general mode) the card around it already carries the
+ * heading, and the three stages shrink to the one the line is at.
  */
 
 type MeterStage = Exclude<VerificationStage, "self-marked">;
@@ -25,6 +28,11 @@ const STAGE_KEY = {
   open: "intent.stage1",
   "model-aligned": "intent.stage2",
   "recheck-verified": "intent.stage3",
+} as const satisfies Record<MeterStage, string>;
+const STAGE_TONE = {
+  open: "open",
+  "model-aligned": "filled",
+  "recheck-verified": "done",
 } as const satisfies Record<MeterStage, string>;
 
 export function StageMeter({ stage }: { stage: MeterStage }) {
@@ -44,7 +52,14 @@ export function StageMeter({ stage }: { stage: MeterStage }) {
   );
 }
 
-export function ExecutionProbe({ probe }: { probe: TopicConditionalProbe }) {
+export function ExecutionProbe({
+  probe,
+  embedded = false,
+}: {
+  probe: TopicConditionalProbe;
+  /** Sits under a heading of its own, so it keeps its title for assistive tech only. */
+  embedded?: boolean;
+}) {
   const { t } = useLang();
   const {
     presetId,
@@ -103,6 +118,7 @@ export function ExecutionProbe({ probe }: { probe: TopicConditionalProbe }) {
   const split = compat?.status === "incompatible";
   const canSample = generalMode && !rechecking && presetId !== "custom" && validTeamPackets.length === 0;
   const groupId = `probe-${probe.rowId}`;
+  const Heading = embedded ? "h4" : "h3";
 
   function pick(stance: ConditionalActionStance) {
     const next = answer === stance ? null : stance;
@@ -145,11 +161,18 @@ export function ExecutionProbe({ probe }: { probe: TopicConditionalProbe }) {
   return (
     <section className="mm-probe" aria-labelledby={groupId} data-recheck={rechecking ? "true" : undefined}>
       <div className="mm-probe-head">
-        <h3 id={groupId} className="mm-stage-h">
+        <Heading id={groupId} className={embedded ? "sr-only" : "mm-stage-h"}>
           {rechecking ? t("intent.recheckTitle") : t("intent.title")}
-        </h3>
+        </Heading>
         <div className="mm-probe-marks">
-          <StageMeter stage={meterStage} />
+          {!embedded ? (
+            <StageMeter stage={meterStage} />
+          ) : selfMarked ? null : (
+            <span className="mm-pill" data-tone={STAGE_TONE[meterStage]}>
+              <span className="sr-only">{t("intent.stageAria")}: </span>
+              {t(STAGE_KEY[meterStage])}
+            </span>
+          )}
           {selfMarked ? (
             <span className="mm-pill" data-tone="self">
               {t("intent.selfMarked")}

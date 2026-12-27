@@ -10,6 +10,7 @@ import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
 import { getPresetBriefBundle, getPresetCardSummary } from "@/lib/ledger";
 import { TeamPacketPanel } from "./TeamPacketPanel";
 import { ShowcaseWindow } from "./ShowcaseWindow";
+import { HowItWorks } from "./HowItWorks";
 import { ScenarioBento } from "./ScenarioBento";
 import {
   CheckIcon,
@@ -256,6 +257,7 @@ export function SetupView() {
     hasResumableSession,
     resumeRoute,
     resetSession,
+    setActiveMirrorLens,
   } = useMeetingMirror();
 
   const startMine = useSyncExternalStore(noopSubscribe, readStartMine, () => false);
@@ -268,7 +270,8 @@ export function SetupView() {
   const researchOn = isResearchMode || studyCondition !== null;
   const isBlindCondition = studyCondition === "C1" || studyCondition === "C2";
   const showParticipantEntry = isBlindCondition && !facilitatorUnlocked;
-  const exampleRoute = isBlindCondition && !facilitatorUnlocked ? "/predict" : "/mirror";
+  // General mode guesses first; an unlocked facilitator or a C0 baseline goes straight to the results.
+  const exampleRoute = !researchOn || (isBlindCondition && !facilitatorUnlocked) ? "/predict" : "/mirror";
 
   const heroPreset = TRANSCRIPT_PRESETS[0];
   const heroFocus = useMemo(() => getPresetBriefBundle(heroPreset.id, lang).defaultFocus, [heroPreset.id, lang]);
@@ -338,10 +341,17 @@ export function SetupView() {
     router.push(exampleRoute);
   }
 
-  /** The hero example, read check first. */
+  /** The hero example, guess first. */
   function handleTryRead() {
     startDirectAudit(heroPreset.id, heroFocus);
     router.push("/predict");
+  }
+
+  /** The hero example, straight to the shared results. */
+  function handleExampleResults() {
+    startDirectAudit(heroPreset.id, heroFocus);
+    setActiveMirrorLens("group");
+    router.push("/mirror");
   }
 
   /** Own notes, straight to the gaps (or the C0 summary baseline). */
@@ -356,7 +366,7 @@ export function SetupView() {
     router.push("/mirror");
   }
 
-  /** Own notes, 30-second read check first. */
+  /** Own notes, 30-second guess first. */
   function handleMineCheck() {
     if (mineBlocked) return;
     startSession();
@@ -483,22 +493,28 @@ export function SetupView() {
       {researchOn ? <ResearcherSettings defaultOpen={studyCondition !== null} /> : null}
 
       {!researchOn ? (
-        <section className="mm-home-hero" aria-labelledby="home-title">
-          <div className="mm-home-hero-copy">
-            <p className="mm-pill mm-home-eyebrow">{t("home.eyebrow")}</p>
-            <Headline />
-            <p className="mm-home-lede">{t("home.lede")}</p>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button size="lg" onClick={() => handleStartExample(heroPreset.id, heroFocus)}>
-                {t("home.ctaExample")}
-              </Button>
-              <Button size="lg" variant="secondary" onClick={goToOwn}>
-                {t("home.ctaOwn")}
-              </Button>
+        <div className="mm-home-lead">
+          <section className="mm-home-hero" aria-labelledby="home-title">
+            <div className="mm-home-hero-copy">
+              <p className="mm-pill mm-home-eyebrow">{t("home.eyebrow")}</p>
+              <Headline />
+              <p className="mm-home-lede">{t("home.lede")}</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button size="lg" onClick={handleTryRead}>
+                  {t("home.ctaExample")}
+                </Button>
+                <Button size="lg" variant="secondary" onClick={goToOwn}>
+                  {t("home.ctaOwn")}
+                </Button>
+              </div>
+              <button type="button" className="mm-textlink text-[14.5px]" onClick={handleExampleResults}>
+                {t("home.ctaDirect")}
+              </button>
             </div>
-          </div>
-          <ShowcaseWindow presetId={heroPreset.id} focus={heroFocus} onTryRead={handleTryRead} />
-        </section>
+            <ShowcaseWindow presetId={heroPreset.id} focus={heroFocus} onTryRead={handleTryRead} />
+          </section>
+          <HowItWorks />
+        </div>
       ) : null}
 
       <ScenarioBento onStart={handleStartExample} plain={researchOn} />
@@ -702,13 +718,22 @@ export function SetupView() {
                 <Button disabled={mineBlocked !== null} onClick={handleMineCheck}>
                   {t("common.start")}
                 </Button>
-              ) : (
+              ) : researchOn ? (
                 <>
                   <Button disabled={mineBlocked !== null} onClick={handleMineSkip}>
                     {t("own.ctaSkip")}
                   </Button>
                   <Button variant="quiet" disabled={mineBlocked !== null} onClick={handleMineCheck}>
                     {t("own.ctaCheck")}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button disabled={mineBlocked !== null} onClick={handleMineCheck}>
+                    {t("own.ctaCheck")}
+                  </Button>
+                  <Button variant="quiet" disabled={mineBlocked !== null} onClick={handleMineSkip}>
+                    {t("own.ctaSkip")}
                   </Button>
                 </>
               )}

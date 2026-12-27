@@ -19,7 +19,7 @@ import { markdownToPlain, MIN_REASON, writeClipboard } from "./lib";
 /*
  * Step 4, send.
  *   Left: the updated notes. Right: the message on its dark card.
- *   Below: the next-week comparison (general mode) and the quiet folds;
+ *   Below: quiet folds only, the next-week comparison first (general mode);
  *   study sessions keep all four folds and the export.
  */
 
@@ -58,7 +58,9 @@ function WhileFoldOpen({ children }: { children: ReactNode }) {
 /* Saved practice questions. They stay out of notes, messages and codes. */
 function PrivateNotes() {
   const { t } = useLang();
-  const { personalCards, personalHabits, setPersonalHabitObservedUse } = useMeetingMirror();
+  const { personalCards, personalHabits, setPersonalHabitObservedUse, isResearchMode, studyCondition } =
+    useMeetingMirror();
+  const generalMode = !isResearchMode && studyCondition === null;
   const saved = [...personalCards]
     .sort((a, b) => a.order - b.order)
     .flatMap((card) => {
@@ -68,7 +70,7 @@ function PrivateNotes() {
 
   return (
     <div className="mm-done-private">
-      <p className="mm-help">{t("personal.foldHelp")}</p>
+      <p className="mm-help">{t(generalMode ? "personal.gFoldHelp" : "personal.foldHelp")}</p>
       {saved.length > 0 ? (
         <ul>
           {saved.map(({ card, habit }) => {
@@ -147,6 +149,7 @@ export function TakeawayView() {
     presetId,
     rowVerificationStates,
     studyViewMode,
+    setActiveMirrorLens,
   } = useMeetingMirror();
 
   const [format, setFormat] = useState<"md" | "text">("md");
@@ -440,9 +443,19 @@ export function TakeawayView() {
         <h1 className={generalMode ? "mm-done-h1" : "mm-t-h1"}>{t(headline)}</h1>
         <p className="mm-done-sub">{t(subline, { n: selfMarkedCount })}</p>
         {headline === "done.emptyTitle" ? (
-          <Button onClick={applyRecommendedFixes}>
-            {t("done.fillAll")}
-          </Button>
+          <div className="mm-done-head-actions">
+            <Button onClick={applyRecommendedFixes}>{t("done.fillAll")}</Button>
+            <button
+              type="button"
+              className="mm-textlink"
+              onClick={() => {
+                setActiveMirrorLens("group");
+                router.push("/mirror");
+              }}
+            >
+              {t("done.gOneByOne")}
+            </button>
+          </div>
         ) : null}
       </header>
 
@@ -463,12 +476,17 @@ export function TakeawayView() {
         </div>
       </div>
 
-      {generalMode ? <ContinuityPanel /> : null}
+      {generalMode ? (
+        <>
+          <p className="mm-help mm-done-session">{t("done.gSessionNote")}</p>
+          <ContinuityPanel />
+        </>
+      ) : null}
 
       {generalMode || studyViewMode === "split" ? (
         <Fold
           className="mt-4"
-          title={t("personal.foldTitle")}
+          title={t(generalMode ? "personal.gFoldTitle" : "personal.foldTitle")}
           meta={
             <>
               <LockIcon />

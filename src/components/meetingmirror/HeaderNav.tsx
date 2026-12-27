@@ -11,14 +11,15 @@ import type { MessageKey } from "@/i18n/messages";
 
 const GENERAL_LABELS: Record<string, MessageKey> = {
   "/": "nav.gSetup",
+  "/predict": "nav.gPredict",
   "/mirror": "nav.gMirror",
   "/takeaway": "nav.gTakeaway",
 };
 
 /**
  * One frosted 56px row at every width: brand and descriptor, steps,
- * language and settings. Three steps in general mode; the study protocol
- * and /predict keep the full four with their locks.
+ * language and settings. Always the same four steps in general mode, so a
+ * step keeps its number on every page; the study protocol keeps its own.
  */
 export function HeaderNav() {
   const pathname = usePathname();
@@ -69,17 +70,10 @@ export function HeaderNav() {
   }, [menuOpen]);
 
   const isStudy = isResearchMode || studyCondition !== null;
-  // General mode: a crisp 3-step flow (the optional read check stays reachable, just not as a ghost step).
-  const simpleFlow = !isStudy && pathname !== "/predict";
   // The read check and the C0 baseline must never hint at gaps, so the status colours are switched off there.
   const plainInk = pathname === "/predict" || studyCondition === "C0";
-  const steps: StepDef[] = simpleFlow
-    ? STEPS.filter((s) => s.route !== "/predict").map((s, i) => ({
-        ...s,
-        n: i + 1,
-        labelKey: GENERAL_LABELS[s.route] ?? s.labelKey,
-      }))
-    : studyCondition === "C0"
+  const steps: StepDef[] =
+    studyCondition === "C0"
       ? STEPS.filter((s) => s.route !== "/predict").map((s, i) => ({ ...s, n: i + 1 }))
       : isStudy
         ? STEPS
@@ -103,11 +97,18 @@ export function HeaderNav() {
 
   return (
     <header className="mm-header" data-ink={plainInk ? "plain" : undefined}>
-        <div className="mm-header-inner">
-          <button type="button" onClick={() => router.push("/")} className="mm-brand" aria-label={`MeetingMirror · ${t("nav.descriptor")}`}>
+        {/* Four steps beside the descriptor need more than a third each until the window is wide. */}
+        <div className={`mm-header-inner ${isStudy ? "" : "min-[900px]:max-[1280px]:grid-cols-[auto_minmax(0,1fr)_auto]"}`}>
+          {/* Study sessions get the bare name: a descriptor would tell participants what to expect. */}
+          <button
+            type="button"
+            onClick={() => router.push("/")}
+            className="mm-brand"
+            aria-label={isStudy ? "MeetingMirror" : `MeetingMirror · ${t("nav.descriptor")}`}
+          >
             <BrandMark className="h-7 w-7 shrink-0" />
             <span className="hidden sm:inline">MeetingMirror</span>
-            <span className="mm-brand-desc">{t("nav.descriptor")}</span>
+            {isStudy ? null : <span className="mm-brand-desc">{t("nav.descriptor")}</span>}
           </button>
 
           <nav aria-label={t("nav.aria")} className="min-w-0 justify-self-center">
@@ -133,11 +134,12 @@ export function HeaderNav() {
                       onClick={() => router.push(step.route)}
                     >
                       <span className="mm-step-num" aria-hidden="true">
-                        {state === "done" && !simpleFlow ? <CheckIcon className="h-3 w-3" /> : state === "skipped" ? "–" : step.n}
+                        {state === "done" ? <CheckIcon className="h-3 w-3" /> : state === "skipped" ? "–" : step.n}
                       </span>
                       <span className="mm-step-text">
                         {label}
-                        {step.optional && !blindProtocol ? (
+                        {/* General mode says "optional" only to screen readers. */}
+                        {step.optional && !blindProtocol && (isStudy || skipped) ? (
                           <span className="mm-step-opt"> {skipped ? t("nav.skipped") : t("nav.optional")}</span>
                         ) : null}
                       </span>
