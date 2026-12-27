@@ -14,7 +14,6 @@ import {
   CopyButton,
   Dialog,
   DocLine,
-  Eyebrow,
   FlowLane,
   Fold,
   GlassBar,
@@ -34,8 +33,8 @@ import { isSameName, shortMeetingMeta, writeClipboard } from "./lib";
  *
  * General mode: "with only this line, what would you do first tomorrow?",
  * then "would teammates pick the same?". Both questions are numbered and in
- * sight. One card in focus at a time, waiting cards on one row, a mini lane
- * once chosen. No transcript, no peek dialog.
+ * sight. One sheet, one topic in focus at a time, waiting topics on one row, a
+ * mini lane once chosen. No transcript, no peek dialog.
  *
  * Research mode (?mode=research, C1, C2): strict pure-blind recall. Only
  * neutral topic titles (never the recorded line), masked conversation
@@ -267,7 +266,7 @@ export function PredictView() {
           aria-label={t("code.title")}
           rows={2}
           onFocus={(e) => e.currentTarget.select()}
-          className="mm-field resize-none break-all !text-[13px]"
+          className="mm-field resize-none break-all"
         />
         <div className="flex flex-wrap gap-2">
           <CopyButton label={t("common.copy")} copiedLabel={t("common.copied")} copied={copied} onClick={() => void copyCode()} />
@@ -358,15 +357,15 @@ export function PredictView() {
     return (
       <div className="mm-page mm-guess" data-ink="plain">
         <div className="mx-auto max-w-[760px] pb-8">
-        <div className="mm-read-top">
-          <Eyebrow>{t("read.eyebrow")}</Eyebrow>
-          <button type="button" className="mm-textlink text-[14px]" onClick={handleSkip}>
-            {t("read.skip")}
-          </button>
-        </div>
         <header className="mm-read-head">
           <h1 className="mm-t-h1">{t("read.title")}</h1>
           <p className="mm-t-body mm-prose">{t("read.sub")}</p>
+          <div className="mm-read-meta">
+            <span>{t("read.eyebrow")}</span>
+            <button type="button" className="mm-textlink" onClick={handleSkip}>
+              {t("read.skip")}
+            </button>
+          </div>
         </header>
 
         <ol className="mm-read-list">
@@ -390,36 +389,28 @@ export function PredictView() {
                 className="mm-read-card scroll-mt-24"
                 data-state={state}
               >
-                {state === "todo" ? (
-                  <div className="mm-guess-row">
-                    <span className="mm-t-xs">{agenda}</span>
+                <div className="mm-guess-row">
+                  <span className="mm-t-xs">{agenda}</span>
+                  {state === "todo" ? (
                     <span id={`line-${topic.id}`} className="mm-guess-line">
                       {line}
                     </span>
-                    <button
-                      type="button"
-                      className="mm-textlink text-[14px]"
-                      aria-describedby={`line-${topic.id}`}
-                      onClick={() => openByHand(topic.id)}
-                    >
-                      {t("read.pick")}
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <div className="mm-read-card-head">
-                      <span className="mm-t-xs">{agenda}</span>
-                      {state === "done" ? (
-                        <button type="button" className="mm-textlink ml-auto text-[13px]" onClick={() => openByHand(topic.id)}>
-                          {t("read.edit")}
-                        </button>
-                      ) : null}
-                    </div>
+                  ) : (
                     <DocLine>
                       <span className="mm-read-line">{line}</span>
                     </DocLine>
-                  </>
-                )}
+                  )}
+                  {state !== "active" ? (
+                    <button
+                      type="button"
+                      className="mm-textlink"
+                      aria-describedby={state === "todo" ? `line-${topic.id}` : undefined}
+                      onClick={() => openByHand(topic.id)}
+                    >
+                      {t(state === "todo" ? "read.pick" : "read.edit")}
+                    </button>
+                  ) : null}
+                </div>
 
                 {state === "active" && spec ? (
                   <div className="mm-read-body">
@@ -429,32 +420,26 @@ export function PredictView() {
                         {spec.questionPrompt}
                       </h2>
                     </div>
-                    <div role="radiogroup" aria-labelledby={`q-${topic.id}`} className="space-y-3">
-                      <div className="mm-read-options">
-                        {main.map((opt) => (
-                          <OptionCard
-                            key={opt.id}
-                            checked={chosen === opt.id}
-                            onSelect={() => choose(topic.id, opt.id)}
-                            title={opt.label}
-                            desc={
-                              opt.trackVisual.secondStep
-                                ? `${opt.trackVisual.firstStep} → ${opt.trackVisual.secondStep}`
-                                : opt.trackVisual.firstStep
-                            }
-                          />
-                        ))}
-                      </div>
+                    <div role="radiogroup" aria-labelledby={`q-${topic.id}`} className="mm-read-options">
+                      {main.map((opt) => (
+                        <OptionCard
+                          key={opt.id}
+                          checked={chosen === opt.id}
+                          onSelect={() => choose(topic.id, opt.id)}
+                          title={opt.label}
+                          desc={
+                            opt.trackVisual.secondStep
+                              ? `${opt.trackVisual.firstStep} → ${opt.trackVisual.secondStep}`
+                              : opt.trackVisual.firstStep
+                          }
+                        />
+                      ))}
                       {unsure ? (
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={chosen === unsure.id}
-                          className="mm-read-unsure"
-                          onClick={() => choose(topic.id, unsure.id)}
-                        >
-                          {t("read.unsure")}
-                        </button>
+                        <OptionCard
+                          checked={chosen === unsure.id}
+                          onSelect={() => choose(topic.id, unsure.id)}
+                          title={t("read.unsure")}
+                        />
                       ) : null}
                     </div>
                     {/* The second question is in sight from the start, so it never appears unannounced. */}
@@ -621,7 +606,7 @@ export function PredictView() {
 
         {briefOpen ? (
           <div className="mm-popover absolute left-0 top-full z-30 mt-1 w-[min(420px,100%)] space-y-3 p-4">
-            <dl className="space-y-2 text-[14px]">
+            <dl className="space-y-2 text-[0.9375rem]">
               <div>
                 <dt className="mm-label">{t("brief.goal")}</dt>
                 <dd className="text-ink">{meetingBrief.goal}</dd>
@@ -633,7 +618,7 @@ export function PredictView() {
             </dl>
             <ul className="flex flex-wrap gap-1.5 border-t border-hair pt-3">
               {attendeeProfiles.map((a) => (
-                <li key={a.name} className="inline-flex items-center gap-1.5 text-[13px] text-ink-2">
+                <li key={a.name} className="inline-flex items-center gap-1.5 text-[0.8125rem] text-ink-2">
                   {a.name}
                   <RoleTag tag={a.roleTag} />
                 </li>
@@ -647,7 +632,7 @@ export function PredictView() {
         <h1 className="mm-t-h1">{t("predict.lead")}</h1>
         <p className="mm-t-body mm-prose">{t("predict.help")}</p>
         {isExample && pureBlindMode ? (
-          <button type="button" onClick={handleEye} className="mm-textlink self-start text-[14px]">
+          <button type="button" onClick={handleEye} className="mm-textlink self-start text-[0.9375rem]">
             {t("predict.exampleHelp")}
           </button>
         ) : null}
@@ -683,7 +668,7 @@ export function PredictView() {
                   </span>
                   <div className="min-w-0 space-y-3">
                     <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="text-[16px] font-semibold text-ink">{topic.neutralTitle}</span>
+                      <span className="text-[0.9375rem] font-semibold text-ink">{topic.neutralTitle}</span>
                       <span className="mm-t-ts">{topic.timestampStart}</span>
                     </p>
                     {spec ? (
@@ -737,7 +722,7 @@ export function PredictView() {
 
       {/* Optional: pin specific remarks on the masked lanes */}
       <div className="mt-6 space-y-3">
-        <button type="button" aria-expanded={pinsOpen} onClick={() => setPinsOpen((v) => !v)} className="mm-textlink text-[14px]">
+        <button type="button" aria-expanded={pinsOpen} onClick={() => setPinsOpen((v) => !v)} className="mm-textlink text-[0.9375rem]">
           {pinsOpen ? t("predict.pinsClose") : t("predict.pinsOpen")}
         </button>
         {pinsOpen ? (
@@ -780,11 +765,11 @@ export function PredictView() {
                   className="mm-popover absolute z-30 w-[min(320px,calc(100%-16px))] space-y-3 p-3"
                   style={{ left: popover.left, top: popover.top }}
                 >
-                  <p className="flex items-center gap-2 text-[13px] text-ink-3">
+                  <p className="flex items-center gap-2 text-[0.8125rem] text-ink-3">
                     <span className="mm-t-ts">{popTurn.timestamp}</span>
                     <span className="font-medium text-ink">{popSpeaker}</span>
                   </p>
-                  {pureBlindMode ? null : <p className="line-clamp-3 text-[14px] leading-6 text-ink-2">{popTurn.text}</p>}
+                  {pureBlindMode ? null : <p className="line-clamp-3 text-[0.9375rem] leading-6 text-ink-2">{popTurn.text}</p>}
                   <div role="radiogroup" aria-label={t("pin.feel")} className="mm-segmented flex w-full">
                     {FEELS.map((feel) => (
                       <button
@@ -807,7 +792,7 @@ export function PredictView() {
                         value={pinJots[popTurn.id] ?? ""}
                         onChange={(e) => setPinJot(popTurn.id, e.target.value)}
                         placeholder={t("pin.jot")}
-                        className="mm-field !min-h-9 !text-[14px]"
+                        className="mm-field !min-h-9"
                       />
                       <Button
                         variant="quiet"

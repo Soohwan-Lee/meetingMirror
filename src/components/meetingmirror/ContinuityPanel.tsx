@@ -246,7 +246,7 @@ function DiffTab() {
           ) : null}
           <button
             type="button"
-            className="mm-textlink text-[14px]"
+            className="mm-textlink text-[0.9375rem]"
             aria-expanded={pasteOpen}
             aria-controls="next-meeting-paste"
             onClick={() => setPasteOpen((v) => !v)}
@@ -267,7 +267,7 @@ function DiffTab() {
             value={nextMeetingDraft}
             onChange={(e) => setNextMeetingDraft(e.target.value)}
             placeholder={t("diff.ph")}
-            className="mm-field resize-y !text-[15px]"
+            className="mm-field resize-y"
           />
           <div className="mm-cont-paste-actions">
             <Button
@@ -297,7 +297,7 @@ function DiffTab() {
             <span className="mm-t-xs">{nextMeetingDrift.week2Title}</span>
             {nextMeetingIsDemo ? <span className="mm-cont-tag">{t("diff.demoTag")}</span> : null}
             {!pasteOpen ? (
-              <button type="button" className="mm-textlink text-[14px]" onClick={clearNextMeetingDrift}>
+              <button type="button" className="mm-textlink text-[0.9375rem]" onClick={clearNextMeetingDrift}>
                 {t("diff.clear")}
               </button>
             ) : null}

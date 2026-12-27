@@ -11,7 +11,7 @@ import {
 } from "@/lib/ledger";
 import { evaluateLiveMinutesRewrite } from "@/lib/continuity";
 import { CfToggles, conditionViews, rowTitle } from "./SummaryDocument";
-import type { StatusTone } from "./DotMap";
+import { StatusDot, type StatusTone } from "./DotMap";
 import { ProposalText } from "./marks";
 import { AvatarStack, Chip } from "./primitives";
 import {
@@ -41,6 +41,7 @@ export function NoteSheet({
   toolbar,
   actions,
   footer,
+  openCount = 0,
   anchor,
   onAnchor,
 }: {
@@ -51,6 +52,8 @@ export function NoteSheet({
   /** Under the last line. */
   actions?: ReactNode;
   footer?: ReactNode;
+  /** Conditions nobody has written in yet, said in the sheet's own meta line (general mode). */
+  openCount?: number;
 } & ProvAnchorProps) {
   const { t, lang } = useLang();
   const {
@@ -92,16 +95,18 @@ export function NoteSheet({
         ? rawRewrite.trim()
         : null;
     const resolved = (decisionResolutions[c.rowId] ?? row?.resolution)?.status === "resolved";
+    const hasVisibleEdit = evaluation.activePatches.length > 0 || rewrite !== null;
     return {
       evaluation,
       rewrite,
-      edited: !resolved && (evaluation.activePatches.length > 0 || rewrite !== null),
+      hasVisibleEdit,
+      edited: !resolved && hasVisibleEdit,
       fillable: !resolved && Boolean(row?.openConditions.length),
     };
   }
   const edits = generalMode ? collisions.map(editsOf) : [];
   // With nothing missing there is no line to add, so nothing is promised.
-  const sheetNote = edits.some((e) => e.edited)
+  const sheetNote = edits.some((e) => e.hasVisibleEdit)
     ? t("done.gSheetSub")
     : edits.some((e) => e.fillable)
       ? t("done.gSheetEmpty")
@@ -125,6 +130,12 @@ export function NoteSheet({
                 <AvatarStack people={people} max={5} />
                 <span className="sr-only">{roster.join(", ")}</span>
               </>
+            ) : null}
+            {openCount > 0 ? (
+              <span className="mm-done-left">
+                <StatusDot tone="open" />
+                {t("map.countOpen", { n: openCount })}
+              </span>
             ) : null}
           </div>
           {toolbar ? <div className="mm-done-toolbar">{toolbar}</div> : null}
@@ -211,7 +222,7 @@ export function NoteSheet({
                     {rewrite && !resolved ? (
                       <button
                         type="button"
-                        className="mm-textlink self-start text-[14px]"
+                        className="mm-textlink mm-done-change"
                         onClick={() => setCustomMinutesRewrite(c.rowId, null)}
                         aria-label={`${c.order} · ${t("done.editedLabel")} · ${t("done.editedClear")}`}
                       >
@@ -231,6 +242,9 @@ export function NoteSheet({
                           tabIndex={0}
                           {...anchorHandlers(onAnchor, target)}
                         >
+                          <span className="mm-add-mark" aria-hidden="true">
+                            +
+                          </span>
                           <span className="min-w-0">
                             {generalMode ? (
                               <ProposalText line={p.selectedOption.patchLine} />

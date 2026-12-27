@@ -550,7 +550,7 @@ function RecallLanes({
               key={name}
               style={{ height: ROW_H }}
               title={role ? `${alias} · ${role}` : alias}
-              className="flex items-center gap-2 px-3 text-[13px]"
+              className="flex items-center gap-2 px-3 text-[0.8125rem]"
             >
               <Avatar
                 name={alias}
@@ -559,7 +559,7 @@ function RecallLanes({
                 size="sm"
               />
               <span className={`truncate ${isMe ? "font-semibold text-ink" : "text-ink-2"}`}>{alias}</span>
-              {isMe ? <span className="shrink-0 text-xs text-muted">{t("common.me")}</span> : null}
+              {isMe ? <span className="shrink-0 text-[0.8125rem] text-muted">{t("common.me")}</span> : null}
             </div>
           );
         })}
@@ -608,7 +608,7 @@ function RecallLanes({
                 ) : null}
                 {topic && topicStart ? (
                   <span
-                    className="pointer-events-none absolute left-1.5 z-[1] flex items-center whitespace-nowrap text-[11px] text-ink-3"
+                    className="pointer-events-none absolute left-1.5 z-[1] flex items-center whitespace-nowrap text-[0.8125rem] text-ink-3"
                     style={{ top: 0, height: BAND_H }}
                     title={topic.neutralTitle}
                   >
@@ -622,7 +622,7 @@ function RecallLanes({
                     {pos > 0 ? (
                       <span aria-hidden="true" className="absolute -left-px bottom-0 w-px bg-hair-2" style={{ top: BAND_H + PIN_H + 6 }} />
                     ) : null}
-                    <span className="absolute left-1 text-xs text-muted" style={{ top: BAND_H + PIN_H + 6 }}>
+                    <span className="absolute left-1 text-[0.8125rem] text-muted" style={{ top: BAND_H + PIN_H + 6 }}>
                       {phaseLabel[phase]}
                     </span>
                   </>
@@ -715,7 +715,7 @@ function RecallLanes({
       </div>
 
       {visible.length === 0 ? (
-        <p className="absolute inset-0 flex items-center justify-center text-sm text-muted">{t("map.empty")}</p>
+        <p className="absolute inset-0 flex items-center justify-center text-[0.9375rem] text-muted">{t("map.empty")}</p>
       ) : null}
     </div>
   );

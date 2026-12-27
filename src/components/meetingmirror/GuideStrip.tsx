@@ -6,8 +6,8 @@ import type { MessageKey } from "@/i18n/messages";
 import { CheckIcon, XIcon } from "./icons";
 
 /*
- * Three short steps above the tabs, for a first visit. Each one takes the
- * reader there; nothing points, covers or blocks. General mode only: study
+ * Three short steps beside the tabs, for a first visit. Only the current one is
+ * shown, and pressing it takes the reader there; nothing points, covers or blocks. General mode only: study
  * sessions never mount it, so they never touch its storage key either.
  */
 

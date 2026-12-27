@@ -17,7 +17,7 @@ import { AlertTriangleIcon, CheckCircleIcon, MinusCircleIcon, ReturnIcon } from 
 
 export type StatusTone = "open" | "filled" | "done" | "self" | "fine";
 
-/** A small round status light. Decorative: the text beside it carries the meaning. */
+/** A small status light, a different shape per state. Decorative: the text beside it carries the meaning. */
 export function StatusDot({ tone }: { tone: StatusTone }) {
   return <span className="mm-status" data-tone={tone} aria-hidden="true" />;
 }
@@ -125,7 +125,7 @@ export function EvidenceBar({
 }
 
 /* ------------------------------------------------------------------ */
-/* /mirror, left rail: one card per decision                            */
+/* /mirror, left rail: one ruled row per decision                       */
 /* ------------------------------------------------------------------ */
 
 export type DotMapLine = {
@@ -196,8 +196,9 @@ export function DotMap({
                   {String(line.order).padStart(2, "0")}
                 </span>
                 <span className="mm-map-text">{line.text}</span>
-                <span className="mm-pill mm-map-status" data-tone={line.tone}>
-                  {line.status}
+                <span className="mm-map-status">
+                  <StatusDot tone={line.tone} />
+                  <span>{line.status}</span>
                 </span>
               </button>
               {missed.length > 0 ? (

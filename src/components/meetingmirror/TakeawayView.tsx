@@ -10,6 +10,7 @@ import { evaluateLiveMinutesRewrite } from "@/lib/continuity";
 import { NoteSheet } from "./NoteSheet";
 import { MessageComposer } from "./MessageComposer";
 import { ContinuityPanel } from "./ContinuityPanel";
+import { StatusDot } from "./DotMap";
 import type { ProvAnchor } from "./lib";
 import type { MessageKey } from "@/i18n/messages";
 import { ArrowLeftIcon, DownloadIcon, LockIcon, MoreIcon, RefreshIcon, RotateCcwIcon, XIcon } from "./icons";
@@ -32,7 +33,7 @@ function BulletList({ title, bullets }: { title: string; bullets: EvidenceBullet
       <p className="mm-label">{title}</p>
       <ul className="space-y-1">
         {bullets.map((b, i) => (
-          <li key={i} className="text-[14px] leading-6 text-ink-2">
+          <li key={i} className="text-[0.9375rem] leading-6 text-ink-2">
             {b.text}
           </li>
         ))}
@@ -77,7 +78,7 @@ function PrivateNotes() {
             const labelId = `private-use-${card.rowId}`;
             return (
               <li key={card.rowId}>
-                <p className="text-[15px] leading-6 text-ink">{habit.phrase || card.microHabit.defaultPhrase}</p>
+                <p className="text-[0.9375rem] leading-6 text-ink">{habit.phrase || card.microHabit.defaultPhrase}</p>
                 <p className="mm-help">{card.microHabit.cue}</p>
                 <p id={labelId} className="mm-label">
                   {t("personal.useQ")}
@@ -179,20 +180,22 @@ export function TakeawayView() {
     [decisionLedger, meetingBrief, selectedCounterfactuals, generalMode, customMinutesRewrites, attendeeProfiles, lang],
   );
 
-  // General mode: is any open condition still uncovered by a picked line or a direct rewrite?
-  const hasUncovered = useMemo(() => {
-    if (!generalMode) return false;
-    return decisionLedger.some((row) => {
-      if (row.resolution.status === "resolved" || row.openConditions.length === 0) return false;
+  // General mode: open conditions not yet covered by a picked line or a direct rewrite.
+  const openCount = useMemo(() => {
+    if (!generalMode) return 0;
+    return decisionLedger.reduce((n, row) => {
+      if (row.resolution.status === "resolved" || row.openConditions.length === 0) return n;
       const draft = customMinutesRewrites[row.id];
       const redline = draft?.trim() ? evaluateLiveMinutesRewrite({ presetId, row, draftText: draft, lang }) : null;
-      return row.openConditions.some(
+      const left = row.openConditions.filter(
         (cond) =>
           !selectedCounterfactuals[cond.id] &&
           !(redline?.isEdited && redline.checks.some((ck) => ck.conditionId === cond.id && ck.satisfied)),
       );
-    });
+      return n + left.length;
+    }, 0);
   }, [generalMode, decisionLedger, customMinutesRewrites, selectedCounterfactuals, presetId, lang]);
+  const hasUncovered = openCount > 0;
   const hasActiveRewrite = useMemo(() => {
     if (!generalMode) return false;
     return decisionLedger.some((row) => {
@@ -201,7 +204,7 @@ export function TakeawayView() {
       return Boolean(draft?.trim()) && evaluateLiveMinutesRewrite({ presetId, row, draftText: draft, lang }).isEdited;
     });
   }, [generalMode, decisionLedger, customMinutesRewrites, presetId, lang]);
-  const hasAnyFix = activePatchCount > 0 || hasActiveRewrite;
+  const hasAnyFix = activePatchCount > 0 || hasActiveRewrite || patch.blocks.some((b) => b.addedConditions.length > 0);
   const anyConfirmed = decisionLedger.some((row) => row.resolution.status === "resolved");
   // Marked done by hand and not rechecked. It adds no line, so no subline may say one is waiting.
   const selfMarkedCount = decisionLedger.filter((row) => rowVerificationStates[row.id]?.stage === "self-marked").length;
@@ -337,14 +340,14 @@ export function TakeawayView() {
       {carriedBridges.length > 0 ? (
         <ol className="space-y-2">
           {carriedBridges.map((b, i) => (
-            <li key={b.hotspotId} className="flex items-start gap-3 text-[15px] leading-6 text-ink">
+            <li key={b.hotspotId} className="flex items-start gap-3 text-[0.9375rem] leading-6 text-ink">
               <span className="mm-num w-4 shrink-0 pt-0.5">{i + 1}</span>
               <span className="flex-1">{b.text}</span>
               <button
                 type="button"
                 onClick={() => removeCarriedBridge(b.hotspotId)}
                 aria-label={t("common.remove")}
-                className="mm-icon-btn !h-8 !w-8"
+                className="mm-icon-btn"
               >
                 <XIcon className="h-3.5 w-3.5" />
               </button>
@@ -380,11 +383,11 @@ export function TakeawayView() {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1.5">
           <span className="mm-label">{t("more.when")}</span>
-          <input value={whenCue} onChange={(e) => setCustomWhenCue(e.target.value)} className="mm-field !text-[14px]" />
+          <input value={whenCue} onChange={(e) => setCustomWhenCue(e.target.value)} className="mm-field" />
         </label>
         <label className="block space-y-1.5">
           <span className="mm-label">{t("more.then")}</span>
-          <input value={thenMove} onChange={(e) => setCustomThenMove(e.target.value)} className="mm-field !text-[14px]" />
+          <input value={thenMove} onChange={(e) => setCustomThenMove(e.target.value)} className="mm-field" />
         </label>
       </div>
     </div>
@@ -392,7 +395,7 @@ export function TakeawayView() {
 
   const habitsBody = (
     <div className="space-y-4">
-      <p className="text-[15px] leading-7 text-ink">{portrait.headline}</p>
+      <p className="text-[0.9375rem] leading-7 text-ink">{portrait.headline}</p>
       <div className="grid gap-4 sm:grid-cols-3">
         <BulletList title={t("more.strengths")} bullets={portrait.strengths} />
         <BulletList title={t("more.pressures")} bullets={portrait.pressures} />
@@ -423,7 +426,7 @@ export function TakeawayView() {
         <ul className="space-y-3">
           {contestedItems.map((it) => (
             <li key={it.moment!.id} className="space-y-1.5">
-              <p className="flex items-baseline gap-2 text-[14px] font-medium text-ink">
+              <p className="flex items-baseline gap-2 text-[0.9375rem] font-medium text-ink">
                 <span className="mm-t-ts">{it.moment!.timestampStart}</span>
                 {it.moment!.title}
               </p>
@@ -442,6 +445,12 @@ export function TakeawayView() {
       <header className="mm-done-head">
         <h1 className={generalMode ? "mm-done-h1" : "mm-t-h1"}>{t(headline)}</h1>
         <p className="mm-done-sub">{t(subline, { n: selfMarkedCount })}</p>
+        {openCount > 0 ? (
+          <p className="mm-done-left">
+            <StatusDot tone="open" />
+            {t("map.countOpen", { n: openCount })}
+          </p>
+        ) : null}
         {headline === "done.emptyTitle" ? (
           <div className="mm-done-head-actions">
             <Button onClick={applyRecommendedFixes}>{t("done.fillAll")}</Button>
@@ -466,6 +475,7 @@ export function TakeawayView() {
             rowsById={rowsById}
             anchor={anchor}
             onAnchor={setAnchor}
+            openCount={openCount}
             toolbar={generalMode ? undefined : studyToolbar}
             actions={generalMode ? actions : undefined}
             footer={<div className="mm-done-foot">{auditFold}</div>}
@@ -476,16 +486,14 @@ export function TakeawayView() {
         </div>
       </div>
 
-      {generalMode ? (
-        <>
-          <p className="mm-help mm-done-session">{t("done.gSessionNote")}</p>
-          <ContinuityPanel />
-        </>
-      ) : null}
+      {generalMode ? <p className="mm-help mm-done-session">{t("done.gSessionNote")}</p> : null}
+
+      {/* Everything optional, as one ruled list. */}
+      <div className="mm-folds">
+      {generalMode ? <ContinuityPanel /> : null}
 
       {generalMode || studyViewMode === "split" ? (
         <Fold
-          className="mt-4"
           title={t(generalMode ? "personal.gFoldTitle" : "personal.foldTitle")}
           meta={
             <>
@@ -555,7 +563,7 @@ export function TakeawayView() {
                   onChange={(e) => setCheckIn({ note: e.target.value, saved: false })}
                   placeholder={t("checkin.notePh")}
                   aria-label={t("checkin.notePh")}
-                  className="mm-field !text-[14px]"
+                  className="mm-field"
                 />
                 <Button size="sm" className="!min-h-11" disabled={checkIn.outcome === "unset"} onClick={() => setCheckIn({ saved: true })}>
                   {checkIn.saved ? t("common.saved") : t("common.save")}
@@ -572,7 +580,7 @@ export function TakeawayView() {
                 value={followUpTranscript}
                 onChange={(e) => setFollowUpTranscript(e.target.value)}
                 placeholder={t("followup.ph")}
-                className="mm-field resize-y !text-[15px]"
+                className="mm-field resize-y"
               />
               <Button
                 variant="secondary"
@@ -589,11 +597,11 @@ export function TakeawayView() {
                     {followUpReport.appeared ? t("followup.appeared") : t("followup.notYet")}
                   </Chip>
                   {followUpReport.evidenceQuotes.map((q, i) => (
-                    <p key={i} className="rounded-[10px] bg-accent-tint px-3 py-2 text-[14px] leading-6 text-ink">
+                    <p key={i} className="rounded-[8px] bg-accent-tint px-3 py-2 text-[0.9375rem] leading-6 text-ink">
                       {q}
                     </p>
                   ))}
-                  <p className="text-[14px] leading-6 text-ink">{followUpReport.reflectionPrompt}</p>
+                  <p className="text-[0.9375rem] leading-6 text-ink">{followUpReport.reflectionPrompt}</p>
                 </div>
               ) : null}
             </div>
@@ -606,7 +614,7 @@ export function TakeawayView() {
             <div className="space-y-5">
               {PROBE_KEYS.map((k) => (
                 <div key={k} className="space-y-2">
-                  <p id={`probe-${k}`} className="text-[14px] leading-6 text-ink">
+                  <p id={`probe-${k}`} className="text-[0.9375rem] leading-6 text-ink">
                     {t(`probe.${k}`)}
                   </p>
                   <LikertScale labelId={`probe-${k}`} value={postProbe[k]} onChange={(v) => setPostProbeItem(k, v)} />
@@ -619,6 +627,7 @@ export function TakeawayView() {
           </Fold>
         ) : null}
       </section>
+      </div>
 
       <GlassBar
         width="max-w-none"

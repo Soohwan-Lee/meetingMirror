@@ -4,74 +4,115 @@
  * Ink only: nothing may hint at a gap or at a right answer.
  */
 @layer components {
+  .mm-guess .mm-read-head {
+    padding: 40px 0 28px;
+  }
+  .mm-guess .mm-read-head > .mm-t-body {
+    font-size: var(--t-lead);
+    line-height: 1.55;
+  }
+  .mm-read-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 16px;
+    font-size: var(--t-meta);
+    line-height: 1.54;
+    color: var(--ink-3);
+  }
   .mm-guess .mm-read-card {
     scroll-margin-block: 72px 104px;
   }
-
-  /* A card waiting its turn is one row, so the bottom bar never covers a tall one. */
+  /* A row waiting its turn is one line, so the bottom bar never covers a tall one. */
   .mm-guess .mm-read-card[data-state="todo"] {
-    padding-block: 12px;
+    padding-block: 14px;
   }
+
+  /* Which topic, the line itself, and what can be done with it, on one baseline. */
   .mm-guess-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 16px;
   }
   .mm-guess-row > .mm-t-xs {
-    flex: none;
     white-space: nowrap;
   }
+  .mm-guess-row > .mm-textlink {
+    font-size: var(--t-meta);
+  }
   .mm-guess-line {
-    flex: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 15.5px;
+    font-size: var(--t-ui);
     font-weight: 500;
     color: var(--ink-3);
   }
-  .mm-guess-row > .mm-textlink {
-    flex: none;
+  .mm-read-card[data-state="active"] .mm-guess-row > .mm-t-xs {
+    font-weight: var(--w-semi);
+    color: var(--ink);
+  }
+  .mm-guess .mm-read-body {
+    margin-top: 18px;
+  }
+  .mm-guess .mm-read-mini {
+    margin-top: 10px;
+  }
+  /* Everything under the line keeps the line's left edge. */
+  @media (min-width: 640px) {
+    .mm-guess .mm-read-body,
+    .mm-guess .mm-read-mini {
+      padding-left: 88px;
+    }
+  }
+  /* Phones: the line takes the width and the topic moves to the right edge. */
+  @media (max-width: 639px) {
+    .mm-guess .mm-read-head {
+      padding: 24px 0 20px;
+    }
+    .mm-guess-row {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      column-gap: 12px;
+    }
+    .mm-guess-row > .mm-t-xs {
+      grid-row: 1;
+      grid-column: 2;
+    }
+    .mm-guess-row > :is(.mm-guess-line, .mm-docline) {
+      grid-row: 1;
+      grid-column: 1;
+    }
+    .mm-read-card[data-state="done"] .mm-guess-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .mm-read-card[data-state="done"] .mm-guess-row > .mm-docline {
+      grid-column: 1 / -1;
+    }
+    .mm-read-card[data-state="done"] .mm-guess-row > .mm-t-xs {
+      grid-row: 2;
+    }
+    .mm-read-card[data-state="done"] .mm-guess-row > .mm-textlink {
+      grid-row: 2;
+      grid-column: 1;
+      justify-self: start;
+    }
   }
 
   /* The two numbered questions */
-  .mm-guess .mm-read-body {
-    padding-top: 4px;
-  }
   .mm-guess-q {
     display: flex;
-    align-items: flex-start;
-    gap: 10px;
+    align-items: baseline;
+    gap: 6px;
   }
   .mm-guess-q > .mm-read-q {
     min-width: 0;
     border-radius: 4px;
   }
-  .mm-guess-num {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    font-size: 13px;
-    font-weight: var(--w-bold);
-    line-height: 1;
-  }
-  .mm-guess-num[data-state="current"] {
-    background: var(--ink);
-    color: #ffffff;
-  }
-  .mm-guess-num[data-state="answered"] {
-    background: var(--well-2);
-    color: var(--ink);
-  }
-  .mm-guess-num[data-state="waiting"] {
-    box-shadow: inset 0 0 0 1.5px var(--ink-3);
-    color: var(--ink-3);
+  .mm-guess .mm-read-room {
+    margin-top: 8px;
+    padding-top: 20px;
   }
   .mm-guess .mm-read-room[data-waiting="true"] .mm-read-q {
     color: var(--ink-3);
@@ -80,9 +121,9 @@
   /* Progress, said in words beside the main button */
   .mm-guess-feedback {
     min-width: 0;
-    font-size: 14px;
+    font-size: var(--t-meta);
     font-weight: 500;
-    line-height: 20px;
+    line-height: 1.54;
     color: var(--ink-2);
   }
   @media (max-width: 479px) {
@@ -92,7 +133,6 @@
     /* Leave the sentence two lines at most beside the longer English button. */
     .mm-guess .mm-glassbar .mm-btn[data-variant] {
       padding-inline: 12px;
-      font-size: 14.5px;
     }
   }
 }

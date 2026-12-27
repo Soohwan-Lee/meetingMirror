@@ -11,7 +11,7 @@ import { Button, RoomScale, roomPickKey, type RoomPick } from "./primitives";
 /*
  * Personal View: my read next to what can be compared, one decision at a
  * time. Ink only, no names, and nothing is shown before I have a read.
- * General mode numbers the three cards, can compare against labelled sample
+ * General mode numbers the three sections, can compare against labelled sample
  * answers (never scored) and ends on the way back to the shared notes. Study
  * mode keeps its own wording and layout.
  */
@@ -204,7 +204,7 @@ export function PersonalMirrorView({
         </div>
 
         <div className="mm-personal-stage" key={rowId}>
-          <div className="mm-card" data-step={generalMode ? "1" : undefined}>
+          <div className="mm-personal-sec" data-step={generalMode ? "1" : undefined}>
             <h2 ref={headingRef} tabIndex={-1} className="mm-personal-line">
               {card.recordedLine}
             </h2>
@@ -271,7 +271,7 @@ export function PersonalMirrorView({
             <p className="mm-personal-locked">{t("personal.gLocked")}</p>
           ) : (
             <>
-              <div className="mm-card" data-step={generalMode ? "2" : undefined}>
+              <div className="mm-personal-sec" data-step={generalMode ? "2" : undefined}>
                 <h3 className={headClass}>{t(generalMode ? "personal.gMoment" : "personal.moment")}</h3>
                 {moment ? (
                   <div className="mm-personal-stack">
@@ -290,7 +290,7 @@ export function PersonalMirrorView({
                 )}
               </div>
 
-              <div className="mm-card" data-step={generalMode ? "3" : undefined}>
+              <div className="mm-personal-sec" data-step={generalMode ? "3" : undefined}>
                 <h3 className={headClass}>{t(generalMode ? "personal.gNext" : "personal.next")}</h3>
                 <div className="mm-personal-stack">
                   <p className="mm-label">{microHabit.cue}</p>
@@ -337,7 +337,8 @@ export function PersonalMirrorView({
                 {!expectation ? null : fixable ? (
                   <Button onClick={() => onFixInGroup(rowId)}>{t("personal.gToGroup")}</Button>
                 ) : (
-                  <Button onClick={next ? () => goNext(next.rowId) : onSend}>
+                  // Solid ink is kept for the way back to the shared notes.
+                  <Button variant="secondary" onClick={next ? () => goNext(next.rowId) : onSend}>
                     {t(next ? "personal.nextRow" : "personal.toSend")}
                   </Button>
                 )}
@@ -345,10 +346,7 @@ export function PersonalMirrorView({
             </div>
           ) : (
             <div className="mm-personal-bar">
-              <Button
-                variant={fixable ? "secondary" : "primary"}
-                onClick={next ? () => goNext(next.rowId) : onSend}
-              >
+              <Button variant="secondary" onClick={next ? () => goNext(next.rowId) : onSend}>
                 {t(next ? "personal.nextRow" : "personal.toSend")}
               </Button>
               {fixable ? <Button onClick={() => onFixInGroup(rowId)}>{t("personal.toGroup")}</Button> : null}

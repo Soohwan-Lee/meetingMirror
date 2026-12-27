@@ -267,7 +267,7 @@ export function DivergenceHero({
 
         <div className="mm-hero-cause">
           <div className="mm-hero-cause-text space-y-3">
-            <p className="text-[14px] leading-[22px] text-ink-2">{hero.causeSummary}</p>
+            <p className="text-[0.9375rem] leading-[22px] text-ink-2">{hero.causeSummary}</p>
             {causeQuote ? (
               <Bubble
                 name={causeQuote.name}
@@ -700,7 +700,7 @@ export function GapCard({
                     {probeLocked ? <p className="mm-help !text-ink">{t("probe.locked")}</p> : null}
                     {(["W1", "W2", "W3"] as const).map((key) => (
                       <div key={key} className="space-y-2">
-                        <p id={`gap-probe-${c.rowId}-${key}`} className="text-[14px] leading-6 text-ink">
+                        <p id={`gap-probe-${c.rowId}-${key}`} className="text-[0.9375rem] leading-6 text-ink">
                           {t(`probe.${key}`)}
                         </p>
                         <LikertScale
@@ -731,7 +731,7 @@ export function GapCard({
             ) : (
               <span />
             )}
-            <button type="button" onClick={() => onInspect(c.rowId, null)} className="mm-textlink text-[14px]">
+            <button type="button" onClick={() => onInspect(c.rowId, null)} className="mm-textlink text-[0.9375rem]">
               {t("gap.evidence")}
               <ArrowRightIcon className="h-3.5 w-3.5" />
             </button>

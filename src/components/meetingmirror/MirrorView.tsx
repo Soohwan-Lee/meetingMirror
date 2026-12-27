@@ -423,9 +423,9 @@ export function MirrorView() {
               {decisionLedger.map((row) => (
                 <li key={row.id}>
                   <DocLine>
-                    <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 sm:flex-nowrap">
                       <span>{row.recordedAs || row.topicTitle}</span>
-                      <span className="mm-t-ts">{row.timestampRange}</span>
+                      <span className="mm-t-ts flex-none">{row.timestampRange}</span>
                     </span>
                   </DocLine>
                 </li>
@@ -434,7 +434,7 @@ export function MirrorView() {
             <p className="mm-t-body border-t border-hair pt-4">{analysis.oneLineMirror.tradeoffSummary}</p>
           </div>
         </section>
-        <div className="space-y-3">
+        <div>
           {analysis.moments.map((m) => (
             <Fold key={m.id} title={m.title} meta={<span className="mm-t-ts">{m.timestampStart}</span>}>
               <div className="space-y-3">
@@ -451,7 +451,7 @@ export function MirrorView() {
                   }
                   placeholder={t("mirror.c0NotePh")}
                   aria-label={`${m.title} · ${t("mirror.c0NotePh")}`}
-                  className="mm-field resize-y !text-[14px]"
+                  className="mm-field resize-y"
                 />
               </div>
             </Fold>
@@ -548,7 +548,7 @@ export function MirrorView() {
 
   // Study sessions only; general mode builds its own head around the same tabs.
   const lensTabs = hasLenses ? (
-    <div className="mm-lens" data-study="true">
+    <div className="mm-lens" data-study="true" data-ink={lens === "personal" ? "plain" : undefined}>
       <LensTabs value={lens} onChange={setActiveMirrorLens} idBase="lens" />
     </div>
   ) : null;
@@ -682,7 +682,8 @@ export function MirrorView() {
     };
 
     const lensHead = hasLenses ? (
-      <div className="mm-lens">
+      <div className="mm-lens" data-ink={lens === "personal" ? "plain" : undefined}>
+        <LensTabs value={lens} onChange={setActiveMirrorLens} idBase="lens" />
         <GuideStrip
           guessedFirst={Object.values(roomExpectations).some((e) => e?.timing === "before-mirror")}
           fixed={hasAnyFix}
@@ -697,7 +698,6 @@ export function MirrorView() {
           }}
           onSend={() => router.push("/takeaway")}
         />
-        <LensTabs value={lens} onChange={setActiveMirrorLens} idBase="lens" />
         {/* Personal View says what it is on its own lock bar. */}
         {lens === "group" ? <p className="mm-lens-why">{t("lens.gGroupWhy")}</p> : null}
       </div>
@@ -936,7 +936,7 @@ export function MirrorView() {
             <Button variant="quiet" size="sm" leading={<ArrowLeftIcon className="h-4 w-4" />} onClick={() => router.push("/predict")}>
               <span className="sr-only sm:not-sr-only">{t("common.back")}</span>
             </Button>
-            <span className="truncate text-[13px] tabular-nums text-ink-3">
+            <span className="truncate text-[0.8125rem] tabular-nums text-ink-3">
               {t("gap.bar", { n: collided.length, m: activePatchCount })}
             </span>
           </>

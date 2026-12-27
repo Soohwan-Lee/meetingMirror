@@ -249,7 +249,7 @@ export function InspectorSheet({
             <h3 id="insp-said" className="mm-gap-label !mb-0">
               {t("inspector.said")}
             </h3>
-            <button type="button" onClick={() => setShowAll((v) => !v)} className="mm-textlink text-[13px]">
+            <button type="button" onClick={() => setShowAll((v) => !v)} className="mm-textlink text-[0.8125rem]">
               {showAll ? t("inspector.less") : t("inspector.all")}
             </button>
           </div>
@@ -305,14 +305,14 @@ export function InspectorSheet({
             <h3 className="mm-gap-label">{t("inspector.team")}</h3>
             {isProtected ? (
               <>
-                <p className="text-[14px] leading-6 text-ink">{hotspot.mediatedSummary}</p>
+                <p className="text-[0.9375rem] leading-6 text-ink">{hotspot.mediatedSummary}</p>
                 {namesLocked ? (
-                  <p className="flex items-center gap-1.5 text-[13px] text-muted">
+                  <p className="flex items-center gap-1.5 text-[0.8125rem] text-muted">
                     <LockTinyIcon />
                     {t("inspector.namesLocked")}
                   </p>
                 ) : askNames ? (
-                  <div className="space-y-3 rounded-[12px] bg-accent-tint p-4 text-[14px] text-ink">
+                  <div className="space-y-3 rounded-[8px] bg-accent-tint p-4 text-[0.9375rem] text-ink">
                     <p>{t("inspector.namesWarn")}</p>
                     <div className="flex gap-2">
                       <Button variant="secondary" size="sm" onClick={() => setAskNames(false)}>
@@ -324,7 +324,7 @@ export function InspectorSheet({
                     </div>
                   </div>
                 ) : (
-                  <button type="button" onClick={showNames} className="mm-textlink text-[13px]">
+                  <button type="button" onClick={showNames} className="mm-textlink text-[0.8125rem]">
                     {t("inspector.namesShow")}
                   </button>
                 )}
@@ -333,14 +333,14 @@ export function InspectorSheet({
               <>
                 <ul className="space-y-2">
                   {hotspot.reactions.map((r) => (
-                    <li key={r.speaker} className="text-[14px] leading-6">
+                    <li key={r.speaker} className="text-[0.9375rem] leading-6">
                       <span className="font-medium text-ink">{r.speaker}</span>
                       <span className="text-ink-3"> · {t(REACTION_KEY[r.feel])}</span>
                       {r.privateRead ? <span className="block text-ink-2">{r.privateRead}</span> : null}
                     </li>
                   ))}
                 </ul>
-                <button type="button" onClick={() => setMediationMode("mediated")} className="mm-textlink text-[13px]">
+                <button type="button" onClick={() => setMediationMode("mediated")} className="mm-textlink text-[0.8125rem]">
                   {t("inspector.namesHide")}
                 </button>
               </>
@@ -393,7 +393,7 @@ export function InspectorSheet({
 
             {reflection.stance !== "unset" && reflection.stance !== "confirmed" ? (
               <label className="block space-y-1.5">
-                <span className="flex items-center justify-between text-[13px] text-ink-3">
+                <span className="flex items-center justify-between text-[0.8125rem] text-ink-3">
                   {reflection.stance === "contested" ? t("inspector.why") : t("inspector.context")}
                   {reflection.stance === "contested" ? (
                     <span className={`mm-num ${substantive >= MIN_REASON ? "!text-ink" : ""}`}>
@@ -411,10 +411,10 @@ export function InspectorSheet({
                   }}
                   placeholder={t("inspector.whyPh")}
                   aria-invalid={flash || undefined}
-                  className={`mm-field resize-y !text-[14px] leading-6 ${flash ? "mm-flash !shadow-[inset_0_0_0_1.5px_var(--ink)]" : ""}`}
+                  className={`mm-field resize-y leading-6 ${flash ? "mm-flash !shadow-[inset_0_0_0_1.5px_var(--ink)]" : ""}`}
                 />
-                {flash ? <span className="block text-[13px] font-bold text-ink">{t("inspector.whyMin", { n: MIN_REASON })}</span> : null}
-                {lowEffort ? <span className="block text-[13px] font-bold text-ink">{t("inspector.lowEffort")}</span> : null}
+                {flash ? <span className="block text-[0.8125rem] font-bold text-ink">{t("inspector.whyMin", { n: MIN_REASON })}</span> : null}
+                {lowEffort ? <span className="block text-[0.8125rem] font-bold text-ink">{t("inspector.lowEffort")}</span> : null}
               </label>
             ) : null}
 
@@ -437,7 +437,7 @@ export function InspectorSheet({
         {bridgeText ? (
           <section className="mm-insp-sec space-y-3">
             <h3 className="mm-gap-label">{t("inspector.bridge")}</h3>
-            <p className="text-[14px] leading-6 text-ink">{bridgeText}</p>
+            <p className="text-[0.9375rem] leading-6 text-ink">{bridgeText}</p>
             <Button
               variant={carried ? "secondary" : "primary"}
               size="sm"
@@ -448,7 +448,7 @@ export function InspectorSheet({
             >
               {carried ? t("inspector.carried") : t("inspector.carry")}
             </Button>
-            {carryFull ? <p className="text-[13px] text-muted">{t("inspector.carryFull")}</p> : null}
+            {carryFull ? <p className="text-[0.8125rem] text-muted">{t("inspector.carryFull")}</p> : null}
           </section>
         ) : null}
 
@@ -461,7 +461,7 @@ export function InspectorSheet({
                   {probeLocked ? <p className="mm-help !text-ink">{t("probe.locked")}</p> : null}
                   {(["W1", "W2", "W3"] as const).map((key) => (
                     <div key={key} className="space-y-2">
-                      <p id={`probe-${key}`} className="text-[14px] leading-6 text-ink">
+                      <p id={`probe-${key}`} className="text-[0.9375rem] leading-6 text-ink">
                         {t(`probe.${key}`)}
                       </p>
                       <LikertScale

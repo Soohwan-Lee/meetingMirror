@@ -21,9 +21,10 @@ import { TomorrowTrack } from "./TomorrowTrack";
 import { LiveChecks, useRewriteDraft, type TomorrowWorkbenchData } from "./TomorrowWorkbench";
 
 /*
- * One decision at a time, as three numbered cards: why the line could play
- * out two ways, the condition to write in, and (optional, shut until asked
- * for) whether teammates would start the same way. Nothing advances on its own.
+ * One decision at a time on one sheet, in three numbered sections: why the line
+ * could play out two ways, the condition to write in, and (optional, shut until
+ * asked for) whether teammates would start the same way. Nothing advances on
+ * its own.
  */
 
 const QUOTE_PRIORITY = ["cutoff", "concern", "question", "answer", "closure"] as const;
@@ -162,18 +163,17 @@ export function LineStage({
       data-fixed={(selfMarked ? verification.modelAligned : fixed || !canMark) ? "true" : undefined}
     >
       {/* 1. The line, and why it could go two ways */}
-      <div className="mm-card mm-stage-reason" data-step="1">
-        <div className="mm-stage-marks">
-          <span className="mm-pill">{position}</span>
-          {selfMarked ? (
-            <span className="mm-pill" data-tone="self">
-              {t("map.self")}
-            </span>
-          ) : null}
-        </div>
+      <div className="mm-stage-sec mm-stage-reason" data-step="1">
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className="mm-stage-line">
           {liveEval.isEdited && rewrite ? rewrite : original}
         </h2>
+        {selfMarked && whoView && hasPair ? (
+          <div className="mm-stage-marks">
+            <span className="mm-pill" data-tone="self">
+              {t("map.self")}
+            </span>
+          </div>
+        ) : null}
         <div className="mm-stage-next">
           {whoView && hasPair ? (
             <>
@@ -213,7 +213,7 @@ export function LineStage({
       </div>
 
       {/* 2. The missing conditions, one at a time */}
-      <div className="mm-card mm-stage-tray" data-step="2" role="group" aria-labelledby={fillId}>
+      <div className="mm-stage-sec mm-stage-tray" data-step="2" role="group" aria-labelledby={fillId}>
         <div className="mm-stage-tray-head">
           <h3 id={fillId} className="mm-stage-h mm-step-h">
             {canMark ? t("gap.s2Title") : selfMarked ? t("map.self") : t("gap.fillNone")}
@@ -354,7 +354,7 @@ export function LineStage({
 
       {/* 3. Would everyone start the same way? Optional, so it waits to be opened. */}
       {showProbe ? (
-        <div className="mm-card mm-stage-check" data-step="3" data-open={probeOpen ? "true" : undefined}>
+        <div className="mm-stage-sec mm-stage-check" data-step="3" data-open={probeOpen ? "true" : undefined}>
           <h3>
             <button
               type="button"
@@ -385,11 +385,14 @@ export function LineStage({
         <button type="button" className="mm-icon-btn mm-stage-back" aria-label={t("common.back")} onClick={onBack}>
           <ArrowLeftIcon className="h-[18px] w-[18px]" />
         </button>
-        <span className="mm-stage-steps" aria-hidden="true">
-          {tones.map((tone, i) => (
-            <span key={i} data-tone={tone} data-active={i === index ? "true" : undefined} />
-          ))}
-        </span>
+        <div className="mm-stage-where">
+          <span className="mm-stage-pos">{position}</span>
+          <span className="mm-stage-steps" aria-hidden="true">
+            {tones.map((tone, i) => (
+              <span key={i} data-tone={tone} data-active={i === index ? "true" : undefined} />
+            ))}
+          </span>
+        </div>
         <Button variant={next.quiet ? "secondary" : "primary"} className="mm-stage-go" onClick={next.onClick}>
           {next.label}
         </Button>
