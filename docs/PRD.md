@@ -1,4 +1,4 @@
-# PRD: MeetingMirror (Split Mirror: Group View + Personal View · Ver.22.0)
+# PRD: MeetingMirror (Split Mirror: Group View + Personal View · Ver.23.0)
 
 ## 1. Product Summary
 
@@ -48,4 +48,4 @@ Legacy routes (`/moments`, `/portrait`, `/experiment`, `/follow-up`) redirect cl
 - **`sessionStorage`-only persistence:** All transcripts, actual notes, packets, expectations, habits, rewrites, study telemetry, and continuity records live strictly in `sessionStorage` (`meetingmirror:v7`), never `localStorage` (except `meetingmirror:lang`) and never a database.
 - **Strict Group vs. Personal privacy boundary:** `roomExpectations` and `personalHabits` never enter `MM1:` share codes, copied notes, or team messages; Personal View suppresses team splits under `< 2` independent peers or `<= 2` speakers and quotes only verified `focusPerson` turns; private notes stay collapsed and unmounted by default on `/takeaway`.
 - **Behavior-level only (FIT) & hidden theory labels:** Low-threat wording (`다시 짚어볼 내 한마디`, `먼저 확인하면 엇갈림을 줄일 수 있어요`), zero personality scores, IPA/TKI strictly inside `internalAnalysis` and collapsed `InteractionDynamicsPanel`.
-- **Warm Paper & Calm Ink discipline:** Zero red buttons, zero pixel/bitmap or serif fonts, zero UI emojis, zero Hangul in mono fonts, WCAG AA text (`>= 4.5:1`) & non-text (`>= 3.0:1`), `data-ink="plain"` on `/predict`, Personal View, `C0`, and study entry, and full 1:1 `en`/`ko` parity (`583` keys each).
+- **Warm Paper & Calm Ink discipline:** Zero red buttons, zero pixel/bitmap or serif fonts, zero UI emojis, zero Hangul in mono fonts, WCAG AA text (`>= 4.5:1`, `--amber-ink: #92400e` `>= 5.88:1`) & non-text (`>= 3.0:1`), `data-ink="plain"` on `/predict`, Personal View, `C0`, and study entry, consistent 4-step general header (`Pick a meeting → My guess → Check → Send`, study descriptor hidden), zero `"리허설/dry-run/rehearse"`, and full 1:1 `en`/`ko` parity (`650` keys each).

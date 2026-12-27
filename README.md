@@ -55,7 +55,7 @@ Most meeting AI tools assume every conversation reduces cleanly to **one consens
 | **Summary AI** *(Otter, Read.ai, Granola)* | No | No *(smooths over hesitation)* | No | No |
 | **Detection-Only Probing** *(EMNLP 2026)* | Transcript only | Raw divergent choices only | No *(no post-detection framing or training)* | No |
 | **Single-User Coach** *(MeetingCoach, tAIfa)* | No | No *(public/upfront scorecards)* | Passive AI verdicts only | No |
-| **MeetingMirror (`Ver.22.0`)** | **Yes** *(actual notes + dynamic `/api/probe`)* | **Yes** *(Group View: shared note conditions & sequence)* | **Yes** *(Personal View: private expectation calibration + next-meeting habit)* | **Yes** *(`open` → `model-aligned` → `self-marked` ≠ `recheck-verified`)* |
+| **MeetingMirror (`Ver.23.0`)** | **Yes** *(actual notes + dynamic `/api/probe`)* | **Yes** *(Group View: 2+1 guided note conditions & sequence)* | **Yes** *(Personal View: private expectation calibration + labelled sample team + next-meeting habit)* | **Yes** *(`open` → `model-aligned` → `self-marked` ≠ `recheck-verified`)* |
 
 ---
 
@@ -83,38 +83,38 @@ MeetingMirror separates **public face-saving team alignment** from **private ind
 <table>
   <tr>
     <td width="50%">
-      <b>1 · Home — Split Mirror Hero (<code>/</code>)</b><br/>
-      Live dual-tab preview letting visitors toggle between <b>Group View</b> (1-tap condition fix re-ordering tomorrow) and <b>Personal View</b> (private expectation check + next-meeting line), plus 4 everyday meetings and custom transcript + optional actual notes upload.
+      <b>1 · Home — Split Mirror Hero &amp; 3-Step Story (<code>/</code>)</b><br/>
+      Live dual-tab preview (<b>Group View</b> + <b>Personal View</b>) above an immediate 3-step <i>How does it work?</i> strip, 4 everyday meetings, and custom transcript + optional actual notes upload.
       <br/><br/>
-      <img src="docs/screenshots/01-setup.png" alt="Step 1 Home — Split Mirror hero with Group View and Personal View preview" />
+      <img src="docs/screenshots/01-setup.png" alt="Step 1 Home — Split Mirror hero and 3-step How It Works strip" />
     </td>
     <td width="50%">
-      <b>2 · 2-Tap Blind Check (<code>/predict</code>)</b><br/>
-      Calm monochrome sheet (<code>data-ink="plain"</code>, zero conflict tints or ticks): pick your first move, then tap a 5-point room expectation scale (<code>Surely same</code> .. <code>Surely different</code>). Frozen automatically once results open.
+      <b>2 · My Guess — Numbered 2-Tap Check (<code>/predict</code>)</b><br/>
+      Calm monochrome sheet (<code>data-ink="plain"</code>, zero conflict tints or ticks): visible numbered steps ① first move and ② 5-point room expectation scale, frozen automatically once results open.
       <br/><br/>
-      <img src="docs/screenshots/02-predict.png" alt="Step 2 Blind Check — 2-tap first move and 5-point room expectation scale" />
+      <img src="docs/screenshots/02-predict.png" alt="Step 2 My Guess — numbered 2-tap first move and 5-point room expectation scale" />
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <b>3A · Group View (<code>/mirror</code>)</b><br/>
-      Sticky left Decision Rail with clickable evidence ticks paired with verbatim quotes, Tomorrow Morning Cards, selectable condition fixes, live rewrite, and 4-state anti-self-grading <code>ExecutionProbe</code>.
+      <b>3A · Group View — Guided 2+1 Check (<code>/mirror</code>)</b><br/>
+      Calm 2-column workspace: left rail with plain <i>missed remarks</i> link &amp; tucked <i>More</i> fold, paired with numbered cards ① <i>Why could this go two ways?</i>, ② <i>Add what's missing</i> (one condition at a time), and optional collapsed ③ team execution check.
       <br/><br/>
-      <img src="docs/screenshots/03-mirror.png" alt="Step 3A Group View — Decision rail, Tomorrow Morning Cards, condition fixes, and ExecutionProbe" />
+      <img src="docs/screenshots/03-mirror.png" alt="Step 3A Group View — Calm 2+1 decision check with GuideStrip and progressive disclosure" />
     </td>
     <td width="50%">
-      <b>3B · Personal View (<code>/mirror</code>)</b><br/>
-      Strictly private monochrome training mirror comparing your frozen hunch against anonymized <code>observed-team</code> answers (zero speaker names), a verified own-turn revisit, and an editable next-meeting question.
+      <b>3B · Personal View — Private Calibration (<code>/mirror</code>)</b><br/>
+      Strictly private monochrome mirror comparing your frozen hunch against real anonymous team answers (or labelled sample answers on examples), a verified own-turn revisit, and an editable next-meeting question.
       <br/><br/>
-      <img src="docs/screenshots/03b-personal.png" alt="Step 3B Personal View — Private calibration card, own-turn revisit, and next-meeting micro-habit" />
+      <img src="docs/screenshots/03b-personal.png" alt="Step 3B Personal View — Private numbered calibration cards with sample team comparison" />
     </td>
   </tr>
   <tr>
     <td colspan="2">
       <b>4 · Send &amp; Carryover (<code>/takeaway</code>)</b><br/>
-      Edited Notes card (honest neutral <code>self-marked</code> pills vs. emerald team-rechecked bars) beside a dark graphite (<code>#18181B</code>) face-saving team message card, Week-2 Drift Diff (<code>held</code> / <code>slipped</code> / <code>recurred</code> / <code>unobserved</code>), and a collapsed-by-default private next-meeting memo fold.
+      Edited Notes card beside the dark graphite (<code>#18181B</code>) face-saving team message card with explicit <i>nothing is sent automatically</i> reassurance, tab-storage notice, collapsed optional Week-2 drift fold, and collapsed unmounted private memo fold.
       <br/><br/>
-      <img src="docs/screenshots/04-takeaway.png" alt="Step 4 Send — Edited Notes card, dark graphite team message card, Week-2 continuity, and collapsed private memo fold" width="960" />
+      <img src="docs/screenshots/04-takeaway.png" alt="Step 4 Send — Edited Notes card, dark graphite message card, optional Week-2 fold, and collapsed private memo" width="960" />
     </td>
   </tr>
 </table>
@@ -187,22 +187,22 @@ src/
 │       ├── refine/route.ts            # POST — refine-moment & recompose-portrait
 │       └── follow-up/route.ts         # POST — later-transcript cue detection
 ├── components/meetingmirror/
-│   ├── HeaderNav.tsx                  # 56px frosted alabaster header (3-step general / 4-step study)
-│   ├── SetupView.tsx & ShowcaseWindow.tsx # Split Mirror hero (Group/Personal preview) + actual-notes composer
+│   ├── HeaderNav.tsx                  # 56px frosted alabaster header (consistent 4 steps; descriptor hidden in study)
+│   ├── SetupView.tsx, ShowcaseWindow.tsx & HowItWorks.tsx # Split Mirror hero, 3-step visual strip & actual-notes composer
 │   ├── ScenarioBento.tsx & demoModel.ts   # 2×2 everyday meetings grid
-│   ├── PredictView.tsx                # 2-tap first move + 5-point room expectation (data-ink="plain")
-│   ├── MirrorView.tsx & PersonalMirrorView.tsx # Dual-Lens switcher, Group View, strictly private Personal View
-│   ├── DotMap.tsx & LineStage.tsx     # Sticky Decision Rail + spacious Group View cards + inline reopen
+│   ├── PredictView.tsx                # Numbered 2-tap first move + 5-point room expectation (data-ink="plain")
+│   ├── MirrorView.tsx, PersonalMirrorView.tsx & GuideStrip.tsx # Dual-Lens switcher, dismissible guide, Group & Personal views
+│   ├── DotMap.tsx & LineStage.tsx     # Calm rail ('missed remarks' + More fold) & 2+1 progressive Group View cards
 │   ├── TomorrowTrack.tsx              # Side-by-side Tomorrow Morning Cards + calm forward-looking copy
-│   ├── ExecutionProbe.tsx             # 4-stance probe, 4-state honesty, draft-mismatch/deadlock/stale notices
+│   ├── ExecutionProbe.tsx             # 4-stance probe (embedded single-pill mode in general / full stepper in study)
 │   ├── TomorrowWorkbench.tsx & marks.tsx # Per-person order view, live keystroke checks, proposal helpers
 │   ├── NoteSheet.tsx                  # Edited Notes card (neutral self-marked vs. emerald team-rechecked)
-│   ├── MessageComposer.tsx            # Dark graphite card (#18181B) with neutral check-in & recheck code
-│   ├── ContinuityPanel.tsx            # Week-2 drift (held/slipped/recurred/unobserved), reality check, blind spots
+│   ├── MessageComposer.tsx            # Dark graphite card (#18181B) with neutral check-in & no-auto-send reassurance
+│   ├── ContinuityPanel.tsx            # Collapsed optional Week-2 drift (held/slipped/recurred/unobserved), reality check, blind spots
 │   ├── GapCard.tsx & MeetingScoreTimeline.tsx # Research views, framing arms, inline C2 mediation & W1–W3
 │   └── InspectorSheet.tsx & TeamPacketPanel.tsx # Full transcript drawer & MM1: team merge
 ├── context/MeetingMirrorProvider.tsx  # Client state (sessionStorage meetingmirror:v7 only)
-├── i18n/messages.ts                   # 1:1 EN / KO parity (583 keys each, Toss ~해요 Korean copy)
+├── i18n/messages.ts                   # 1:1 EN / KO parity (650 keys each, Toss ~해요 Korean copy)
 └── lib/
     ├── personal.ts                    # Personal calibration, disclosure suppression, Group framing & /api/probe fallback
     ├── transcript.ts & cadence.ts     # Multi-format parser, cutoff/minimal signals, 4 everyday presets
