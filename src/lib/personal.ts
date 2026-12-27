@@ -1028,13 +1028,14 @@ function buildMicroHabitForRow(params: {
     };
   }
 
+  const cleanCond = condition.replace(/\s*확인$/, "").trim() || condition;
   return {
     cue: ko
       ? "이 안건을 닫고 다음 이야기로 넘어가기 직전에"
       : "Right before closing this topic and moving on",
     defaultPhrase: ko
-      ? `방향은 좋고요, '${condition}' 확인을 먼저 끝내고 시작할지 한 번만 맞춰 볼까요?`
-      : `The direction looks good — should we confirm '${condition}' before starting?`,
+      ? `넘어가기 전에, '${cleanCond}' 부분을 먼저 확인할지 한 번만 맞춰 볼까요?`
+      : `Before we move on, should we check '${cleanCond}' first?`,
     whyItWorks: ko
       ? "누구를 탓하지 않고 회의록의 빈 조건과 순서만 짧게 확인하게 해 줘요."
       : "Checks the missing condition and action order without blaming anyone.",
@@ -1392,11 +1393,10 @@ export function buildPersonalMirrorReport(args: {
               ? "대화에서 빠진 조건이 보여요. 다음 회의에서 짧게 물어보면 확인이 쉬워져요."
               : "The transcript still leaves an open condition worth checking aloud next time.";
     } else if (outcome === "blind-spot") {
-      const confNote = myExpectation ? `${myExpectation.confidence}%` : "";
       calibrationHeadline = ko ? "예상과 달랐어요" : "Different from my read";
       calibrationDetail = ko
-        ? `같은 행동을 고를 거라 예상했지만${confNote ? `(${confNote})` : ""}, 실제 팀원 답에서는 순서가 갈렸어요. 다음엔 닫기 전에 한 줄만 먼저 물어보세요.`
-        : `You expected the same first step${confNote ? ` (${confNote})` : ""}, yet teammate replies split. Try asking one quick check before closing next time.`;
+        ? "다들 같은 일을 먼저 할 거라고 예상했지만, 실제 팀원 답에서는 순서가 갈렸어요. 다음엔 닫기 전에 한 줄만 먼저 물어보세요."
+        : "You expected everyone to start the same way, yet teammate replies split. Try asking one quick check before closing next time.";
     } else if (outcome === "calibrated-split") {
       calibrationHeadline = ko ? "예상대로였어요" : "As you expected";
       calibrationDetail = ko
@@ -1916,8 +1916,8 @@ export function buildDynamicProbeFallback(args: {
       microHabitPhrase: usePresetCopy
         ? presetSpec!.defaultPhrase[lang]
         : ko
-          ? `방향은 좋고요, '${missingCondition}'을 먼저 확인할지 한 번만 맞춰 볼까요?`
-          : `The direction looks good — should we confirm '${missingCondition}' before starting?`,
+          ? `넘어가기 전에, '${missingCondition.replace(/\s*확인$/, "").trim() || missingCondition}' 부분을 먼저 확인할지 한 번만 맞춰 볼까요?`
+          : `Before we move on, should we check '${missingCondition}' first?`,
     };
   });
 

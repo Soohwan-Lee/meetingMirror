@@ -5325,7 +5325,7 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-pilot-1-parallel",
-      chipLabel: { ko: "+ 보내면서 10분만 확인", en: "+ Send + 10-min check" },
+      chipLabel: { ko: "+ 발송 전 30분 점검", en: "+ 30-min check before sending" },
       patchLine: {
         ko: "제안: 안내 초안은 오늘 준비하되 발송 직전 30분 좌석·마이크 점검을 함께 배치 (확인 필요)",
         en: "Proposal: draft invites today while scheduling a 30-minute chair and sound check right before sending (to confirm)",
