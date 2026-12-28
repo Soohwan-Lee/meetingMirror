@@ -6,74 +6,109 @@
 @layer tokens, base, components;
 
 /* ==================================================================
-   MeetingMirror · Split Mirror (Ver.24)
-   "The Working Timetable". The full contract is DESIGN.md.
+   MeetingMirror · Split Mirror Studio (Ver.25)
 
-   Warm timetable stock, one grotesque, thin rules, a blue-black pen.
-     pen       where you are, or what you chose. Never a status.
-     rose      open, a condition is missing
-     amber     filled in or expected, the team hasn't rechecked it
-     emerald   the team really rechecked it, or it really held
+   Three fields, each with one job:
+     daylight   pearl and white. What the team shares.
+     obsidian   near-black and silver. What only you see.
+     klein      one deep blue. The message that leaves, and the close.
+   and one accent:
+     cobalt     the action, the selection, "you are here". Never a status.
+
+   Where a line stands keeps its own small family, at mark scale only:
+     rose       open, a condition is missing            hollow ring
+     amber      filled in, the team hasn't rechecked    solid dot
+     slate      marked done by one person               square
+     emerald    the team really rechecked it            dot with a check
    Rose never fills a button and never lands on a person.
 
-   A line you can press is --ctl (3:1 on every ground). A line you read
-   past is --hair. A sheet has a hairline, a floating thing has a shadow,
-   and nothing has both.
+   `data-surface` picks the field, on <html> or on any island.
+   `data-ink="plain"` takes cobalt and every status away. Obsidian is plain
+   by construction.
+
+   Elevation is one token: a component takes one --elev-* as its box-shadow
+   and sets no border. A line you can press is --ctl (3:1 on every ground).
+   A line you read past is --hair.
    Every custom class lives in @layer components, so Tailwind utilities
    can always override it.
    ================================================================== */
 
 @layer tokens {
+  /* The same on every field. */
   :root {
-    /* Paper */
-    --canvas: #f6f3ec;
-    --surface: #fffdf9;
-    --well: #eee9df;
-    --well-2: #e4ddd0;
+    /* The lens switch shows both fields at once, whatever page it sits on. */
+    --lens-day: #ffffff;
+    --lens-day-ink: #0c111d;
+    --lens-night: #0b0e14;
+    --lens-night-ink: #eef1f6;
 
-    /* Ink */
-    --ink: #241d18;
-    --ink-hover: #3a3029;
-    --ink-2: #4a4038;
-    --ink-3: #62564b;
+    /* Message slab (names the un-migrated slab styles read) */
+    --night: #0a2bb8;
+    --night-2: #0823a0;
+    --night-ink: #ffffff;
+    --night-muted: #c9d4ff;
+    --night-ctl: #93a6ff;
+    --night-line: #3350db;
+
+    /* Shape */
+    --r-stage: 24px;
+    --r-card: 16px;
+    --r-ctl: 12px;
+    --r-chip: 8px;
+    --r-round: 999px;
+
+    /* Type */
+    --font-ui: var(--font-latin), var(--font-kr), "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    /* ASCII times and indices. The Korean face follows, so Hangul can never land in the mono. */
+    --font-num: var(--font-digits), var(--font-kr), ui-monospace, monospace;
+    --t-micro: 0.75rem;
+    --t-meta: 0.8125rem;
+    --t-ui: 0.9375rem;
+    --t-field: 1rem;
+    --t-lead: 1.0625rem;
+    --t-line: 1.375rem;
+    --t-title: 1.875rem;
+    --t-h2: 2.5rem;
+    --t-hero: clamp(2.5rem, 4.6vw, 4.5rem);
+    --t-display: var(--t-hero);
+    --w-semi: 600;
+    --w-bold: 600;
+    --w-title: 600;
+    --w-display: 700;
+
+    /* Motion: two authored moves (the seam wipe, the snap), the rest is feedback. */
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-seam: cubic-bezier(0.32, 0.72, 0, 1);
+    --d-1: 120ms;
+    --d-2: 220ms;
+    --d-3: 360ms;
+    --d-seam: 520ms;
+    --d-snap: 640ms;
+
+    /* Layout */
+    --header-h: 56px;
+    --gutter: clamp(16px, 3.9vw, 56px);
+    --page-x: var(--gutter);
+    --inspector-w: 480px;
+  }
+  @media (max-width: 639px) {
+    :root {
+      --t-h2: 1.875rem;
+    }
+  }
+  /* In Korean, let Noto Sans KR lead so Hangul punctuation (., , ?) kerns naturally beside Hangul. */
+  html:lang(ko) {
+    --font-ui: var(--font-kr), var(--font-latin), "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  }
+
+  /* Names the components and utilities use. Declared on every scope, so each
+     one resolves against that scope's own field. */
+  :root,
+  [data-surface],
+  [data-ink] {
     --muted: var(--ink-3);
     --faint: var(--ink-3);
-
-    /* Lines */
-    --ctl: #83766a;
-    --hair: #e5e2de;
-    --hair-2: #d8d5d1;
     --hair-3: var(--ctl);
-    --scrim: rgba(36, 29, 24, 0.42);
-
-    /* Pen: where you are, what you chose */
-    --pen: #24476b;
-    --pen-hover: #1b3753;
-    --pen-bg: #e6eaec;
-
-    /* Where a line stands */
-    --rose-bg: #f9eae4;
-    --rose-line: #e2b5a6;
-    --rose-ink: #943823;
-    --rose-dot: #be5038;
-    --amber-bg: #f7edd3;
-    --amber-line: #dcc084;
-    --amber-ink: #744a0b;
-    --amber-dot: #a26a14;
-    --emerald-bg: #e7efe4;
-    --emerald-line: #afc8ae;
-    --emerald-ink: #2c5a42;
-    --emerald-dot: #47795c;
-
-    /* Message slab */
-    --night: #29211c;
-    --night-2: #382e27;
-    --night-ink: #f4ede3;
-    --night-muted: #bfb2a4;
-    --night-ctl: #8f8174;
-    --night-line: #4b423b;
-
-    /* Names the components and utilities use */
     --sunken: var(--well);
     --sunken-2: var(--well-2);
     --accent: var(--ink);
@@ -83,57 +118,111 @@
     --gap-ring: var(--rose-line);
     --cut: var(--ink-3);
     --added: var(--amber-ink);
-
-    /* Speaker ticks in the conversation strip (3:1 or more on every ground) */
-    --who-1-ink: #62564b;
-    --who-2-ink: #6e6156;
-    --who-3-ink: #786b5f;
-    --who-4-ink: #83766a;
-
-    /* Shape */
-    --r-card: 14px;
-    --r-ctl: 8px;
-    --r-chip: 5px;
-
-    /* Elevation: only what floats over the page */
-    --shadow-card: none;
-    --shadow-lift: 0 6px 20px -8px rgba(36, 29, 24, 0.28);
-    --shadow-pop: 0 16px 40px -12px rgba(36, 29, 24, 0.32);
-
-    /* Type */
-    --font-ui: var(--font-print), var(--font-print-kr), "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-    /* ASCII times and indices. The Korean face follows, so Hangul can never land in the mono. */
-    --font-num: var(--font-digits), var(--font-print-kr), ui-monospace, monospace;
-    --t-meta: 0.8125rem;
-    --t-ui: 0.9375rem;
-    --t-field: 1rem;
-    --t-lead: 1.0625rem;
-    --t-line: 1.375rem;
-    --t-title: 1.875rem;
-    --t-display: clamp(2.25rem, 4.4vw, 4rem);
-    --w-semi: 600;
-    --w-bold: 600;
-    --w-title: 600;
-
-    /* Motion */
-    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-    --d-1: 140ms;
-    --d-2: 260ms;
-    --d-3: 380ms;
-
-    /* Layout */
-    --header-h: 56px;
-    --gutter: clamp(16px, 3.9vw, 56px);
-    --page-x: var(--gutter);
-    --inspector-w: 480px;
+    --shadow-card: var(--elev-1);
+    --shadow-lift: var(--elev-2);
+    --shadow-pop: var(--elev-3);
   }
 
-  /* Read check, Personal View, the C0 baseline and study entry: warm monochrome,
-     no pen and nothing that shows where a line stands. */
-  [data-ink="plain"] {
+  /* ---------------- Daylight: what the team shares ---------------- */
+  :root,
+  [data-surface="daylight"] {
+    color-scheme: light;
+
+    --canvas: #f4f6fa;
+    --surface: #ffffff;
+    --well: #eceff5;
+    --well-2: #e1e6ef;
+    --inset: #eceff5;
+    --raised: #ffffff;
+    --field: #ffffff;
+
+    --ink: #0c111d;
+    --ink-hover: #1b2333;
+    --ink-2: #3a4354;
+    --ink-3: #566074;
+    --on-ink: #ffffff;
+
+    --ctl: #768196;
+    --hair: #e6eaf1;
+    --hair-2: #d5dbe6;
+    --scrim: rgb(12 17 29 / 0.44);
+
+    /* Cobalt: the action, the selection, where you are */
+    --pen: #2850f7;
+    --pen-hover: #1e40d8;
+    --pen-press: #1b3bcc;
+    --pen-bg: #eaf0ff;
+    --pen-line: #b9c8ff;
+    --on-pen: #ffffff;
+    --light-bg: #ffffff;
+    --light-ink: #2850f7;
+
+    /* Where a line stands */
+    --rose-bg: #ffeef0;
+    --rose-line: #f7b9c3;
+    --rose-ink: #b4233c;
+    --rose-dot: #e0354f;
+    --amber-bg: #fff4db;
+    --amber-line: #f2ce85;
+    --amber-ink: #8a4b00;
+    --amber-dot: #b56b00;
+    --slate-dot: #64748b;
+    --emerald-bg: #e6f7ef;
+    --emerald-line: #a6e0c5;
+    --emerald-ink: #0b6b4a;
+    --emerald-dot: #0a8c5f;
+
+    /* Speaker ticks in the conversation strip (3:1 or more on every ground) */
+    --who-1-ink: #566074;
+    --who-2-ink: #606b80;
+    --who-3-ink: #6a758a;
+    --who-4-ink: #768196;
+
+    /* Elevation. The faint ring is the shadow's contact edge, not a border. */
+    --elev-1: 0 0 0 1px rgb(12 17 29 / 0.06), 0 1px 2px rgb(12 17 29 / 0.05), 0 3px 8px -3px rgb(12 17 29 / 0.07);
+    --elev-2:
+      0 0 0 1px rgb(12 17 29 / 0.06), 0 2px 4px -1px rgb(12 17 29 / 0.05), 0 14px 28px -10px rgb(12 17 29 / 0.11),
+      0 36px 72px -28px rgb(12 17 29 / 0.16);
+    --elev-3: 0 0 0 1px rgb(12 17 29 / 0.08), 0 8px 16px -6px rgb(12 17 29 / 0.12), 0 28px 56px -16px rgb(12 17 29 / 0.24);
+    --recess: inset 0 1px 2px rgb(12 17 29 / 0.07), inset 0 0 0 1px rgb(12 17 29 / 0.04);
+    --edge-top: inset 0 1px 0 rgb(255 255 255 / 0.9);
+    --btn-edge: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(12 17 29 / 0.16);
+  }
+
+  /* ---------------- Obsidian: what only you see ----------------
+     Plain ink by construction: no cobalt and no status hue can show here,
+     even where a data-ink was forgotten. */
+  [data-surface="obsidian"] {
+    color-scheme: dark;
+
+    --canvas: #0b0e14;
+    --surface: #131823;
+    --well: #1a2130;
+    --well-2: #232c3d;
+    --inset: #070a0f;
+    --raised: #1a2130;
+    --field: #070a0f;
+
+    --ink: #eef1f6;
+    --ink-hover: #ffffff;
+    --ink-2: #c3cad6;
+    --ink-3: #9aa4b5;
+    --on-ink: #0b0e14;
+
+    --ctl: #7c879a;
+    --hair: #1f2634;
+    --hair-2: #2a3345;
+    --scrim: rgb(0 0 0 / 0.62);
+
     --pen: var(--ink);
     --pen-hover: var(--ink-hover);
+    --pen-press: var(--ink-2);
     --pen-bg: var(--well);
+    --pen-line: var(--hair-2);
+    --on-pen: var(--on-ink);
+    --light-bg: var(--ink);
+    --light-ink: var(--on-ink);
+
     --rose-bg: var(--well);
     --rose-line: var(--hair-2);
     --rose-ink: var(--ink-2);
@@ -142,14 +231,138 @@
     --amber-line: var(--hair-2);
     --amber-ink: var(--ink-2);
     --amber-dot: var(--ink-3);
+    --slate-dot: var(--ink-3);
     --emerald-bg: var(--well);
     --emerald-line: var(--hair-2);
     --emerald-ink: var(--ink-2);
     --emerald-dot: var(--ink-3);
-    --gap: var(--ink-2);
-    --gap-tint: var(--well);
-    --gap-ring: var(--hair-2);
-    --added: var(--ink-2);
+
+    --who-1-ink: #9aa4b5;
+    --who-2-ink: #909aac;
+    --who-3-ink: #8690a3;
+    --who-4-ink: #7c879a;
+
+    --elev-1: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 2px rgb(0 0 0 / 0.5);
+    --elev-2:
+      inset 0 1px 0 rgb(255 255 255 / 0.07), 0 0 0 1px rgb(255 255 255 / 0.07), 0 16px 32px -12px rgb(0 0 0 / 0.6),
+      0 40px 80px -32px rgb(0 0 0 / 0.7);
+    --elev-3: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(255 255 255 / 0.09), 0 24px 48px -12px rgb(0 0 0 / 0.75);
+    --recess: inset 0 1px 2px rgb(0 0 0 / 0.6), inset 0 0 0 1px rgb(255 255 255 / 0.04);
+    --edge-top: inset 0 1px 0 rgb(255 255 255 / 0.08);
+    --btn-edge: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 1px 2px rgb(0 0 0 / 0.5);
+  }
+
+  /* ---------------- Klein: the message slab and the close ---------------- */
+  [data-surface="klein"] {
+    color-scheme: dark;
+
+    --canvas: #0a2bb8;
+    --surface: #0823a0;
+    --well: #0823a0;
+    --well-2: #061c85;
+    --inset: #0823a0;
+    --raised: #0a2bb8;
+    --field: #0823a0;
+
+    --ink: #ffffff;
+    --ink-hover: #ffffff;
+    --ink-2: #c9d4ff;
+    --ink-3: #c9d4ff;
+    --on-ink: #0a2bb8;
+
+    --ctl: #93a6ff;
+    --hair: #3350db;
+    --hair-2: #3350db;
+
+    --pen: #ffffff;
+    --pen-hover: #eef2ff;
+    --pen-press: #dce4ff;
+    --pen-bg: #0823a0;
+    --pen-line: #3350db;
+    --on-pen: #2850f7;
+    --light-bg: #ffffff;
+    --light-ink: #2850f7;
+
+    --rose-bg: var(--surface);
+    --rose-line: var(--hair-2);
+    --rose-ink: var(--ink);
+    --rose-dot: var(--ink-2);
+    --amber-bg: var(--surface);
+    --amber-line: var(--hair-2);
+    --amber-ink: var(--ink);
+    --amber-dot: var(--ink-2);
+    --slate-dot: var(--ink-2);
+    --emerald-bg: var(--surface);
+    --emerald-line: var(--hair-2);
+    --emerald-ink: var(--ink);
+    --emerald-dot: var(--ink-2);
+
+    --elev-1: 0 0 0 1px rgb(255 255 255 / 0.16);
+    --elev-2: 0 2px 4px -1px rgb(12 17 29 / 0.08), 0 14px 28px -10px rgb(12 17 29 / 0.18), 0 36px 72px -28px rgb(12 17 29 / 0.22);
+    --elev-3: 0 8px 16px -6px rgb(12 17 29 / 0.16), 0 28px 56px -16px rgb(12 17 29 / 0.3);
+    --recess: inset 0 1px 2px rgb(4 14 70 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+    --edge-top: inset 0 1px 0 rgb(255 255 255 / 0.12);
+    --btn-edge: 0 1px 2px rgb(4 14 70 / 0.4);
+  }
+
+  /* ---------------- Plain ink ----------------
+     Read check, the C0 baseline and study entry: no cobalt and nothing that
+     shows where a line stands. A daylight island inside a plain region stays plain. */
+  [data-ink="plain"],
+  [data-ink="plain"] [data-surface="daylight"] {
+    --pen: var(--ink);
+    --pen-hover: var(--ink-hover);
+    --pen-press: var(--ink-2);
+    --pen-bg: var(--well);
+    --pen-line: var(--hair-2);
+    --on-pen: var(--on-ink);
+    --light-bg: #ffffff;
+    --light-ink: #0c111d;
+    --rose-bg: var(--well);
+    --rose-line: var(--hair-2);
+    --rose-ink: var(--ink-2);
+    --rose-dot: var(--ink-3);
+    --amber-bg: var(--well);
+    --amber-line: var(--hair-2);
+    --amber-ink: var(--ink-2);
+    --amber-dot: var(--ink-3);
+    --slate-dot: var(--ink-3);
+    --emerald-bg: var(--well);
+    --emerald-line: var(--hair-2);
+    --emerald-ink: var(--ink-2);
+    --emerald-dot: var(--ink-3);
+    /* The slab loses its blue with everything else. */
+    --night: #0c111d;
+    --night-2: #1b2333;
+    --night-ink: #ffffff;
+    --night-muted: #c3cad6;
+    --night-ctl: #7c879a;
+    --night-line: #2a3345;
+  }
+  [data-surface="klein"][data-ink="plain"],
+  [data-ink="plain"] [data-surface="klein"] {
+    --canvas: #0c111d;
+    --surface: #1b2333;
+    --well: #1b2333;
+    --well-2: #2a3345;
+    --inset: #1b2333;
+    --raised: #0c111d;
+    --field: #1b2333;
+    --ink: #ffffff;
+    --ink-2: #c3cad6;
+    --ink-3: #c3cad6;
+    --on-ink: #0c111d;
+    --ctl: #7c879a;
+    --hair: #2a3345;
+    --hair-2: #2a3345;
+    --pen: #ffffff;
+    --pen-hover: #eef1f6;
+    --pen-press: #c3cad6;
+    --pen-bg: #1b2333;
+    --pen-line: #2a3345;
+    --on-pen: #0c111d;
+    --light-bg: #ffffff;
+    --light-ink: #0c111d;
   }
 }
 
@@ -189,7 +402,6 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    color-scheme: light;
     -webkit-text-size-adjust: 100%;
     scroll-padding-top: calc(var(--header-h) + 16px);
     background: var(--canvas);
@@ -202,10 +414,21 @@
     font-family: var(--font-ui);
     font-size: 1rem;
     line-height: 1.6;
-    font-variant-numeric: tabular-nums;
     caret-color: var(--pen);
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* An island takes its own ink, caret and scrollbar with its field. */
+  [data-surface] {
+    color: var(--ink);
+    caret-color: var(--pen);
+    scrollbar-color: var(--ctl) transparent;
+  }
+  /* Light text on a dark field reads a touch tighter, so it gets a little air. */
+  [data-surface="obsidian"],
+  [data-surface="klein"] {
+    letter-spacing: 0.005em;
   }
 
   b,
@@ -218,6 +441,7 @@
   textarea,
   select {
     font: inherit;
+    letter-spacing: inherit;
     color: inherit;
   }
   button:not(:disabled),
@@ -227,7 +451,7 @@
 
   ::selection {
     background: var(--pen);
-    color: var(--surface);
+    color: var(--on-pen);
   }
 
   ::placeholder {
@@ -281,16 +505,20 @@
     padding: 24px var(--page-x);
   }
 
-  /* ---------------- Type: meta 13, ui 15, lead 17, line 22, title 30, display ---------------- */
+  /* ---------------- Type: micro 12, meta 13, ui 15, lead 17, line 22, title 30, h2 40, hero ---------------- */
   .mm-t-h1 {
     font-size: var(--t-title);
-    line-height: 1.28;
+    line-height: 1.25;
     font-weight: var(--w-title);
     letter-spacing: -0.022em;
   }
+  html:lang(ko) .mm-t-h1 {
+    font-weight: 700;
+    line-height: 1.32;
+  }
   .mm-t-h2 {
     font-size: var(--t-line);
-    line-height: 1.42;
+    line-height: 1.4;
     font-weight: var(--w-title);
     letter-spacing: -0.016em;
   }
@@ -305,13 +533,16 @@
     line-height: 1.6;
     color: var(--ink-2);
   }
+  html:lang(ko) .mm-t-body {
+    line-height: 1.65;
+  }
   .mm-t-xs,
   .mm-count,
   .mm-help,
   .mm-role-tag,
   .mm-eyebrow {
     font-size: var(--t-meta);
-    line-height: 1.54;
+    line-height: 1.5;
     font-weight: 500;
     color: var(--ink-3);
   }
@@ -348,9 +579,8 @@
     }
   }
 
-  /* Order numbers are plain figures. Solid ink belongs to the primary button. */
+  /* Order numbers are plain figures. A solid fill belongs to the primary button. */
   :is(.mm-card, .mm-stage-sec, .mm-personal-sec)[data-step] :is(.mm-tmr-title, .mm-step-h)::before,
-  .mm-how-num,
   .mm-guess-num,
   .mm-guide-num {
     display: inline-block;
@@ -389,14 +619,18 @@
     vertical-align: -1px;
   }
 
-  /* ---------------- Sheets ---------------- */
+  /* ---------------- Sheets: one elevation token, no border ---------------- */
   .mm-card,
   .mm-shell,
   .mm-surface {
     min-width: 0;
-    border: 1px solid var(--hair-2);
     border-radius: var(--r-card);
     background: var(--surface);
+    box-shadow: var(--elev-1);
+  }
+  .mm-shell {
+    border-radius: var(--r-stage);
+    box-shadow: var(--elev-2);
   }
   .mm-core {
     position: relative;
@@ -414,17 +648,17 @@
     gap: 6px;
     max-width: 100%;
     min-height: 26px;
-    padding: 2px 9px;
-    border: 1px solid var(--p-line);
+    padding: 2px 10px;
     border-radius: var(--r-chip);
     background: var(--p-bg);
+    box-shadow: inset 0 0 0 1px var(--p-line);
     font-size: var(--t-meta);
     font-weight: var(--w-semi);
-    line-height: 1.54;
+    line-height: 1.5;
     color: var(--p-ink);
     transition:
       background-color var(--d-2) var(--ease-out),
-      border-color var(--d-2) var(--ease-out),
+      box-shadow var(--d-2) var(--ease-out),
       color var(--d-2) var(--ease-out);
   }
   .mm-pill[data-tone="open"],
@@ -446,14 +680,16 @@
     --p-ink: var(--emerald-ink);
   }
   .mm-pill[data-tone="self"] {
-    --p-bg: var(--well-2);
+    --p-bg: var(--well);
+    --p-line: var(--hair-2);
     --p-ink: var(--ink-2);
   }
-  /* Shape as well as colour: rose and ochre are close for some readers. */
+  /* Shape as well as colour: rose and amber are close for some readers. */
   .mm-status {
+    position: relative;
     flex: none;
-    width: 9px;
-    height: 9px;
+    width: 10px;
+    height: 10px;
     border-radius: 50%;
     background: var(--hair-3);
   }
@@ -465,21 +701,40 @@
     background: var(--amber-dot);
   }
   .mm-status[data-tone="done"] {
+    width: 12px;
+    height: 12px;
     background: var(--emerald-dot);
   }
+  /* Only a real team recheck carries the check. */
+  .mm-status[data-tone="done"]::after {
+    content: "";
+    position: absolute;
+    top: 3.25px;
+    left: 3px;
+    width: 6px;
+    height: 3.5px;
+    border-bottom: 1.5px solid var(--surface);
+    border-left: 1.5px solid var(--surface);
+    transform: rotate(-45deg);
+  }
   .mm-status[data-tone="self"] {
-    width: 8px;
-    height: 8px;
-    border-radius: 1.5px;
-    background: var(--ink-3);
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    background: var(--slate-dot);
   }
   /* With colour off, shape must not give the status away either. */
-  [data-ink="plain"] .mm-status {
+  [data-ink="plain"] .mm-status,
+  [data-surface="obsidian"] .mm-status {
     width: 9px;
     height: 9px;
     border-radius: 50%;
     background: var(--ink-3);
     box-shadow: none;
+  }
+  [data-ink="plain"] .mm-status::after,
+  [data-surface="obsidian"] .mm-status::after {
+    content: none;
   }
   .mm-outcomeicon {
     display: inline-flex;
@@ -507,13 +762,15 @@
     color: var(--rose-ink);
   }
 
-  /* ---------------- The Tomorrow Sequence Rail ----------------
-     One rule runs through the morning and each stop hangs on it by its clock.
-     When a later stop holds something an earlier one needed, a return runs back
-     over the rail. It joins two times, never two people.
-       solid ink-grey   as recorded
-       dashed           lines up on paper only (expected, self-marked)
-       solid emerald    the team rechecked it
+  /* ---------------- The Tomorrow Collision Timeline ----------------
+     Tomorrow morning on two lanes in one recessed bed. Every stop hangs on
+     lane A by its clock. When a later stop holds something an earlier one
+     needed, that stop drops to lane B and a rose return runs back to the
+     earlier clock. It joins two times, never two people.
+       solid grey rail     as recorded
+       dashed amber        lines up on paper only, the team hasn't looked
+       dashed slate        one person marked it, square stops
+       solid emerald       the team rechecked it, checked stops
      Stops are evenly spaced like a timetable; this is not a time scale. */
   .mm-tmr {
     min-width: 0;
@@ -546,25 +803,35 @@
     line-height: 1.6;
     color: var(--ink-2);
   }
+  /* The verdict: two clock times in a chip, then one sentence. */
   .mm-tmr-order {
+    --o-bg: var(--rose-bg);
+    --o-line: var(--rose-line);
+    --o-ink: var(--rose-ink);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 2px 10px;
-    margin-top: 14px;
+    gap: 4px 10px;
+    margin-top: 12px;
     font-size: var(--t-ui);
     font-weight: var(--w-semi);
     line-height: 1.5;
-    color: var(--rose-ink);
+    color: var(--o-ink);
   }
   .mm-tmr-order[data-tone="expected"] {
-    color: var(--amber-ink);
+    --o-bg: var(--amber-bg);
+    --o-line: var(--amber-line);
+    --o-ink: var(--amber-ink);
   }
   .mm-tmr-order[data-tone="self"] {
-    color: var(--ink-2);
+    --o-bg: var(--well);
+    --o-line: var(--hair-2);
+    --o-ink: var(--ink-2);
   }
   .mm-tmr-order[data-tone="verified"] {
-    color: var(--emerald-ink);
+    --o-bg: var(--emerald-bg);
+    --o-line: var(--emerald-line);
+    --o-ink: var(--emerald-ink);
   }
   .mm-tmr-order:has(> svg) {
     flex-wrap: nowrap;
@@ -579,234 +846,314 @@
   }
   .mm-tmr-order-times {
     display: inline-flex;
+    flex: none;
     align-items: center;
     gap: 6px;
+    min-height: 26px;
+    padding: 0 9px;
+    border-radius: var(--r-chip);
+    background: var(--o-bg);
+    box-shadow: inset 0 0 0 1px var(--o-line);
     font-family: var(--font-num);
+    font-size: var(--t-meta);
+    font-weight: 600;
   }
   .mm-tmr-frame {
     container-type: inline-size;
-    margin-top: 10px;
+    margin-top: 12px;
+  }
+  .mm-tmr-bed {
+    padding: 22px 22px 20px;
+    border-radius: var(--r-card);
+    background: var(--inset);
+    box-shadow: var(--recess);
   }
 
-  /* Narrow: the morning runs down the page. */
+  /* Narrow: the morning runs down the page. Lane B is an indent. */
   .mm-seq {
     --gap: 24px;
+    --row: 18px;
+    --lane: 0px;
     --rail: var(--ctl);
     position: relative;
     display: grid;
-    grid-template-columns: 22px minmax(0, 1fr);
-    row-gap: 20px;
+    grid-template-columns: 14px 26px minmax(0, 1fr);
+    row-gap: var(--row);
     margin: 0;
     padding: 0;
     list-style: none;
   }
+  .mm-tmr[data-direction="backward"] .mm-seq {
+    --lane: 28px;
+  }
   .mm-seq[data-tone="expected"] {
     --rail: var(--amber-dot);
   }
+  .mm-seq[data-tone="self"] {
+    --rail: var(--slate-dot);
+  }
   .mm-seq[data-tone="verified"] {
     --rail: var(--emerald-dot);
-    --rail-w: 1.5px;
   }
-  .mm-seq:is([data-tone="expected"], [data-tone="self"]) {
-    --rail-style: dashed;
-  }
-  /* SVG rail avoids Chromium's animated dashed-border compositing drop. */
-  .mm-seq-rail {
+  .mm-seq-rail,
+  .mm-seq-link {
     position: relative;
     z-index: 0;
     pointer-events: none;
+  }
+  .mm-seq-rail {
     grid-column: 1;
     grid-row: 1 / span var(--n);
-    justify-self: start;
-    width: 4px;
-    margin: 11px 0 0 15px;
     color: var(--rail);
   }
-  .mm-seq-rail-h {
-    display: none;
-  }
-  .mm-seq-rail-v {
+  .mm-seq-rail > svg,
+  .mm-seq-link > svg {
+    position: absolute;
+    inset: 0;
     display: block;
-    width: 4px;
+    width: 100%;
     height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .mm-seq-rail-h,
+  .mm-seq-link-h {
+    visibility: hidden;
   }
   .mm-beat {
     display: grid;
     grid-column: 1 / -1;
     grid-row: var(--i);
-    grid-template-columns: 22px auto minmax(0, 1fr);
+    grid-template-columns: subgrid;
     align-items: start;
-    gap: 2px 12px;
     min-width: 0;
   }
   .mm-beat-node {
     position: relative;
     z-index: 1;
-    justify-self: end;
-    width: 11px;
-    height: 11px;
-    margin-top: 5.5px;
+    grid-column: 1;
+    width: 14px;
+    height: 14px;
+    margin-top: 7px;
     border-radius: 50%;
-    background: var(--ink-2);
+    background: var(--ink);
+    box-shadow: 0 0 0 3px var(--inset);
   }
-  .mm-beat[data-tone="friction"] .mm-beat-node {
+  .mm-beat-body {
+    display: flex;
+    grid-column: 3;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+    min-width: 0;
+    padding-left: 10px;
+  }
+  /* The stop the order trips over leaves the rail: a hollow ring, one lane down. */
+  .mm-beat[data-lane="b"] .mm-beat-node {
+    grid-column: 2;
+    justify-self: end;
     border: 2.5px solid var(--rose-dot);
-    background: var(--surface);
+    background: var(--inset);
+    box-shadow: none;
   }
   .mm-seq[data-tone="expected"] .mm-beat-node {
-    border: 0;
     background: var(--amber-dot);
   }
+  .mm-seq[data-tone="self"] .mm-beat-node {
+    border-radius: 3px;
+    background: var(--slate-dot);
+  }
   .mm-seq[data-tone="verified"] .mm-beat-node {
-    border: 0;
     background: var(--emerald-dot);
   }
-  .mm-seq[data-tone="self"] .mm-beat-node {
+  /* Only a real team recheck carries the check. */
+  .mm-seq[data-tone="verified"] .mm-beat-node::after {
+    content: "";
+    position: absolute;
+    top: 3.75px;
+    left: 3.5px;
+    width: 7px;
+    height: 4px;
+    border-bottom: 1.75px solid var(--surface);
+    border-left: 1.75px solid var(--surface);
+    transform: rotate(-45deg);
+  }
+  [data-ink="plain"] .mm-seq .mm-beat-node,
+  [data-surface="obsidian"] .mm-seq .mm-beat-node {
     border: 0;
-    border-radius: 2px;
+    border-radius: 50%;
     background: var(--ink-3);
+  }
+  [data-ink="plain"] .mm-seq .mm-beat-node::after,
+  [data-surface="obsidian"] .mm-seq .mm-beat-node::after {
+    content: none;
   }
   .mm-beat-time {
     font-family: var(--font-num);
-    font-size: var(--t-ui);
+    font-size: 1.25rem;
     font-weight: 600;
-    line-height: 22px;
+    line-height: 28px;
+    letter-spacing: -0.01em;
     color: var(--ink);
+    transition: color var(--d-2) var(--ease-out);
   }
   /* The clock slot that clashes, never the person in it. */
-  .mm-beat[data-tone="friction"] .mm-beat-time {
+  .mm-beat[data-clash="early"] .mm-beat-time {
     color: var(--rose-ink);
   }
   .mm-beat-actor {
     min-width: 0;
-    font-size: var(--t-ui);
+    font-size: var(--t-meta);
     font-weight: 600;
-    line-height: 22px;
+    line-height: 20px;
+    color: var(--ink);
   }
   .mm-beat-text {
-    grid-column: 2 / -1;
+    flex-basis: 100%;
+    margin-top: 2px;
     font-size: var(--t-ui);
-    line-height: 24px;
+    line-height: 1.55;
     color: var(--ink-2);
     word-break: keep-all;
     overflow-wrap: anywhere;
   }
 
-  /* Its margins are cut to the 11px node, the 24px gap and the 20px row gap. */
-  .mm-seq-return {
-    position: relative;
-    grid-column: 1;
+  /* The return: from the dropped stop back to the earlier clock. */
+  .mm-seq-link {
+    grid-column: 1 / 3;
     grid-row: var(--a) / var(--b);
-    width: 7px;
-    margin: 10.25px 0 -31.75px 3px;
-    border: 1.5px solid var(--rose-dot);
-    border-right: 0;
-    border-radius: 8px 0 0 8px;
+    /* Stops a corner's height above the centre of the ring one row down. */
+    margin-bottom: calc(var(--row) * -1 - 10px);
     color: var(--rose-dot);
     opacity: 0;
     clip-path: inset(-8px -8px 100% -8px);
     transition:
-      clip-path 220ms var(--ease-out),
-      opacity 220ms var(--ease-out);
+      clip-path 160ms var(--ease-out),
+      opacity 160ms var(--ease-out);
   }
-  .mm-seq-return[data-on="true"] {
+  .mm-seq-link[data-on="true"] {
     opacity: 1;
     clip-path: inset(-8px);
-    transition-duration: var(--d-3);
-  }
-  .mm-seq-return > svg {
-    position: absolute;
-    top: -3.75px;
-    right: -2.5px;
-    transform: rotate(-90deg);
+    transition:
+      clip-path 280ms var(--ease-seam) 360ms,
+      opacity 160ms var(--ease-out) 360ms;
   }
 
-  /* Wide: the morning runs across the sheet. */
+  /* Wide: the morning runs across the bed, lane B 28px under lane A. */
   @container (min-width: 480px) {
     .mm-seq {
       grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-      grid-template-rows: 18px auto;
+      grid-template-rows: 14px var(--lane) auto;
       gap: 0 var(--gap);
+      transition: grid-template-rows 400ms var(--ease-seam) 120ms;
     }
     .mm-seq-rail {
       grid-column: 1 / -1;
-      grid-row: 2;
-      justify-self: stretch;
-      align-self: start;
-      width: auto;
-      height: 4px;
-      margin: 4px 0 0;
+      grid-row: 1;
     }
-    .mm-seq-rail-h {
-      display: block;
-      width: 100%;
-      height: 4px;
+    .mm-seq-rail-h,
+    .mm-seq-link-h {
+      visibility: visible;
     }
-    .mm-seq-rail-v {
-      display: none;
+    .mm-seq-rail-v,
+    .mm-seq-link-v {
+      visibility: hidden;
     }
     .mm-beat {
       grid-column: var(--i);
-      grid-row: 2;
-      grid-template-columns: auto minmax(0, 1fr);
-      align-content: start;
-      gap: 2px 10px;
+      grid-row: 1 / 4;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: subgrid;
     }
-    .mm-beat-node {
-      grid-column: 1 / -1;
-      justify-self: start;
-      margin: 0 0 8px;
-    }
-    .mm-beat-text {
-      grid-column: 1 / -1;
-    }
-    .mm-seq-return {
-      grid-column: var(--a) / var(--b);
+    .mm-beat-node,
+    .mm-beat[data-lane="b"] .mm-beat-node {
+      grid-column: 1;
       grid-row: 1;
-      width: auto;
-      height: 14px;
-      margin: 0 calc(var(--gap) * -1 - 6.25px) 0 4.75px;
-      border: 1.5px solid var(--rose-dot);
-      border-bottom: 0;
-      border-radius: 10px 10px 0 0;
-      clip-path: inset(-8px 100% -8px -8px);
+      justify-self: start;
+      margin-top: 0;
     }
-    .mm-seq-return[data-on="true"] {
-      clip-path: inset(-8px);
+    .mm-beat[data-lane="b"] .mm-beat-node {
+      grid-row: 1 / 3;
+      align-self: end;
     }
-    .mm-seq-return > svg {
-      inset: auto auto -3px -5.25px;
-      transform: none;
+    .mm-beat-body {
+      grid-column: 1;
+      grid-row: 3;
+      margin-top: 12px;
+      padding-left: 0;
+    }
+    .mm-seq-link {
+      grid-column: var(--a) / var(--b);
+      grid-row: 1 / 3;
+      /* Reaches the left edge of the ring in the next column. */
+      margin: 0 calc(var(--gap) * -1) 0 0;
+      clip-path: inset(-8px -8px -8px 100%);
     }
   }
 
-  /* Plays only when the line changes in place, never on load. */
-  .mm-seq[data-turned="true"] .mm-seq-rail {
-    animation: mm-seq-down 520ms var(--ease-out) 160ms backwards;
-  }
+  /* The snap to alignment. Plays only when the line changes in place, never on load.
+       0-160    the return retracts toward the dropped stop (the transition above)
+       120-520  the stops settle into their columns, the dropped one rising to lane A
+       360-640  the rail redraws in the new state and each stop seats once */
   .mm-seq[data-turned="true"] .mm-beat {
-    animation: mm-fade 260ms var(--ease-out) calc(90ms + var(--i) * 110ms) both;
+    animation: mm-snap-in 400ms var(--ease-seam) calc(60ms + var(--i) * 60ms) both;
+  }
+  /* The stop that had dropped rises from lane B; dropping again, it falls from lane A. */
+  .mm-beat[data-rises="true"] {
+    --from-x: 26px;
+  }
+  .mm-beat[data-lane="b"] {
+    --from-x: -26px;
+  }
+  @container (min-width: 480px) {
+    .mm-beat[data-rises="true"] {
+      --from-x: 0px;
+      --from-y: 28px;
+    }
+    .mm-beat[data-lane="b"] {
+      --from-x: 0px;
+      --from-y: -28px;
+    }
+  }
+  .mm-seq[data-turned="true"] .mm-seq-rail {
+    transform-origin: 0 0;
+    animation: mm-rail-down 280ms var(--ease-seam) 360ms both;
   }
   .mm-seq[data-turned="true"] .mm-beat-node {
-    animation: mm-seq-set 260ms var(--ease-out) calc(90ms + var(--i) * 110ms) both;
+    animation: mm-seat 280ms var(--ease-out) 360ms both;
+  }
+  .mm-tmr:has(.mm-seq[data-turned="true"]) :is(.mm-tmr-order, .mm-pill) {
+    animation: mm-fade 160ms linear 480ms both;
   }
   @container (min-width: 480px) {
     .mm-seq[data-turned="true"] .mm-seq-rail {
-      animation-name: mm-seq-across;
+      animation-name: mm-rail-across;
     }
   }
-  /* Taking the condition out again is a plain, quick fade. */
+  /* Taking the condition out again runs the stages the other way round. */
   .mm-seq[data-turned="true"][data-tone="split"] .mm-seq-rail {
-    animation: mm-fade 200ms var(--ease-out) both;
+    animation-delay: 0ms;
   }
-  .mm-seq[data-turned="true"][data-tone="split"] .mm-beat,
   .mm-seq[data-turned="true"][data-tone="split"] .mm-beat-node {
-    animation: mm-fade 200ms var(--ease-out) both;
+    animation-delay: 240ms;
   }
-  /* Important inside a layer beats the global reset below: a plain crossfade. */
+  /* Important inside a layer beats the global reset below: one plain crossfade. */
   @media (prefers-reduced-motion: reduce) {
-    .mm-seq[data-turned="true"] .mm-beat {
+    .mm-seq[data-turned="true"] :is(.mm-beat, .mm-seq-rail),
+    .mm-tmr:has(.mm-seq[data-turned="true"]) :is(.mm-tmr-order, .mm-pill) {
       animation: mm-fade 160ms linear both !important;
+    }
+    .mm-seq[data-turned="true"] .mm-beat-node {
+      animation: none !important;
+    }
+    .mm-seq,
+    .mm-seq-link,
+    .mm-seq-link[data-on="true"] {
+      transition: opacity 160ms linear !important;
     }
   }
 
@@ -836,34 +1183,42 @@
     text-box: trim-both cap alphabetic;
   }
   .mm-btn:active:not(:disabled) {
-    transform: scale(0.985);
+    transform: scale(0.98);
   }
   .mm-btn:disabled {
     cursor: not-allowed;
     opacity: 0.45;
   }
   .mm-btn[data-variant="primary"] {
-    background: var(--ink);
-    color: var(--surface);
+    background: var(--pen);
+    box-shadow: var(--btn-edge);
+    color: var(--on-pen);
   }
   .mm-btn[data-variant="primary"]:hover:not(:disabled) {
-    background: var(--ink-hover);
+    background: var(--pen-hover);
   }
-  /* The one solid action on the message slab */
+  .mm-btn[data-variant="primary"]:active:not(:disabled) {
+    background: var(--pen-press);
+  }
+  .mm-btn[data-variant="primary"]:disabled {
+    box-shadow: none;
+  }
+  /* The one solid action on a blue or dark slab */
   .mm-btn[data-variant="light"] {
-    background: var(--night-ink);
-    color: var(--ink);
+    background: var(--light-bg);
+    color: var(--light-ink);
   }
   .mm-btn[data-variant="light"]:hover:not(:disabled) {
-    background: var(--well-2);
+    background: color-mix(in srgb, var(--light-bg) 92%, var(--light-ink));
   }
   .mm-btn[data-variant="secondary"] {
-    background: var(--surface);
+    background: var(--field);
     color: var(--ink);
     box-shadow: inset 0 0 0 1px var(--ctl);
   }
   .mm-btn[data-variant="secondary"]:hover:not(:disabled) {
     background: var(--well);
+    box-shadow: inset 0 0 0 1px var(--ink-3);
   }
   .mm-btn[data-variant="quiet"] {
     background: transparent;
@@ -877,14 +1232,35 @@
     min-height: 38px;
     padding: 6px 14px;
     gap: 6px;
+    border-radius: 10px;
   }
   .mm-btn[data-size="lg"] {
-    min-height: 50px;
-    padding: 12px 22px;
+    min-height: 52px;
+    padding: 13px 24px;
+    font-size: var(--t-field);
   }
   .mm-btn-trailing {
     display: inline-flex;
     flex: none;
+  }
+  /* The arrow rides in its own circle and leans forward on hover. */
+  .mm-btn-trailing[data-arrow="true"] {
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    margin: -2px -8px -2px 2px;
+    border-radius: 50%;
+    background: color-mix(in srgb, currentColor 16%, transparent);
+    transition: transform var(--d-2) var(--ease-out);
+  }
+  .mm-btn[data-size="lg"] > .mm-btn-trailing[data-arrow="true"] {
+    width: 32px;
+    height: 32px;
+    margin: -3px -12px -3px 4px;
+  }
+  .mm-btn:hover:not(:disabled) > .mm-btn-trailing[data-arrow="true"] {
+    transform: translateX(2px);
   }
   .mm-icon-btn {
     display: inline-flex;
@@ -895,12 +1271,17 @@
     height: 40px;
     border-radius: var(--r-ctl);
     color: var(--ink-2);
-    transition: background-color var(--d-1) var(--ease-out);
+    transition:
+      background-color var(--d-1) var(--ease-out),
+      color var(--d-1) var(--ease-out);
   }
   .mm-icon-btn:hover,
   .mm-icon-btn[aria-expanded="true"] {
     background: color-mix(in srgb, var(--ink) 8%, transparent);
     color: var(--ink);
+  }
+  .mm-icon-btn:active {
+    transform: scale(0.96);
   }
 
   .mm-textlink {
@@ -943,12 +1324,12 @@
     align-items: center;
     gap: 5px;
     min-height: 26px;
-    padding: 2px 9px;
+    padding: 2px 10px;
     border-radius: var(--r-chip);
     background: var(--well);
     font-size: var(--t-meta);
     font-weight: var(--w-semi);
-    line-height: 1.54;
+    line-height: 1.5;
     color: var(--ink-2);
   }
   .mm-chip[data-tone="gap"],
@@ -963,6 +1344,10 @@
   .mm-chip[data-tone="ok"] {
     background: var(--emerald-bg);
     color: var(--emerald-ink);
+  }
+  .mm-chip[data-tone="outline"] {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--ctl);
   }
   .mm-chip[data-dot="true"]::before {
     content: "";
@@ -983,13 +1368,13 @@
     border-radius: 50%;
     background: var(--well-2);
     color: var(--ink-2);
-    font-size: 0.75rem;
+    font-size: var(--t-micro);
     font-weight: var(--w-semi);
     line-height: 1;
   }
   .mm-avatar[data-who="me"] {
     background: var(--ink);
-    color: var(--surface);
+    color: var(--on-ink);
   }
   .mm-avatar[data-size="sm"] {
     width: 26px;
@@ -1011,23 +1396,29 @@
     margin-left: 3px;
   }
 
-  /* ---------------- Segmented control and tabs ---------------- */
+  /* ---------------- Segmented control and tabs ----------------
+     A recessed track; the chosen key is raised and ringed in the pen. */
   .mm-segmented {
     display: inline-flex;
     align-items: stretch;
+    gap: 2px;
     max-width: 100%;
+    padding: 3px;
     border-radius: var(--r-ctl);
-    box-shadow: inset 0 0 0 1px var(--ctl);
+    background: var(--inset);
+    box-shadow: var(--recess);
   }
   .mm-segmented > button {
-    min-height: 40px;
+    min-height: 38px;
     padding: 0 14px;
-    border-radius: var(--r-ctl);
+    border-radius: 9px;
     font-size: var(--t-ui);
     font-weight: 500;
     line-height: 20px;
     color: var(--ink-3);
-    transition: color var(--d-1) var(--ease-out);
+    transition:
+      color var(--d-1) var(--ease-out),
+      background-color var(--d-1) var(--ease-out);
   }
   .mm-segmented > button:hover:not(:disabled) {
     color: var(--ink);
@@ -1035,7 +1426,7 @@
   .mm-segmented > button[aria-checked="true"],
   .mm-segmented > button[aria-pressed="true"],
   .mm-segmented > button[aria-selected="true"] {
-    background: var(--surface);
+    background: var(--raised);
     box-shadow: inset 0 0 0 1.5px var(--pen);
     font-weight: var(--w-semi);
     color: var(--ink);
@@ -1045,13 +1436,16 @@
     cursor: not-allowed;
   }
   .mm-segmented[data-size="sm"] > button {
-    min-height: 34px;
+    min-height: 30px;
     padding: 0 11px;
+    border-radius: 8px;
     font-size: var(--t-meta);
   }
   .mm-tabs.mm-segmented {
     gap: 24px;
+    padding: 0;
     border-radius: 0;
+    background: none;
     box-shadow: none;
   }
   .mm-tabs.mm-segmented > button {
@@ -1066,6 +1460,8 @@
   }
   /* On the slab only the chosen segment is marked. */
   .mm-msgr .mm-segmented {
+    padding: 0;
+    background: none;
     box-shadow: none;
   }
   @media (pointer: coarse) {
@@ -1074,74 +1470,97 @@
     }
   }
 
-  /* ---------------- Two lenses: Group View, Personal View ---------------- */
+  /* ---------------- The lens switch: Group View, Personal View ----------------
+     One round control that is itself the split mirror: a daylight half and
+     an obsidian half. Ink only, so it needs no special case in study mode. */
   .mm-lens-tabs {
-    display: flex;
-    gap: 28px;
+    display: inline-grid;
+    grid-template-columns: repeat(2, minmax(0, auto));
     min-width: 0;
+    max-width: 100%;
+    border-radius: var(--r-round);
+    box-shadow: 0 0 0 1px var(--ctl);
   }
   .mm-lens-tabs > button {
-    display: grid;
-    grid-template-columns: 16px auto auto;
+    display: inline-flex;
     align-items: center;
-    column-gap: 8px;
+    gap: 8px;
     min-width: 0;
     min-height: 44px;
+    padding: 0 18px 0 16px;
     text-align: left;
-    color: var(--ink-3);
-    transition: color var(--d-1) var(--ease-out);
+    transition:
+      color var(--d-1) var(--ease-out),
+      box-shadow var(--d-1) var(--ease-out);
+  }
+  .mm-lens-tabs > button:first-child {
+    --half: var(--lens-day);
+    --half-ink: var(--lens-day-ink);
+    border-radius: var(--r-round) 0 0 var(--r-round);
+  }
+  .mm-lens-tabs > button:last-child {
+    --half: var(--lens-night);
+    --half-ink: var(--lens-night-ink);
+    border-radius: 0 var(--r-round) var(--r-round) 0;
+  }
+  .mm-lens-tabs > button {
+    background: var(--half);
+    /* 72% strength is still above 4.5:1 on both halves. */
+    color: color-mix(in srgb, var(--half-ink) 72%, var(--half));
   }
   .mm-lens-tabs > button > svg {
+    flex: none;
     width: 16px;
     height: 16px;
   }
-  .mm-lens-tabs > button:hover {
-    color: var(--ink);
+  .mm-lens-tabs > button:hover,
+  .mm-lens-tabs > button[aria-selected="true"] {
+    color: var(--half-ink);
+  }
+  .mm-lens-tabs > button[aria-selected="true"] {
+    box-shadow: inset 0 0 0 2px var(--pen);
   }
   .mm-lens-name {
     font-size: var(--t-ui);
     font-weight: var(--w-semi);
     line-height: 20px;
+    white-space: nowrap;
   }
   .mm-lens-sub {
+    display: none;
     font-size: var(--t-meta);
     line-height: 20px;
+    white-space: nowrap;
+    color: color-mix(in srgb, var(--half-ink) 72%, var(--half));
   }
-  .mm-lens-tabs > button[aria-selected="true"] {
-    box-shadow: inset 0 -2px var(--pen);
-    color: var(--ink);
+  @media (min-width: 720px) {
+    .mm-lens-sub {
+      display: inline;
+    }
   }
   @media (max-width: 639px) {
     .mm-lens-tabs {
-      gap: 16px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .mm-lens-tabs > button {
-      flex: 1;
-      grid-template-columns: 16px minmax(0, 1fr);
-      align-content: center;
-      min-height: 52px;
-    }
-    .mm-lens-sub {
-      grid-column: 2;
-      line-height: 18px;
+      justify-content: center;
+      padding-inline: 12px;
     }
   }
 
   /* ---------------- Would teammates pick the same? ----------------
-     Five equal stops on one line. The steps stay evenly spaced and drawn
+     Five keys in one recessed track. The keys stay evenly spaced and drawn
      alike, because the blind study arms answer on this control too. */
   .mm-room {
     position: relative;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .mm-room::before {
-    content: "";
-    position: absolute;
-    top: 18.5px;
-    left: 10%;
-    right: 10%;
-    border-top: 1px solid var(--ctl);
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--r-card);
+    background: var(--inset);
+    box-shadow: var(--recess);
   }
   .mm-room > button {
     position: relative;
@@ -1150,19 +1569,32 @@
     align-items: center;
     gap: 8px;
     min-width: 0;
-    min-height: 64px;
-    padding: 10px 4px 8px;
+    min-height: 68px;
+    padding: 11px 4px 9px;
     border-radius: var(--r-ctl);
     font-size: var(--t-meta);
     font-weight: 500;
     line-height: 18px;
     text-align: center;
     color: var(--ink-2);
+    transition:
+      background-color var(--d-1) var(--ease-out),
+      box-shadow var(--d-1) var(--ease-out),
+      color var(--d-1) var(--ease-out);
   }
   .mm-room > button[aria-disabled="true"] {
     cursor: default;
   }
+  .mm-room > button:hover:not([aria-disabled="true"], [aria-checked="true"]) {
+    background: color-mix(in srgb, var(--raised) 55%, transparent);
+    color: var(--ink);
+  }
+  .mm-room > button:active:not([aria-disabled="true"]) {
+    transform: scale(0.98);
+  }
   .mm-room > button[aria-checked="true"] {
+    background: var(--raised);
+    box-shadow: var(--elev-1);
     font-weight: var(--w-semi);
     color: var(--ink);
   }
@@ -1174,7 +1606,7 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: var(--surface);
+    background: var(--raised);
     box-shadow: inset 0 0 0 1.5px var(--ctl);
     transition: box-shadow var(--d-1) var(--ease-out);
   }
@@ -1185,9 +1617,13 @@
   .mm-room > button[aria-checked="true"]:hover:not([aria-disabled="true"]) .mm-room-dot {
     background: var(--pen);
     box-shadow: none;
-    color: var(--surface);
+    color: var(--on-pen);
   }
   @media (max-width: 479px) {
+    .mm-room {
+      gap: 2px;
+      padding: 3px;
+    }
     .mm-room > button {
       padding-inline: 2px;
       letter-spacing: -0.02em;
@@ -1198,29 +1634,33 @@
   .mm-option {
     position: relative;
     display: grid;
-    grid-template-columns: 20px minmax(0, 1fr);
+    grid-template-columns: 22px minmax(0, 1fr);
     column-gap: 12px;
     row-gap: 4px;
     align-items: start;
     width: 100%;
     padding: 14px 16px;
-    border-radius: var(--r-ctl);
-    background: var(--surface);
+    border-radius: 14px;
+    background: var(--field);
     box-shadow: inset 0 0 0 1px var(--ctl);
     text-align: left;
     transition:
       background-color var(--d-1) var(--ease-out),
-      box-shadow var(--d-1) var(--ease-out);
+      box-shadow var(--d-1) var(--ease-out),
+      transform var(--d-1) var(--ease-out);
   }
   .mm-option:hover:not(:disabled) {
-    background: var(--canvas);
+    background: var(--well);
+  }
+  .mm-option:active:not(:disabled) {
+    transform: scale(0.99);
   }
   .mm-option[aria-checked="true"],
   .mm-option[aria-pressed="true"],
   .mm-option[aria-checked="true"]:hover:not(:disabled),
   .mm-option[aria-pressed="true"]:hover:not(:disabled) {
     background: var(--pen-bg);
-    box-shadow: inset 0 0 0 1.5px var(--pen);
+    box-shadow: inset 0 0 0 2px var(--pen);
   }
   .mm-option:disabled {
     cursor: not-allowed;
@@ -1233,12 +1673,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
-    margin-top: 2px;
+    width: 22px;
+    height: 22px;
+    margin-top: 1px;
     border-radius: 50%;
     box-shadow: inset 0 0 0 1.5px var(--ctl);
-    color: var(--surface);
+    color: var(--on-pen);
   }
   .mm-option[aria-checked="true"] .mm-option-radio,
   .mm-option[aria-pressed="true"] .mm-option-radio {
@@ -1254,7 +1694,7 @@
     grid-column: 2;
     font-size: var(--t-ui);
     line-height: 1.6;
-    color: var(--ink-3);
+    color: var(--ink-2);
   }
   .mm-option-foot {
     grid-column: 2;
@@ -1274,7 +1714,7 @@
     gap: 2px 8px;
     min-height: 24px;
     font-size: var(--t-meta);
-    line-height: 1.54;
+    line-height: 1.5;
     color: var(--ink-3);
   }
   .mm-msg-name {
@@ -1338,7 +1778,7 @@
     margin-top: 8px;
     padding: 9px 12px;
     border: 0;
-    border-radius: var(--r-ctl);
+    border-radius: 10px;
     background: var(--amber-bg);
     font-size: var(--t-ui);
     line-height: 1.6;
@@ -1398,7 +1838,7 @@
     display: none;
   }
 
-  /* ---------------- Bottom actions ---------------- */
+  /* ---------------- The dock: bottom actions, floating over the page ---------------- */
   .mm-glassbar-wrap {
     position: sticky;
     bottom: 12px;
@@ -1413,10 +1853,10 @@
     flex-direction: column;
     gap: 8px;
     margin: 0 auto;
-    padding: 10px 12px;
-    border-radius: var(--r-card);
+    padding: 10px 12px 10px 16px;
+    border-radius: 20px;
     background: var(--surface);
-    box-shadow: var(--shadow-lift);
+    box-shadow: var(--elev-3);
   }
   .mm-glassbar-wrap[data-static="true"] .mm-glassbar {
     padding: 16px 0;
@@ -1442,11 +1882,11 @@
     position: relative;
     display: inline-flex;
     flex: none;
-    width: 44px;
-    height: 26px;
+    width: 46px;
+    height: 28px;
     margin: 0;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--r-round);
     background: var(--ctl);
     appearance: none;
     cursor: pointer;
@@ -1458,18 +1898,26 @@
     position: absolute;
     top: 3px;
     left: 3px;
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
-    background: var(--surface);
+    background: var(--on-pen);
+    box-shadow: var(--btn-edge);
     transition: transform var(--d-2) var(--ease-out);
   }
-  .mm-switch[aria-checked="true"] {
+  .mm-switch[aria-checked="true"],
+  .mm-check input.mm-check-switch:checked {
     background: var(--pen);
   }
   .mm-switch[aria-checked="true"]::after,
   .mm-check input.mm-check-switch:checked::after {
     transform: translateX(18px);
+  }
+  .mm-switch:active:not(:disabled)::after {
+    width: 25px;
+  }
+  .mm-switch[aria-checked="true"]:active:not(:disabled)::after {
+    transform: translateX(15px);
   }
   .mm-switch:disabled {
     opacity: 0.45;
@@ -1479,7 +1927,7 @@
     .mm-switch::before {
       content: "";
       position: absolute;
-      inset: -9px -6px;
+      inset: -8px -5px;
     }
   }
 
@@ -1500,9 +1948,9 @@
     display: flex;
     flex-direction: column;
     max-height: 86dvh;
-    border-radius: var(--r-card) var(--r-card) 0 0;
+    border-radius: var(--r-stage) var(--r-stage) 0 0;
     background: var(--surface);
-    box-shadow: var(--shadow-pop);
+    box-shadow: var(--elev-3);
     animation: mm-sheet-up var(--d-3) var(--ease-out) both;
   }
   .mm-sheet-head {
@@ -1543,7 +1991,7 @@
       top: 0;
       width: min(var(--inspector-w), 100vw);
       max-height: none;
-      border-radius: var(--r-card) 0 0 var(--r-card);
+      border-radius: var(--r-stage) 0 0 var(--r-stage);
       animation-name: mm-sheet-left;
     }
   }
@@ -1555,7 +2003,7 @@
       bottom: auto;
       width: min(480px, calc(100vw - 48px));
       max-height: min(88dvh, 760px);
-      border-radius: var(--r-card);
+      border-radius: var(--r-stage);
       transform: translate(-50%, -50%);
       animation-name: mm-pop;
     }
@@ -1565,19 +2013,21 @@
   .mm-popover {
     border-radius: var(--r-card);
     background: var(--surface);
-    box-shadow: var(--shadow-pop);
+    box-shadow: var(--elev-3);
     color: var(--ink);
     animation: mm-fade var(--d-1) var(--ease-out) both;
   }
 
-  /* ---------------- Header ---------------- */
+  /* ---------------- Header ----------------
+     One opaque 56px row. It has no styles of its own for obsidian: it takes
+     the field of the page from <html>. */
   .mm-header {
     position: sticky;
     top: 0;
     z-index: 40;
     height: var(--header-h);
-    background: var(--well);
-    border-bottom: 1px solid var(--hair-2);
+    background: var(--surface);
+    box-shadow: inset 0 -1px 0 var(--hair-2);
   }
   .mm-header-inner {
     display: grid;
@@ -1592,18 +2042,20 @@
   .mm-brand {
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     justify-self: start;
     min-width: 0;
     height: 44px;
     border-radius: var(--r-ctl);
-    font-size: var(--t-lead);
+    font-family: var(--font-latin), var(--font-kr), system-ui, sans-serif;
+    font-size: 1rem;
     font-weight: 600;
     letter-spacing: -0.015em;
     white-space: nowrap;
   }
   .mm-brand-desc {
     display: none;
+    margin-left: 2px;
     font-size: var(--t-meta);
     font-weight: 500;
     line-height: 16px;
@@ -1622,6 +2074,7 @@
     gap: 8px;
     min-width: 0;
   }
+  /* The steps ride a small rail of their own: node, label, a short line to the next. */
   .mm-stepper {
     display: flex;
     align-items: center;
@@ -1629,42 +2082,72 @@
     padding: 0;
     list-style: none;
   }
+  .mm-stepper > li {
+    align-items: center;
+  }
+  .mm-stepper > li + li::before {
+    content: "";
+    flex: none;
+    width: 20px;
+    height: 2px;
+    margin: 0 2px;
+    border-radius: 1px;
+    background: var(--hair-2);
+  }
   .mm-step {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    height: calc(var(--header-h) - 1px);
-    padding: 0 14px;
+    height: 40px;
+    padding: 0 10px 0 8px;
+    border-radius: var(--r-round);
     font-size: var(--t-ui);
     font-weight: 500;
     white-space: nowrap;
     color: var(--ink-3);
-    transition: color var(--d-1) var(--ease-out);
-  }
-  .mm-step:focus-visible {
-    outline-offset: -4px;
+    transition:
+      color var(--d-1) var(--ease-out),
+      background-color var(--d-1) var(--ease-out);
   }
   .mm-step:hover:not(:disabled) {
+    background: var(--well);
     color: var(--ink);
   }
   .mm-step:disabled {
     cursor: not-allowed;
+    opacity: 0.5;
   }
   .mm-step[data-state="done"] {
     color: var(--ink-2);
   }
-  /* The pen rests on the header's own edge. */
   .mm-step[aria-current="step"] {
-    box-shadow: inset 0 -2px var(--pen);
     color: var(--ink);
     font-weight: var(--w-semi);
   }
   .mm-step-num {
     display: inline-flex;
+    flex: none;
+    align-items: center;
     justify-content: center;
-    min-width: 12px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--ctl);
     font-family: var(--font-num);
-    font-size: var(--t-meta);
+    font-size: var(--t-micro);
+    font-weight: 600;
+    line-height: 1;
+    color: var(--ink-2);
+  }
+  .mm-step[data-state="done"] .mm-step-num {
+    background: var(--well-2);
+    box-shadow: none;
+    color: var(--ink);
+  }
+  .mm-step[aria-current="step"] .mm-step-num {
+    background: var(--pen);
+    box-shadow: none;
+    color: var(--on-pen);
   }
   .mm-step-opt {
     font-size: var(--t-meta);
@@ -1675,10 +2158,14 @@
       grid-template-columns: auto minmax(0, 1fr) auto;
       gap: 8px;
     }
+    .mm-stepper > li + li::before {
+      width: 8px;
+      margin: 0;
+    }
     .mm-step {
       justify-content: center;
       min-width: 36px;
-      padding: 0 10px;
+      padding: 0 6px;
     }
     .mm-step-text,
     .mm-step-opt {
@@ -1691,6 +2178,7 @@
   @media (min-width: 390px) and (max-width: 899px) and (pointer: coarse) {
     .mm-step {
       min-width: 44px;
+      height: 44px;
     }
   }
   @media (pointer: coarse) {
@@ -1704,7 +2192,7 @@
     }
   }
   /* The narrowest phones have room for the numbers only; each step keeps its spoken name. */
-  @media (max-width: 359px) {
+  @media (max-width: 479px) {
     .mm-step[aria-current="step"] .mm-step-text {
       display: none;
     }
@@ -1732,12 +2220,15 @@
     padding: 9px 14px;
     border: 0;
     border-radius: var(--r-ctl);
-    background: var(--surface);
+    background: var(--field);
     box-shadow: inset 0 0 0 1px var(--ctl);
     color: var(--ink);
     font-size: var(--t-field);
-    line-height: 1.6;
+    line-height: 1.5;
     transition: box-shadow var(--d-1) var(--ease-out);
+  }
+  .mm-field:hover {
+    box-shadow: inset 0 0 0 1px var(--ink-3);
   }
   .mm-field:focus,
   .mm-field:focus-visible {
@@ -1799,7 +2290,7 @@
   .mm-ts-chip[data-lit="true"],
   .mm-ts-chip[aria-pressed="true"] {
     background: var(--pen);
-    color: var(--surface);
+    color: var(--on-pen);
   }
 
   /* ---------------- Choice groups ---------------- */
@@ -1816,7 +2307,7 @@
     min-height: 40px;
     padding: 7px 14px;
     border-radius: var(--r-ctl);
-    background: var(--surface);
+    background: var(--field);
     box-shadow: inset 0 0 0 1px var(--ctl);
     font-size: var(--t-ui);
     font-weight: 500;
@@ -1829,12 +2320,12 @@
   }
   .mm-pills > button:hover,
   .mm-cf:hover {
-    background: var(--canvas);
+    background: var(--well);
   }
   .mm-pills > button[aria-checked="true"],
   .mm-cf[aria-pressed="true"] {
     background: var(--pen-bg);
-    box-shadow: inset 0 0 0 1.5px var(--pen);
+    box-shadow: inset 0 0 0 2px var(--pen);
     font-weight: var(--w-semi);
   }
   @media (pointer: coarse) {
@@ -1907,6 +2398,15 @@
   .mm-flash {
     animation: mm-flash 900ms var(--ease-out) both;
   }
+
+  /* Pre-hydration shield for study links (?condition=C0|C1|C2, ?mode=research): prevents any
+     first-paint exposure of the general Split Mirror demo before client study state hydrates. */
+  html[data-study-pending="true"] :is(.mm-header, .mm-home) {
+    visibility: hidden;
+  }
+  html[data-study-pending="true"] :is(.mm-split, .mm-how-wrap, .mm-close, .mm-brand-desc) {
+    display: none;
+  }
 }
 
 /* ==================================================================
@@ -1920,16 +2420,54 @@
     opacity: 1;
   }
 }
-/* The morning puts itself in order: the rail redraws, then each stop settles on it. */
-@keyframes mm-seq-across {
+/* The snap to alignment: each stop comes in from where it stood, the rail redraws, the stop seats. */
+@keyframes mm-snap-in {
   from {
-    clip-path: inset(0 100% 0 0);
+    opacity: 0;
+    transform: translate(var(--from-x, 14px), var(--from-y, 0px));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mm-rail-across {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes mm-rail-down {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes mm-seat {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* The wipe along the seam: obsidian always arrives from the right. */
+@keyframes mm-wipe-from-right {
+  from {
+    clip-path: inset(0 0 0 100%);
   }
   to {
     clip-path: inset(0 0 0 0);
   }
 }
-@keyframes mm-seq-down {
+@keyframes mm-wipe-from-top {
   from {
     clip-path: inset(0 0 100% 0);
   }
@@ -1937,9 +2475,24 @@
     clip-path: inset(0 0 0 0);
   }
 }
-@keyframes mm-seq-set {
+@keyframes mm-rise {
   from {
-    transform: scale(0.4);
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mm-settle {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 @keyframes mm-line-in {

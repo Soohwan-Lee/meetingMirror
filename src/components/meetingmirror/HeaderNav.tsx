@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
@@ -20,6 +20,9 @@ const GENERAL_LABELS: Record<string, MessageKey> = {
  * One opaque 56px row at every width: brand and descriptor, steps,
  * language and settings. Always the same four steps in general mode, so a
  * step keeps its number on every page; the study protocol keeps its own.
+ *
+ * The header also owns the field of the whole page: Personal View turns
+ * <html> to obsidian, everything else is daylight.
  */
 export function HeaderNav() {
   const pathname = usePathname();
@@ -38,6 +41,7 @@ export function HeaderNav() {
     topicActionChoices,
     activeMirrorLens,
     studyViewMode,
+    isHydrated,
   } = useMeetingMirror();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -79,6 +83,23 @@ export function HeaderNav() {
     studyCondition === "C0" ||
     (isStudy && pathname === "/") ||
     (pathname === "/mirror" && studyViewMode === "split" && activeMirrorLens === "personal");
+  // Private means dark. The C0 baseline has no lenses, so it never leaves daylight.
+  const obsidian =
+    pathname === "/mirror" &&
+    studyViewMode === "split" &&
+    activeMirrorLens === "personal" &&
+    studyCondition !== "C0";
+  // Set before paint, so the field and the browser chrome change with the view in one frame.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.surface = obsidian ? "obsidian" : "daylight";
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", obsidian ? "#0B0E14" : "#FFFFFF");
+    if (isHydrated) {
+      delete document.documentElement.dataset.studyPending;
+      delete document.documentElement.dataset.ink;
+    }
+  }, [obsidian, isHydrated]);
   const steps: StepDef[] =
     studyCondition === "C0"
       ? STEPS.filter((s) => s.route !== "/predict").map((s, i) => ({ ...s, n: i + 1 }))
@@ -161,6 +182,12 @@ export function HeaderNav() {
             {isStudy ? (
               <Chip tone="accent" className="hidden lg:inline-flex">
                 {studyCondition ? t("settings.researchSession", { cond: studyCondition }) : t("research.badge")}
+              </Chip>
+            ) : null}
+            {/* General mode only: in a study the answers go to the study record, so "only you" would be untrue. */}
+            {obsidian && !isStudy ? (
+              <Chip icon={<LockIcon className="h-3.5 w-3.5" />} className="hidden md:inline-flex">
+                {t("lens.personalSub")}
               </Chip>
             ) : null}
             <Segmented
