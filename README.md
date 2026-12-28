@@ -23,7 +23,7 @@ A **Split Mirror** workspace for post-meeting alignment and meeting-habit traini
 
 <br />
 
-<img src="docs/screenshots/01-setup.png" alt="MeetingMirror Ver.24.0 — The Working Timetable Split Mirror homepage with Tomorrow Sequence Rail" width="960" />
+<img src="docs/screenshots/01-setup.png" alt="MeetingMirror Ver.25.0 — Split Mirror Studio homepage with Daylight | Obsidian seam and Tomorrow Collision Timeline" width="960" />
 
 </div>
 
@@ -55,7 +55,7 @@ Most meeting AI tools assume every conversation reduces cleanly to **one consens
 | **Summary AI** *(Otter, Read.ai, Granola)* | No | No *(smooths over hesitation)* | No | No |
 | **Detection-Only Probing** *(EMNLP 2026)* | Transcript only | Raw divergent choices only | No *(no post-detection framing or training)* | No |
 | **Single-User Coach** *(MeetingCoach, tAIfa)* | No | No *(public/upfront scorecards)* | Passive AI verdicts only | No |
-| **MeetingMirror (`Ver.24.0`)** | **Yes** *(actual notes + dynamic `/api/probe`)* | **Yes** *(Group View: Tomorrow Sequence Rail + single ruled worksheet)* | **Yes** *(Personal View: recessed private study folio + labelled sample team + next-meeting habit)* | **Yes** *(`open` ○ → `model-aligned` ● dashed → `self-marked` ■ ≠ `recheck-verified` ● solid)* |
+| **MeetingMirror (`Ver.25.0`)** | **Yes** *(actual notes + dynamic `/api/probe`)* | **Yes** *(Daylight Group View: Two-Lane Collision Timeline + sculpted worksheet)* | **Yes** *(Obsidian Personal View: full-page monochrome private flip + labelled sample team + next-meeting habit)* | **Yes** *(`open` ○ → `model-aligned` ● dashed → `self-marked` ■ ≠ `recheck-verified` ●✓ solid)* |
 
 ---
 
@@ -71,8 +71,8 @@ MeetingMirror separates **public face-saving team alignment** from **private ind
      - `model-aligned` *(Amber)* — Filled locally (explicitly hypothetical; blocks promotion if conflicting switches create `hasInternalOrderConflict`).
      - `self-marked` *(Neutral Slate)* — Manually marked done by one user; **never spoofs team recheck** and provides an inline reopen action.
      - `recheck-verified` *(Emerald)* — Reached **only** via real observed independent teammate `MM1:` recheck matching draft-bound signatures (`recheckProbeDraftSigs`) with compatible, draft-compliant first moves (`draft-mismatch` and `deadlock-risk` block false agreement).
-2. **Personal View (`개인뷰 · 나만 보기` — Strictly Private Calibration Training):**
-   - Rendered in calm monochrome paper (`data-ink="plain"`, zero evidence ticks, zero emerald, zero seat switching) with an explicit privacy notice (*"Only you see this · Never included in team messages or codes"*).
+2. **Personal View (`개인뷰 · 나만 보기` — Strictly Private Obsidian Calibration):**
+   - Flips the entire page—header included—to strictly monochrome **Obsidian (`#0B0E14` / `#131823`, silver `#EEF1F6`)** via a directional View Transitions seam wipe (`data-surface="obsidian"` + `data-ink="plain"`, zero cobalt, zero status hues or shapes, zero seat switching) with an explicit lock chip and privacy notice (*"Only you see this · Never included in team messages or codes"*).
    - **2nd-Order Calibration:** Compares your pre-mirror 2-tap prediction & confidence (`Surely same` .. `Surely different`, frozen on `/mirror` exposure) against **anonymized team reality** (`observed-team` requires `>= 2` independent pre-edit teammate responses to prevent small-team re-identification; never names teammates or headcounts).
    - **Self-Anchored Moment & Micro-Habit:** Quotes **only your own verified verbatim turn** (with teammate names scrubbed) and helps you draft & save an intention (`savedIntention`) for one reusable question to ask in your next meeting—tracked separately from actual follow-up `observedUse` (`used` / `skipped`) and kept collapsed by default on `/takeaway`.
 
@@ -83,38 +83,38 @@ MeetingMirror separates **public face-saving team alignment** from **private ind
 <table>
   <tr>
     <td width="50%">
-      <b>1 · Home — Full-Width Split Mirror Hero &amp; Timetable Index (<code>/</code>)</b><br/>
-      Full-width display headline over a single-sheet dual-tab preview with the live <b>Tomorrow Sequence Rail</b>, an open hairline 3-step <i>How does it work?</i> index with real transcript snippets, a ruled 4-meeting timetable list, and borderless transcript + optional actual-notes input.
+      <b>1 · Home — 50/50 Daylight | Obsidian Split Mirror Studio (<code>/</code>)</b><br/>
+      Page-wide Daylight | Obsidian split stage with mirrored display typography, a live dual-material Split Object straddling the seam (Two-Lane <b>Tomorrow Collision Timeline</b> on Daylight + local-state hunch demo on Obsidian), an Electric Cobalt seam CTA, a 3-station <i>How it works</i> sheet with an Obsidian private middle tile, an asymmetric <code>7+5 / 5+7</code> gallery with meeting fingerprints, and a Klein blue closing band.
       <br/><br/>
-      <img src="docs/screenshots/01-setup.png" alt="Step 1 Home — Full-width Split Mirror hero, Tomorrow Sequence Rail, and ruled meeting list" />
+      <img src="docs/screenshots/01-setup.png" alt="Step 1 Home — 50/50 Daylight | Obsidian Split Mirror Studio with live dual-material Split Object" />
     </td>
     <td width="50%">
-      <b>2 · My Guess — Single-Column Timetable Check (<code>/predict</code>)</b><br/>
-      Pure warm monochrome sheet (<code>data-ink="plain"</code>, header included): baseline-aligned agenda indices, single-column timetable option rows, and a 5-ring hairline room expectation scale, frozen automatically once results open.
+      <b>2 · My Guess — Daylight Plain-Ink Focus Studio (<code>/predict</code>)</b><br/>
+      Pure monochrome Daylight focus studio (<code>data-ink="plain"</code>, header included): sculpted active agenda sheet, circular ink step nodes, full-width option rows, 5-key recessed room expectation selector, and floating dock—frozen automatically once results open.
       <br/><br/>
-      <img src="docs/screenshots/02-predict.png" alt="Step 2 My Guess — Monochrome single-column timetable check and 5-ring room scale" />
+      <img src="docs/screenshots/02-predict.png" alt="Step 2 My Guess — Daylight monochrome focus studio and 5-key room expectation selector" />
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <b>3A · Group View — Tomorrow Sequence Rail &amp; Unified Worksheet (<code>/mirror</code>)</b><br/>
-      Compressed 2-row workspace header over a flat ruled rail and one cohesive hairline worksheet: SVG <b>Tomorrow Sequence Rail</b> (<code>09:40 ↩ 09:10</code> return arc resolving into a dashed ochre rail), pen-blue condition choices, and optional collapsed team recheck.
+      <b>3A · Group View — Daylight Studio &amp; Two-Lane Collision Timeline (<code>/mirror</code>)</b><br/>
+      Split Daylight/Obsidian lens switch over a clean decision rail and sculpted <code>--elev-2</code> worksheet: recessed Two-Lane <b>Tomorrow Collision Timeline</b> (dropped lane B stop with <code>09:40 ↩ 09:10</code> rose return connector snapping into alignment once conflict-free conditions are filled), cobalt option cards, and optional collapsed team recheck.
       <br/><br/>
-      <img src="docs/screenshots/03-mirror.png" alt="Step 3A Group View — Tomorrow Sequence Rail and unified editorial worksheet" />
+      <img src="docs/screenshots/03-mirror.png" alt="Step 3A Group View — Daylight studio, split lens switch, and Two-Lane Tomorrow Collision Timeline" />
     </td>
     <td width="50%">
-      <b>3B · Personal View — Recessed Study Folio (<code>/mirror</code>)</b><br/>
-      Strictly private warm-monochrome folio (zero nested boxes, header drops pen accent) comparing your frozen hunch against real anonymous team answers (or labelled sample answers on examples), a verified own-turn revisit, and an editable next-meeting question.
+      <b>3B · Personal View — Full-Page Obsidian Private Mirror (<code>/mirror</code>)</b><br/>
+      Switching lenses wipes the entire workspace—header included—into strictly monochrome Obsidian (<code>#0B0E14</code> / <code>#131823</code>, silver ink, zero cobalt or status hues), featuring a recessed <code>#070A0F</code> facing comparison tray, verified own-turn revisit, and editable next-meeting phrase.
       <br/><br/>
-      <img src="docs/screenshots/03b-personal.png" alt="Step 3B Personal View — Recessed warm-monochrome study folio with sample team comparison" />
+      <img src="docs/screenshots/03b-personal.png" alt="Step 3B Personal View — Full-page Obsidian monochrome private mirror with facing comparison tray" />
     </td>
   </tr>
   <tr>
     <td colspan="2">
-      <b>4 · Send &amp; Carryover (<code>/takeaway</code>)</b><br/>
-      Edited Notes sheet with honest open-condition counts and full-tint <code>+</code> lines beside the warm espresso-charcoal (<code>#29211C</code>) face-saving message slab, followed by one unified flat hairline-ruled fold list for optional Week-2 drift and unmounted private memo.
+      <b>4 · Send &amp; Carryover — Daylight Notes, Klein Blue Slab &amp; Obsidian Private Island (<code>/takeaway</code>)</b><br/>
+      Sculpted Daylight Edited Notes sheet with honest 4-state badges and full-tint <code>+</code> lines beside the vibrant <b>Klein Blue (<code>#0A2BB8</code>)</b> outgoing message slab (collapsing to graphite in <code>C0</code>), paired with an unmounted-until-opened <b>Obsidian</b> private memo island that makes the public/private boundary spatially unmistakable.
       <br/><br/>
-      <img src="docs/screenshots/04-takeaway.png" alt="Step 4 Send — Edited Notes sheet, warm charcoal message slab, and flat ruled fold list" width="960" />
+      <img src="docs/screenshots/04-takeaway.png" alt="Step 4 Send — Daylight Notes sheet, Klein blue outgoing message slab, and Obsidian private memo island" width="960" />
     </td>
   </tr>
 </table>
@@ -173,13 +173,13 @@ Next.js 16 App Router (`React 19` + `TypeScript 5` + `Tailwind CSS v4`) with `se
 ```text
 src/
 ├── app/
-│   ├── icon.svg                       # Split-to-aligned geometric mirror brand mark
-│   ├── layout.tsx                     # IBM Plex Sans, IBM Plex Sans KR, IBM Plex Mono (ASCII times only)
-│   ├── globals.css & styles/*.css     # @layer tokens, base, components ("The Working Timetable" system · DESIGN.md)
-│   ├── page.tsx                       # Step 1 · SetupView (Split Mirror Home + actual notes input)
-│   ├── predict/page.tsx               # Step 2 · PredictView (2-tap blind check / Pure Blind Recall)
-│   ├── mirror/page.tsx                # Step 3 · MirrorView (Dual-Lens Group View + Personal View)
-│   ├── takeaway/page.tsx              # Step 4 · TakeawayView (NoteSheet + Graphite Card + Private Fold)
+│   ├── icon.svg                       # Counterchange split-circle monochrome seam brand mark
+│   ├── layout.tsx                     # Schibsted Grotesk, Noto Sans KR, Geist Mono (ASCII times) + pre-paint study shield
+│   ├── globals.css & styles/*.css     # @layer tokens, base, components ("Split Mirror Studio" 3-field system · DESIGN.md)
+│   ├── page.tsx                       # Step 1 · SetupView (50/50 Split Mirror Home + actual notes studio)
+│   ├── predict/page.tsx               # Step 2 · PredictView (Daylight Focus Studio / Pure Blind Recall)
+│   ├── mirror/page.tsx                # Step 3 · MirrorView (Daylight Group View <-> Obsidian Personal View seam wipe)
+│   ├── takeaway/page.tsx              # Step 4 · TakeawayView (NoteSheet + Klein Blue Slab + Obsidian Private Island)
 │   └── api/
 │       ├── probe/route.ts             # POST — dynamic LLM/fallback probes grounded in transcript & actual notes
 │       ├── analyze/route.ts           # POST — numbered [turn-N] transcript → AnalysisResult
@@ -187,17 +187,17 @@ src/
 │       ├── refine/route.ts            # POST — refine-moment & recompose-portrait
 │       └── follow-up/route.ts         # POST — later-transcript cue detection
 ├── components/meetingmirror/
-│   ├── HeaderNav.tsx                  # 56px opaque --well header (pen underline; monochrome on plain routes)
-│   ├── SetupView.tsx, ShowcaseWindow.tsx & HowItWorks.tsx # Full-width hero, live rail sheet, hairline 3-step index
-│   ├── ScenarioBento.tsx & demoModel.ts   # Ruled timetable list of 4 everyday meetings
-│   ├── PredictView.tsx                # Single-column timetable 2-tap check + 5-ring RoomScale (data-ink="plain")
-│   ├── MirrorView.tsx, PersonalMirrorView.tsx & GuideStrip.tsx # Compressed 2-row header, Group worksheet & recessed Personal folio
-│   ├── DotMap.tsx & LineStage.tsx     # Flat ruled rail & unified hairline Group worksheet
-│   ├── TomorrowTrack.tsx              # SVG Tomorrow Sequence Rail (split return arc / dashed ochre / square self / solid sage)
+│   ├── HeaderNav.tsx                  # 56px opaque surface header (inherits Daylight/Obsidian + private lock chip + 4-step rail)
+│   ├── SetupView.tsx, ShowcaseWindow.tsx & HowItWorks.tsx # 50/50 split stage, dual-material Split Object, 3-station sheet, Klein close
+│   ├── ScenarioBento.tsx & demoModel.ts   # Asymmetric 7+5 / 5+7 gallery with live meeting fingerprints
+│   ├── PredictView.tsx                # Sculpted Daylight plain-ink Focus Studio + 5-key recessed RoomScale
+│   ├── MirrorView.tsx, PersonalMirrorView.tsx & GuideStrip.tsx # View-Transition seam flip, Daylight Group & full-page Obsidian Personal folio
+│   ├── DotMap.tsx & LineStage.tsx     # Decision rail & sculpted --elev-2 Group worksheet
+│   ├── TomorrowTrack.tsx              # Two-Lane Tomorrow Collision Timeline (dropped lane B + rose return / dashed amber / square self / checked emerald)
 │   ├── ExecutionProbe.tsx             # 4-stance probe (embedded single-pill mode in general / full stepper in study)
 │   ├── TomorrowWorkbench.tsx & marks.tsx # Per-person order view, live keystroke checks, proposal helpers
-│   ├── NoteSheet.tsx                  # Edited Notes sheet (+ full-tint lines, square self-marked vs. sage rechecked)
-│   ├── MessageComposer.tsx            # Warm charcoal slab (#29211C / #F4EDE3) with neutral check-in & no-auto-send notice
+│   ├── NoteSheet.tsx                  # Daylight Edited Notes sheet (+ full-tint lines, honest 4-state badges, full anon masking)
+│   ├── MessageComposer.tsx            # Klein Blue slab (#0A2BB8; graphite in C0) with neutral check-in & no-auto-send notice
 │   ├── ContinuityPanel.tsx            # Collapsed optional Week-2 drift (held/slipped/recurred/unobserved), reality check, blind spots
 │   ├── GapCard.tsx & MeetingScoreTimeline.tsx # Research views, framing arms, inline C2 mediation & W1–W3
 │   └── InspectorSheet.tsx & TeamPacketPanel.tsx # Full transcript drawer & MM1: team merge
@@ -254,9 +254,9 @@ cp .env.example .env.local
 
 ## Privacy & Design Invariants
 
-- **`sessionStorage`-only persistence:** Transcripts, actual meeting notes, blind/recheck packets, room expectations, personal habits, rewrites, study state, and continuity records live strictly in `sessionStorage` (`meetingmirror:v7` with automatic migration from `v6`/`v5`/`v4`/`v3`)—never `localStorage` (which stores only the UI language key `meetingmirror:lang`) and never a persistent database.
-- **Strict Group vs. Personal privacy boundary:** `roomExpectations` and `personalHabits` never enter `MM1:` share codes, copied notes, or team messages; Personal View suppresses team splits under `< 2` independent peers or `<= 2` speakers and quotes only verified turns by `focusPerson`; private training memos stay collapsed and unmounted by default on `/takeaway`.
-- **Zero-contamination recall:** `/predict`, Personal View, `C0`, and study entry (`/?mode=research`) render with `data-ink="plain"`—omitting all rose/amber/emerald cues and evidence ticks.
+- **`sessionStorage`-only persistence:** Transcripts, actual meeting notes, blind/recheck packets, room expectations, personal habits, rewrites, study state, and continuity records live strictly in `sessionStorage` (`meetingmirror:v7` with automatic migration from `v6`/`v5`/`v4`/`v3`) and never a persistent database. `localStorage` is strictly limited to the UI locale preference key (`meetingmirror:lang`, `ko` | `en`) and never stores meeting content or personal data.
+- **Strict Group vs. Personal privacy boundary:** `roomExpectations` and `personalHabits` never enter `MM1:` share codes, copied notes, or team messages; Personal View flips to monochrome Obsidian, suppresses team splits under `< 2` independent peers or `<= 2` speakers, and quotes only verified turns by `focusPerson`; private training memos stay collapsed and unmounted by default on `/takeaway` (mounting inside an Obsidian island when opened).
+- **Zero-contamination recall & pre-hydration study shield:** `/predict`, Personal View, `C0`, and study entry (`/?mode=research`) render with `data-ink="plain"`—omitting all cobalt/status cues and shapes. Study URLs (`?condition=C0|C1|C2`, `?mode=research`) and stored `v7`–`v3` study sessions also trigger a synchronous pre-paint shield in `layout.tsx` (independent of storage availability) so the general Split Mirror demo never flashes before hydration, and `?framing=anon` masks speaker names consistently across both `/mirror` and `/takeaway`.
 
 ---
 
@@ -280,7 +280,7 @@ npm run study:csv -- <dir-or-files> --out study-export.csv
 
 ## Documentation & Archive
 
-- [`DESIGN.md`](DESIGN.md) — Visual design system contract (*The Working Timetable*, palette, 6-step type ramp, single-elevation law, Tomorrow Sequence Rail)
+- [`DESIGN.md`](DESIGN.md) — Visual design system contract (*Split Mirror Studio*, 3-field Daylight/Obsidian/Klein palette, Schibsted Grotesk + Noto Sans KR + Geist Mono, composite elevation, seam wipe & Two-Lane Collision Timeline)
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — Engineering handoff guide, codebase map, data contracts, and invariants
 - [`docs/PRD.md`](docs/PRD.md) — Product requirements specification
 - [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md) — Contributor & AI coding-agent engineering rules

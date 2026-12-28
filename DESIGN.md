@@ -1,108 +1,93 @@
 # MeetingMirror design
 
-**World: The Working Timetable (운행 시각표).** The paper staff use to run tomorrow's trains: warm stock, one hard-working grotesque, times in a strict column, thin rules, corrections in blue-black pen. MeetingMirror does the same job for tomorrow morning.
+**World: Split Mirror Studio (Ver.25.0).** Three distinct material fields, each with one meaning, anchored by one unmistakable signature: **the seam** — a hard vertical line with Daylight on its left and Obsidian on its right.
 
-The world lends type, palette, density and one signature move. It never supplies layout, navigation or controls. No tickets, perforations, station signs, split-flap digits or paper texture.
+| Field | Meaning | Where it owns the page |
+|---|---|---|
+| **Daylight** (`#F4F6FA` / `#FFFFFF`) | What the team shares | Home left half, `/predict`, `/mirror` Group View, `/takeaway` |
+| **Obsidian** (`#0B0E14` / `#131823`) | What only I see | Home right half, `/mirror` Personal View (whole page, header included), opened private memo island |
+| **Cobalt / Klein** (`#2850F7` / `#0A2BB8`) | What I choose, and what goes out to the team | Primary actions, selection, focus, Home seam CTA, `/takeaway` message slab, Home closing band |
 
-**Modes.** The Home lead (headline, demo, three steps) persuades. Everything else is a workspace: fixed type scale, one sheet per work area, no entrance animation.
+Dark is not a user preference here — it is the **privacy state**. Switching lenses turns the entire workspace over along the seam.
 
-This file is the visual contract. Where another document still lists Ver.23 colours, fonts or card layouts, this file wins. Tokens live in the `:root` block of `src/app/globals.css`; change them there and here together.
+This file is the visual contract. Tokens live in `@layer tokens` of `src/app/globals.css`; change them there and here together.
 
 ## Rules
 
-1. Declare elevation once. A sheet has a hairline. A floating thing has a shadow. Nothing has both.
-2. One sheet per work area. Inside it, separate with rules and space, never another box.
-3. A line you can press is `--ctl` (at least 3:1). A line you read past is `--hair` or `--hair-2`.
-4. Solid ink belongs to the primary button. One per view.
-5. Pen means "you are here" or "you chose this". It is never a status and never decoration.
-6. Rose, ochre and sage describe a line of the notes, never a person. Each comes with a word and a shape.
-7. A dashed rail is expected on paper. A solid sage rail means the team rechecked it.
-8. Six text sizes: 13, 15, 17, 22, 30 and display. Fields are 16. Home section headings may use 26. Weights are 400, 500 and 600.
-9. Mono is for ASCII times and indices. Hangul never enters it.
-10. No label above a heading. No bar down one side of a rounded box. No icon tiles. No frosted glass, gradients or glows.
-11. Nothing moves itself on hover. One authored motion: the rail putting itself in order. Everything else is feedback at 380ms or less.
-12. `data-ink="plain"` is pure warm monochrome, with no status colour and no status shape.
-13. No red-filled button, serif, pixel font or emoji.
+1. **Elevation is one composite token.** A component takes `--elev-1`, `--elev-2`, `--elev-3`, or `--recess` as its `box-shadow` and sets no separate outer `border`.
+2. **One `--elev-2` work surface per area.** Inside it, divide with `--hair` and generous space — never nest an elevated card inside an elevated card (only a recessed tray `--recess` may sit inside).
+3. **Pressable vs. structural edges.** A line you can press uses `--ctl` (`>= 3.0:1` on every ground) or a filled shape with `>= 3.0:1` contrast. A line you read past uses `--hair` or `--hair-2`.
+4. **Cobalt means choice and locus, never status.** Primary buttons, active selections, focus rings, and current-step nodes use `--pen` (`#2850F7`). Klein blue (`#0A2BB8`) marks outgoing team messages and the Home close — collapsing to graphite (`#0C111D`) under `data-ink="plain"` / `C0`.
+5. **Obsidian implies plain ink by construction.** `[data-surface="obsidian"]` maps `--pen` and all status tokens to cool monochrome silver/slate and suppresses status shapes automatically.
+6. **Four honest status states (hue + shape + word).** Status hues stay at mark scale and describe a decision line or action order, never a person. `self-marked` (slate square) never spoofs `recheck-verified` (emerald dot with white check).
+7. **Two authored motions only.** The **seam wipe** (`520ms`, `--ease-seam`, Obsidian from right / Daylight from left) and the **snap to alignment** (`640ms`, Collision Timeline settling into one order, never on load). Everything else is feedback `<= 220ms`; `prefers-reduced-motion: reduce` turns authored motions into a `160ms` crossfade.
+8. **Typography & scripts.** `Schibsted Grotesk` (Latin), `Noto Sans KR` (Hangul, leading in `html:lang(ko)` for native punctuation kerning), and `Geist Mono` strictly for ASCII clock times and indices. Hangul never enters monospace, and `font-variant-numeric: tabular-nums` is scoped to numeric badges rather than `body`.
+9. **Zero AI-slop tropes.** No warm beige/cream paper, no eyebrow kickers above headings, no one-sided left accent bars on rounded containers, no `backdrop-filter` glass blur, no glows or decorative gradients, no red-filled buttons, no serif or pixel fonts, and no UI emojis.
+10. **Header & study integrity.** Single-row opaque `56px` `HeaderNav` inheriting `<html data-surface>` before paint via `useLayoutEffect`. Study links (`?condition=C0|C1|C2`, `?mode=research`, and legacy `v7`–`v3` study sessions) activate a synchronous pre-paint shield in `layout.tsx` so general-mode chrome never flashes before hydration.
 
 ## Colour
 
+### Daylight (`:root, [data-surface="daylight"]`)
+
 | Token | Hex | Use |
 |---|---|---|
-| `--canvas` | `#F6F3EC` | Page |
-| `--surface` | `#FFFDF9` | Sheets, fields |
-| `--well` | `#EEE9DF` | Header, recessed ground, row hover |
-| `--well-2` | `#E4DDD0` | Deeper recess, initials |
-| `--ink` / `--ink-hover` | `#241D18` / `#3A3029` | Text, primary button |
-| `--ink-2` | `#4A4038` | Secondary text |
-| `--ink-3` | `#62564B` | Muted text, placeholder |
-| `--ctl` | `#83766A` | Control outlines, radios, switch off, the rail |
-| `--hair` / `--hair-2` | `#E5E2DE` / `#D8D5D1` | Decorative rules |
-| `--pen` / `--pen-hover` / `--pen-bg` | `#24476B` / `#1B3753` / `#E6EAEC` | Where you are, what you chose |
-| `--rose-bg` / `-line` / `-ink` / `-dot` | `#F9EAE4` / `#E2B5A6` / `#943823` / `#BE5038` | Open |
-| `--amber-bg` / `-line` / `-ink` / `-dot` | `#F7EDD3` / `#DCC084` / `#744A0B` / `#A26A14` | Filled in or expected |
-| `--emerald-bg` / `-line` / `-ink` / `-dot` | `#E7EFE4` / `#AFC8AE` / `#2C5A42` / `#47795C` | Rechecked by the team |
-| `--night` / `--night-2` | `#29211C` / `#382E27` | Message slab, its fields |
-| `--night-ink` / `-muted` / `-ctl` / `-line` | `#F4EDE3` / `#BFB2A4` / `#8F8174` / `#4B423B` | On the slab |
+| `--canvas` | `#F4F6FA` | Page ground |
+| `--surface` | `#FFFFFF` | Sheets, cards, fields, header |
+| `--well` / `--well-2` | `#ECEFF5` / `#E1E6EF` | Recessed beds, row hover, own-notes studio band, initials |
+| `--ink` / `--ink-hover` | `#0C111D` / `#1B2333` | Primary text, plain-ink primary button |
+| `--ink-2` / `--ink-3` | `#3A4354` / `#566074` | Secondary & muted text, placeholders |
+| `--ctl` | `#768196` | Control outlines, radios, switch off, timeline rail |
+| `--hair` / `--hair-2` | `#E6EAF1` / `#D5DBE6` | Decorative rules only |
+| `--pen` / `-hover` / `-press` | `#2850F7` / `#1E40D8` / `#1B3BCC` | Primary action, selection, focus, active step (`#385FFF` hover on seam CTA) |
+| `--pen-bg` / `--pen-line` | `#EAF0FF` / `#B9C8FF` | Selected option tint & edge |
+| `--rose-bg` / `-line` / `-ink` / `-dot` | `#FFEEF0` / `#F7B9C3` / `#B4233C` / `#E0354F` | `open` |
+| `--amber-bg` / `-line` / `-ink` / `-dot` | `#FFF4DB` / `#F2CE85` / `#8A4B00` / `#B56B00` | `model-aligned` (hypothetical) |
+| `--slate-dot` | `#64748B` | `self-marked` neutral square (`--well` tint, `--ink-2` text) |
+| `--emerald-bg` / `-line` / `-ink` / `-dot` | `#E6F7EF` / `#A6E0C5` / `#0B6B4A` / `#0A8C5F` | `recheck-verified` |
 
-`--accent` stays ink on purpose: it draws data (timeline legend, trait bars), and pen must not land on data.
+### Obsidian (`[data-surface="obsidian"]`)
 
-### Contrast (WCAG 2.1 AA, rounded down)
+| Token | Hex | Use |
+|---|---|---|
+| `--canvas` | `#0B0E14` | Private page ground (and Home right half) |
+| `--surface` | `#131823` | Private folio, header in Personal View, private memo island |
+| `--well` / `--well-2` | `#1A2130` / `#232C3D` | Hover, chips, active rail row, initials |
+| `--inset` | `#070A0F` | Recessed facing comparison tray, scale track, textarea |
+| `--ink` / `--ink-2` / `--ink-3` | `#EEF1F6` / `#C3CAD6` / `#9AA4B5` | Silver-white text & silver primary button (`--on-ink: #0B0E14`) |
+| `--ctl` | `#7C879A` | Control outlines (`>= 3.86:1` on all dark surfaces) |
+| `--hair` / `--hair-2` | `#1F2634` / `#2A3345` | Decorative rules & tray seam |
 
-| Text, at least 4.5 | surface | canvas | well | well-2 | own tint |
-|---|---|---|---|---|---|
-| ink | 16.35 | 14.99 | 13.73 | 12.30 | |
-| ink-2 | 9.92 | 9.10 | 8.33 | 7.47 | |
-| ink-3 | 7.00 | 6.41 | 5.87 | 5.26 | |
-| pen | 9.44 | 8.65 | 7.93 | 7.10 | 7.92 |
-| rose-ink | 7.25 | 6.65 | 6.09 | 5.45 | 6.28 |
-| amber-ink | 7.57 | 6.94 | 6.36 | 5.70 | 6.60 |
-| emerald-ink | 7.80 | 7.15 | 6.55 | 5.87 | 6.74 |
+### Klein (`[data-surface="klein"]`)
 
-| Marks, at least 3.0 | surface | canvas | well | well-2 |
-|---|---|---|---|---|
-| ctl | 4.33 | 3.97 | 3.64 | 3.26 |
-| rose-dot | 4.70 | 4.31 | 3.95 | 3.53 |
-| amber-dot | 4.48 | 4.11 | 3.76 | 3.37 |
-| emerald-dot | 4.97 | 4.55 | 4.17 | 3.74 |
+| Token | Hex | Use |
+|---|---|---|
+| `--canvas` / `--surface` | `#0A2BB8` / `#0823A0` | `/takeaway` outgoing message slab & Home closing band (collapses to `#0C111D` / `#1B2333` under `data-ink="plain"`) |
+| `--ink` / `--ink-2` | `#FFFFFF` / `#C9D4FF` | Text & muted metadata on Klein |
+| `--ctl` / `--hair` | `#93A6FF` / `#3350DB` | Control edges & dividers |
+| `--light-bg` / `--light-ink` | `#FFFFFF` / `#2850F7` | Solid white copy/start button on Klein (`#0C111D` text under plain) |
 
-On the slab: night-ink 13.60, night-muted 7.61, night-ctl 4.18. Surface on ink 16.35, surface on pen 9.44.
+### Contrast (WCAG 2.1 AA, verified floor)
 
-Hairlines and `*-line` borders are decorative and fall below 3:1. None may be the only edge of a control.
+- **Daylight text (`>= 4.5:1`):** `ink` `15.05–18.85`, `ink-2` `7.94–9.94`, `ink-3` `5.04–6.32`, `pen` `4.68–5.86`, `rose-ink` `5.16–6.46`, `amber-ink` `5.43–6.80`, `emerald-ink` `5.21–6.52`.
+- **Daylight controls & marks (`>= 3.0:1`):** `ctl` `3.13–3.92`, `rose-dot` `3.49–4.38`, `amber-dot` `3.30–4.14`, `emerald-dot` `3.40–4.26`, `slate-dot` `3.79–4.75`.
+- **Obsidian (`>= 4.5:1` text, `>= 3.0:1` controls):** `ink` `12.37–17.50`, `ink-2` `8.49–11.71`, `ink-3` `5.57–7.88`, `ctl` `3.86–5.46`, silver primary button `17.06`.
+- **Klein & Seam CTA:** white on Klein `10.24`, `#C9D4FF` on Klein `6.99`, `#93A6FF` edge `4.45`, seam CTA rest `#2850F7` (`3.29` vs Obsidian / `5.86` white text) & hover `#385FFF` (`3.83+` vs Obsidian / `4.94` white text) with crisp white perimeter ring.
 
 ## Where a line stands
 
-Rose and ochre are nearly identical with simulated deuteranopia, so shape carries the state too.
-
-| State | Mark | Rail |
+| State | Mark | Collision Timeline rail |
 |---|---|---|
-| Open | Hollow rose ring | Solid `--ctl`, with a rose return |
-| Expected, filled in (`model-aligned`) | Solid ochre dot | Dashed ochre |
-| Self-marked | Small neutral square | Dashed `--ctl`, square stops |
-| Rechecked by the team | Solid sage dot | Solid sage |
+| `open` | Hollow rose ring (`2px` stroke) | Solid `--ctl` lane A; dropped lane B stop with `2px` rose return connector |
+| `model-aligned` | Solid amber dot | Dashed amber `5 4`, single lane A |
+| `self-marked` | Neutral slate square (`9px`, `radius 2px`) | Dashed slate, square stops, single lane A |
+| `recheck-verified` | Solid emerald dot with white check | Solid emerald `2px`, checked stops, single lane A |
 
-## Type
+## Type & Elevation
 
-IBM Plex Sans with IBM Plex Sans KR, one family in two scripts. IBM Plex Mono for ASCII times and indices.
+- **Type scale:** `--t-micro` `12px`, `--t-meta` `13px`, `--t-ui` `15px`, `--t-field` `16px`, `--t-lead` `17px`, `--t-line` `22px`, `--t-title` `30px`, `--t-h2` `40px` (`30px` mobile), `--t-hero` `clamp(2.5rem, 4.6vw, 4.5rem)` (`clamp(2.35rem, 4.1vw, 4rem)` EN). Dark surfaces (`obsidian`, `klein`) bump leading and `+0.005em` tracking.
+- **Shape & spacing:** Stage/split object `24px`, cards `16px`, controls `12px`, chips `8px`, hero CTAs & lens switch `999px`. Coarse-pointer touch targets `>= 44×44px`.
 
-| Role | Size | Line height | Weight | Tracking |
-|---|---|---|---|---|
-| display | `clamp(36px, 4.4vw, 64px)` | 1.06, KO 1.2 | 600 | -0.03em, KO -0.025em |
-| title | 30 (26 on phones) | 1.28 | 600 | -0.022em |
-| line | 22 (20 on phones) | 1.42 | 600 | -0.016em |
-| lead | 17 | 1.55 | 400 or 600 | -0.005em |
-| ui | 15 | 1.6 | 400, 500, 600 | 0 |
-| meta | 13 | 1.54 | 500 | 0 |
+## Signature moves
 
-Text on the slab: line height 1.72, tracking +0.01em, weight 500.
-
-## Shape and space
-
-Sheets 14px, controls 8px, chips 5px. Tight inside a group (4 to 12px), generous between groups (28 to 48px). Touch targets are at least 44×44px under a coarse pointer.
-
-## Signature move: the Tomorrow Sequence Rail
-
-`TomorrowTrack`, on the Home demo and `/mirror` only. One rule runs through the morning and each stop hangs on it by its clock. When a later stop holds something an earlier one needed, a return runs back over the rail to the earlier clock. It joins two times, never two people. Stops are evenly spaced; it is not a time scale.
-
-- Runs across from a 480px container, down the page below that.
-- When a condition goes in, the return folds away and the rail redraws in order, within 680ms. It never plays on load.
-- With reduced motion it is a 160ms crossfade.
+1. **The Split Seam & Lens Flip (`HeaderNav`, `SetupView`, `ShowcaseWindow`, `MirrorView`):** Home opens on a full-bleed 50/50 Daylight | Obsidian stage with mirrored typography and one live dual-material Split Object straddling the seam. On `/mirror`, `switchLens` uses `flushSync` + `document.startViewTransition` to wipe Obsidian in from the right and Daylight in from the left (`520ms --ease-seam`, instant fallback & reduced-motion safe).
+2. **The Two-Lane Tomorrow Collision Timeline (`TomorrowTrack`):** Inside a recessed `--inset` tray, stops run along lane A by their Geist Mono clock times. When a later stop holds a precondition an earlier one needed, that stop drops to lane B with a hollow rose ring and a `2px` rose connector curving back to the earlier clock (never pointing at a person). Adding non-conflicting conditions snaps the timeline to a single aligned rail in `640ms`; conflicting choices keep the row `open` and the timeline `split`.
