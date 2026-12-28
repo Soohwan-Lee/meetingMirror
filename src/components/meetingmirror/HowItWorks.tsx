@@ -6,10 +6,12 @@ import { buildDemoModel } from "./demoModel";
 import { ProposalText } from "./marks";
 
 /*
- * Home: the whole route as a three-column index. Under each step sits a real
- * scrap of the example it describes: its first two remarks, the guess scale
- * with nothing picked (a filled ring would suggest an answer), and the line it
- * adds. The scraps are decoration; the titles and sentences carry the meaning.
+ * Home: the whole route as three stations on one sheet, joined by one rail.
+ * Under each station sits a real scrap of the example it describes: its first
+ * two remarks, the guess scale with nothing picked (a filled key would suggest
+ * an answer), and the line it adds. The middle scrap sits on obsidian, because
+ * that step is the private one. The scraps are decoration; the titles and
+ * sentences carry the meaning.
  */
 
 export function HowItWorks({ presetId, focus }: { presetId: string; focus?: string }) {
@@ -38,9 +40,10 @@ export function HowItWorks({ presetId, focus }: { presetId: string; focus?: stri
     {
       title: t("how.s2"),
       body: t("how.s2Body"),
+      private: true,
       scrap: (
         <span className="mm-how-scale">
-          <span className="mm-how-rings">
+          <span className="mm-how-keys">
             <span />
             <span />
             <span />
@@ -69,27 +72,24 @@ export function HowItWorks({ presetId, focus }: { presetId: string; focus?: stri
   ];
 
   return (
-    <section aria-labelledby={titleId}>
-      <h2 id={titleId} className="mm-t-h2 mm-home-h2">
+    <section className="mm-how-sec" aria-labelledby={titleId}>
+      <h2 id={titleId} className="mm-home-h2">
         {t("how.title")}
       </h2>
       <ol className="mm-how">
-        {steps.map(({ title, body, scrap }, i) => (
-          <li key={title}>
-            <div className="mm-how-head">
-              <span className="mm-how-num" aria-hidden="true">
-                {i + 1}
-              </span>
-              <h3>{title}</h3>
-            </div>
+        {steps.map(({ title, body, scrap, private: mine }, i) => (
+          <li key={title} data-private={mine ? "true" : undefined}>
+            <span className="mm-how-num" aria-hidden="true">
+              {i + 1}
+            </span>
+            <h3>{title}</h3>
             <p>{body}</p>
-            <div className="mm-how-scrap" aria-hidden="true">
+            <div className="mm-how-scrap" aria-hidden="true" data-surface={mine ? "obsidian" : undefined}>
               {scrap}
             </div>
           </li>
         ))}
       </ol>
-      <p className="mm-help mm-how-end">{t("how.end")}</p>
     </section>
   );
 }

@@ -10278,8 +10278,105 @@ Alex: We can monitor staging right after deploy.`;
       }
     }
 
+    // (i) Conflicting counterfactual choices MUST keep Tomorrow Storyboard split/open (never false 'repaired'!)
+    {
+      const pilotPreset = TRANSCRIPT_PRESETS.find((p) => p.id === "pilot-direction");
+      for (const lang of ["ko", "en"]) {
+        const rawTx = lang === "ko" ? pilotPreset.transcriptKo : pilotPreset.transcriptEn;
+        const parsed = parseTranscript(rawTx);
+        const focus = lang === "ko" ? pilotPreset.defaultFocusKo : pilotPreset.defaultFocusEn;
+        const analysis = await postJson("/api/analyze", {
+          transcript: rawTx,
+          focusPerson: focus,
+          meetingGoal: lang === "ko" ? pilotPreset.meetingGoalKo : pilotPreset.meetingGoalEn,
+          lang,
+        });
+        const rashomon = getRashomonPack("pilot-direction", parsed.turns, analysis, lang);
+        const topics = extractNeutralTopics({
+          presetId: "pilot-direction",
+          parsedTranscript: parsed,
+          lang,
+        });
+        const ledger = buildDecisionLedger({
+          presetId: "pilot-direction",
+          topics,
+          parsedTranscript: parsed,
+          analysis,
+          rashomonPack: rashomon,
+          mirrorMode: "solo",
+          focusPerson: focus,
+          prediction: s22EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+        const row1 = ledger[0];
+        const collisionsConflict = computeRowCollisions({
+          presetId: "pilot-direction",
+          rows: [row1],
+          topics,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: parsed,
+          prediction: s22EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: focus,
+          analysis,
+          rashomonPack: rashomon,
+          lang,
+        });
+        const auditConflict = getRowExecutionAudit({
+          presetId: "pilot-direction",
+          row: row1,
+          collision: collisionsConflict[0],
+          turns: parsed.turns,
+          lang,
+        });
+        const conflicting = {
+          "pilot-cond-1": "cf-pilot-1-precheck",
+          "pilot-cond-2": "cf-pilot-2-micro",
+        };
+        const evalConflict = evaluateRowRepairState({
+          row: row1,
+          collision: collisionsConflict[0],
+          selectedCounterfactuals: conflicting,
+          lang,
+        });
+        const vConflict = buildRowVerificationState({
+          row: row1,
+          evaluation: evalConflict,
+          lang,
+        });
+        const sbConflict = buildTomorrowStoryboard({
+          presetId: "pilot-direction",
+          row: row1,
+          audit: auditConflict,
+          turns: parsed.turns,
+          evaluation: evalConflict,
+          verificationState: vConflict,
+          lang,
+        });
+        if (
+          !evalConflict.hasInternalOrderConflict ||
+          vConflict.stage !== "open" ||
+          sbConflict.mode !== "split" ||
+          sbConflict.verificationStage !== "open" ||
+          sbConflict.track.dependencyLink.direction !== "backward"
+        ) {
+          throw new Error(
+            `[S22/i/conflict-storyboard/${lang}] conflicting choices leaked repaired storyboard: mode=${sbConflict.mode}, stage=${sbConflict.verificationStage}, dir=${sbConflict.track.dependencyLink.direction}`,
+          );
+        }
+      }
+    }
+
     rows.push(
-      `[PASS] S22 (v22-split-mirror-anti-self-grading-and-privacy) actual_minutes=OK api_probe=OK self_marked_isolation=OK compat_states=OK draft_sigs=OK privacy_boundary=OK disclosure_suppression=OK unobserved_drift=OK`,
+      `[PASS] S22 (v22-split-mirror-anti-self-grading-and-privacy) actual_minutes=OK api_probe=OK self_marked_isolation=OK compat_states=OK draft_sigs=OK privacy_boundary=OK disclosure_suppression=OK unobserved_drift=OK conflict_storyboard=OK`,
     );
   }
 

@@ -24,6 +24,11 @@ import { isSameName } from "./lib";
 
 const noopSubscribe = () => () => {};
 
+/* The seam wipe is an entrance, so it plays once per page load and never again on the way back. */
+let stageEntered = false;
+const readStageFresh = () => !stageEntered;
+const readStageFreshOnServer = () => true;
+
 function readStartMine(): boolean {
   try {
     return new URLSearchParams(window.location.search).get("start") === "mine";
@@ -40,12 +45,15 @@ function readUrlHasPid(): boolean {
   }
 }
 
-/** Two short sentences, each starting its own row. */
+/**
+ * Two short sentences mirrored about the seam: the shared half on daylight,
+ * the private half on obsidian. One heading, two fields.
+ */
 function Headline() {
   const { t } = useLang();
   return (
-    <h1 id="home-title" className="mm-home-h1">
-      <span>{t("home.h1a")}</span> <span>{t("home.h1b")}</span>
+    <h1 id="home-title" className="mm-split-h1">
+      <span>{t("home.h1a")}</span> <span data-surface="obsidian">{t("home.h1b")}</span>
     </h1>
   );
 }
@@ -264,6 +272,8 @@ export function SetupView() {
   const urlHasPid = useSyncExternalStore(noopSubscribe, readUrlHasPid, () => false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const stageFresh = useSyncExternalStore(noopSubscribe, readStageFresh, readStageFreshOnServer);
+  const [stageSettled, setStageSettled] = useState(false);
   const ownRef = useRef<HTMLElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -300,6 +310,16 @@ export function SetupView() {
     if (!preset || !holdsSampleText) return null;
     return getPresetCardSummary(preset.id, lang).title;
   }, [presetId, holdsSampleText, lang]);
+
+  // The entrance has a second to play, then it is spent for this page load.
+  useEffect(() => {
+    if (!stageFresh || researchOn) return;
+    const id = window.setTimeout(() => {
+      stageEntered = true;
+      setStageSettled(true);
+    }, 1000);
+    return () => window.clearTimeout(id);
+  }, [stageFresh, researchOn]);
 
   // `?start=mine` (e.g. from the header) lands on the own-notes panel.
   useEffect(() => {
@@ -450,8 +470,30 @@ export function SetupView() {
     roleTag: customAttendeeRoles[sp.name]?.roleTag || undefined,
   }));
 
+  /* The three first actions. Drawn once across the seam on wide screens and once
+     under the headline on narrow ones; only one of the two is ever displayed. */
+  const stageActions = (at: "seam" | "top") => (
+    <div className="mm-split-actions" data-at={at}>
+      <Button size="lg" variant="secondary" onClick={goToOwn}>
+        {t("home.ctaOwn")}
+      </Button>
+      <Button size="lg" orb onClick={handleTryRead}>
+        {t("home.ctaExample")}
+      </Button>
+      <button
+        type="button"
+        className="mm-textlink"
+        // Across the seam this link stands on the obsidian side; under the headline it is on daylight.
+        data-surface={at === "seam" ? "obsidian" : undefined}
+        onClick={handleExampleResults}
+      >
+        {t("home.ctaDirect")}
+      </button>
+    </div>
+  );
+
   return (
-    <div className="mm-page mm-home" data-ink={researchOn ? "plain" : undefined}>
+    <div className="mm-home" data-ink={researchOn ? "plain" : undefined}>
       {hasResumableSession && resumeRoute ? (
         <div className="mm-home-resume" role="status">
           {confirmReset ? (
@@ -490,33 +532,45 @@ export function SetupView() {
         </div>
       ) : null}
 
-      {researchOn ? <ResearcherSettings defaultOpen={studyCondition !== null} /> : null}
+      {researchOn ? (
+        <div className="mm-home-wrap mm-home-settings">
+          <ResearcherSettings defaultOpen={studyCondition !== null} />
+        </div>
+      ) : null}
+
+      {/* The page itself is the split mirror: daylight for what the team shares,
+          obsidian for what only you see. General mode only. */}
+      {!researchOn ? (
+        <section
+          className="mm-split"
+          aria-labelledby="home-title"
+          data-enter={stageFresh && !stageSettled ? "true" : undefined}
+        >
+          <div className="mm-split-ground" data-surface="obsidian" aria-hidden="true" />
+          <div className="mm-split-inner">
+            <Headline />
+            {stageActions("top")}
+            <p className="mm-split-lede" data-side="day">
+              {t("home.lede")}
+            </p>
+            <p className="mm-split-lede" data-side="night" data-surface="obsidian">
+              {t("personal.gPrivacy")}
+            </p>
+            <ShowcaseWindow presetId={heroPreset.id} focus={heroFocus} onTryRead={handleTryRead} />
+            {stageActions("seam")}
+          </div>
+        </section>
+      ) : null}
 
       {!researchOn ? (
-        <div className="mm-home-lead">
-          <section className="mm-home-hero" aria-labelledby="home-title">
-            <Headline />
-            <div className="mm-home-hero-copy">
-              <p className="mm-home-lede">{t("home.lede")}</p>
-              <div className="flex flex-wrap items-center gap-3">
-                <Button size="lg" onClick={handleTryRead}>
-                  {t("home.ctaExample")}
-                </Button>
-                <Button size="lg" variant="secondary" onClick={goToOwn}>
-                  {t("home.ctaOwn")}
-                </Button>
-              </div>
-              <button type="button" className="mm-textlink" onClick={handleExampleResults}>
-                {t("home.ctaDirect")}
-              </button>
-            </div>
-            <ShowcaseWindow presetId={heroPreset.id} focus={heroFocus} onTryRead={handleTryRead} />
-          </section>
+        <div className="mm-home-wrap">
           <HowItWorks presetId={heroPreset.id} focus={heroFocus} />
         </div>
       ) : null}
 
-      <ScenarioBento onStart={handleStartExample} plain={researchOn} />
+      <div className="mm-home-wrap">
+        <ScenarioBento onStart={handleStartExample} plain={researchOn} />
+      </div>
 
       <section
         id="own"
@@ -524,11 +578,17 @@ export function SetupView() {
         className="mm-home-own"
         aria-labelledby="own-title"
       >
+        <div className="mm-home-desk">
           <div className="mm-home-own-intro">
-            <h2 id="own-title" className="mm-t-h2 mm-home-h2">
+            <h2 id="own-title" className="mm-home-h2">
               {t("own.title")}
             </h2>
             <p>{t("own.body")}</p>
+            {/* The accepted shape, drawn once. The sentence above already says it. */}
+            <p className="mm-home-format" aria-hidden="true">
+              <span className="mm-t-ts">{t("home.pastePlaceholder").split(" ")[0]}</span>
+              <span>{t("home.pastePlaceholder").split(" ").slice(1).join(" ")}</span>
+            </p>
           </div>
 
           <div
@@ -739,7 +799,25 @@ export function SetupView() {
               {mineBlocked ? <span className="mm-help">{mineBlocked}</span> : null}
             </div>
           </div>
+        </div>
       </section>
+
+      {/* The page ends on its one action. General mode only. */}
+      {!researchOn ? (
+        <section className="mm-close" data-surface="klein" aria-labelledby="close-title">
+          <h2 id="close-title" className="mm-close-h">
+            {t("how.end")}
+          </h2>
+          <div className="mm-close-actions">
+            <Button variant="light" size="lg" orb onClick={handleTryRead}>
+              {t("home.ctaExample")}
+            </Button>
+            <Button variant="secondary" size="lg" onClick={goToOwn}>
+              {t("home.ctaOwn")}
+            </Button>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

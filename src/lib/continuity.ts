@@ -2014,16 +2014,21 @@ export function buildTomorrowStoryboard(params: {
           (c) => coveredByEval.has(c.id) || coveredByRedline.has(c.id),
         )
       : Boolean(effectiveRedline?.isEdited && effectiveRedline.allClosed);
-  const repaired = audit.verdict === "repaired" || allOpenCovered;
+  const hasConflict = Boolean(evaluation?.hasInternalOrderConflict);
+  const verificationOpen = Boolean(verificationState && verificationState.stage === "open");
+  const repaired =
+    !hasConflict && !verificationOpen && (audit.verdict === "repaired" || allOpenCovered);
 
   const effectiveStage: VerificationStage =
     verificationStage ??
     verificationState?.stage ??
-    (row.resolution.status === "resolved"
-      ? "self-marked"
-      : repaired
-        ? "model-aligned"
-        : "open");
+    (hasConflict
+      ? "open"
+      : row.resolution.status === "resolved"
+        ? "self-marked"
+        : repaired
+          ? "model-aligned"
+          : "open");
   const isHypothetical = effectiveStage !== "recheck-verified";
   const sourceLabel =
     effectiveStage === "recheck-verified"
