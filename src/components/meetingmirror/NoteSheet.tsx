@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import {
+  buildLockedSpeakerAliasMap,
   evaluateRowRepairState,
+  maskLockedSpeakerNamesInText,
   type DecisionLedgerRow,
   type DecisionResolutionStatus,
   type RowCollisionResult,
@@ -59,6 +61,7 @@ export function NoteSheet({
   const {
     meetingBrief,
     attendeeProfiles,
+    parsedTranscript,
     focusPerson,
     selectedCounterfactuals,
     decisionResolutions,
@@ -68,17 +71,45 @@ export function NoteSheet({
     presetId,
     isResearchMode,
     studyCondition,
+    facilitatorUnlocked,
+    groupFramingMode,
+    groupFramingExplicit,
     rowVerificationStates,
   } = useMeetingMirror();
   const generalMode = !isResearchMode && studyCondition === null;
+  const participantLocked = (studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked;
+  const namesLocked = participantLocked || (groupFramingExplicit && groupFramingMode === "anon");
   // Which rows show their other ways to fill (general mode keeps them folded).
   const [changing, setChanging] = useState<string | null>(null);
 
   const roster = attendeeProfiles.map((a) => a.name);
-  const people = attendeeProfiles.map((a) => ({
-    name: a.name,
-    who: whoTone(a.name, roster, isSameName(a.name, focusPerson)),
-  }));
+  const allSpeakers = useMemo(() => {
+    const seen: string[] = [];
+    for (const tr of parsedTranscript.turns) {
+      if (tr.speaker && !seen.some((n) => isSameName(n, tr.speaker))) seen.push(tr.speaker);
+    }
+    for (const a of attendeeProfiles) {
+      if (a.name && !seen.some((n) => isSameName(n, a.name))) seen.push(a.name);
+    }
+    return seen;
+  }, [parsedTranscript.turns, attendeeProfiles]);
+  const aliasMap = useMemo(() => buildLockedSpeakerAliasMap(allSpeakers, lang), [allSpeakers, lang]);
+  const maskText = (text: string) =>
+    namesLocked ? maskLockedSpeakerNamesInText(text, allSpeakers, lang, aliasMap) : text;
+  const displayRoster = namesLocked
+    ? roster.map((name) => aliasMap[name.trim().toLowerCase()] ?? name)
+    : roster;
+  const people = attendeeProfiles.map((a, idx) => {
+    if (namesLocked) {
+      const masked = aliasMap[a.name.trim().toLowerCase()] ?? `Participant ${String.fromCharCode(65 + idx)}`;
+      const letter = masked.match(/[A-Z]+$/)?.[0] ?? String.fromCharCode(65 + (idx % 26));
+      return { name: masked, label: letter, who: "anon" as const };
+    }
+    return {
+      name: a.name,
+      who: whoTone(a.name, roster, isSameName(a.name, focusPerson)),
+    };
+  });
   const statusLabel: Record<DecisionResolutionStatus, string> = {
     "needs-check": t("status.needs"),
     sent: t("status.sent"),
@@ -117,7 +148,7 @@ export function NoteSheet({
       <div className="mm-core mm-done-doc">
         <header className="mm-done-doc-head">
           <h2 id="done-doc-title" className="mm-done-doc-title">
-            {meetingBrief.title}
+            {maskText(meetingBrief.title)}
           </h2>
           {sheetNote ? <p className="mm-done-doc-sub">{sheetNote}</p> : null}
           <div className="mm-done-doc-meta">
@@ -128,7 +159,7 @@ export function NoteSheet({
                   ·
                 </span>
                 <AvatarStack people={people} max={5} />
-                <span className="sr-only">{roster.join(", ")}</span>
+                <span className="sr-only">{displayRoster.join(", ")}</span>
               </>
             ) : null}
             {openCount > 0 ? (
@@ -157,14 +188,14 @@ export function NoteSheet({
             const rowLit = Boolean(anchor && anchor.rowId === c.rowId && !anchor.cfId);
             const choosable = views.filter((v) => v.options.length > 0);
             const stage = rowVerificationStates[c.rowId]?.stage ?? "open";
-            const stillOpen = generalMode && hasWork && stage === "open";
+            const stillOpen = hasWork && stage === "open";
             const rechecked = stage === "recheck-verified";
             const selfMarked = resolved && !rechecked;
             const tone: StatusTone = rechecked
               ? "done"
               : selfMarked
                 ? "self"
-                : stillOpen && resolution.status === "needs-check"
+                : stillOpen
                   ? "open"
                   : "filled";
             const showChoices = changing === c.rowId;
@@ -183,33 +214,36 @@ export function NoteSheet({
                     {String(c.order).padStart(2, "0")}
                   </span>
                   <span className="mm-done-title">
-                    {rewrite ?? rowTitle(c)}
+                    {maskText(rewrite ?? rowTitle(c))}
                   </span>
                   <span className="mm-done-row-status">
                     {aligned && !hasStatus ? (
                       <Chip>{t("collision.aligned")}</Chip>
                     ) : hasStatus ? (
-                      <select
-                        aria-label={`${c.order} · ${t("status.label")}`}
-                        value={resolution.status}
-                        onChange={(e) =>
-                          setDecisionResolution(c.rowId, { status: e.target.value as DecisionResolutionStatus })
-                        }
-                        data-status={resolution.status}
-                        data-open={stillOpen && resolution.status === "needs-check" ? "true" : undefined}
-                        data-tone={tone}
-                        className="mm-done-status"
-                      >
-                        {STATUS_ORDER.map((s) => (
-                          <option key={s} value={s}>
-                            {s === "needs-check" && stage === "recheck-verified"
-                              ? t("map.done")
-                              : s === "needs-check" && stillOpen
-                                ? t("map.open")
-                                : statusLabel[s]}
-                          </option>
-                        ))}
-                      </select>
+                      <span className="mm-done-status-wrap">
+                        <StatusDot tone={tone} />
+                        <select
+                          aria-label={`${c.order} · ${t("status.label")}`}
+                          value={resolution.status}
+                          onChange={(e) =>
+                            setDecisionResolution(c.rowId, { status: e.target.value as DecisionResolutionStatus })
+                          }
+                          data-status={resolution.status}
+                          data-open={stillOpen ? "true" : undefined}
+                          data-tone={tone}
+                          className="mm-done-status"
+                        >
+                          {STATUS_ORDER.map((s) => (
+                            <option key={s} value={s}>
+                              {s === "needs-check" && stage === "recheck-verified"
+                                ? t("map.done")
+                                : s === "needs-check" && stillOpen
+                                  ? t("map.open")
+                                  : statusLabel[s]}
+                            </option>
+                          ))}
+                        </select>
+                      </span>
                     ) : null}
                   </span>
                 </div>
@@ -247,10 +281,10 @@ export function NoteSheet({
                           </span>
                           <span className="min-w-0">
                             {generalMode ? (
-                              <ProposalText line={p.selectedOption.patchLine} />
+                              <ProposalText line={maskText(p.selectedOption.patchLine)} />
                             ) : (
                               <>
-                                {t("done.addedLabel")} {p.selectedOption.patchLine}
+                                {t("done.addedLabel")} {maskText(p.selectedOption.patchLine)}
                               </>
                             )}
                           </span>
@@ -265,7 +299,7 @@ export function NoteSheet({
 
                     {hasWork && !resolved && evaluation.hasInternalOrderConflict ? (
                       <p className="mm-done-conflict" role="note">
-                        {evaluation.conflictNotice || t("mirror.conflictNote")}
+                        {maskText(evaluation.conflictNotice || t("mirror.conflictNote"))}
                       </p>
                     ) : null}
 
@@ -285,7 +319,7 @@ export function NoteSheet({
                         {shownChoices.map((v) => (
                           <div key={v.cond.id} className="mm-done-cond">
                             <span className="mm-done-cond-label">
-                              {v.selected && !generalMode ? t("done.otherOption") : v.cond.label}
+                              {v.selected && !generalMode ? t("done.otherOption") : maskText(v.cond.label)}
                             </span>
                             <CfToggles view={v} />
                           </div>

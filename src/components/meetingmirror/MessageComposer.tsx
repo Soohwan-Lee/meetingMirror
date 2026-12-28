@@ -4,8 +4,10 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import {
+  buildLockedSpeakerAliasMap,
   buildRoleFollowUpClauses,
   getDefaultFollowUpAudience,
+  maskLockedSpeakerNamesInText,
   type FollowUpAudience,
   type FollowUpChannel,
   type FollowUpClauseItem,
@@ -13,7 +15,7 @@ import {
 } from "@/lib/ledger";
 import { ChevronDownIcon } from "./icons";
 import { CopyButton, RoleTag, Segmented } from "./primitives";
-import { anchorHandlers, fnv32Hex, lit, MIN_REASON, writeClipboard, type ProvAnchorProps } from "./lib";
+import { anchorHandlers, fnv32Hex, isSameName, lit, MIN_REASON, writeClipboard, type ProvAnchorProps } from "./lib";
 
 /*
  * The message to the team, on a dark card beside the notes. One numbered
@@ -46,14 +48,34 @@ export function MessageComposer({
     customMinutesRewrites,
     isResearchMode,
     studyCondition,
+    facilitatorUnlocked,
+    groupFramingMode,
+    groupFramingExplicit,
     recheckProbes,
     recheckStaleByRow,
     exportRecheckPacketCode,
   } = useMeetingMirror();
   const generalMode = !isResearchMode && studyCondition === null;
+  const participantLocked = (studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked;
+  const namesLocked = participantLocked || (groupFramingExplicit && groupFramingMode === "anon");
   // The code carries only answers given to the current wording.
   const hasRecheckAnswers = Object.keys(recheckProbes).some((id) => !recheckStaleByRow[id]);
   const me = focusProfile.name || focusPerson;
+  const allSpeakers = useMemo(() => {
+    const seen: string[] = [];
+    for (const tr of parsedTranscript.turns) {
+      if (tr.speaker && !seen.some((n) => isSameName(n, tr.speaker))) seen.push(tr.speaker);
+    }
+    for (const a of attendeeProfiles) {
+      if (a.name && !seen.some((n) => isSameName(n, a.name))) seen.push(a.name);
+    }
+    if (me && !seen.some((n) => isSameName(n, me))) seen.push(me);
+    return seen;
+  }, [parsedTranscript.turns, attendeeProfiles, me]);
+  const aliasMap = useMemo(() => buildLockedSpeakerAliasMap(allSpeakers, lang), [allSpeakers, lang]);
+  const displayMe = namesLocked
+    ? aliasMap[me.trim().toLowerCase()] ?? t("quote.speakerHidden", { n: 1 })
+    : me;
   // Direct minutes rewrites from /mirror flow into the message (never in study sessions).
   const rewrites = useMemo(
     () => (generalMode ? customMinutesRewrites : undefined),
@@ -90,7 +112,7 @@ export function MessageComposer({
       .join("\n"),
   );
 
-  const out = useMemo(
+  const rawOut = useMemo(
     () =>
       buildRoleFollowUpClauses({
         rows: decisionLedger,
@@ -123,6 +145,21 @@ export function MessageComposer({
       lang,
     ],
   );
+  const out = useMemo(() => {
+    if (!namesLocked) return rawOut;
+    const mask = (s: string) => maskLockedSpeakerNamesInText(s, allSpeakers, lang, aliasMap);
+    return {
+      ...rawOut,
+      opener: mask(rawOut.opener),
+      closer: mask(rawOut.closer),
+      plainText: mask(rawOut.plainText),
+      clauses: rawOut.clauses.map((cl) => ({
+        ...cl,
+        text: mask(cl.text),
+        sideCheckText: cl.sideCheckText ? mask(cl.sideCheckText) : cl.sideCheckText,
+      })),
+    };
+  }, [rawOut, namesLocked, allSpeakers, lang, aliasMap]);
 
   const key = `${lang}:${audience}:${tone}:${channel}:${withReason ? 1 : 0}:${neutral ? 1 : 0}:${cfSignature}:${rwSignature}:${fnv32Hex(out.plainText)}`;
   const hasOverride = Object.prototype.hasOwnProperty.call(followUpDraftOverrides, key);
@@ -171,7 +208,12 @@ export function MessageComposer({
   );
 
   return (
-    <section className="mm-msgr" aria-labelledby="composer-title" data-general={generalMode ? "true" : undefined}>
+    <section
+      className="mm-msgr"
+      data-surface="klein"
+      aria-labelledby="composer-title"
+      data-general={generalMode ? "true" : undefined}
+    >
       <header className="mm-msgr-head">
         {generalMode ? (
           <div className="mm-msgr-heading">
@@ -201,8 +243,8 @@ export function MessageComposer({
 
       {!generalMode ? (
         <p className="mm-msgr-author">
-          <span className="font-bold">{me}</span>
-          <RoleTag tag={focusProfile.roleTag} />
+          <span className="font-bold">{displayMe}</span>
+          {!namesLocked ? <RoleTag tag={focusProfile.roleTag} /> : null}
           <span className="mm-msgr-note">{t("done.now")}</span>
         </p>
       ) : null}

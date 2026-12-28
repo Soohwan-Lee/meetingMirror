@@ -1,7 +1,8 @@
-/* The read check (/predict) and the send page (/takeaway). Everything stays inside @layer components. */
+/* Read check (/predict) and send page (/takeaway) — Split Mirror Studio (Ver.25).
+   Everything stays inside @layer components. */
 @layer components {
   /* ================================================================
-     Read check. Ink only: nothing on this page may hint at a gap.
+     Read check (shared + research pure-blind recall). Ink only.
      ================================================================ */
   .mm-read-head {
     display: flex;
@@ -13,15 +14,16 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    border: 1px solid var(--hair-2);
-    border-radius: var(--r-card);
+    border: 0;
+    border-radius: var(--r-stage);
     background: var(--surface);
+    box-shadow: var(--elev-2);
   }
   .mm-read-card {
     padding: 20px 28px;
   }
   .mm-read-card + .mm-read-card {
-    border-top: 1px solid var(--hair-2);
+    border-top: 1px solid var(--hair);
   }
   .mm-read-card[data-state="active"] {
     padding-block: 26px 28px;
@@ -31,20 +33,22 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: var(--r-ctl);
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
     font-family: var(--font-num);
-    font-size: var(--t-meta);
+    font-size: var(--t-micro);
+    font-weight: 600;
     color: var(--ink-3);
-    box-shadow: inset 0 0 0 1px var(--hair-2);
+    box-shadow: inset 0 0 0 1px var(--ctl);
     transition:
       background-color var(--d-2) var(--ease-out),
-      color var(--d-2) var(--ease-out);
+      color var(--d-2) var(--ease-out),
+      box-shadow var(--d-2) var(--ease-out);
   }
   .mm-read-num[data-lit="true"] {
     background: var(--ink);
-    color: var(--surface);
+    color: var(--on-ink);
     box-shadow: none;
   }
   .mm-read-line {
@@ -55,7 +59,7 @@
   .mm-read-card[data-state="active"] .mm-read-line {
     font-size: var(--t-line);
     font-weight: var(--w-bold);
-    line-height: 1.42;
+    line-height: 1.38;
     letter-spacing: -0.016em;
   }
   .mm-read-body {
@@ -64,12 +68,12 @@
     gap: 14px;
   }
   .mm-read-room {
-    scroll-margin-block: 72px 104px;
+    scroll-margin-block: 72px 112px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding-top: 16px;
-    border-top: 1px solid var(--hair-2);
+    gap: 12px;
+    padding-top: 18px;
+    border-top: 1px solid var(--hair);
   }
   .mm-read-q {
     font-size: var(--t-ui);
@@ -80,12 +84,12 @@
   .mm-read-options {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: 10px;
   }
   /* Each answer reads like a timetable row: pick, what to do, in what order. */
   @media (min-width: 640px) {
     .mm-read-options > .mm-option {
-      grid-template-columns: 20px 168px minmax(0, 1fr);
+      grid-template-columns: 22px 176px minmax(0, 1fr);
       align-items: baseline;
     }
     .mm-read-options .mm-option-radio {
@@ -108,24 +112,25 @@
     flex: 1;
     height: 4px;
     border-radius: 2px;
-    background: var(--ctl);
+    background: var(--well-2);
     transition: background-color var(--d-2) var(--ease-out);
   }
   .mm-read-progress > span[data-on="true"] {
     background: var(--ink);
   }
 
-  /* Research recall sheet */
+  /* Research pure-blind recall sheet (CSS-only styling; zero DOM/behavior diff). */
   .mm-brief-btn {
     display: flex;
     min-width: 0;
     align-items: center;
     gap: 8px;
     min-height: 44px;
-    padding: 0 10px 0 4px;
+    padding: 0 12px 0 6px;
     border-radius: var(--r-ctl);
     font-size: var(--t-ui);
     text-align: left;
+    transition: background-color var(--d-1) var(--ease-out);
   }
   .mm-brief-btn:hover {
     background: var(--well);
@@ -135,42 +140,43 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 20px 28px 14px;
-    border-bottom: 1px solid var(--hair-2);
+    padding: 24px 32px 16px;
+    border-bottom: 1px solid var(--hair);
   }
   .mm-recall-rows {
     margin: 0;
-    padding: 0 28px;
+    padding: 0 32px;
     list-style: none;
   }
   .mm-recall-row {
     display: grid;
-    grid-template-columns: 26px minmax(0, 1fr);
-    gap: 14px;
-    padding: 16px 0;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 16px;
+    padding: 20px 0;
   }
   .mm-recall-row + .mm-recall-row {
-    border-top: 1px solid var(--hair-2);
+    border-top: 1px solid var(--hair);
   }
   .mm-recall-row[data-selected="true"] .mm-read-num {
-    background: var(--well);
+    background: var(--well-2);
+    box-shadow: none;
     color: var(--ink);
   }
   @media (max-width: 639px) {
     .mm-recall-head,
     .mm-recall-rows {
-      padding-inline: 16px;
+      padding-inline: 18px;
     }
     .mm-read-card,
     .mm-read-card[data-state="active"] {
-      padding: 18px 16px;
+      padding: 20px 18px;
     }
     .mm-read-card[data-state="active"] .mm-read-line {
       font-size: 1.25rem;
     }
   }
 
-  /* Plan strip (bottom bar) */
+  /* Plan strip (bottom bar in research recall) */
   .mm-plan {
     display: flex;
     align-items: center;
@@ -217,12 +223,12 @@
   .mm-plan-seg[data-empty="true"] {
     padding-right: 5px;
     background: transparent;
-    box-shadow: inset 0 0 0 1px var(--hair-2);
+    box-shadow: inset 0 0 0 1px var(--ctl);
     color: var(--faint);
   }
   .mm-plan-seg[data-unsure="true"] {
     background: transparent;
-    box-shadow: inset 0 0 0 1px var(--ink);
+    box-shadow: inset 0 0 0 1.5px var(--ink);
   }
   .mm-plan-seg-num {
     display: inline-flex;
@@ -231,14 +237,15 @@
     justify-content: center;
     width: 22px;
     height: 22px;
-    border-radius: var(--r-chip);
+    border-radius: 50%;
     background: var(--surface);
     font-family: var(--font-num);
-    font-size: var(--t-meta);
+    font-size: var(--t-micro);
+    font-weight: 600;
   }
 
   /* ================================================================
-     Send
+     Send (/takeaway) — Daylight NoteSheet, Klein slab, Obsidian memo
      ================================================================ */
   .mm-done-head-actions {
     display: flex;
@@ -260,8 +267,12 @@
   .mm-done-h1 {
     font-size: var(--t-title);
     font-weight: var(--w-title);
-    line-height: 1.28;
+    line-height: 1.25;
     letter-spacing: -0.022em;
+  }
+  html:lang(ko) .mm-done-h1 {
+    font-weight: 700;
+    line-height: 1.32;
   }
   .mm-done-sub {
     font-size: var(--t-lead);
@@ -286,19 +297,16 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: 24px;
+    gap: 28px;
   }
-  @media (min-width: 1024px) {
+  @media (min-width: 1100px) {
     .mm-done-grid {
       grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-      gap: 24px;
+      gap: 32px;
     }
     .mm-done-side {
       position: sticky;
       top: calc(var(--header-h) + 20px);
-      max-height: calc(100dvh - var(--header-h) - 32px);
-      overflow-y: auto;
-      border-radius: var(--r-card);
     }
   }
   .mm-done-side {
@@ -309,7 +317,7 @@
   }
 
   .mm-folds {
-    margin-top: 40px;
+    margin-top: 44px;
   }
   .mm-done-session + .mm-folds {
     margin-top: 16px;
@@ -317,22 +325,26 @@
   .mm-folds > .mm-fold + .mm-done-more > .mm-fold:first-child {
     border-top: 0;
   }
+  .mm-folds .mm-fold-sum {
+    font-size: 1rem;
+    font-weight: 600;
+  }
 
-  /* The marked-up sheet */
+  /* The marked-up notes sheet (--elev-2 white sheet, radius 24px from .mm-shell). */
   .mm-done-doc {
-    padding: 28px 28px 8px;
+    padding: 32px 32px 12px;
   }
   .mm-done-doc-head {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--hair-2);
+    padding-bottom: 22px;
+    border-bottom: 1px solid var(--hair);
   }
   .mm-done-doc-title {
     font-size: var(--t-line);
     font-weight: var(--w-bold);
-    line-height: 1.42;
+    line-height: 1.38;
     letter-spacing: -0.016em;
   }
   .mm-done-doc-sub {
@@ -360,7 +372,7 @@
   }
   .mm-done-actions {
     padding: 20px 0;
-    border-top: 1px solid var(--hair-2);
+    border-top: 1px solid var(--hair);
   }
   .mm-done-h {
     margin: 20px 0 0;
@@ -375,16 +387,16 @@
   }
   .mm-done-row {
     position: relative;
-    padding: 20px 0;
+    padding: 22px 0;
   }
   .mm-done-row + .mm-done-row {
-    border-top: 1px solid var(--hair-2);
+    border-top: 1px solid var(--hair);
   }
   .mm-done-row-head {
     display: grid;
     grid-template-columns: 28px minmax(0, 1fr) auto;
     align-items: start;
-    gap: 4px 12px;
+    gap: 6px 12px;
   }
   .mm-done-num {
     font-family: var(--font-num);
@@ -394,7 +406,7 @@
     color: var(--ink-3);
   }
   .mm-done-num[data-lit="true"] {
-    color: var(--ink);
+    color: var(--pen);
   }
   .mm-done-title {
     min-width: 0;
@@ -407,11 +419,23 @@
     display: inline-flex;
     align-items: center;
   }
+  /* Status chip with its honest 4-state shape (ring / dot / square / checked dot). */
+  .mm-done-status-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+  }
+  .mm-done-status-wrap > .mm-status {
+    position: absolute;
+    left: 10px;
+    pointer-events: none;
+  }
   .mm-done-status {
-    --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%234A4038' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23566074' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
     min-height: 32px;
     max-width: 100%;
-    padding: 0 26px 0 10px;
+    padding: 0 26px 0 28px;
     border: 1px solid var(--ctl);
     border-radius: var(--r-chip);
     background: var(--well) var(--chev) no-repeat right 6px center / 15px;
@@ -421,20 +445,46 @@
     appearance: none;
     cursor: pointer;
     field-sizing: content;
+    transition:
+      border-color var(--d-1) var(--ease-out),
+      background-color var(--d-1) var(--ease-out);
   }
   .mm-done-status:hover {
     border-color: var(--ink-2);
+  }
+  .mm-done-status[data-tone="open"] {
+    border-color: var(--rose-dot);
+    background-color: var(--rose-bg);
+    color: var(--rose-ink);
+  }
+  .mm-done-status[data-tone="filled"] {
+    border-color: var(--amber-dot);
+    background-color: var(--amber-bg);
+    color: var(--amber-ink);
+  }
+  .mm-done-status[data-tone="self"] {
+    border-color: var(--ctl);
+    background-color: var(--well);
+    color: var(--ink-2);
   }
   .mm-done-status[data-tone="done"] {
     border-color: var(--emerald-dot);
     background-color: var(--emerald-bg);
     color: var(--emerald-ink);
   }
+  /* Plain ink (C0): remove status shapes completely. */
+  [data-ink="plain"] .mm-done-status-wrap > .mm-status {
+    display: none;
+  }
+  [data-ink="plain"] .mm-done-status {
+    padding-left: 10px;
+  }
+
   .mm-done-body {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 10px 0 0 40px;
+    gap: 10px;
+    padding: 12px 0 0 40px;
   }
   .mm-done-add {
     margin-top: 0;
@@ -444,57 +494,25 @@
   .mm-done-add[data-lit="true"] {
     box-shadow: inset 0 0 0 1px var(--amber-dot);
   }
+  /* Only a real team recheck turns the added row emerald. */
   .mm-done-row[data-resolved="true"] .mm-done-add {
     background: var(--emerald-bg);
   }
   .mm-done-row[data-resolved="true"] .mm-add-mark {
     color: var(--emerald-ink);
   }
-  .mm-done-status[data-tone="filled"] {
-    border-color: var(--amber-dot);
-    background-color: var(--amber-bg);
-    color: var(--amber-ink);
+  .mm-done-row[data-resolved="true"] .mm-done-add[data-lit="true"] {
+    box-shadow: inset 0 0 0 1px var(--emerald-dot);
   }
-  .mm-done-status[data-tone="open"] {
-    border-color: var(--rose-dot);
-    background-color: var(--rose-bg);
-    color: var(--rose-ink);
-  }
-  .mm-done-status[data-tone="self"] {
-    border-color: var(--ink-3);
-    background-color: var(--well-2);
-    color: var(--ink-2);
-  }
+  /* Self-marked stays neutral slate/well; never borrows emerald. */
   .mm-done-row[data-self="true"] .mm-done-add {
     background: var(--well);
   }
   .mm-done-row[data-self="true"] .mm-add-mark {
     color: var(--ink-2);
   }
-  .mm-done-row[data-resolved="true"] .mm-done-add[data-lit="true"] {
-    box-shadow: inset 0 0 0 1px var(--emerald-dot);
-  }
   .mm-done-row[data-self="true"] .mm-done-add[data-lit="true"] {
-    box-shadow: inset 0 0 0 1px var(--ink-3);
-  }
-  .mm-done-private {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .mm-done-private > ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .mm-done-private li {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 16px 0;
-    border-top: 1px solid var(--hair-2);
-    font-size: var(--t-ui);
-    line-height: 1.6;
+    box-shadow: inset 0 0 0 1px var(--ctl);
   }
   .mm-done-ts {
     font-family: var(--font-num);
@@ -503,11 +521,14 @@
     letter-spacing: 0;
     color: var(--ink-3);
   }
+  /* Full-edge order conflict notice (zero left bar). */
   .mm-done-conflict {
-    padding: 10px 14px;
+    padding: 12px 16px;
     border-radius: var(--r-ctl);
     background: var(--rose-bg);
+    box-shadow: inset 0 0 0 1px var(--rose-line);
     font-size: var(--t-ui);
+    font-weight: 500;
     line-height: 1.6;
     color: var(--rose-ink);
   }
@@ -560,25 +581,63 @@
     padding: 12px 16px;
   }
 
-  /* Message slab. Light type on warm charcoal reads thinner and tighter than
-     it does on paper, so it gets more leading, a little tracking and weight 500. */
-  .mm-msgr {
+  /* Obsidian private memo island (mounted only while its fold is open). */
+  .mm-done-private {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 22px 24px;
     border-radius: var(--r-card);
-    background: var(--night);
-    line-height: 1.72;
-    letter-spacing: 0.01em;
+    background: var(--surface);
+    box-shadow: var(--elev-1);
     font-weight: 500;
-    color: var(--night-ink);
-  }
-  .mm-msgr:lang(ko) {
+    line-height: 1.66;
     letter-spacing: 0.005em;
+    color: var(--ink);
+  }
+  .mm-done-private .mm-help {
+    font-weight: 500;
+    line-height: 1.66;
+  }
+  .mm-done-private > ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .mm-done-private li {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 0;
+    border-top: 1px solid var(--hair-2);
+    font-size: var(--t-ui);
+    line-height: 1.66;
+  }
+  .mm-done-private li:last-child {
+    padding-bottom: 0;
+  }
+
+  /* ---------------- Klein Blue Message Slab (graphite under C0 plain ink) ----------------
+     Carries data-surface="klein" so every token resolves automatically on Klein
+     and collapses to graphite under [data-ink="plain"] [data-surface="klein"]. */
+  .mm-msgr {
+    border-radius: var(--r-stage);
+    background: var(--canvas);
+    box-shadow: 0 24px 48px -20px rgb(10 43 184 / 0.45);
+    font-weight: 500;
+    line-height: 1.72;
+    letter-spacing: 0.005em;
+    color: var(--ink);
+  }
+  [data-ink="plain"] .mm-msgr {
+    box-shadow: var(--elev-2);
   }
   .mm-msgr ::selection {
-    background: var(--night-ink);
-    color: var(--night);
+    background: var(--ink);
+    color: var(--canvas);
   }
   .mm-msgr :focus-visible {
-    outline-color: var(--night-ink);
+    outline-color: var(--pen);
   }
   .mm-msgr-head {
     display: flex;
@@ -587,14 +646,15 @@
     justify-content: space-between;
     gap: 4px 16px;
     margin-bottom: 18px;
-    padding: 16px 24px 0;
-    border-bottom: 1px solid var(--night-line);
+    padding: 20px 26px 0;
+    border-bottom: 1px solid var(--hair);
   }
   .mm-msgr-title {
     font-size: var(--t-lead);
     font-weight: var(--w-bold);
-    line-height: 1.55;
-    letter-spacing: 0;
+    line-height: 1.5;
+    letter-spacing: -0.005em;
+    color: var(--ink);
   }
   .mm-msgr-heading {
     min-width: 0;
@@ -604,21 +664,21 @@
     align-self: flex-end;
   }
   .mm-msgr-after {
-    margin-top: 6px;
+    margin-top: 8px;
     text-align: center;
   }
   .mm-msgr .mm-segmented > button {
-    color: var(--night-muted);
+    color: var(--ink-2);
   }
   .mm-msgr .mm-segmented > button:hover:not(:disabled) {
-    color: var(--night-ink);
+    color: var(--ink);
   }
   .mm-msgr .mm-segmented > button[aria-checked="true"] {
-    background: var(--night-2);
-    box-shadow: inset 0 0 0 1px var(--night-ctl);
-    color: var(--night-ink);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--ctl);
+    color: var(--ink);
   }
-  /* Slack, email, in person: underlined, on the slab's own divider. */
+  /* Slack, email, in person: text tabs with 2px white underline on the slab divider. */
   .mm-msgr .mm-msgr-channel {
     gap: 18px;
   }
@@ -630,60 +690,67 @@
   }
   .mm-msgr .mm-segmented.mm-msgr-channel > button[aria-checked="true"] {
     background: transparent;
-    box-shadow: inset 0 -2px var(--night-ink);
+    box-shadow: inset 0 -2px var(--pen);
   }
   .mm-msgr .mm-textlink,
   .mm-msgr-more > summary {
-    color: var(--night-muted);
-    text-decoration-color: var(--night-ctl);
+    color: var(--ink-2);
+    text-decoration-color: var(--ctl);
   }
   .mm-msgr .mm-textlink:hover:not(:disabled),
   .mm-msgr-more > summary:hover {
-    color: var(--night-ink);
+    color: var(--ink);
+    text-decoration-color: var(--ink);
   }
   .mm-msgr-body {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    padding: 0 24px 16px;
-    font-size: var(--t-ui);
+    padding: 0 26px 18px;
+    font-size: 1rem;
+    line-height: 1.72;
   }
   .mm-msgr-note {
     font-size: var(--t-meta);
+    font-weight: 500;
     line-height: 1.6;
-    color: var(--night-muted);
+    color: var(--ink-2);
   }
   .mm-msgr > .mm-msgr-note {
-    padding: 0 24px 10px;
+    padding: 0 26px 10px;
   }
   .mm-clauses {
     margin: 0;
     padding: 0;
     list-style: none;
-    border-bottom: 1px solid var(--night-line);
+    border-bottom: 1px solid var(--hair);
   }
   .mm-clause {
     display: grid;
     grid-template-columns: 18px minmax(0, 1fr) auto;
     align-items: baseline;
     gap: 10px;
-    padding: 12px 0;
-    border-top: 1px solid var(--night-line);
+    padding: 13px 0;
+    border-top: 1px solid var(--hair);
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.72;
+    letter-spacing: 0.005em;
     transition:
       background-color var(--d-1) var(--ease-out),
       box-shadow var(--d-1) var(--ease-out);
   }
-  /* The ground reaches past the text without moving the rules. */
+  /* The highlight reaches past the text without moving the rules. */
   .mm-clause[data-lit="true"] {
-    background: var(--night-2);
-    box-shadow: -10px 0 var(--night-2), 10px 0 var(--night-2);
+    background: var(--surface);
+    box-shadow: -10px 0 var(--surface), 10px 0 var(--surface);
   }
   .mm-clause-num,
   .mm-clause-ts {
     font-family: var(--font-num);
     font-size: var(--t-meta);
     letter-spacing: 0;
-    color: var(--night-muted);
+    color: var(--ink-2);
   }
   .mm-clause-prov {
     display: inline-flex;
@@ -691,31 +758,31 @@
   }
   .mm-clause-row {
     font-size: var(--t-meta);
-    color: var(--night-muted);
+    color: var(--ink-2);
   }
   .mm-msgr-author {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 10px;
-    padding: 0 24px 10px;
+    padding: 0 26px 10px;
     font-size: var(--t-ui);
   }
   .mm-msgr-author .mm-role-tag {
-    color: var(--night-muted);
+    color: var(--ink-2);
   }
   .mm-clause-side {
     display: block;
-    margin-top: 2px;
+    margin-top: 3px;
     font-size: var(--t-meta);
-    line-height: 1.6;
-    color: var(--night-muted);
+    line-height: 1.62;
+    color: var(--ink-2);
   }
   .mm-msgr-edit {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 0 24px 16px;
+    padding: 0 26px 16px;
   }
   .mm-msgr-field {
     width: 100%;
@@ -723,21 +790,27 @@
     padding: 14px;
     border: 0;
     border-radius: var(--r-ctl);
-    background: var(--night-2);
-    box-shadow: inset 0 0 0 1px var(--night-ctl);
-    caret-color: var(--night-ink);
+    background: var(--surface);
+    box-shadow: var(--recess), inset 0 0 0 1px var(--ctl);
+    caret-color: var(--ink);
     font-size: var(--t-field);
+    font-weight: 500;
     line-height: 1.72;
     letter-spacing: inherit;
-    color: var(--night-ink);
+    color: var(--ink);
     resize: vertical;
+  }
+  .mm-msgr-field:focus,
+  .mm-msgr-field:focus-visible {
+    outline: none;
+    box-shadow: var(--recess), inset 0 0 0 2px var(--pen);
   }
   .mm-msgr-tools {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
     gap: 4px 20px;
-    padding: 0 24px 12px;
+    padding: 0 26px 14px;
     font-size: var(--t-ui);
   }
   .mm-msgr-tools > .mm-textlink,
@@ -781,15 +854,15 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 6px;
-    padding-top: 6px;
+    gap: 8px;
+    padding-top: 8px;
   }
   .mm-msgr-foot {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 12px 24px 22px;
-    border-top: 1px solid var(--night-line);
+    gap: 6px;
+    padding: 14px 26px 24px;
+    border-top: 1px solid var(--hair);
   }
   .mm-check {
     display: flex;
@@ -806,25 +879,31 @@
     width: 18px;
     height: 18px;
     margin: 0;
-    accent-color: var(--night-ink);
+    accent-color: var(--ink);
   }
-  /* A real checkbox wearing the switch; its shape lives with .mm-switch. */
+  /* Neutral-framing switch on the Klein slab (collapses to graphite under plain ink). */
   .mm-msgr .mm-check input.mm-check-switch {
-    width: 44px;
-    height: 26px;
-    background: var(--night-ctl);
-  }
-  .mm-msgr .mm-check input.mm-check-switch:checked {
-    background: var(--night-ink);
+    width: 46px;
+    height: 28px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--ctl);
   }
   .mm-msgr .mm-check input.mm-check-switch::after {
-    background: var(--night);
+    background: var(--ink);
+    box-shadow: none;
+  }
+  .mm-msgr .mm-check input.mm-check-switch:checked {
+    background: var(--ink);
+    box-shadow: none;
+  }
+  .mm-msgr .mm-check input.mm-check-switch:checked::after {
+    background: var(--on-pen);
   }
   .mm-msgr-code {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0 14px;
+    gap: 2px 14px;
     padding-top: 10px;
     font-size: var(--t-ui);
   }
@@ -833,19 +912,24 @@
   }
   .mm-msgr-copy {
     width: 100%;
+    border-radius: 14px;
   }
   .mm-msgr-send > :not(.mm-msgr-copy) {
     display: none;
   }
-  /* On a short window the text scrolls and the copy button stays in reach. */
-  @media (min-width: 1024px) {
+  /* On a short desktop window the slab scrolls internally and keeps the copy button reachable. */
+  @media (min-width: 1100px) {
+    .mm-msgr {
+      max-height: calc(100dvh - var(--header-h) - 32px);
+      overflow-y: auto;
+    }
     .mm-msgr[data-general="true"] .mm-msgr-foot {
       position: sticky;
       bottom: 0;
-      background: var(--night);
+      background: var(--canvas);
     }
   }
-  @media (max-width: 1023px) {
+  @media (max-width: 1099px) {
     .mm-msgr[data-general="true"] .mm-msgr-send {
       position: fixed;
       inset: auto 0 0;
@@ -853,8 +937,9 @@
       display: flex;
       gap: 10px;
       padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom));
-      background: var(--surface);
-      border-top: 1px solid var(--hair-2);
+      border-top: 1px solid var(--hair);
+      background: var(--canvas);
+      box-shadow: var(--elev-3);
       color: var(--ink);
     }
     .mm-msgr[data-general="true"] .mm-msgr-send > * {
@@ -862,16 +947,22 @@
       flex: 1 1 0;
       width: auto;
       min-height: 48px;
-      padding-inline: 10px;
+      padding-inline: 12px;
+      border-radius: 14px;
       font-size: var(--t-ui);
       white-space: nowrap;
     }
+    .mm-msgr[data-general="true"] .mm-msgr-send > :not(.mm-msgr-copy) {
+      background: var(--surface);
+      box-shadow: inset 0 0 0 1px var(--ctl);
+      color: var(--ink);
+    }
     .mm-msgr[data-general="true"] .mm-msgr-send > .mm-msgr-copy {
-      background: var(--ink);
-      color: var(--surface);
+      background: var(--light-bg);
+      color: var(--light-ink);
     }
     .mm-msgr[data-general="true"] .mm-msgr-send :focus-visible {
-      outline-color: var(--ink);
+      outline-color: var(--pen);
     }
     .mm-done:has(.mm-msgr[data-general="true"]) {
       padding-bottom: 96px;
@@ -879,13 +970,13 @@
   }
   @media (max-width: 639px) {
     .mm-done-doc {
-      padding: 20px 18px 6px;
+      padding: 22px 18px 8px;
     }
     .mm-done-body {
       padding-left: 0;
     }
     .mm-done-head {
-      padding: 12px 0 22px;
+      padding: 16px 0 22px;
     }
     .mm-done-row-head {
       grid-template-columns: 26px minmax(0, 1fr);
@@ -901,10 +992,13 @@
     .mm-msgr-foot {
       padding-inline: 18px;
     }
+    .mm-done-private {
+      padding: 18px 18px;
+    }
   }
 
   /* ================================================================
-     Next week, checked against this week
+     Next week, checked against this week (ContinuityPanel)
      ================================================================ */
   .mm-cont-core {
     display: flex;
@@ -1040,10 +1134,15 @@
     min-height: 38px;
     padding: 0 13px;
     border-radius: var(--r-ctl);
+    background: var(--field);
     font-size: var(--t-ui);
     font-weight: 500;
     color: var(--ink-2);
     box-shadow: inset 0 0 0 1px var(--ctl);
+    transition:
+      background-color var(--d-1) var(--ease-out),
+      box-shadow var(--d-1) var(--ease-out),
+      color var(--d-1) var(--ease-out);
   }
   .mm-outcome > button:hover {
     background: var(--well);
@@ -1052,21 +1151,21 @@
   .mm-outcome > button[aria-pressed="true"][data-value="prevented"] {
     background: var(--emerald-bg);
     color: var(--emerald-ink);
-    box-shadow: inset 0 0 0 1.5px var(--emerald-dot);
+    box-shadow: inset 0 0 0 2px var(--emerald-dot);
   }
   .mm-outcome > button[aria-pressed="true"][data-value="split-happened"] {
     background: var(--rose-bg);
     color: var(--rose-ink);
-    box-shadow: inset 0 0 0 1.5px var(--rose-dot);
+    box-shadow: inset 0 0 0 2px var(--rose-dot);
   }
   .mm-outcome > button[aria-pressed="true"] {
     background: var(--pen-bg);
     color: var(--ink);
     font-weight: var(--w-semi);
-    box-shadow: inset 0 0 0 1.5px var(--pen);
+    box-shadow: inset 0 0 0 2px var(--pen);
   }
 
-  /* Held, left out again, became a problem */
+  /* Held, left out again, became a problem, unobserved */
   .mm-drift {
     display: flex;
     flex-direction: column;
@@ -1076,20 +1175,19 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     margin: 0;
-    border-block: 1px solid var(--hair-2);
+    border-radius: var(--r-card);
+    background: var(--surface);
+    box-shadow: var(--elev-1);
   }
   .mm-drift-cell {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     gap: 6px;
-    padding: 16px 20px;
-  }
-  .mm-drift-cell:first-child {
-    padding-left: 4px;
+    padding: 18px 20px;
   }
   .mm-drift-cell + .mm-drift-cell {
-    border-left: 1px solid var(--hair-2);
+    border-left: 1px solid var(--hair);
   }
   .mm-drift-cell dt {
     display: flex;
@@ -1106,7 +1204,7 @@
     font-size: var(--t-title);
     font-weight: var(--w-bold);
     font-variant-numeric: tabular-nums;
-    line-height: 1.28;
+    line-height: 1.25;
     letter-spacing: -0.022em;
   }
   .mm-drift-cell[data-status="held"] dd {
@@ -1163,20 +1261,21 @@
   .mm-impact {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
   .mm-impact-cells {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-bottom: 8px;
-    border-block: 1px solid var(--hair-2);
+    margin-bottom: 6px;
+    border-radius: var(--r-card);
+    background: var(--surface);
+    box-shadow: var(--elev-1);
   }
   .mm-impact-cell {
-    padding: 16px 20px 16px 4px;
+    padding: 18px 22px;
   }
   .mm-impact-cell + .mm-impact-cell {
-    padding-left: 20px;
-    border-left: 1px solid var(--hair-2);
+    border-left: 1px solid var(--hair);
   }
   .mm-impact-label {
     font-size: var(--t-ui);
@@ -1187,7 +1286,7 @@
     font-size: var(--t-title);
     font-weight: var(--w-bold);
     font-variant-numeric: tabular-nums;
-    line-height: 1.28;
+    line-height: 1.25;
     letter-spacing: -0.022em;
     color: var(--emerald-ink);
   }
@@ -1269,16 +1368,14 @@
     .mm-drift-sum {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .mm-drift-cell,
-    .mm-drift-cell:first-child {
-      padding: 12px 14px;
+    .mm-drift-cell {
+      padding: 14px 16px;
     }
     .mm-drift-cell:nth-child(odd) {
-      padding-left: 4px;
       border-left: 0;
     }
     .mm-drift-cell:nth-child(n + 3) {
-      border-top: 1px solid var(--hair-2);
+      border-top: 1px solid var(--hair);
     }
     .mm-drift-cell dd {
       font-size: 1.625rem;
@@ -1320,16 +1417,20 @@
     width: 100%;
     padding: 12px 14px;
     border-radius: var(--r-ctl);
+    background: var(--field);
     font-size: var(--t-ui);
     line-height: 1.6;
     text-align: left;
     box-shadow: inset 0 0 0 1px var(--ctl);
+    transition:
+      background-color var(--d-1) var(--ease-out),
+      box-shadow var(--d-1) var(--ease-out);
   }
   .mm-cue:hover {
     background: var(--well);
   }
   .mm-cue[aria-checked="true"] {
     background: var(--pen-bg);
-    box-shadow: inset 0 0 0 1.5px var(--pen);
+    box-shadow: inset 0 0 0 2px var(--pen);
   }
 }

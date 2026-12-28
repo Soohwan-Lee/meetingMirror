@@ -120,7 +120,7 @@ export function PersonalMirrorView({
 
   if (!card) {
     return (
-      <section className="mm-personal" data-ink="plain">
+      <section className="mm-personal" data-surface="obsidian" data-ink="plain">
         {lock}
         <p className="mm-help">{t("personal.bNone")}</p>
       </section>
@@ -169,7 +169,7 @@ export function PersonalMirrorView({
   }
 
   return (
-    <section className="mm-personal" data-ink="plain" aria-labelledby="personal-title">
+    <section className="mm-personal" data-surface="obsidian" data-ink="plain" aria-labelledby="personal-title">
       {lock}
       <div className="mm-personal-grid">
         <div className="mm-personal-rail">

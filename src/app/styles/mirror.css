@@ -1,35 +1,32 @@
-/* Step 2, check. Everything stays inside @layer components. */
+/* Step 3, check — Split Mirror Studio (Ver.25).
+   Daylight Group View on the left of the seam, full-page Obsidian Personal View
+   on the right. Everything stays inside @layer components except the root-level
+   View Transitions seam wipe at the bottom. */
 @layer components {
-  /* ---------------- Lens tabs, the first-visit guide and one line about the view ---------------- */
+  /* ---------------- Workspace head: split lens switch, first-visit guide, explainer ---------------- */
   .mm-lens {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    column-gap: 32px;
+    column-gap: 28px;
     max-width: 1440px;
     margin: 0 auto;
-    padding: 12px var(--gutter) 0;
-  }
-  /* The tabs rest on this rule, so it is drawn first and the pen covers it. */
-  .mm-lens::before {
-    content: "";
-    grid-column: 1 / -1;
-    grid-row: 1;
-    align-self: end;
-    border-bottom: 1px solid var(--hair-2);
+    padding: 20px var(--gutter) 4px;
   }
   .mm-lens > .mm-lens-tabs {
     grid-column: 1;
     grid-row: 1;
+    justify-self: start;
   }
   .mm-lens[data-study="true"] {
     max-width: 960px;
-    padding: 0 0 12px;
+    padding: 8px 0 12px;
   }
   .mm-lens-why {
     grid-column: 1 / -1;
-    margin: 8px 0 0;
+    margin: 10px 0 0;
     font-size: var(--t-meta);
+    font-weight: 500;
     line-height: 1.54;
     color: var(--ink-3);
   }
@@ -88,21 +85,23 @@
       grid-column: 1 / -1;
       grid-row: 2;
       justify-content: space-between;
+      margin-top: 4px;
     }
     .mm-lens-why {
-      margin-top: 4px;
+      margin-top: 6px;
     }
   }
   @media (max-width: 639px) {
     .mm-lens {
-      padding-top: 4px;
+      padding-top: 14px;
     }
     .mm-lens > .mm-lens-tabs {
       grid-column: 1 / -1;
+      justify-self: stretch;
     }
   }
 
-  /* Numbered sections (general mode). The number is the reading order. */
+  /* Numbered sections (general mode): 24px --well circular step badges. */
   [data-step="1"] {
     --step: "1";
   }
@@ -115,17 +114,43 @@
   [data-step] :is(.mm-tmr-title, .mm-step-h)::before {
     content: var(--step);
   }
+  .mm-stage .mm-stage-sec[data-step] :is(.mm-tmr-title, .mm-step-h),
+  .mm-personal .mm-personal-sec[data-step] .mm-step-h {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .mm-stage .mm-stage-sec[data-step] :is(.mm-tmr-title, .mm-step-h)::before,
+  .mm-personal .mm-personal-sec[data-step] .mm-step-h::before {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-top: 1px;
+    margin-right: 0;
+    border-radius: 50%;
+    background: var(--well);
+    box-shadow: none;
+    font-family: var(--font-num);
+    font-size: var(--t-micro);
+    font-weight: 600;
+    line-height: 1;
+    color: var(--ink-2);
+  }
 
-  /* The study framing note. Every arm uses the same layout. */
+  /* The study framing note. Every arm uses the same layout and sculpted elevation. */
   .mm-framing {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin-bottom: 20px;
-    padding: 20px 24px;
-    border: 1px solid var(--hair-2);
+    margin-bottom: 24px;
+    padding: 22px 26px;
+    border: 0;
     border-radius: var(--r-card);
     background: var(--surface);
+    box-shadow: var(--elev-1);
   }
   .mm-framing > h2 {
     font-size: var(--t-lead);
@@ -150,7 +175,7 @@
     flex-direction: column;
     gap: 4px;
     margin: 0;
-    padding: 10px 14px;
+    padding: 12px 16px;
     border-radius: var(--r-ctl);
     background: var(--well);
     font-size: var(--t-ui);
@@ -159,56 +184,76 @@
   }
 
   /* ==================================================================
-     Personal View: one recessed folio. Ink only, rules instead of boxes.
-     Emerald would claim a team recheck, so it never appears.
+     Personal View: Obsidian private studio.
+     Strictly monochrome silver on blue-black; zero cobalt, zero status
+     hues, zero status shapes.
      ================================================================== */
   .mm-personal {
-    /* Rules a step darker than on paper, so they still read on the well. */
-    --hair-2: color-mix(in srgb, var(--ctl) 45%, var(--well));
     width: calc(100% - 2 * var(--gutter));
     max-width: calc(1440px - 2 * var(--gutter));
-    margin: 20px auto 40px;
-    padding: 28px 32px;
-    border-radius: var(--r-card);
-    background: var(--well);
+    margin: 18px auto 56px;
+    padding: 28px 36px 36px;
+    border-radius: var(--r-stage);
+    background: var(--surface);
+    box-shadow: var(--elev-2);
+    line-height: 1.66;
+    letter-spacing: 0.005em;
+    color: var(--ink);
   }
   /* Study sessions put it inside a page that already has its gutter. */
   .mm-page .mm-personal {
     width: 100%;
     max-width: 960px;
-    margin-top: 8px;
+    margin: 8px auto 40px;
+  }
+  /* Dark-field legibility: body copy <= 15px sits at weight 500 with generous leading. */
+  .mm-personal .mm-help,
+  .mm-personal .mm-t-body,
+  .mm-personal .mm-stage-quote {
+    font-weight: 500;
+    line-height: 1.66;
+  }
+  .mm-personal .mm-btn[data-variant="secondary"] {
+    background: var(--well);
+    box-shadow: inset 0 0 0 1px var(--ctl);
+    color: var(--ink);
+  }
+  .mm-personal .mm-btn[data-variant="secondary"]:hover:not(:disabled) {
+    background: var(--well-2);
+    box-shadow: inset 0 0 0 1px var(--ink-2);
   }
   .mm-personal-lock {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 24px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--hair-3);
+    margin-bottom: 28px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--hair-2);
     font-size: var(--t-ui);
     font-weight: 500;
-    line-height: 1.6;
+    line-height: 1.66;
     color: var(--ink-2);
   }
   .mm-personal-lock > svg {
     flex: none;
     width: 18px;
     height: 18px;
+    color: var(--ink-3);
   }
   .mm-personal-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    gap: 24px;
   }
   .mm-personal-title,
   .mm-map-title {
     font-size: var(--t-line);
     font-weight: var(--w-bold);
-    line-height: 1.42;
+    line-height: 1.38;
     letter-spacing: -0.016em;
   }
   .mm-personal-title {
-    margin-bottom: 14px;
+    margin-bottom: 16px;
   }
   .mm-personal-lines,
   .mm-map-lines {
@@ -255,8 +300,7 @@
     line-height: 20px;
     color: var(--ink-3);
   }
-  .mm-personal-pick[aria-current="true"] .mm-personal-state,
-  .mm-map-pick[aria-current="true"] .mm-map-status {
+  .mm-personal-pick[aria-current="true"] .mm-personal-state {
     color: var(--ink-2);
   }
 
@@ -264,7 +308,7 @@
     min-width: 0;
   }
   .mm-personal-sec {
-    padding-block: 28px;
+    padding-block: 30px;
   }
   .mm-personal-sec:first-child {
     padding-top: 0;
@@ -274,28 +318,32 @@
   }
   .mm-personal-line {
     scroll-margin-top: calc(var(--header-h) + 80px);
-    font-size: var(--t-line);
+    font-size: 1.625rem;
     font-weight: var(--w-bold);
-    line-height: 1.42;
-    letter-spacing: -0.016em;
+    line-height: 1.32;
+    letter-spacing: -0.02em;
+    color: var(--ink);
   }
   .mm-personal-line:focus,
   .mm-personal-line:focus-visible {
     outline: none;
   }
-  /* My guess and what it can be set beside: two columns, one rule. */
+
+  /* Signature echo: "mine | team/sample" as two facing tiles in one recessed --inset tray. */
   .mm-personal-pair {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin: 16px 0 0;
+    margin: 18px 0 0;
+    border-radius: var(--r-card);
+    background: var(--inset);
+    box-shadow: var(--recess);
   }
   .mm-personal-pair > div {
     min-width: 0;
-    padding-right: 28px;
+    padding: 18px 22px;
   }
   .mm-personal-pair > div + div {
-    padding: 0 0 0 28px;
-    border-left: 1px solid var(--hair-3);
+    border-left: 1px solid var(--hair-2);
   }
   .mm-personal-pair dt {
     font-size: var(--t-meta);
@@ -304,22 +352,43 @@
     color: var(--ink-3);
   }
   .mm-personal-pair dd {
-    margin: 4px 0 0;
-    font-size: var(--t-lead);
-    font-weight: var(--w-semi);
-    line-height: 1.55;
+    margin: 6px 0 0;
+    font-size: var(--t-line);
+    font-weight: var(--w-bold);
+    line-height: 1.38;
+    letter-spacing: -0.016em;
+    color: var(--ink);
   }
   .mm-personal-pair dd + dd {
+    margin-top: 6px;
     font-size: var(--t-ui);
-    font-weight: 400;
-    line-height: 1.6;
+    font-weight: 500;
+    line-height: 1.66;
     color: var(--ink-2);
   }
+
+  /* RoomScale inside Obsidian: --inset track, silver raised selected key (#EEF1F6 / #0B0E14). */
+  .mm-personal .mm-room > button {
+    font-weight: 500;
+  }
+  .mm-personal .mm-room > button[aria-checked="true"] {
+    background: var(--ink);
+    box-shadow: var(--elev-1);
+    color: var(--on-ink);
+  }
+  .mm-personal .mm-room > button[aria-checked="true"] .mm-room-dot,
+  .mm-personal .mm-room > button[aria-checked="true"]:hover:not([aria-disabled="true"]) .mm-room-dot {
+    background: var(--on-ink);
+    box-shadow: none;
+    color: var(--ink);
+  }
+
   .mm-personal-say {
-    max-width: 66ch;
+    max-width: 64ch;
     margin-top: 20px;
-    font-size: var(--t-ui);
-    line-height: 1.6;
+    font-size: var(--t-lead);
+    font-weight: 500;
+    line-height: 1.66;
     color: var(--ink-2);
   }
   .mm-personal-say > strong {
@@ -339,17 +408,26 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 2px 14px;
-    margin-top: 8px;
+    gap: 4px 14px;
+    margin-top: 10px;
     font-size: var(--t-meta);
-    line-height: 1.54;
+    font-weight: 500;
+    line-height: 1.6;
     color: var(--ink-3);
   }
   .mm-personal-locked {
-    padding-block: 20px;
+    margin-top: 24px;
+    padding: 18px 20px;
+    border: 1px dashed var(--ctl);
+    border-radius: var(--r-ctl);
     font-size: var(--t-ui);
-    line-height: 1.6;
-    color: var(--ink-3);
+    font-weight: 500;
+    line-height: 1.66;
+    color: var(--ink-2);
+  }
+  .mm-personal-stage > .mm-personal-locked {
+    border-top-style: dashed;
+    border-top-color: var(--ctl);
   }
   .mm-personal-bridge {
     display: flex;
@@ -357,13 +435,13 @@
     align-items: center;
     justify-content: flex-end;
     gap: 12px 20px;
-    padding-top: 24px;
+    padding-top: 26px;
   }
   .mm-personal-bridge > p {
     flex: 1 1 260px;
     font-size: var(--t-ui);
     font-weight: 500;
-    line-height: 1.6;
+    line-height: 1.66;
     color: var(--ink-2);
   }
   .mm-personal-stack {
@@ -371,7 +449,7 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
-    margin-top: 12px;
+    margin-top: 14px;
   }
   .mm-personal-pair ~ .mm-personal-stack {
     margin-top: 24px;
@@ -381,15 +459,29 @@
   .mm-personal-stack > .mm-stage-quote {
     width: 100%;
   }
+  .mm-personal-stack > .mm-field {
+    background: var(--inset);
+    box-shadow: var(--recess), inset 0 0 0 1px var(--ctl);
+    font-weight: 500;
+    line-height: 1.66;
+  }
+  .mm-personal-stack > .mm-field:focus,
+  .mm-personal-stack > .mm-field:focus-visible {
+    box-shadow: var(--recess), inset 0 0 0 2px var(--ink);
+  }
   .mm-personal-stack > .mm-stage-quote > p + p {
-    max-width: 62ch;
-    margin-top: 4px;
-    font-size: var(--t-lead);
-    line-height: 1.55;
+    max-width: 60ch;
+    margin-top: 8px;
+    font-size: var(--t-line);
+    font-weight: 500;
+    line-height: 1.48;
+    letter-spacing: -0.01em;
     color: var(--ink);
   }
   .mm-personal-keep[aria-pressed="true"] {
-    box-shadow: inset 0 0 0 1.5px var(--ink);
+    background: var(--well-2);
+    box-shadow: inset 0 0 0 2px var(--ink);
+    color: var(--ink);
   }
   .mm-personal-bar {
     display: flex;
@@ -398,11 +490,11 @@
     gap: 10px;
   }
   .mm-personal-stage > .mm-personal-bar {
-    padding-top: 24px;
+    padding-top: 26px;
   }
 
   /* ==================================================================
-     Group View: the decisions in a rail, one worksheet beside it
+     Group View: Daylight studio — decision rail + one --elev-2 stage
      ================================================================== */
   .mm-mirror {
     display: flex;
@@ -410,7 +502,7 @@
     gap: 20px;
     max-width: 1440px;
     margin: 0 auto;
-    padding: 20px var(--gutter) 40px;
+    padding: 18px var(--gutter) 48px;
   }
 
   /* ---------------- Rail ---------------- */
@@ -435,14 +527,29 @@
     gap: 7px;
     min-width: 0;
   }
+  .mm-map-line[data-tone="open"] .mm-map-status {
+    color: var(--rose-ink);
+  }
+  .mm-map-line[data-tone="filled"] .mm-map-status {
+    color: var(--amber-ink);
+  }
+  .mm-map-line[data-tone="done"] .mm-map-status {
+    color: var(--emerald-ink);
+  }
+  .mm-map-line[data-tone="self"] .mm-map-status {
+    color: var(--ink-2);
+  }
   .mm-map-status > span:last-child {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .mm-map-quotes {
-    margin: 0 10px 8px 38px;
+    margin: 0 14px 12px 42px;
     font-size: var(--t-meta);
+  }
+  .mm-map-foot {
+    margin-top: 12px;
   }
   .mm-map-more {
     width: 100%;
@@ -455,15 +562,15 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
-    padding: 0 10px 16px;
+    gap: 10px;
+    padding: 4px 10px 16px;
     font-size: var(--t-ui);
   }
   .mm-map-evidence {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 16px 20px;
+    padding: 18px 22px;
   }
 
   /* Evidence: one thin tick per remark */
@@ -541,12 +648,13 @@
     max-width: 100%;
     padding: 0 10px 0 12px;
     border-radius: var(--r-ctl);
-    background: var(--surface);
+    background: var(--field);
     box-shadow: inset 0 0 0 1px var(--ctl);
     font-size: var(--t-meta);
     line-height: 20px;
     white-space: nowrap;
     color: var(--ink-3);
+    transition: background-color var(--d-1) var(--ease-out);
   }
   .mm-seat-btn:hover {
     background: var(--well);
@@ -564,11 +672,12 @@
   .mm-seat .mm-seat-menu {
     position: static;
     width: 100%;
-    margin-top: 6px;
+    margin-top: 8px;
     padding: 6px;
-    border: 1px solid var(--hair-2);
-    border-radius: var(--r-ctl);
-    box-shadow: none;
+    border: 0;
+    border-radius: var(--r-card);
+    background: var(--surface);
+    box-shadow: var(--elev-1);
   }
   .mm-seat-item {
     display: flex;
@@ -587,27 +696,28 @@
     background: var(--well);
   }
 
-  /* ---------------- One decision, one sheet, sections split by rules ----------------
-     No overflow: hidden here: on small screens the last row sticks to the window. */
+  /* ---------------- One decision, one --elev-2 white sheet ----------------
+     No overflow: hidden here: on small screens the bottom bar sticks to the window. */
   .mm-stage {
     min-width: 0;
-    border: 1px solid var(--hair-2);
-    border-radius: var(--r-card);
+    border: 0;
+    border-radius: var(--r-stage);
     background: var(--surface);
+    box-shadow: var(--elev-2);
   }
   .mm-stage-sec {
     min-width: 0;
-    padding: 28px 32px;
+    padding: 32px 36px;
   }
   .mm-stage-sec + .mm-stage-sec {
-    border-top: 1px solid var(--hair-2);
+    border-top: 1px solid var(--hair);
   }
   .mm-stage-line {
     scroll-margin-top: calc(var(--header-h) + 80px);
-    font-size: var(--t-line);
+    font-size: 1.625rem;
     font-weight: var(--w-bold);
-    line-height: 1.42;
-    letter-spacing: -0.016em;
+    line-height: 1.32;
+    letter-spacing: -0.02em;
     text-wrap: pretty;
   }
   .mm-stage-line:focus,
@@ -621,7 +731,7 @@
     margin-top: 10px;
   }
   .mm-stage-next {
-    margin-top: 20px;
+    margin-top: 22px;
   }
   .mm-stage-next .mm-fork {
     margin-top: 14px;
@@ -636,8 +746,8 @@
     justify-content: space-between;
     gap: 8px 24px;
     margin-top: 24px;
-    padding-top: 16px;
-    border-top: 1px solid var(--hair-2);
+    padding-top: 18px;
+    border-top: 1px solid var(--hair);
   }
   .mm-stage-quote {
     min-width: 0;
@@ -680,13 +790,13 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 4px 16px;
+    gap: 6px 16px;
   }
   .mm-stage-tray-head > .mm-textlink {
     font-size: var(--t-ui);
   }
   .mm-stage-choice {
-    margin-top: 14px;
+    margin-top: 18px;
   }
   .mm-stage-choice + .mm-stage-choice {
     margin-top: 24px;
@@ -708,7 +818,7 @@
     min-height: 52px;
     margin-top: 20px;
     padding: 12px 0;
-    border-top: 1px solid var(--hair-2);
+    border-top: 1px solid var(--hair);
     font-size: var(--t-ui);
     font-weight: 500;
     line-height: 1.6;
@@ -735,17 +845,21 @@
   }
   .mm-stage-more + .mm-stage-choice {
     margin-top: 0;
-    padding-top: 16px;
-    border-top: 1px solid var(--hair-2);
+    padding-top: 18px;
+    border-top: 1px solid var(--hair);
   }
   .mm-stage-feedback {
     display: flex;
     align-items: baseline;
     gap: 9px;
     margin-top: 16px;
+    padding: 10px 14px;
+    border-radius: var(--r-chip);
+    background: var(--amber-bg);
+    box-shadow: inset 0 0 0 1px var(--amber-line);
     font-size: var(--t-ui);
     font-weight: var(--w-semi);
-    line-height: 1.6;
+    line-height: 1.55;
     color: var(--amber-ink);
   }
   .mm-stage-feedback::before {
@@ -759,6 +873,9 @@
   /* Always mounted, so the first message is announced too. */
   .mm-stage-feedback:empty {
     margin: 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
   }
   .mm-stage-feedback:empty::before {
     content: none;
@@ -774,11 +891,12 @@
     justify-content: space-between;
     gap: 16px;
     width: 100%;
-    padding: 20px 32px;
+    padding: 22px 36px;
     text-align: left;
+    transition: background-color var(--d-1) var(--ease-out);
   }
   .mm-stage-check-btn:hover {
-    background: var(--canvas);
+    background: var(--well);
   }
   .mm-stage-check-btn:focus-visible {
     outline-offset: -3px;
@@ -787,29 +905,30 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 2px 10px;
+    gap: 4px 10px;
     min-width: 0;
   }
-  /* Under the words, past the order number. */
+  /* Align under the heading text, past the 24px badge + 10px gap. */
   .mm-stage-check-text > .mm-help {
     flex: 1 0 100%;
-    padding-left: calc(1.25 * var(--t-ui) + 6px);
+    padding-left: 34px;
     font-weight: 400;
   }
   .mm-stage-check-btn > svg {
     flex: none;
+    color: var(--ink-3);
   }
   .mm-stage-check[data-open="true"] .mm-fold-chev {
     transform: rotate(180deg);
   }
   .mm-stage-check-body {
-    padding: 4px 32px 28px;
+    padding: 4px 36px 32px;
   }
   .mm-stage-options {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-    margin-top: 10px;
+    gap: 12px;
+    margin-top: 12px;
   }
   @media (min-width: 640px) {
     .mm-stage-options {
@@ -818,41 +937,50 @@
   }
   .mm-stage-option {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 20px;
+    grid-template-columns: minmax(0, 1fr) 22px;
     align-content: start;
-    gap: 2px 12px;
-    min-height: 48px;
-    padding: 13px 14px 14px 16px;
-    border-radius: var(--r-ctl);
-    background: var(--surface);
+    gap: 4px 12px;
+    min-height: 52px;
+    padding: 15px 16px 16px 18px;
+    border-radius: 14px;
+    background: var(--field);
     box-shadow: inset 0 0 0 1px var(--ctl);
     text-align: left;
     transition:
       background-color var(--d-1) var(--ease-out),
-      box-shadow var(--d-1) var(--ease-out);
+      box-shadow var(--d-1) var(--ease-out),
+      transform var(--d-1) var(--ease-out);
   }
   .mm-stage-option:hover {
-    background: var(--canvas);
+    background: var(--well);
   }
-  .mm-stage-option[aria-pressed="true"] {
+  .mm-stage-option:active {
+    transform: scale(0.99);
+  }
+  .mm-stage-option[aria-pressed="true"],
+  .mm-stage-option[aria-pressed="true"]:hover {
     background: var(--pen-bg);
-    box-shadow: inset 0 0 0 1.5px var(--pen);
+    box-shadow: inset 0 0 0 2px var(--pen);
   }
   .mm-stage-option-title {
     font-size: var(--t-ui);
     font-weight: var(--w-semi);
-    line-height: 1.6;
+    line-height: 1.55;
+    color: var(--ink);
   }
   .mm-stage-option-mark {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
-    margin-top: 2px;
+    width: 22px;
+    height: 22px;
+    margin-top: 1px;
     border-radius: 50%;
     box-shadow: inset 0 0 0 1.5px var(--ctl);
-    color: var(--surface);
+    color: var(--on-pen);
+    transition:
+      background-color var(--d-1) var(--ease-out),
+      box-shadow var(--d-1) var(--ease-out);
   }
   .mm-stage-option[aria-pressed="true"] .mm-stage-option-mark {
     background: var(--pen);
@@ -861,7 +989,7 @@
   .mm-stage-option-desc {
     grid-column: 1 / -1;
     font-size: var(--t-ui);
-    line-height: 1.6;
+    line-height: 1.58;
     color: var(--ink-2);
   }
   .mm-stage-fine {
@@ -885,7 +1013,7 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
-    margin-top: 12px;
+    margin-top: 14px;
   }
   .mm-field.mm-stage-edit {
     min-height: 96px;
@@ -916,13 +1044,13 @@
   }
   .mm-tick {
     display: grid;
-    grid-template-columns: 9px minmax(0, 1fr);
+    grid-template-columns: 10px minmax(0, 1fr);
     gap: 10px;
     font-size: var(--t-ui);
     line-height: 1.6;
   }
   .mm-tick > .mm-status {
-    margin-top: 8px;
+    margin-top: 7px;
   }
   .mm-tick strong {
     font-weight: 500;
@@ -935,17 +1063,13 @@
 
   /* Back, where this decision sits, and the next step: the foot of the sheet */
   .mm-stage-bar {
-    position: sticky;
-    bottom: calc(8px + env(safe-area-inset-bottom));
-    z-index: 15;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 14px;
-    padding: 10px 12px;
-    border-radius: var(--r-card);
-    background: var(--surface);
-    box-shadow: var(--shadow-lift);
+    padding: 16px 20px 18px 14px;
+    border-top: 1px solid var(--hair);
+    background: transparent;
   }
   .mm-stage-where {
     display: flex;
@@ -963,37 +1087,74 @@
     white-space: nowrap;
     color: var(--ink-3);
   }
+  /* Per-decision status dots/squares mirroring the 4 honest states at full WCAG 1.4.11 contrast. */
   .mm-stage-steps {
-    display: flex;
-    gap: 5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
   }
   .mm-stage-steps > span {
-    width: 24px;
-    height: 4px;
-    border-radius: 2px;
+    position: relative;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
     background: var(--ctl);
-    transition: background-color var(--d-2) var(--ease-out);
+    transition:
+      background-color var(--d-2) var(--ease-out),
+      transform var(--d-2) var(--ease-out),
+      box-shadow var(--d-2) var(--ease-out);
   }
   .mm-stage-steps > span[data-tone="open"] {
-    background: var(--rose-dot);
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--rose-dot);
   }
   .mm-stage-steps > span[data-tone="filled"] {
     background: var(--amber-dot);
   }
   .mm-stage-steps > span[data-tone="self"] {
-    background: var(--ink-3);
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    background: var(--slate-dot);
   }
   .mm-stage-steps > span[data-tone="done"] {
+    width: 12px;
+    height: 12px;
     background: var(--emerald-dot);
   }
-  .mm-stage-steps > span:not([data-active="true"]) {
-    opacity: 0.4;
+  .mm-stage-steps > span[data-tone="done"]::after {
+    content: "";
+    position: absolute;
+    top: 3.25px;
+    left: 3px;
+    width: 6px;
+    height: 3.5px;
+    border-bottom: 1.5px solid var(--surface);
+    border-left: 1.5px solid var(--surface);
+    transform: rotate(-45deg);
+  }
+  .mm-stage-steps > span[data-active="true"] {
+    transform: scale(1.15);
+    outline: 1.5px solid var(--ink);
+    outline-offset: 2px;
+  }
+  [data-ink="plain"] .mm-stage-steps > span,
+  [data-surface="obsidian"] .mm-stage-steps > span {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ink-3);
+    box-shadow: none;
+  }
+  [data-ink="plain"] .mm-stage-steps > span::after,
+  [data-surface="obsidian"] .mm-stage-steps > span::after {
+    content: none;
   }
   .mm-stage-go {
-    min-width: 128px;
+    min-width: 132px;
   }
 
-  /* ---------------- What people would do first ---------------- */
+  /* ---------------- What people would do first (ExecutionProbe) ---------------- */
   .mm-probe {
     container-type: inline-size;
   }
@@ -1016,8 +1177,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 2px 9px;
-    border: 1px solid transparent;
+    padding: 3px 10px;
     border-radius: var(--r-chip);
     font-size: var(--t-meta);
     font-weight: 500;
@@ -1029,19 +1189,19 @@
     font-family: var(--font-num);
   }
   .mm-stagemeter li[aria-current="step"] {
-    border-color: var(--rose-line);
     background: var(--rose-bg);
+    box-shadow: inset 0 0 0 1px var(--rose-line);
     font-weight: var(--w-semi);
     color: var(--rose-ink);
   }
   .mm-stagemeter li[aria-current="step"][data-stage="model-aligned"] {
-    border-color: var(--amber-line);
     background: var(--amber-bg);
+    box-shadow: inset 0 0 0 1px var(--amber-line);
     color: var(--amber-ink);
   }
   .mm-stagemeter li[aria-current="step"][data-stage="recheck-verified"] {
-    border-color: var(--emerald-line);
     background: var(--emerald-bg);
+    box-shadow: inset 0 0 0 1px var(--emerald-line);
     color: var(--emerald-ink);
   }
   .mm-probe-scene {
@@ -1054,7 +1214,7 @@
   .mm-probe-options {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: 10px;
     margin-top: 14px;
   }
   @container (min-width: 520px) {
@@ -1064,13 +1224,13 @@
   }
   .mm-probe-option {
     display: grid;
-    grid-template-columns: 18px minmax(0, 1fr);
+    grid-template-columns: 20px minmax(0, 1fr);
     align-items: center;
     gap: 10px;
-    min-height: 48px;
-    padding: 10px 14px;
-    border-radius: var(--r-ctl);
-    background: var(--surface);
+    min-height: 50px;
+    padding: 11px 14px;
+    border-radius: 14px;
+    background: var(--field);
     box-shadow: inset 0 0 0 1px var(--ctl);
     font-size: var(--t-ui);
     font-weight: 500;
@@ -1081,11 +1241,11 @@
       box-shadow var(--d-1) var(--ease-out);
   }
   .mm-probe-option:hover {
-    background: var(--canvas);
+    background: var(--well);
   }
   .mm-probe-option[aria-pressed="true"] {
     background: var(--pen-bg);
-    box-shadow: inset 0 0 0 1.5px var(--pen);
+    box-shadow: inset 0 0 0 2px var(--pen);
   }
   .mm-probe-radio {
     width: 18px;
@@ -1098,7 +1258,7 @@
   }
   .mm-probe-option[data-split="true"] {
     background: var(--rose-bg);
-    box-shadow: inset 0 0 0 1.5px var(--rose-dot);
+    box-shadow: inset 0 0 0 2px var(--rose-dot);
   }
   .mm-probe-option[data-split="true"] .mm-probe-radio {
     box-shadow: inset 0 0 0 5.5px var(--rose-dot);
@@ -1129,12 +1289,13 @@
   }
   .mm-probe-stale {
     margin-top: 12px;
-    padding: 9px 12px;
+    padding: 10px 14px;
     border-radius: var(--r-ctl);
     background: var(--amber-bg);
+    box-shadow: inset 0 0 0 1px var(--amber-line);
     font-size: var(--t-ui);
     line-height: 1.6;
-    color: var(--ink);
+    color: var(--amber-ink);
   }
   .mm-probe-result[data-status="incompatible"] strong {
     color: var(--rose-ink);
@@ -1168,7 +1329,7 @@
     gap: 10px;
     margin-top: 20px;
     padding-top: 16px;
-    border-top: 1px solid var(--hair-2);
+    border-top: 1px solid var(--hair);
   }
   .mm-probe-codes > .mm-help {
     flex: 1 1 240px;
@@ -1200,12 +1361,12 @@
     margin: 0;
   }
 
-  /* ---------------- Wide: the rail beside the sheet ---------------- */
-  @media (min-width: 1024px) {
+  /* ---------------- Wide (>= 1100px): 320px rail beside the stage ---------------- */
+  @media (min-width: 1100px) {
     .mm-mirror,
     .mm-personal-grid {
       display: grid;
-      grid-template-columns: 248px minmax(0, 1fr);
+      grid-template-columns: 320px minmax(0, 1fr);
       align-items: start;
       column-gap: 32px;
     }
@@ -1213,14 +1374,19 @@
       grid-template-rows: auto 1fr;
       padding-bottom: 64px;
     }
+    /* Study Personal View sits inside a 960px container, so the rail trims down proportionally. */
+    .mm-page .mm-personal-grid {
+      grid-template-columns: 260px minmax(0, 1fr);
+      column-gap: 32px;
+    }
     .mm-map {
       position: sticky;
       top: calc(var(--header-h) + 20px);
       grid-row: 1 / span 2;
       max-height: calc(100dvh - var(--header-h) - 40px);
-      /* Room for the focus ring inside the scroller. */
-      margin: -4px;
-      padding: 4px;
+      /* Room for --elev-1 shadows and focus rings inside the scroller. */
+      margin: -6px;
+      padding: 6px;
       overflow-y: auto;
     }
     .mm-personal-rail {
@@ -1230,39 +1396,43 @@
     .mm-map-lines,
     .mm-personal-lines {
       flex-direction: column;
+      gap: 8px;
     }
     .mm-map-lines {
-      margin-top: 14px;
-      border-top: 1px solid var(--hair-2);
+      margin-top: 16px;
     }
-    .mm-personal-lines {
-      border-block: 1px solid var(--hair-2);
-    }
-    .mm-map-line + .mm-map-line,
-    .mm-personal-lines > li + li {
-      border-top: 1px solid var(--hair-2);
+    .mm-map-line {
+      border-radius: var(--r-card);
+      transition:
+        background-color var(--d-1) var(--ease-out),
+        box-shadow var(--d-1) var(--ease-out);
     }
     .mm-map-pick,
     .mm-personal-pick {
       grid-template-columns: 28px minmax(0, 1fr);
-      padding: 12px 10px;
-      border-radius: var(--r-ctl);
-      transition: background-color var(--d-1) var(--ease-out);
+      padding: 14px 14px;
+      border-radius: var(--r-card);
+      transition:
+        background-color var(--d-1) var(--ease-out),
+        box-shadow var(--d-1) var(--ease-out);
     }
     .mm-map-pick:focus-visible,
     .mm-personal-pick:focus-visible {
       outline-offset: -2px;
     }
     .mm-map-line:not([data-active="true"]) > .mm-map-pick:hover {
-      background: color-mix(in srgb, var(--well) 55%, transparent);
-    }
-    .mm-map-line[data-active="true"] {
-      border-radius: var(--r-ctl);
       background: var(--well);
     }
-    .mm-personal-pick:hover,
+    .mm-map-line[data-active="true"] {
+      background: var(--surface);
+      box-shadow: var(--elev-1), inset 0 0 0 2px var(--pen);
+    }
+    .mm-personal-pick:hover {
+      background: var(--well);
+    }
     .mm-personal-pick[aria-current="true"] {
-      background: var(--well-2);
+      background: var(--well);
+      box-shadow: inset 0 0 0 2px var(--ink);
     }
     .mm-map-text,
     .mm-personal-text {
@@ -1274,7 +1444,7 @@
     .mm-map-status,
     .mm-personal-state {
       grid-column: 2;
-      margin-top: 2px;
+      margin-top: 4px;
     }
     .mm-mirror-extra,
     .mm-stage {
@@ -1282,59 +1452,57 @@
     }
     .mm-stage-bar {
       position: static;
-      padding: 14px 32px 14px 22px;
-      border-top: 1px solid var(--hair-2);
+      padding: 16px 36px 18px 26px;
+      border-top: 1px solid var(--hair);
       border-radius: 0;
       background: transparent;
       box-shadow: none;
     }
   }
-  @media (min-width: 1200px) {
-    .mm-mirror,
-    .mm-personal-grid {
-      grid-template-columns: 288px minmax(0, 1fr);
-      column-gap: 48px;
-    }
-    /* As narrow as the study's Group View, so the tabs stay put. */
-    .mm-page .mm-personal-grid {
-      grid-template-columns: 248px minmax(0, 1fr);
-      column-gap: 32px;
-    }
-  }
 
-  /* ---------------- Phones and tablets: the decisions become one row ---------------- */
-  @media (max-width: 1023px) {
+  /* ---------------- Phones and tablets (< 1100px): horizontal scroller rail above stage ---------------- */
+  @media (max-width: 1099px) {
     .mm-map {
       display: contents;
     }
-    /* Opaque and edge to edge, so the sheet slides under it. */
+    /* Opaque and edge to edge, so the stage slides cleanly under it with zero page overflow. */
     .mm-map-lines {
       position: sticky;
       top: var(--header-h);
       z-index: 20;
-      gap: 4px;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
       margin-inline: calc(var(--gutter) * -1);
-      padding: 6px var(--gutter);
+      padding: 8px var(--gutter);
       border-bottom: 1px solid var(--hair-2);
       background: var(--canvas);
+    }
+    .mm-map-lines::-webkit-scrollbar,
+    .mm-personal-lines::-webkit-scrollbar {
+      display: none;
     }
     .mm-map-line,
     .mm-personal-lines > li {
       flex: 1 1 0;
-      min-width: 0;
+      min-width: 84px;
     }
-    .mm-map-line[data-active="true"],
-    .mm-personal-pick[aria-current="true"] {
+    .mm-map-line[data-active="true"] {
       border-radius: var(--r-ctl);
-      background: var(--well);
+      background: var(--surface);
+      box-shadow: var(--elev-1), inset 0 0 0 2px var(--pen);
     }
     .mm-personal-lines {
-      gap: 4px;
-      padding-bottom: 12px;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 14px;
       border-bottom: 1px solid var(--hair-2);
     }
     .mm-personal-pick[aria-current="true"] {
-      background: var(--well-2);
+      border-radius: var(--r-ctl);
+      background: var(--well);
+      box-shadow: inset 0 0 0 2px var(--ink);
     }
     .mm-map-pick,
     .mm-personal-pick {
@@ -1342,7 +1510,7 @@
       align-content: center;
       height: 100%;
       min-height: 52px;
-      padding: 5px 4px;
+      padding: 6px 8px;
       border-radius: var(--r-ctl);
       text-align: center;
     }
@@ -1357,8 +1525,13 @@
       letter-spacing: -0.02em;
     }
     .mm-map-status {
-      gap: 5px;
-      white-space: nowrap;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 3px 5px;
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      text-wrap: balance;
     }
     .mm-map-text,
     .mm-personal-text {
@@ -1384,13 +1557,15 @@
   @media (max-width: 639px) {
     .mm-mirror {
       gap: 14px;
-      padding-top: 14px;
+      padding-top: 12px;
     }
     .mm-stage-sec {
-      padding: 20px 18px;
+      padding: 22px 20px;
     }
     .mm-stage-line,
-    .mm-personal-line,
+    .mm-personal-line {
+      font-size: 1.375rem;
+    }
     .mm-map-title,
     .mm-personal-title {
       font-size: 1.25rem;
@@ -1400,22 +1575,13 @@
       align-items: flex-start;
     }
     .mm-stage-check-btn {
-      padding: 16px 18px;
+      padding: 18px 20px;
     }
     .mm-stage-check-body {
-      padding: 0 18px 20px;
-    }
-    /* When the pill wraps, it starts under the words like the help line. */
-    .mm-stage-check-text > .mm-stage-h {
-      flex: 1 0 100%;
-      padding-left: calc(1.25 * var(--t-ui) + 6px);
-      text-indent: calc(-1.25 * var(--t-ui) - 6px);
-    }
-    .mm-stage-check-text > .mm-stage-h::before {
-      text-indent: 0;
+      padding: 0 20px 22px;
     }
     .mm-stage-check-text > .mm-pill {
-      margin: 2px 0 2px calc(1.25 * var(--t-ui) + 6px);
+      margin-left: 34px;
     }
     .mm-stage-where {
       flex-direction: column;
@@ -1426,12 +1592,12 @@
       letter-spacing: -0.02em;
     }
     .mm-personal {
-      width: calc(100% - 16px);
+      width: calc(100% - 2 * var(--gutter));
       margin-top: 12px;
-      padding: 18px 16px;
+      padding: 20px 18px 24px;
     }
     .mm-personal-lock {
-      margin-bottom: 18px;
+      margin-bottom: 20px;
       padding-bottom: 14px;
     }
     .mm-personal-sec {
@@ -1441,12 +1607,10 @@
       grid-template-columns: minmax(0, 1fr);
     }
     .mm-personal-pair > div {
-      padding-right: 0;
+      padding: 16px 18px;
     }
     .mm-personal-pair > div + div {
-      margin-top: 14px;
-      padding: 14px 0 0;
-      border-top: 1px solid var(--hair-3);
+      border-top: 1px solid var(--hair-2);
       border-left: 0;
     }
     .mm-personal-bar > .mm-btn {
@@ -1485,7 +1649,7 @@
     display: flex;
     flex-direction: column;
     gap: 18px;
-    padding: 26px 28px;
+    padding: 28px 32px;
   }
   .mm-hero-top {
     display: flex;
@@ -1569,9 +1733,10 @@
   /* Conversation strip */
   .mm-strip {
     position: relative;
-    border: 1px solid var(--hair-2);
+    border: 0;
     border-radius: var(--r-card);
     background: var(--surface);
+    box-shadow: var(--elev-1);
   }
   .mm-strip-scroll {
     overflow-x: auto;
@@ -1738,7 +1903,7 @@
   .mm-strip-pin[data-active="true"] {
     border-color: var(--pen);
     background: var(--pen);
-    color: var(--surface);
+    color: var(--on-pen);
   }
   .mm-strip-tip {
     position: absolute;
@@ -1750,7 +1915,7 @@
     padding: 12px 14px;
     border-radius: var(--r-ctl);
     background: var(--surface);
-    box-shadow: var(--shadow-pop);
+    box-shadow: var(--elev-3);
     font-size: var(--t-meta);
     transform: translate(-50%, calc(-100% - 10px));
     pointer-events: none;
@@ -1833,9 +1998,10 @@
     position: relative;
     display: flex;
     overflow: hidden;
-    border: 1px solid var(--hair-2);
+    border: 0;
     border-radius: var(--r-card);
     background: var(--surface);
+    box-shadow: var(--elev-1);
   }
   .mm-lanes-names {
     flex: none;
@@ -1848,18 +2014,19 @@
     }
   }
 
-  /* Gap card */
+  /* Gap card (study mode) */
   .mm-gapcard {
-    border: 1px solid var(--hair-2);
+    border: 0;
     border-radius: var(--r-card);
     background: var(--surface);
-    transition: border-color var(--d-1) var(--ease-out);
+    box-shadow: var(--elev-1);
+    transition: box-shadow var(--d-2) var(--ease-out);
   }
   .mm-gapcard:not([data-open="true"]):hover {
-    border-color: var(--hair-3);
+    box-shadow: var(--elev-2);
   }
   .mm-gapcard[data-selected="true"] {
-    border-color: var(--pen);
+    box-shadow: var(--elev-1), inset 0 0 0 2px var(--pen);
   }
   .mm-gapcard-head {
     display: grid;
@@ -1993,7 +2160,7 @@
     box-shadow: inset 0 0 0 2px var(--rose-dot);
   }
   .mm-slot[data-lit="true"] {
-    box-shadow: inset 0 0 0 1px var(--hair-3);
+    box-shadow: inset 0 0 0 1px var(--ctl);
   }
 
   .mm-gap-sec {
@@ -2064,11 +2231,13 @@
     line-height: 1.54;
     color: var(--ink-3);
   }
+  /* Full-edge order conflict notice (describes the order, never a person; zero left bar). */
   .mm-conflict {
     margin-top: 14px;
-    padding: 10px 14px;
+    padding: 12px 16px;
     border-radius: var(--r-ctl);
     background: var(--rose-bg);
+    box-shadow: inset 0 0 0 1px var(--rose-line);
     font-size: var(--t-ui);
     font-weight: 500;
     line-height: 1.6;
@@ -2081,9 +2250,10 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    padding: 14px 16px;
+    padding: 16px 18px;
     border-radius: var(--r-ctl);
-    background: var(--canvas);
+    background: var(--inset);
+    box-shadow: var(--recess);
   }
   .mm-margin-note {
     padding: 10px 14px;
@@ -2116,5 +2286,45 @@
     padding: 8px 12px;
     border-radius: var(--r-ctl);
     background: var(--well);
+  }
+}
+
+/* ==================================================================
+   View Transitions seam wipe: Obsidian arrives from the right,
+   Daylight arrives from the left. Old snapshot holds still underneath.
+   ================================================================== */
+@keyframes mm-flip-from-right {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes mm-flip-from-left {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+html[data-flip]::view-transition-old(root) {
+  animation: none;
+  z-index: 1;
+}
+html[data-flip]::view-transition-new(root) {
+  z-index: 2;
+}
+html[data-flip="personal"]::view-transition-new(root) {
+  animation: mm-flip-from-right var(--d-seam) var(--ease-seam) both;
+}
+html[data-flip="group"]::view-transition-new(root) {
+  animation: mm-flip-from-left var(--d-seam) var(--ease-seam) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-flip]::view-transition-old(root),
+  html[data-flip]::view-transition-new(root) {
+    animation: none !important;
   }
 }

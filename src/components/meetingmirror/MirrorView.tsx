@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
@@ -540,16 +541,37 @@ export function MirrorView() {
     startDirectAudit(isPreset ? presetId : undefined, name);
   }
 
+  /** Flip between Group View (Daylight) and Personal View (Obsidian) along the seam. */
+  function switchLens(next: "group" | "personal") {
+    const run = () => {
+      flushSync(() => setActiveMirrorLens(next));
+    };
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+    };
+    if (
+      !doc.startViewTransition ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      run();
+      return;
+    }
+    document.documentElement.dataset.flip = next;
+    doc.startViewTransition(run).finished.finally(() => {
+      delete document.documentElement.dataset.flip;
+    });
+  }
+
   /** From Personal View back to the shared notes, on the same line. */
   function fixInGroup(rowId: string) {
-    setActiveMirrorLens("group");
+    switchLens("group");
     revealRow(rowId);
   }
 
   // Study sessions only; general mode builds its own head around the same tabs.
   const lensTabs = hasLenses ? (
     <div className="mm-lens" data-study="true" data-ink={lens === "personal" ? "plain" : undefined}>
-      <LensTabs value={lens} onChange={setActiveMirrorLens} idBase="lens" />
+      <LensTabs value={lens} onChange={switchLens} idBase="lens" />
     </div>
   ) : null;
   const groupPanel = hasLenses
@@ -630,14 +652,25 @@ export function MirrorView() {
     );
     const active = cards[activeIndex];
     const groups = new Map(dotMap.groups.map((g) => [g.rowId, g]));
+    const isCardOpen = (x: (typeof cards)[number]) => {
+      const vState = rowVerificationStates[x.c.rowId];
+      const hasConflict = Boolean(x.evaluation.hasInternalOrderConflict);
+      return x.openRemaining > 0 || hasConflict || (vState?.stage === "open" && x.openTotal > 0);
+    };
     const lines: DotMapLine[] = cards.map((x) => {
-      const stage = rowVerificationStates[x.c.rowId]?.stage;
+      const vState = rowVerificationStates[x.c.rowId];
+      const stage = vState?.stage;
+      const rowOpen = isCardOpen(x);
       const tone: StatusTone =
         stage === "recheck-verified"
           ? "done"
           : stage === "self-marked"
             ? "self"
-            : x.openRemaining > 0 ? "open" : x.openTotal > 0 ? "filled" : "fine";
+            : rowOpen
+              ? "open"
+              : x.openTotal > 0
+                ? "filled"
+                : "fine";
       return {
         id: x.c.rowId,
         order: x.c.order,
@@ -645,7 +678,9 @@ export function MirrorView() {
         dots: groups.get(x.c.rowId)?.dots ?? [],
         status:
           tone === "open"
-            ? t("map.missing", { n: x.openRemaining })
+            ? x.openRemaining > 0
+              ? t("map.missing", { n: x.openRemaining })
+              : t("map.open")
             : t(
                 tone === "done"
                   ? "map.done"
@@ -658,10 +693,14 @@ export function MirrorView() {
         tone,
       };
     });
-    // Counted per missing condition, so the rail adds up to the badges below it.
-    const missing = cards.reduce((n, x) => n + x.openRemaining, 0);
+    // Counted per missing condition (or unresolved order conflict), so the rail adds up cleanly.
+    const missing = cards.reduce(
+      (n, x, i) => n + (x.openRemaining > 0 ? x.openRemaining : lines[i].tone === "open" ? 1 : 0),
+      0,
+    );
     const filled = cards.reduce(
-      (n, x, i) => n + (lines[i].tone === "done" ? 0 : x.openTotal - x.openRemaining),
+      (n, x, i) =>
+        n + (lines[i].tone === "done" || lines[i].tone === "open" || lines[i].tone === "self" ? 0 : x.openTotal - x.openRemaining),
       0,
     );
     const selfMarked = lines.filter((l) => l.tone === "self").length;
@@ -671,9 +710,9 @@ export function MirrorView() {
       selfMarked > 0 ? t("map.countSelf", { n: selfMarked }) : null,
     ].filter(Boolean);
 
-    const laterOpen = cards.find((x, i) => i > activeIndex && x.openRemaining > 0);
-    const anyOpen = laterOpen ?? cards.find((x, i) => i !== activeIndex && x.openRemaining > 0);
-    const activeOpen = (active?.openRemaining ?? 0) > 0;
+    const laterOpen = cards.find((x, i) => i > activeIndex && isCardOpen(x));
+    const anyOpen = laterOpen ?? cards.find((x, i) => i !== activeIndex && isCardOpen(x));
+    const activeOpen = active ? isCardOpen(active) : false;
     const target = activeOpen ? laterOpen : anyOpen;
     const next: StageNext = {
       label: !target ? t("gap.goSend") : activeOpen ? t("gap.skipLine") : t("gap.nextLine"),
@@ -683,7 +722,7 @@ export function MirrorView() {
 
     const lensHead = hasLenses ? (
       <div className="mm-lens" data-ink={lens === "personal" ? "plain" : undefined}>
-        <LensTabs value={lens} onChange={setActiveMirrorLens} idBase="lens" />
+        <LensTabs value={lens} onChange={switchLens} idBase="lens" />
         <GuideStrip
           guessedFirst={Object.values(roomExpectations).some((e) => e?.timing === "before-mirror")}
           fixed={hasAnyFix}
@@ -693,7 +732,7 @@ export function MirrorView() {
             if (rowId) fixInGroup(rowId);
           }}
           onPersonal={() => {
-            setActiveMirrorLens("personal");
+            switchLens("personal");
             requestAnimationFrame(() => document.getElementById("lens-tab-personal")?.focus());
           }}
           onSend={() => router.push("/takeaway")}

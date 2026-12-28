@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import { useMeetingMirror, type CheckInState, type PostProbeState } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import { stripCitationTokens, type EvidenceBullet } from "@/lib/meetingmirror";
-import { buildMinutesPatch } from "@/lib/ledger";
+import {
+  buildLockedSpeakerAliasMap,
+  buildMinutesPatch,
+  maskLockedSpeakerNamesInText,
+} from "@/lib/ledger";
 import { evaluateLiveMinutesRewrite } from "@/lib/continuity";
 import { NoteSheet } from "./NoteSheet";
 import { MessageComposer } from "./MessageComposer";
@@ -26,7 +30,15 @@ import { markdownToPlain, MIN_REASON, writeClipboard } from "./lib";
 
 const PROBE_KEYS: Array<keyof PostProbeState> = ["G1", "G2", "G3"];
 
-function BulletList({ title, bullets }: { title: string; bullets: EvidenceBullet[] }) {
+function BulletList({
+  title,
+  bullets,
+  mask = (s: string) => s,
+}: {
+  title: string;
+  bullets: EvidenceBullet[];
+  mask?: (s: string) => string;
+}) {
   if (bullets.length === 0) return null;
   return (
     <div className="space-y-1.5">
@@ -34,7 +46,7 @@ function BulletList({ title, bullets }: { title: string; bullets: EvidenceBullet
       <ul className="space-y-1">
         {bullets.map((b, i) => (
           <li key={i} className="text-[0.9375rem] leading-6 text-ink-2">
-            {b.text}
+            {mask(b.text)}
           </li>
         ))}
       </ul>
@@ -57,7 +69,7 @@ function WhileFoldOpen({ children }: { children: ReactNode }) {
 }
 
 /* Saved practice questions. They stay out of notes, messages and codes. */
-function PrivateNotes() {
+function PrivateNotes({ mask = (s: string) => s }: { mask?: (s: string) => string }) {
   const { t } = useLang();
   const { personalCards, personalHabits, setPersonalHabitObservedUse, isResearchMode, studyCondition } =
     useMeetingMirror();
@@ -70,7 +82,7 @@ function PrivateNotes() {
     });
 
   return (
-    <div className="mm-done-private">
+    <div className="mm-done-private" data-surface="obsidian">
       <p className="mm-help">{t(generalMode ? "personal.gFoldHelp" : "personal.foldHelp")}</p>
       {saved.length > 0 ? (
         <ul>
@@ -78,8 +90,8 @@ function PrivateNotes() {
             const labelId = `private-use-${card.rowId}`;
             return (
               <li key={card.rowId}>
-                <p className="text-[0.9375rem] leading-6 text-ink">{habit.phrase || card.microHabit.defaultPhrase}</p>
-                <p className="mm-help">{card.microHabit.cue}</p>
+                <p className="text-[0.9375rem] leading-6 text-ink">{mask(habit.phrase || card.microHabit.defaultPhrase)}</p>
+                <p className="mm-help">{mask(card.microHabit.cue)}</p>
                 <p id={labelId} className="mm-label">
                   {t("personal.useQ")}
                 </p>
@@ -137,6 +149,10 @@ export function TakeawayView() {
     checkFollowUp,
     isResearchMode,
     studyCondition,
+    facilitatorUnlocked,
+    groupFramingMode,
+    groupFramingExplicit,
+    parsedTranscript,
     participantId,
     postProbe,
     setPostProbeItem,
@@ -165,6 +181,21 @@ export function TakeawayView() {
   }, [isHydrated, analysis, router]);
 
   const generalMode = !isResearchMode && studyCondition === null;
+  const participantLocked = (studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked;
+  const namesLocked = participantLocked || (groupFramingExplicit && groupFramingMode === "anon");
+  const allSpeakers = useMemo(() => {
+    const seen: string[] = [];
+    for (const tr of parsedTranscript.turns) {
+      if (tr.speaker && !seen.some((n) => n.toLowerCase() === tr.speaker.toLowerCase())) seen.push(tr.speaker);
+    }
+    for (const a of attendeeProfiles) {
+      if (a.name && !seen.some((n) => n.toLowerCase() === a.name.toLowerCase())) seen.push(a.name);
+    }
+    return seen;
+  }, [parsedTranscript.turns, attendeeProfiles]);
+  const aliasMap = useMemo(() => buildLockedSpeakerAliasMap(allSpeakers, lang), [allSpeakers, lang]);
+  const maskText = (text: string) =>
+    namesLocked ? maskLockedSpeakerNamesInText(text, allSpeakers, lang, aliasMap) : text;
   const rowsById = useMemo(() => new Map(decisionLedger.map((r) => [r.id, r])), [decisionLedger]);
 
   const patch = useMemo(
@@ -180,7 +211,7 @@ export function TakeawayView() {
     [decisionLedger, meetingBrief, selectedCounterfactuals, generalMode, customMinutesRewrites, attendeeProfiles, lang],
   );
 
-  // General mode: open conditions not yet covered by a picked line or a direct rewrite.
+  // General mode: open conditions not yet covered by a picked line or a direct rewrite (or blocked by order conflict).
   const openCount = useMemo(() => {
     if (!generalMode) return 0;
     return decisionLedger.reduce((n, row) => {
@@ -192,9 +223,11 @@ export function TakeawayView() {
           !selectedCounterfactuals[cond.id] &&
           !(redline?.isEdited && redline.checks.some((ck) => ck.conditionId === cond.id && ck.satisfied)),
       );
-      return n + left.length;
+      if (left.length > 0) return n + left.length;
+      if (rowVerificationStates[row.id]?.stage === "open") return n + 1;
+      return n;
     }, 0);
-  }, [generalMode, decisionLedger, customMinutesRewrites, selectedCounterfactuals, presetId, lang]);
+  }, [generalMode, decisionLedger, customMinutesRewrites, selectedCounterfactuals, presetId, lang, rowVerificationStates]);
   const hasUncovered = openCount > 0;
   const hasActiveRewrite = useMemo(() => {
     if (!generalMode) return false;
@@ -242,11 +275,12 @@ export function TakeawayView() {
   if (!isHydrated || !analysis) return null;
 
   const portrait = analysis.collaboratorPortrait;
-  const whenCue = customWhenCue || chosenTrigger?.whenCue || "";
-  const thenMove = customThenMove || chosenTrigger?.thenMove || "";
+  const whenCue = maskText(customWhenCue || chosenTrigger?.whenCue || "");
+  const thenMove = maskText(customThenMove || chosenTrigger?.thenMove || "");
 
   async function copyPatch() {
-    const body = format === "md" ? patch.markdownText : markdownToPlain(patch.markdownText);
+    const rawBody = format === "md" ? patch.markdownText : markdownToPlain(patch.markdownText);
+    const body = maskText(rawBody);
     if (!(await writeClipboard(body))) return;
     recordRepairCopy("patch", format);
     setCopied(true);
@@ -342,7 +376,7 @@ export function TakeawayView() {
           {carriedBridges.map((b, i) => (
             <li key={b.hotspotId} className="flex items-start gap-3 text-[0.9375rem] leading-6 text-ink">
               <span className="mm-num w-4 shrink-0 pt-0.5">{i + 1}</span>
-              <span className="flex-1">{b.text}</span>
+              <span className="flex-1">{maskText(b.text)}</span>
               <button
                 type="button"
                 onClick={() => removeCarriedBridge(b.hotspotId)}
@@ -370,11 +404,11 @@ export function TakeawayView() {
                 onClick={() => selectTrigger(chosenTriggerId === tr.id ? null : tr.id)}
                 className="mm-cue"
               >
-                <span className="font-medium text-ink">{tr.whenCue}</span>
+                <span className="font-medium text-ink">{maskText(tr.whenCue)}</span>
                 <span aria-hidden="true" className="text-ink-3">
                   →
                 </span>
-                <span>{tr.thenMove}</span>
+                <span>{maskText(tr.thenMove)}</span>
               </button>
             ))}
           </div>
@@ -395,11 +429,11 @@ export function TakeawayView() {
 
   const habitsBody = (
     <div className="space-y-4">
-      <p className="text-[0.9375rem] leading-7 text-ink">{portrait.headline}</p>
+      <p className="text-[0.9375rem] leading-7 text-ink">{maskText(portrait.headline)}</p>
       <div className="grid gap-4 sm:grid-cols-3">
-        <BulletList title={t("more.strengths")} bullets={portrait.strengths} />
-        <BulletList title={t("more.pressures")} bullets={portrait.pressures} />
-        <BulletList title={t("more.blindSpots")} bullets={portrait.blindSpots} />
+        <BulletList title={t("more.strengths")} bullets={portrait.strengths} mask={maskText} />
+        <BulletList title={t("more.pressures")} bullets={portrait.pressures} mask={maskText} />
+        <BulletList title={t("more.blindSpots")} bullets={portrait.blindSpots} mask={maskText} />
       </div>
       {touchedSinceCompose.size >= 1 ? (
         <Button
@@ -428,9 +462,9 @@ export function TakeawayView() {
             <li key={it.moment!.id} className="space-y-1.5">
               <p className="flex items-baseline gap-2 text-[0.9375rem] font-medium text-ink">
                 <span className="mm-t-ts">{it.moment!.timestampStart}</span>
-                {it.moment!.title}
+                {maskText(it.moment!.title)}
               </p>
-              <p className="mm-margin-note">{it.reason}</p>
+              <p className="mm-margin-note">{maskText(it.reason)}</p>
             </li>
           ))}
         </ul>
@@ -503,7 +537,7 @@ export function TakeawayView() {
           }
         >
           <WhileFoldOpen>
-            <PrivateNotes />
+            <PrivateNotes mask={maskText} />
           </WhileFoldOpen>
         </Fold>
       ) : null}
@@ -598,10 +632,10 @@ export function TakeawayView() {
                   </Chip>
                   {followUpReport.evidenceQuotes.map((q, i) => (
                     <p key={i} className="rounded-[8px] bg-accent-tint px-3 py-2 text-[0.9375rem] leading-6 text-ink">
-                      {q}
+                      {maskText(q)}
                     </p>
                   ))}
-                  <p className="text-[0.9375rem] leading-6 text-ink">{followUpReport.reflectionPrompt}</p>
+                  <p className="text-[0.9375rem] leading-6 text-ink">{maskText(followUpReport.reflectionPrompt)}</p>
                 </div>
               ) : null}
             </div>
