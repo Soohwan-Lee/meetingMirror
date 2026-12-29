@@ -1,6 +1,6 @@
 # MeetingMirror — Engineering Handoff Guide
 
-Use this document to orient any coding agent or contributor before changing code in `meetingMirror`. Every symbol, route, constraint, and verification command below reflects the current production `Ver.25.0` (**"Split Mirror Studio" — 3-Field Daylight / Obsidian / Klein Visual World governed by [DESIGN.md](../DESIGN.md), Schibsted Grotesk / Noto Sans KR / Geist Mono, Two-Lane Tomorrow Collision Timeline, View-Transition Seam Wipe, Pre-Hydration Study Shield & Honest 4-State Anti-Self-Grading**) baseline.
+Use this document to orient any coding agent or contributor before changing code in `meetingMirror`. Every symbol, route, constraint, and verification command below reflects the current production `Ver.26.0` (**"Direct Order Patching & Text Diet" on Split Mirror Studio — 3-Field Daylight / Obsidian / Klein Visual World governed by [DESIGN.md](../DESIGN.md), Interactive Two-Lane Tomorrow Collision Timeline, Evidence-Bound Inline `[○]` Cloze & Auto-Collapse, `/predict` 2-Node Order Cards & Single-Question Swap, Monochrome Obsidian Fork & 1-Tap Habit, Mobile Takeaway Tabs, Cross-Language `useSpeakerMask`, Language-Independent Verification & Honest 4-State Anti-Self-Grading**) baseline.
 
 ---
 
@@ -8,13 +8,13 @@ Use this document to orient any coding agent or contributor before changing code
 
 | Property | Value |
 | --- | --- |
-| **Canonical Concept** | `Ver.25.0` Split Mirror (*Split Mirror Studio*) — Public Daylight Group Alignment + Private Obsidian Calibration Training + Klein Blue Team Dispatch (*"Fix the notes together. Check your hunch in private."* / *"회의록은 팀과 맞추고, 내 예상은 나만 봐요."*) |
+| **Canonical Concept** | `Ver.26.0` Split Mirror (*Direct Order Patching on Split Mirror Studio*) — Public Daylight Group Alignment + Private Obsidian Calibration Training + Klein Blue Team Dispatch (*"Fix the notes together. Check your hunch in private."* / *"회의록은 팀과 맞추고, 내 예상은 나만 봐요."*) |
 | **Production URL** | `https://meeting-training.vercel.app` (Vercel, auto-deploys on push to `main`) |
 | **Framework Stack** | Next.js `16.2.6` (App Router, Turbopack), React `19.2.4`, TypeScript `5`, Tailwind CSS `v4` |
 | **LLM Integration** | OpenAI Responses API (`gpt-5.4-mini`, `text.format.type = "json_schema"`, `strict: true`) across `/api/probe`, `/api/analyze`, `/api/mediate`, `/api/refine`, `/api/follow-up` |
 | **Zero-Key Mode** | Runs 100% end-to-end when `OPENAI_API_KEY` is omitted via deterministic local engines |
 | **Client Persistence** | `sessionStorage` only (`meetingmirror:v7` with automatic fallback read from `v6`/`v5`/`v4`/`v3`, refresh-safe via `isHydrated`), plus optional URL study params `?mode=research`, `?condition=C0\|C1\|C2&pid=...`, `?framing=raw\|anon\|artifact`, `?views=group-only\|split` |
-| **Language Parity** | Full bilingual support (`en` / `ko`, 650 keys each, Toss `~해요` 체 Korean UX writing; only `meetingmirror:lang` persists in `localStorage`) |
+| **Language Parity** | Full bilingual support (`en` / `ko`, 677 keys each, Toss `~해요` 체 Korean UX writing; only `meetingmirror:lang` persists in `localStorage`) |
 
 ---
 
@@ -61,7 +61,7 @@ Use this document to orient any coding agent or contributor before changing code
 | `src/lib/meetingmirror.ts` | `AnalysisResult`, `Moment`, `CollaboratorPortrait`, `NextMoveTrigger`, `UserPrediction`, `FollowUpReport`, `createMockAnalysis()`, strict JSON schemas |
 | `src/context/MeetingMirrorProvider.tsx` | Client provider (`STORAGE_KEY = "meetingmirror:v7"`, `v6`..`v3` fallback, `sessionStorage` only), `actualMinutes`, `roomExpectations`, `preMirrorTopicActions`, `personalHabits`, `activeMirrorLens`, `groupFramingMode`, `studyViewMode`, `personalCards`, `probesByRow`, `groupFramingByRow`, `recheckProbeDraftSigs`, `recheckStaleByRow`, `StudyTelemetryExport` |
 | `src/components/meetingmirror/` | `HeaderNav`, `SetupView`, `ShowcaseWindow`, `HowItWorks`, `ScenarioBento`, `demoModel`, `PredictView`, `MirrorView`, `PersonalMirrorView`, `GuideStrip`, `DotMap`, `LineStage`, `TomorrowTrack`, `ExecutionProbe`, `TomorrowWorkbench`, `marks`, `GapCard`, `SummaryDocument`, `InspectorSheet`, `TakeawayView`, `NoteSheet`, `MessageComposer`, `ContinuityPanel`, `MeetingScoreTimeline`, `TeamPacketPanel`, `primitives`, `icons`, `lib` |
-| `src/i18n/messages.ts` | Complete 1:1 `en` and `ko` dictionaries (`MessageKey`, 650 keys each, Toss `~해요` 체 KO prose, zero `"리허설/dry-run/rehearse"`) |
+| `src/i18n/messages.ts` | Complete 1:1 `en` and `ko` dictionaries (`MessageKey`, 677 keys each, Toss `~해요` 체 KO prose, zero `"리허설/dry-run/rehearse"`) |
 | `scripts/verify-zero-key.mjs` | Cross-platform zero-key 22-scenario verification suite (`npm run verify`, `S1–S22`) |
 | `scripts/aggregate-study-logs.mjs` | Zero-dependency CLI aggregator converting `mm-study-v1` JSON logs to a 59-column flat CSV (`npm run study:csv`) |
 
@@ -87,4 +87,4 @@ Use this document to orient any coding agent or contributor before changing code
 4. **Behavior-Level Feedback & Hidden Theory Labels (FIT):**
    - Low-threat forward-looking wording; no personality scores, traits, or verdicts; keep IPA/TKI strictly inside `internalAnalysis` and collapsed `InteractionDynamicsPanel`.
 5. **Next.js 16, UTF-8 `MM1:`, & `sessionStorage`-Only Safety:**
-   - Never call `useSearchParams()` without `<Suspense>`, always encode `MM1:` via `TextEncoder` + byte loop + `btoa`, persist all meeting/personal/study state strictly in `sessionStorage` (`meetingmirror:v7` with `v6`–`v3` fallback + general-only `meetingmirror:guide`; `localStorage` is strictly limited to `LanguageProvider`'s `meetingmirror:lang` UI locale preference), keep OpenAI JSON schemas synchronized (`strict: true`, `additionalProperties: false`), maintain 1:1 EN/KO parity (`650` keys), and use strictly fictional neutral speaker names.
+   - Never call `useSearchParams()` without `<Suspense>`, always encode `MM1:` via `TextEncoder` + byte loop + `btoa`, persist all meeting/personal/study state strictly in `sessionStorage` (`meetingmirror:v7` with `v6`–`v3` fallback + general-only `meetingmirror:guide`; `localStorage` is strictly limited to `LanguageProvider`'s `meetingmirror:lang` UI locale preference), keep OpenAI JSON schemas synchronized (`strict: true`, `additionalProperties: false`), maintain 1:1 EN/KO parity (`677` keys), and use strictly fictional neutral speaker names.

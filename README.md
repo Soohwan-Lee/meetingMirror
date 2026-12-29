@@ -23,7 +23,7 @@ A **Split Mirror** workspace for post-meeting alignment and meeting-habit traini
 
 <br />
 
-<img src="docs/screenshots/01-setup.png" alt="MeetingMirror Ver.25.0 — Split Mirror Studio homepage with Daylight | Obsidian seam and Tomorrow Collision Timeline" width="960" />
+<img src="docs/screenshots/01-setup.png" alt="MeetingMirror Ver.26.0 — Split Mirror Studio homepage with Daylight | Obsidian seam and interactive Tomorrow Collision Timeline" width="960" />
 
 </div>
 
@@ -55,7 +55,7 @@ Most meeting AI tools assume every conversation reduces cleanly to **one consens
 | **Summary AI** *(Otter, Read.ai, Granola)* | No | No *(smooths over hesitation)* | No | No |
 | **Detection-Only Probing** *(EMNLP 2026)* | Transcript only | Raw divergent choices only | No *(no post-detection framing or training)* | No |
 | **Single-User Coach** *(MeetingCoach, tAIfa)* | No | No *(public/upfront scorecards)* | Passive AI verdicts only | No |
-| **MeetingMirror (`Ver.25.0`)** | **Yes** *(actual notes + dynamic `/api/probe`)* | **Yes** *(Daylight Group View: Two-Lane Collision Timeline + sculpted worksheet)* | **Yes** *(Obsidian Personal View: full-page monochrome private flip + labelled sample team + next-meeting habit)* | **Yes** *(`open` ○ → `model-aligned` ● dashed → `self-marked` ■ ≠ `recheck-verified` ●✓ solid)* |
+| **MeetingMirror (`Ver.26.0`)** | **Yes** *(actual notes + dynamic `/api/probe`)* | **Yes** *(Daylight Group View: direct-manipulation Collision Timeline + inline `[○]` cloze + auto-collapsing cards)* | **Yes** *(Obsidian Personal View: monochrome geometric fork + verified own-turn highlight + 1-tap next-meeting bubble)* | **Yes** *(`open` ○ → `model-aligned` ● dashed → `self-marked` ■ ≠ `recheck-verified` ●✓ solid; language-independent stance checks)* |
 
 ---
 
@@ -84,35 +84,35 @@ MeetingMirror separates **public face-saving team alignment** from **private ind
   <tr>
     <td width="50%">
       <b>1 · Home — 50/50 Daylight | Obsidian Split Mirror Studio (<code>/</code>)</b><br/>
-      Page-wide Daylight | Obsidian split stage with mirrored display typography, a live dual-material Split Object straddling the seam (Two-Lane <b>Tomorrow Collision Timeline</b> on Daylight + local-state hunch demo on Obsidian), an Electric Cobalt seam CTA, a 3-station <i>How it works</i> sheet with an Obsidian private middle tile, an asymmetric <code>7+5 / 5+7</code> gallery with meeting fingerprints, and a Klein blue closing band.
+      Page-wide Daylight | Obsidian split stage with 1-line mirrored typography, a live dual-material Split Object straddling the seam (tappable dropped <code>09:40</code> stop on the Daylight <b>Tomorrow Collision Timeline</b> + monochrome fork preview on Obsidian, with a mobile <code>[Group | Personal]</code> switcher), an Electric Cobalt seam CTA, a visual 3-station <i>How it works</i> sheet, a swipeable gallery with meeting fingerprints, and a Klein blue closing band.
       <br/><br/>
       <img src="docs/screenshots/01-setup.png" alt="Step 1 Home — 50/50 Daylight | Obsidian Split Mirror Studio with live dual-material Split Object" />
     </td>
     <td width="50%">
-      <b>2 · My Guess — Daylight Plain-Ink Focus Studio (<code>/predict</code>)</b><br/>
-      Pure monochrome Daylight focus studio (<code>data-ink="plain"</code>, header included): sculpted active agenda sheet, circular ink step nodes, full-width option rows, 5-key recessed room expectation selector, and floating dock—frozen automatically once results open.
+      <b>2 · My Guess — Daylight Plain-Ink Focus Studio &amp; Single-Question Swap (<code>/predict</code>)</b><br/>
+      Pure monochrome Daylight focus studio (<code>data-ink="plain"</code>, header included): 2-node visual order cards (<code>●───▶○</code>) that fold into a 1-line chip as Question 2 (5-key recessed room scale) slides into the same card—zero bottom-bar occlusion on mobile and frozen automatically once results open.
       <br/><br/>
       <img src="docs/screenshots/02-predict.png" alt="Step 2 My Guess — Daylight monochrome focus studio and 5-key room expectation selector" />
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <b>3A · Group View — Daylight Studio &amp; Two-Lane Collision Timeline (<code>/mirror</code>)</b><br/>
-      Split Daylight/Obsidian lens switch over a clean decision rail and sculpted <code>--elev-2</code> worksheet: recessed Two-Lane <b>Tomorrow Collision Timeline</b> (dropped lane B stop with <code>09:40 ↩ 09:10</code> rose return connector snapping into alignment once conflict-free conditions are filled), cobalt option cards, and optional collapsed team recheck.
+      <b>3A · Group View — Direct-Manipulation Collision Timeline &amp; Inline Cloze (<code>/mirror</code>)</b><br/>
+      Click or drag the dropped lane B stop directly on the recessed <b>Tomorrow Collision Timeline</b> to open action-first placement slots, watch partial (<code>1/2</code>) and conflicting selections stay honestly open while complete fixes auto-collapse into inline <code>+</code> diff chips, and verify with an optional collapsed team recheck.
       <br/><br/>
       <img src="docs/screenshots/03-mirror.png" alt="Step 3A Group View — Daylight studio, split lens switch, and Two-Lane Tomorrow Collision Timeline" />
     </td>
     <td width="50%">
-      <b>3B · Personal View — Full-Page Obsidian Private Mirror (<code>/mirror</code>)</b><br/>
-      Switching lenses wipes the entire workspace—header included—into strictly monochrome Obsidian (<code>#0B0E14</code> / <code>#131823</code>, silver ink, zero cobalt or status hues), featuring a recessed <code>#070A0F</code> facing comparison tray, verified own-turn revisit, and editable next-meeting phrase.
+      <b>3B · Personal View — Full-Page Obsidian Monochrome Fork &amp; 1-Tap Habit (<code>/mirror</code>)</b><br/>
+      Switching lenses wipes the entire workspace—header included—into strictly monochrome Obsidian (<code>#0B0E14</code> / <code>#131823</code>, zero cobalt or status hues), featuring a geometric fork comparison (dashed border for labelled sample team vs. solid border for anonymized real team), trigger-underlined own-turn quote, and a 1-tap speech bubble with inline edit.
       <br/><br/>
       <img src="docs/screenshots/03b-personal.png" alt="Step 3B Personal View — Full-page Obsidian monochrome private mirror with facing comparison tray" />
     </td>
   </tr>
   <tr>
     <td colspan="2">
-      <b>4 · Send &amp; Carryover — Daylight Notes, Klein Blue Slab &amp; Obsidian Private Island (<code>/takeaway</code>)</b><br/>
-      Sculpted Daylight Edited Notes sheet with honest 4-state badges and full-tint <code>+</code> lines beside the vibrant <b>Klein Blue (<code>#0A2BB8</code>)</b> outgoing message slab (collapsing to graphite in <code>C0</code>), paired with an unmounted-until-opened <b>Obsidian</b> private memo island that makes the public/private boundary spatially unmistakable.
+      <b>4 · Send &amp; Carryover — Daylight Notes, Klein Blue Slab &amp; Mobile Tabs (<code>/takeaway</code>)</b><br/>
+      Compact Daylight Edited Notes sheet with honest 4-state badges and inline quick-add chips beside the compressed <b>Klein Blue (<code>#0A2BB8</code>)</b> outgoing message slab (graphite in <code>C0</code>, WAI-ARIA <code>[Message | Notes]</code> tabs under 1100px with zero dock occlusion), paired with an unmounted-until-opened <b>Obsidian</b> private memo island.
       <br/><br/>
       <img src="docs/screenshots/04-takeaway.png" alt="Step 4 Send — Daylight Notes sheet, Klein blue outgoing message slab, and Obsidian private memo island" width="960" />
     </td>
@@ -202,7 +202,7 @@ src/
 │   ├── GapCard.tsx & MeetingScoreTimeline.tsx # Research views, framing arms, inline C2 mediation & W1–W3
 │   └── InspectorSheet.tsx & TeamPacketPanel.tsx # Full transcript drawer & MM1: team merge
 ├── context/MeetingMirrorProvider.tsx  # Client state (sessionStorage meetingmirror:v7 only)
-├── i18n/messages.ts                   # 1:1 EN / KO parity (650 keys each, Toss ~해요 Korean copy)
+├── i18n/messages.ts                   # 1:1 EN / KO parity (677 keys each, Toss ~해요 Korean copy)
 └── lib/
     ├── personal.ts                    # Personal calibration, disclosure suppression, Group framing & /api/probe fallback
     ├── transcript.ts & cadence.ts     # Multi-format parser, cutoff/minimal signals, 4 everyday presets
@@ -231,7 +231,7 @@ npm install
 npm run dev
 ```
 
-Open **[http://localhost:3000](http://localhost:3000)**. No API key is required—every built-in scenario, custom transcript + actual meeting notes upload, Group View dry-run, Personal View calibration & micro-habit rehearsal, signed `MM1:` recheck swap, and Week-2 drift diff runs end-to-end deterministically out of the box.
+Open **[http://localhost:3000](http://localhost:3000)**. No API key is required—every built-in scenario, custom transcript + actual meeting notes upload, Group View alignment, Personal View calibration & micro-habit practice, signed `MM1:` recheck swap, and Week-2 drift diff runs end-to-end deterministically out of the box.
 
 ---
 
