@@ -279,7 +279,7 @@
     line-height: 1.55;
     color: var(--ink-2);
   }
-  /* Conditions still missing: said once under the headline, once on the sheet. */
+  /* Conditions still missing: shown once in NoteSheet header beside quick-fill. */
   .mm-done-left {
     display: inline-flex;
     align-items: center;
@@ -289,15 +289,83 @@
     line-height: 1.6;
     color: var(--rose-ink);
   }
+  .mm-done-left-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-left: auto;
+  }
+  .mm-done-left-group > .mm-done-left,
+  .mm-done-doc-meta > .mm-done-left {
+    font-size: var(--t-meta);
+  }
   .mm-done-doc-meta > .mm-done-left {
     margin-left: auto;
-    font-size: var(--t-meta);
+  }
+  /* Mobile (< 1100px) general-mode segmented tabs: [Message | Notes (N)] */
+  .mm-done-tabs {
+    display: none;
+  }
+  .mm-done-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: calc(var(--r-ctl) - 3px);
+    font-size: var(--t-ui);
+    font-weight: var(--w-semi);
+    color: var(--ink-2);
+    transition:
+      background-color var(--d-1) var(--ease-out),
+      color var(--d-1) var(--ease-out),
+      box-shadow var(--d-1) var(--ease-out);
+  }
+  .mm-done-tab[aria-selected="true"] {
+    background: var(--surface);
+    box-shadow: var(--elev-1);
+    color: var(--ink);
+  }
+  .mm-done-tab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: var(--r-round);
+    background: var(--rose-bg);
+    box-shadow: inset 0 0 0 1px var(--rose-line);
+    font-family: var(--font-num);
+    font-size: var(--t-micro);
+    font-weight: 600;
+    color: var(--rose-ink);
   }
   .mm-done-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: 28px;
+  }
+  @media (max-width: 1099px) {
+    .mm-done-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      margin-bottom: 18px;
+      padding: 4px;
+      border-radius: var(--r-ctl);
+      background: var(--well);
+      box-shadow: var(--recess);
+    }
+    .mm-done-grid[data-mobile-tab="msg"] > .mm-done-notes {
+      display: none;
+    }
+    .mm-done-grid[data-mobile-tab="notes"] > .mm-done-side {
+      display: none;
+    }
   }
   @media (min-width: 1100px) {
     .mm-done-grid {
@@ -388,6 +456,9 @@
   .mm-done-row {
     position: relative;
     padding: 22px 0;
+  }
+  .mm-shell[data-general="true"] .mm-done-row {
+    padding: 16px 0;
   }
   .mm-done-row + .mm-done-row {
     border-top: 1px solid var(--hair);
@@ -486,6 +557,10 @@
     gap: 10px;
     padding: 12px 0 0 40px;
   }
+  .mm-shell[data-general="true"] .mm-done-body {
+    gap: 8px;
+    padding-top: 10px;
+  }
   .mm-done-add {
     margin-top: 0;
     word-break: keep-all;
@@ -539,17 +614,19 @@
   .mm-done-conds {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    padding: 4px 0;
+    gap: 8px;
+    padding: 2px 0;
   }
   .mm-done-cond {
     display: flex;
-    flex-direction: column;
-    gap: 8px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
   }
   .mm-done-cond-label {
-    font-size: var(--t-ui);
-    font-weight: 500;
+    font-size: var(--t-meta);
+    font-weight: var(--w-semi);
     color: var(--ink-2);
   }
   .mm-field.mm-done-note {
@@ -927,45 +1004,6 @@
       position: sticky;
       bottom: 0;
       background: var(--canvas);
-    }
-  }
-  @media (max-width: 1099px) {
-    .mm-msgr[data-general="true"] .mm-msgr-send {
-      position: fixed;
-      inset: auto 0 0;
-      z-index: 30;
-      display: flex;
-      gap: 10px;
-      padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom));
-      border-top: 1px solid var(--hair);
-      background: var(--canvas);
-      box-shadow: var(--elev-3);
-      color: var(--ink);
-    }
-    .mm-msgr[data-general="true"] .mm-msgr-send > * {
-      display: inline-flex;
-      flex: 1 1 0;
-      width: auto;
-      min-height: 48px;
-      padding-inline: 12px;
-      border-radius: 14px;
-      font-size: var(--t-ui);
-      white-space: nowrap;
-    }
-    .mm-msgr[data-general="true"] .mm-msgr-send > :not(.mm-msgr-copy) {
-      background: var(--surface);
-      box-shadow: inset 0 0 0 1px var(--ctl);
-      color: var(--ink);
-    }
-    .mm-msgr[data-general="true"] .mm-msgr-send > .mm-msgr-copy {
-      background: var(--light-bg);
-      color: var(--light-ink);
-    }
-    .mm-msgr[data-general="true"] .mm-msgr-send :focus-visible {
-      outline-color: var(--pen);
-    }
-    .mm-done:has(.mm-msgr[data-general="true"]) {
-      padding-bottom: 96px;
     }
   }
   @media (max-width: 639px) {

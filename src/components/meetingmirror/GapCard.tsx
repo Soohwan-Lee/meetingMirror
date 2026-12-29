@@ -17,7 +17,7 @@ import {
 } from "@/lib/ledger";
 import type { DivergenceHotspot } from "@/lib/rashomon";
 import { ExecutionProbe } from "./ExecutionProbe";
-import { aliasInitial, quoteVariant, rowTitle, type ConditionView } from "./SummaryDocument";
+import { aliasInitial, maskProbe, quoteVariant, rowTitle, useSpeakerMask, type ConditionView } from "./SummaryDocument";
 import {
   ArrowRightIcon,
   CheckIcon,
@@ -48,6 +48,10 @@ import { anchorHandlers, anchorHitsTurns, lit, whoTone, type ProvAnchor, type Pr
  *                 leaves open, the actual remarks, two lanes of "what I do
  *                 first", and option cards that add one line to the notes.
  * WhoFirst        the two lanes on their own, shared with LineStage.
+ *
+ * Decision text arrives already masked when names are hidden (MirrorView).
+ * `composed` is null until every condition is covered with no order conflict,
+ * so the lanes never line up on a half-filled line.
  */
 
 /** Display helpers shared by the hero and the cards. */
@@ -307,10 +311,13 @@ function statusChip(
   audit: MinutesExecutionAudit,
   t: ReturnType<typeof useLang>["t"],
   stage?: string,
+  unsettled = false,
 ): { tone: ChipTone; label: string; icon?: ReactNode } {
   if (stage === "recheck-verified") {
     return { tone: "ok", label: t("map.done"), icon: <CheckIcon className="h-3 w-3" /> };
   }
+  // A clash or a missing condition outranks a mark made by hand.
+  if (unsettled) return { tone: "gap", label: t("map.open") };
   // Closed by hand here: neutral, never the look of a team recheck.
   if (stage === "self-marked") return { tone: "neutral", label: t("map.self") };
   if (audit.verdict === "repaired") {
@@ -347,19 +354,19 @@ function SlotStrip({
         return (
           <li
             key={s.id}
-            className="mm-slot"
+            className="mm-xslot"
             data-state={open ? "open" : "stated"}
             data-kind={s.kind}
             data-lit={lit(on)}
             title={open ? s.blankPrompt ?? undefined : undefined}
           >
             {open ? (
-              <span className="mm-slot-dot" aria-hidden="true" />
+              <span className="mm-xslot-dot" aria-hidden="true" />
             ) : (
               <CheckIcon className="h-3 w-3 shrink-0" />
             )}
             <span>
-              <span className="mm-slot-label">{open ? t("gap.slotOpen", { label: s.label }) : `${s.label}:`}</span>
+              <span className="mm-xslot-label">{open ? t("gap.slotOpen", { label: s.label }) : `${s.label}:`}</span>
               {!open && s.value ? ` ${s.value}` : null}
             </span>
             {ts ? (
@@ -400,6 +407,8 @@ export function GapCard({
   quotes,
   views,
   evaluation,
+  composed,
+  openRemaining,
   hotspot,
   open,
   selected,
@@ -417,6 +426,10 @@ export function GapCard({
   quotes: DisplayQuote[];
   views: ConditionView[];
   evaluation: RowRepairEvaluation;
+  /** The shared order, only once every condition is covered without a clash. */
+  composed: { firstStep: string; secondStep?: string } | null;
+  /** Conditions still without a sentence. */
+  openRemaining: number;
   hotspot?: DivergenceHotspot | null;
   open: boolean;
   selected: boolean;
@@ -439,12 +452,14 @@ export function GapCard({
     probesByRow,
   } = useMeetingMirror();
   const aligned = isRowExecutableAligned(c, audit);
-  const status = statusChip(c, audit, t, rowVerificationStates[c.rowId]?.stage);
+  const { mask } = useSpeakerMask();
+  const hasConflict = Boolean(evaluation.hasInternalOrderConflict);
+  const partlyFilled = evaluation.activePatches.length > 0 && openRemaining > 0;
+  const status = statusChip(c, audit, t, rowVerificationStates[c.rowId]?.stage, hasConflict || partlyFilled);
   const pair = audit.primaryPair;
-  const composed = evaluation.composedTrack;
   const probe = useMemo(
-    () => (row ? (probesByRow[row.id] ?? getTopicConditionalProbe({ presetId, row, lang })) : null),
-    [probesByRow, presetId, row, lang],
+    () => (row ? maskProbe(probesByRow[row.id] ?? getTopicConditionalProbe({ presetId, row, lang }), mask) : null),
+    [probesByRow, presetId, row, lang, mask],
   );
   const showProbe = Boolean(
     probe &&
@@ -564,6 +579,11 @@ export function GapCard({
                   ) : pair && (pair.mine.firstStep ?? "") !== (pair.counterpart.firstStep ?? "") ? (
                     <Chip tone="cut" className="ml-1">
                       {t("gap.stepDiffers")}
+                    </Chip>
+                  ) : null}
+                  {partlyFilled ? (
+                    <Chip tone="gap" className="ml-1">
+                      {t("map.missing", { n: openRemaining })}
                     </Chip>
                   ) : null}
                 </h3>
@@ -693,7 +713,7 @@ export function GapCard({
           {showTeam && hotspot?.mediatedSummary ? (
             <section className="mm-gap-sec">
               <h3 className="mm-gap-label">{t("inspector.team")}</h3>
-              <p className="mm-t-body">{hotspot.mediatedSummary}</p>
+              <p className="mm-t-body">{mask(hotspot.mediatedSummary)}</p>
               {isResearchMode && studyCondition === "C2" ? (
                 <Fold inset title={t("probe.title")} defaultOpen>
                   <div className="space-y-4">

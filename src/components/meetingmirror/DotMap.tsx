@@ -132,6 +132,8 @@ export type DotMapLine = {
   id: string;
   order: number;
   text: string;
+  /** Full decision line for assistive labels and hover tooltips when text is a concise topic index. */
+  fullText?: string;
   dots: TopicDotGroup["dots"];
   /** Read-only wording of where this line stands. */
   status: string;
@@ -190,6 +192,8 @@ export function DotMap({
                 className="mm-map-pick"
                 data-line={line.id}
                 aria-current={active ? "true" : undefined}
+                aria-label={`${String(line.order).padStart(2, "0")} · ${line.fullText || line.text} · ${line.status}`}
+                title={line.fullText && line.fullText !== line.text ? line.fullText : undefined}
                 onClick={() => onPick(line.id)}
               >
                 <span className="mm-map-num" aria-hidden="true">

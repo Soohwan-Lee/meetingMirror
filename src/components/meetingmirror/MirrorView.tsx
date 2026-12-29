@@ -7,12 +7,10 @@ import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
 import {
-  buildLockedSpeakerAliasMap,
   evaluateRowRepairState,
   getDivergenceHero,
   getRowExecutionAudit,
   getRowProofQuotes,
-  maskLockedSpeakerNamesInText,
   type ProofQuoteItem,
 } from "@/lib/ledger";
 import {
@@ -24,7 +22,7 @@ import { MeetingScoreTimeline, type FlowMarker, type FlowReaction } from "./Meet
 import { InspectorSheet } from "./InspectorSheet";
 import { TeamPacketPanel } from "./TeamPacketPanel";
 import { DivergenceHero, GapCard, makePeopleDisplay, type DisplayQuote } from "./GapCard";
-import { conditionViews, quoteText, rowTitle } from "./SummaryDocument";
+import { conditionViews, maskCollision, maskRow, quoteText, rowTitle, useSpeakerMask } from "./SummaryDocument";
 import type { TomorrowWorkbenchData } from "./TomorrowWorkbench";
 import { DotMap, EvidenceBar, type DotMapLine, type StatusTone } from "./DotMap";
 import { GuideStrip } from "./GuideStrip";
@@ -93,7 +91,6 @@ export function MirrorView() {
     setActiveMirrorLens,
     studyViewMode,
     groupFramingExplicit,
-    groupFramingMode,
     groupFramingByRow,
     roomExpectations,
   } = useMeetingMirror();
@@ -118,13 +115,30 @@ export function MirrorView() {
   const turns = parsedTranscript.turns;
   const participantLocked = (studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked;
   // The anon arm hides names everywhere on the page, not just in its banner.
-  const namesLocked = participantLocked || (groupFramingExplicit && groupFramingMode === "anon");
+  const { namesLocked, mask, aliasMap } = useSpeakerMask();
   const isProtected = mediationMode === "mediated" || namesLocked;
   const showTeam = mirrorMode === "rashomon" && studyCondition !== "C1";
   const generalMode = !isResearchMode && studyCondition === null;
   const me = analysis?.focusPerson || focusPerson;
   // Direct rewrites only count outside study conditions, so C0/C1/C2 stay faithful.
   const rewrites = generalMode ? customMinutesRewrites : NO_REWRITES;
+
+  // Record Personal View visit in sessionStorage for GuideStrip when arriving on Personal View directly.
+  useEffect(() => {
+    if (!generalMode || activeMirrorLens !== "personal") return;
+    try {
+      const raw = window.sessionStorage.getItem("meetingmirror:guide");
+      const saved = raw ? (JSON.parse(raw) as { dismissed?: boolean; personalSeen?: boolean } | null) : null;
+      if (!saved?.personalSeen) {
+        window.sessionStorage.setItem(
+          "meetingmirror:guide",
+          JSON.stringify({ dismissed: saved?.dismissed === true, personalSeen: true }),
+        );
+      }
+    } catch {
+      // Ignore blocked sessionStorage.
+    }
+  }, [generalMode, activeMirrorLens]);
 
   const rowsById = useMemo(() => new Map(decisionLedger.map((r) => [r.id, r])), [decisionLedger]);
   const turnById = useMemo(() => new Map(turns.map((tr) => [tr.id, tr])), [turns]);
@@ -133,7 +147,6 @@ export function MirrorView() {
     for (const tr of turns) if (!order.some((n) => isSameName(n, tr.speaker))) order.push(tr.speaker);
     return order;
   }, [turns]);
-  const aliasMap = useMemo(() => buildLockedSpeakerAliasMap(turns.map((tr) => tr.speaker), lang), [turns, lang]);
   const roleTags = useMemo(() => {
     const map: Record<string, string> = {};
     for (const a of attendeeProfiles) if (a.roleTag?.trim()) map[a.name] = a.roleTag;
@@ -156,7 +169,7 @@ export function MirrorView() {
       (q: ProofQuoteItem, n: number): DisplayQuote => {
         const raw = turnById.get(q.turnId)?.speaker ?? q.speaker;
         const name = (raw ? people.nameOf(raw) : "") || t("quote.speakerHidden", { n });
-        const text = namesLocked ? maskLockedSpeakerNamesInText(quoteText(q), speakers, lang, aliasMap) : quoteText(q);
+        const text = mask(quoteText(q));
         return {
           q,
           name,
@@ -166,17 +179,20 @@ export function MirrorView() {
           text,
         };
       },
-    [turnById, people, namesLocked, speakers, lang, aliasMap, me, t],
+    [turnById, people, namesLocked, mask, me, t],
   );
 
   const cards = useMemo(
     () =>
-      rowCollisions.map((c) => {
-        const row = rowsById.get(c.rowId);
-        const audit = getRowExecutionAudit({
+      rowCollisions.map((rawC) => {
+        // Scoring reads the notes as written; everything below that is shown reads the masked copy.
+        const rawRow = rowsById.get(rawC.rowId);
+        const c = maskCollision(rawC, mask);
+        const row = rawRow ? maskRow(rawRow, mask) : undefined;
+        const rawAudit = getRowExecutionAudit({
           presetId,
-          row,
-          collision: c,
+          row: rawRow,
+          collision: rawC,
           turns,
           topics,
           attendeeProfiles,
@@ -189,85 +205,118 @@ export function MirrorView() {
           protectSpeakerNames: namesLocked,
           lang,
         });
+        const audit = {
+          ...rawAudit,
+          minutesLine: mask(rawAudit.minutesLine),
+          slots: rawAudit.slots.map((s) => ({
+            ...s,
+            label: mask(s.label),
+            value: s.value ? mask(s.value) : s.value,
+            blankPrompt: s.blankPrompt ? mask(s.blankPrompt) : s.blankPrompt,
+          })),
+        };
         const quotes = getRowProofQuotes({
-          row,
-          collision: c,
+          row: rawRow,
+          collision: rawC,
           turns,
           topics,
           attendeeProfiles,
           protectSpeakerNames: namesLocked,
           lang,
         }).items.map((q, i) => toDisplayQuote(q, i + 1));
-        const evaluation = evaluateRowRepairState({ row, collision: c, selectedCounterfactuals, lang });
-        const views = conditionViews(row, c, selectedCounterfactuals);
+        const rawRewrite = generalMode && rawRow && rewrites[rawRow.id]?.trim() ? rewrites[rawRow.id] : null;
+        const preLiveEval =
+          generalMode && rawRow && rawRewrite
+            ? evaluateLiveMinutesRewrite({
+                presetId,
+                row: rawRow,
+                slots: rawAudit.slots,
+                draftText: rawRewrite,
+                lang,
+              })
+            : null;
+        const rowRewriteActive = Boolean(preLiveEval?.isEdited);
+        const rowSelectedCfs = rowRewriteActive ? {} : selectedCounterfactuals;
+        const evaluation = evaluateRowRepairState({ row, collision: c, selectedCounterfactuals: rowSelectedCfs, lang });
+        const views = conditionViews(row, c, rowSelectedCfs);
+        const hasConflict = !rowRewriteActive && Boolean(evaluation.hasInternalOrderConflict);
 
         let workbench: TomorrowWorkbenchData | null = null;
-        let composed = evaluation.composedTrack;
-        if (generalMode && row) {
-          const rewrite = rewrites[row.id]?.trim() ? rewrites[row.id] : null;
+        if (generalMode && rawRow) {
+          const rewrite = rawRewrite;
           // Score the draft against the line's slots as they were before any rewrite.
           const baseSlots = rewrite
             ? getRowExecutionAudit({
                 presetId,
-                row,
-                collision: c,
+                row: rawRow,
+                collision: rawC,
                 turns,
                 topics,
                 attendeeProfiles,
                 topicActionChoices,
-                selectedCounterfactuals,
+                selectedCounterfactuals: rowSelectedCfs,
                 peerPackets: validTeamPackets,
                 focusPerson: me,
                 allowTeamReadings: showTeam && !isProtected,
                 protectSpeakerNames: namesLocked,
                 lang,
               }).slots
-            : audit.slots;
-          const original = row.recordedAs || rowTitle(c);
+            : rawAudit.slots;
+          const original = rawRow.recordedAs || rowTitle(rawC);
           const liveEval = evaluateLiveMinutesRewrite({
             presetId,
-            row,
+            row: rawRow,
             slots: baseSlots,
             draftText: rewrite ?? original,
             lang,
           });
           const storyboard = buildTomorrowStoryboard({
             presetId,
-            row,
-            collision: c,
-            audit,
-            evaluation,
+            row: rawRow,
+            collision: rawC,
+            audit: rawAudit,
+            evaluation: evaluateRowRepairState({ row: rawRow, collision: rawC, selectedCounterfactuals: rowSelectedCfs, lang }),
             customRewrite: rewrite,
             liveRedline: rewrite ? liveEval : null,
             turns,
             protectSpeakerNames: namesLocked,
-            verificationState: rowVerificationStates[row.id],
+            // A clash outranks a mark made by hand.
+            verificationStage: hasConflict ? "open" : undefined,
+            verificationState: rowVerificationStates[rawRow.id],
             lang,
           });
-          const rowId = row.id;
+          const rowId = rawRow.id;
           workbench = {
             storyboard,
             liveEval,
-            rewrite,
-            original,
-            sample: getSuggestedQuickRewrite({ presetId, row, lang }),
+            rewrite: rewrite ? mask(rewrite) : null,
+            original: mask(original),
+            sample: mask(getSuggestedQuickRewrite({ presetId, row: rawRow, lang })),
             onRewrite: (text) => setCustomMinutesRewrite(rowId, text),
           };
-          // A direct rewrite that closes an item lines both lanes up on the replayed morning.
-          if (!composed && liveEval.isEdited && liveEval.hasAnyClosed && storyboard.mode === "repaired") {
-            const [first, second] = storyboard.beats;
-            if (first) composed = { firstStep: first.action, ...(second ? { secondStep: second.action } : {}) };
-          }
         }
-        const openConds = row && row.resolution.status !== "resolved" ? row.openConditions : [];
+        // Marked done by hand closes a line, unless the picked sentences still clash.
+        const openConds = row && (row.resolution.status !== "resolved" || hasConflict) ? row.openConditions : [];
         const byRewrite = new Set(
           workbench?.liveEval.isEdited
             ? workbench.liveEval.checks.filter((ck) => ck.satisfied && ck.conditionId).map((ck) => ck.conditionId as string)
             : [],
         );
-        const isCovered = (id: string) => Boolean(selectedCounterfactuals[id]) || byRewrite.has(id);
+        const isCovered = (id: string) =>
+          workbench?.liveEval.isEdited ? byRewrite.has(id) : Boolean(selectedCounterfactuals[id]);
         const openTotal = openConds.length;
         const openRemaining = openConds.filter((cond) => !isCovered(cond.id)).length;
+        // The two lanes line up on the timeline's own terms: everything covered, nothing clashing.
+        const settled =
+          !hasConflict &&
+          !(workbench?.liveEval.isEdited && workbench.liveEval.hasContradiction) &&
+          (row?.openConditions ?? []).every((cond) => isCovered(cond.id)) &&
+          (!workbench || workbench.storyboard.mode === "repaired");
+        let composed = settled ? evaluation.composedTrack : null;
+        if (settled && !composed && workbench?.liveEval.isEdited) {
+          const [first, second] = workbench.storyboard.beats;
+          if (first) composed = { firstStep: first.action, ...(second ? { secondStep: second.action } : {}) };
+        }
         const fillable = openTotal > 0 && views.some((v) => v.options.length > 0 && !isCovered(v.cond.id));
         return {
           c,
@@ -301,6 +350,7 @@ export function MirrorView() {
       showTeam,
       isProtected,
       namesLocked,
+      mask,
       lang,
       toDisplayQuote,
       rowVerificationStates,
@@ -425,21 +475,21 @@ export function MirrorView() {
                 <li key={row.id}>
                   <DocLine>
                     <span className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 sm:flex-nowrap">
-                      <span>{row.recordedAs || row.topicTitle}</span>
+                      <span>{mask(row.recordedAs || row.topicTitle)}</span>
                       <span className="mm-t-ts flex-none">{row.timestampRange}</span>
                     </span>
                   </DocLine>
                 </li>
               ))}
             </ol>
-            <p className="mm-t-body border-t border-hair pt-4">{analysis.oneLineMirror.tradeoffSummary}</p>
+            <p className="mm-t-body border-t border-hair pt-4">{mask(analysis.oneLineMirror.tradeoffSummary)}</p>
           </div>
         </section>
         <div>
           {analysis.moments.map((m) => (
-            <Fold key={m.id} title={m.title} meta={<span className="mm-t-ts">{m.timestampStart}</span>}>
+            <Fold key={m.id} title={mask(m.title)} meta={<span className="mm-t-ts">{m.timestampStart}</span>}>
               <div className="space-y-3">
-                <p className="mm-t-body">{m.observation}</p>
+                <p className="mm-t-body">{mask(m.observation)}</p>
                 <textarea
                   rows={3}
                   value={reflections[m.id]?.context ?? ""}
@@ -451,7 +501,7 @@ export function MirrorView() {
                     })
                   }
                   placeholder={t("mirror.c0NotePh")}
-                  aria-label={`${m.title} · ${t("mirror.c0NotePh")}`}
+                  aria-label={`${mask(m.title)} · ${t("mirror.c0NotePh")}`}
                   className="mm-field resize-y"
                 />
               </div>
@@ -592,8 +642,8 @@ export function MirrorView() {
   const heroCard = hero ? cards.find((x) => x.c.rowId === hero.rowId) ?? null : null;
   const heroCause = hero?.causeQuote ? toDisplayQuote(hero.causeQuote, 1) : null;
 
-  const inspRow = inspectorSelection ? rowsById.get(inspectorSelection.rowId) ?? null : null;
-  const inspCollision = inspRow ? rowCollisions.find((c) => c.rowId === inspRow.id) ?? null : null;
+  const inspRow = (inspectorSelection && cards.find((x) => x.c.rowId === inspectorSelection.rowId)?.row) || null;
+  const inspCollision = inspRow ? cards.find((x) => x.c.rowId === inspRow.id)?.c ?? null : null;
 
   const timeline = (
     <section id="gap-strip" className="mm-gap-strip" aria-labelledby="strip-title">
@@ -661,8 +711,9 @@ export function MirrorView() {
       const vState = rowVerificationStates[x.c.rowId];
       const stage = vState?.stage;
       const rowOpen = isCardOpen(x);
-      const tone: StatusTone =
-        stage === "recheck-verified"
+      const tone: StatusTone = x.evaluation.hasInternalOrderConflict
+        ? "open"
+        : stage === "recheck-verified"
           ? "done"
           : stage === "self-marked"
             ? "self"
@@ -671,11 +722,23 @@ export function MirrorView() {
               : x.openTotal > 0
                 ? "filled"
                 : "fine";
+      const fullText =
+        x.workbench?.liveEval.isEdited && x.workbench.rewrite
+          ? x.workbench.rewrite
+          : x.workbench?.original ?? rowTitle(x.c);
+      const rawTopic = (x.row?.topicTitle || x.c.topicTitle || "").trim();
+      const shortTopic =
+        rawTopic && rawTopic.length <= 36
+          ? rawTopic
+          : fullText.length > 28
+            ? `${fullText.slice(0, 27).trimEnd()}…`
+            : fullText;
       return {
         id: x.c.rowId,
         order: x.c.order,
-        text: x.workbench?.liveEval.isEdited && x.workbench.rewrite ? x.workbench.rewrite : x.workbench?.original ?? rowTitle(x.c),
-        dots: groups.get(x.c.rowId)?.dots ?? [],
+        text: shortTopic,
+        fullText,
+        dots: (groups.get(x.c.rowId)?.dots ?? []).map((d) => (namesLocked ? { ...d, excerpt: mask(d.excerpt) } : d)),
         status:
           tone === "open"
             ? x.openRemaining > 0
@@ -723,22 +786,23 @@ export function MirrorView() {
     const lensHead = hasLenses ? (
       <div className="mm-lens" data-ink={lens === "personal" ? "plain" : undefined}>
         <LensTabs value={lens} onChange={switchLens} idBase="lens" />
-        <GuideStrip
-          guessedFirst={Object.values(roomExpectations).some((e) => e?.timing === "before-mirror")}
-          fixed={hasAnyFix}
-          inPersonal={lens === "personal"}
-          onFix={() => {
-            const rowId = (gapRows.find((x) => x.openRemaining > 0) ?? gapRows[0] ?? cards[0])?.c.rowId;
-            if (rowId) fixInGroup(rowId);
-          }}
-          onPersonal={() => {
-            switchLens("personal");
-            requestAnimationFrame(() => document.getElementById("lens-tab-personal")?.focus());
-          }}
-          onSend={() => router.push("/takeaway")}
-        />
-        {/* Personal View says what it is on its own lock bar. */}
-        {lens === "group" ? <p className="mm-lens-why">{t("lens.gGroupWhy")}</p> : null}
+        {/* Contextual guide: only mounted in Group View so Personal View never shows Group prompts. */}
+        {lens === "group" ? (
+          <GuideStrip
+            guessedFirst={Object.values(roomExpectations).some((e) => e?.timing === "before-mirror")}
+            fixed={hasAnyFix}
+            inPersonal={false}
+            onFix={() => {
+              const rowId = (gapRows.find((x) => x.openRemaining > 0) ?? gapRows[0] ?? cards[0])?.c.rowId;
+              if (rowId) fixInGroup(rowId);
+            }}
+            onPersonal={() => {
+              switchLens("personal");
+              requestAnimationFrame(() => document.getElementById("lens-tab-personal")?.focus());
+            }}
+            onSend={() => router.push("/takeaway")}
+          />
+        ) : null}
       </div>
     ) : null;
 
@@ -758,7 +822,7 @@ export function MirrorView() {
       {lensHead}
       <div className="mm-mirror" {...groupPanel}>
         <DotMap
-          title={meetingBrief.title}
+          title={mask(meetingBrief.title)}
           progress={
             counts.length > 0
               ? counts.join(" · ")
@@ -775,7 +839,7 @@ export function MirrorView() {
           }}
           foot={
             <Fold title={t("map.gMore")} className="mm-map-more">
-              {attendeeProfiles.length > 0 ? (
+              {attendeeProfiles.length > 0 && !namesLocked ? (
                 <SeatSwitcher
                   current={me}
                   seats={attendeeProfiles.map((a) => ({ name: a.name, roleTag: a.roleTag }))}
@@ -881,6 +945,8 @@ export function MirrorView() {
   const framing = groupFramingExplicit
     ? groupFramingByRow[hero?.rowId ?? collided[0]?.rowId ?? cards[0]?.c.rowId ?? ""] ?? null
     : null;
+  // The raw arm names people by design; every other arm follows the page.
+  const maskFraming = (text: string) => (framing?.mode === "raw" ? text : mask(text));
 
   return (
     <div className="mm-page">
@@ -895,7 +961,7 @@ export function MirrorView() {
               : t("gap.subNone")}
           </p>
           {showTeam && rashomonPack.roomConsensusIllusion ? (
-            <p className="mm-margin-note mt-2">{rashomonPack.roomConsensusIllusion}</p>
+            <p className="mm-margin-note mt-2">{mask(rashomonPack.roomConsensusIllusion)}</p>
           ) : null}
         </div>
       </header>
@@ -903,24 +969,24 @@ export function MirrorView() {
       {framing ? (
         <section className="mm-framing" aria-label={t("framing.aria")} data-framing={framing.mode}>
           <span className="mm-pill">{framing.badge}</span>
-          <h2>{framing.headline}</h2>
-          <p>{framing.body}</p>
+          <h2>{maskFraming(framing.headline)}</h2>
+          <p>{maskFraming(framing.body)}</p>
           {framing.entries && framing.entries.length > 0 ? (
             <ul>
               {framing.entries.map((entry, i) => (
                 <li key={`${entry.label}-${i}`}>
-                  <strong className="font-semibold text-ink">{entry.label}</strong> {entry.stanceLabel}
+                  <strong className="font-semibold text-ink">{maskFraming(entry.label)}</strong> {maskFraming(entry.stanceLabel)}
                 </li>
               ))}
             </ul>
           ) : null}
-          <p className="mm-framing-q">{framing.promptQuestion}</p>
+          <p className="mm-framing-q">{maskFraming(framing.promptQuestion)}</p>
         </section>
       ) : null}
 
       {hero && heroCard ? (
         <DivergenceHero
-          hero={hero}
+          hero={{ ...hero, minutesLine: mask(hero.minutesLine), causeSummary: mask(hero.causeSummary) }}
           composed={heroCard.composed}
           causeQuote={heroCause}
           onSeeTalk={() => revealRow(hero.rowId)}
@@ -937,7 +1003,7 @@ export function MirrorView() {
           <span className="mm-count">{t("gap.cardsMeta", { n: collided.length, total: rowCollisions.length })}</span>
         </div>
         <div className="space-y-3">
-          {cards.map(({ c, row, audit, quotes, evaluation, views }) => {
+          {cards.map(({ c, row, audit, quotes, evaluation, views, composed, openRemaining }) => {
             const hotspot = row?.linkedHotspotId
               ? rashomonPack.hotspots.find((h) => h.id === row.linkedHotspotId) ?? null
               : null;
@@ -950,6 +1016,8 @@ export function MirrorView() {
                 quotes={quotes}
                 views={views}
                 evaluation={evaluation}
+                composed={composed}
+                openRemaining={openRemaining}
                 hotspot={hotspot}
                 open={isOpen(c.rowId)}
                 selected={inspectorSelection?.rowId === c.rowId}

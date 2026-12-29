@@ -1,20 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useMeetingMirror, type CheckInState, type PostProbeState } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import { stripCitationTokens, type EvidenceBullet } from "@/lib/meetingmirror";
-import {
-  buildLockedSpeakerAliasMap,
-  buildMinutesPatch,
-  maskLockedSpeakerNamesInText,
-} from "@/lib/ledger";
+import { buildMinutesPatch, evaluateRowRepairState } from "@/lib/ledger";
 import { evaluateLiveMinutesRewrite } from "@/lib/continuity";
 import { NoteSheet } from "./NoteSheet";
 import { MessageComposer } from "./MessageComposer";
 import { ContinuityPanel } from "./ContinuityPanel";
-import { StatusDot } from "./DotMap";
+import { useSpeakerMask } from "./SummaryDocument";
 import type { ProvAnchor } from "./lib";
 import type { MessageKey } from "@/i18n/messages";
 import { ArrowLeftIcon, DownloadIcon, LockIcon, MoreIcon, RefreshIcon, RotateCcwIcon, XIcon } from "./icons";
@@ -149,10 +145,6 @@ export function TakeawayView() {
     checkFollowUp,
     isResearchMode,
     studyCondition,
-    facilitatorUnlocked,
-    groupFramingMode,
-    groupFramingExplicit,
-    parsedTranscript,
     participantId,
     postProbe,
     setPostProbeItem,
@@ -170,6 +162,7 @@ export function TakeawayView() {
   } = useMeetingMirror();
 
   const [format, setFormat] = useState<"md" | "text">("md");
+  const [mobileTab, setMobileTab] = useState<"msg" | "notes">("msg");
   const [copied, setCopied] = useState(false);
   const [exported, setExported] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
@@ -181,21 +174,7 @@ export function TakeawayView() {
   }, [isHydrated, analysis, router]);
 
   const generalMode = !isResearchMode && studyCondition === null;
-  const participantLocked = (studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked;
-  const namesLocked = participantLocked || (groupFramingExplicit && groupFramingMode === "anon");
-  const allSpeakers = useMemo(() => {
-    const seen: string[] = [];
-    for (const tr of parsedTranscript.turns) {
-      if (tr.speaker && !seen.some((n) => n.toLowerCase() === tr.speaker.toLowerCase())) seen.push(tr.speaker);
-    }
-    for (const a of attendeeProfiles) {
-      if (a.name && !seen.some((n) => n.toLowerCase() === a.name.toLowerCase())) seen.push(a.name);
-    }
-    return seen;
-  }, [parsedTranscript.turns, attendeeProfiles]);
-  const aliasMap = useMemo(() => buildLockedSpeakerAliasMap(allSpeakers, lang), [allSpeakers, lang]);
-  const maskText = (text: string) =>
-    namesLocked ? maskLockedSpeakerNamesInText(text, allSpeakers, lang, aliasMap) : text;
+  const { mask: maskText } = useSpeakerMask();
   const rowsById = useMemo(() => new Map(decisionLedger.map((r) => [r.id, r])), [decisionLedger]);
 
   const patch = useMemo(
@@ -211,23 +190,48 @@ export function TakeawayView() {
     [decisionLedger, meetingBrief, selectedCounterfactuals, generalMode, customMinutesRewrites, attendeeProfiles, lang],
   );
 
+  // Lines whose added sentences ask for two different orders. They stay open even when marked done by hand.
+  const conflictIds = useMemo(
+    () =>
+      new Set(
+        orderedRowCollisions
+          .filter((c) => {
+            const row = rowsById.get(c.rowId);
+            if (generalMode && row) {
+              const rawDraft = customMinutesRewrites[row.id];
+              if (
+                rawDraft?.trim() &&
+                evaluateLiveMinutesRewrite({ presetId, row, draftText: rawDraft, lang }).isEdited
+              ) {
+                return false;
+              }
+            }
+            return evaluateRowRepairState({ row, collision: c, selectedCounterfactuals, lang })
+              .hasInternalOrderConflict;
+          })
+          .map((c) => c.rowId),
+      ),
+    [orderedRowCollisions, rowsById, selectedCounterfactuals, generalMode, customMinutesRewrites, presetId, lang],
+  );
+
   // General mode: open conditions not yet covered by a picked line or a direct rewrite (or blocked by order conflict).
   const openCount = useMemo(() => {
     if (!generalMode) return 0;
     return decisionLedger.reduce((n, row) => {
-      if (row.resolution.status === "resolved" || row.openConditions.length === 0) return n;
+      const conflict = conflictIds.has(row.id);
+      if ((row.resolution.status === "resolved" && !conflict) || row.openConditions.length === 0) return n;
       const draft = customMinutesRewrites[row.id];
       const redline = draft?.trim() ? evaluateLiveMinutesRewrite({ presetId, row, draftText: draft, lang }) : null;
-      const left = row.openConditions.filter(
-        (cond) =>
-          !selectedCounterfactuals[cond.id] &&
-          !(redline?.isEdited && redline.checks.some((ck) => ck.conditionId === cond.id && ck.satisfied)),
+      const left = row.openConditions.filter((cond) =>
+        redline?.isEdited
+          ? !redline.checks.some((ck) => ck.conditionId === cond.id && ck.satisfied)
+          : !selectedCounterfactuals[cond.id],
       );
       if (left.length > 0) return n + left.length;
-      if (rowVerificationStates[row.id]?.stage === "open") return n + 1;
+      if (conflict || rowVerificationStates[row.id]?.stage === "open") return n + 1;
       return n;
     }, 0);
-  }, [generalMode, decisionLedger, customMinutesRewrites, selectedCounterfactuals, presetId, lang, rowVerificationStates]);
+  }, [generalMode, decisionLedger, customMinutesRewrites, selectedCounterfactuals, presetId, lang, rowVerificationStates, conflictIds]);
   const hasUncovered = openCount > 0;
   const hasActiveRewrite = useMemo(() => {
     if (!generalMode) return false;
@@ -238,9 +242,11 @@ export function TakeawayView() {
     });
   }, [generalMode, decisionLedger, customMinutesRewrites, presetId, lang]);
   const hasAnyFix = activePatchCount > 0 || hasActiveRewrite || patch.blocks.some((b) => b.addedConditions.length > 0);
-  const anyConfirmed = decisionLedger.some((row) => row.resolution.status === "resolved");
+  const anyConfirmed = decisionLedger.some((row) => row.resolution.status === "resolved" && !conflictIds.has(row.id));
   // Marked done by hand and not rechecked. It adds no line, so no subline may say one is waiting.
-  const selfMarkedCount = decisionLedger.filter((row) => rowVerificationStates[row.id]?.stage === "self-marked").length;
+  const selfMarkedCount = decisionLedger.filter(
+    (row) => rowVerificationStates[row.id]?.stage === "self-marked" && !conflictIds.has(row.id),
+  ).length;
   const headline: MessageKey = !generalMode
     ? "done.title"
     : hasAnyFix
@@ -308,6 +314,25 @@ export function TakeawayView() {
     setTimeout(() => setExported(false), 1800);
   }
 
+  function onTabKey(e: KeyboardEvent<HTMLDivElement>) {
+    const to =
+      e.key === "Home"
+        ? "msg"
+        : e.key === "End"
+          ? "notes"
+          : e.key === "ArrowLeft" || e.key === "ArrowRight"
+            ? mobileTab === "msg"
+              ? "notes"
+              : "msg"
+            : null;
+    if (!to) return;
+    e.preventDefault();
+    setMobileTab(to);
+    document.getElementById(`done-tab-${to}`)?.focus();
+  }
+  const panelProps = (tab: "msg" | "notes") =>
+    generalMode ? { role: "tabpanel" as const, "aria-labelledby": `done-tab-${tab}` } : {};
+
   const outcomes: { value: Exclude<CheckInState["outcome"], "unset">; label: string }[] = [
     { value: "tried", label: t("checkin.tried") },
     { value: "missed", label: t("checkin.missed") },
@@ -347,11 +372,6 @@ export function TakeawayView() {
 
   const actions = (
     <>
-      {hasUncovered && hasAnyFix ? (
-        <Button variant="secondary" size="sm" onClick={applyRecommendedFixes}>
-          {t("done.fillAll")}
-        </Button>
-      ) : null}
       {copyNotes}
       <details className="mm-done-menu">
         <summary className="mm-icon-btn" aria-label={t("done.menu")}>
@@ -368,6 +388,13 @@ export function TakeawayView() {
       </details>
     </>
   );
+
+  const openAction =
+    generalMode && hasUncovered ? (
+      <Button variant="secondary" size="sm" onClick={applyRecommendedFixes}>
+        {t("done.fillAll")}
+      </Button>
+    ) : null;
 
   const bridgesBody = (
     <div className="space-y-5">
@@ -479,12 +506,6 @@ export function TakeawayView() {
       <header className="mm-done-head">
         <h1 className={generalMode ? "mm-done-h1" : "mm-t-h1"}>{t(headline)}</h1>
         <p className="mm-done-sub">{t(subline, { n: selfMarkedCount })}</p>
-        {openCount > 0 ? (
-          <p className="mm-done-left">
-            <StatusDot tone="open" />
-            {t("map.countOpen", { n: openCount })}
-          </p>
-        ) : null}
         {headline === "done.emptyTitle" ? (
           <div className="mm-done-head-actions">
             <Button onClick={applyRecommendedFixes}>{t("done.fillAll")}</Button>
@@ -502,21 +523,52 @@ export function TakeawayView() {
         ) : null}
       </header>
 
-      <div className="mm-done-grid">
-        <div className="min-w-0">
+      {generalMode ? (
+        <div className="mm-done-tabs" role="tablist" aria-label={t("done.title")} onKeyDown={onTabKey}>
+          <button
+            type="button"
+            role="tab"
+            id="done-tab-msg"
+            aria-selected={mobileTab === "msg"}
+            aria-controls="done-panel-msg"
+            tabIndex={mobileTab === "msg" ? 0 : -1}
+            className="mm-done-tab"
+            onClick={() => setMobileTab("msg")}
+          >
+            {t("done.tabMsg")}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="done-tab-notes"
+            aria-selected={mobileTab === "notes"}
+            aria-controls="done-panel-notes"
+            tabIndex={mobileTab === "notes" ? 0 : -1}
+            className="mm-done-tab"
+            onClick={() => setMobileTab("notes")}
+          >
+            <span>{t("done.tabNotes")}</span>
+            {openCount > 0 ? <span className="mm-done-tab-count">{openCount}</span> : null}
+          </button>
+        </div>
+      ) : null}
+
+      <div className="mm-done-grid" data-mobile-tab={generalMode ? mobileTab : undefined}>
+        <div id="done-panel-notes" className="mm-done-notes min-w-0" {...panelProps("notes")}>
           <NoteSheet
             collisions={orderedRowCollisions}
             rowsById={rowsById}
             anchor={anchor}
             onAnchor={setAnchor}
             openCount={openCount}
+            openAction={openAction}
             toolbar={generalMode ? undefined : studyToolbar}
             actions={generalMode ? actions : undefined}
             footer={<div className="mm-done-foot">{auditFold}</div>}
           />
         </div>
-        <div className="mm-done-side">
-          <MessageComposer anchor={anchor} onAnchor={setAnchor} mobileExtra={copyNotes} />
+        <div id="done-panel-msg" className="mm-done-side" {...panelProps("msg")}>
+          <MessageComposer anchor={anchor} onAnchor={setAnchor} />
         </div>
       </div>
 

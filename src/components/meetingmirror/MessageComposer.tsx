@@ -4,10 +4,8 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import {
-  buildLockedSpeakerAliasMap,
   buildRoleFollowUpClauses,
   getDefaultFollowUpAudience,
-  maskLockedSpeakerNamesInText,
   type FollowUpAudience,
   type FollowUpChannel,
   type FollowUpClauseItem,
@@ -15,7 +13,8 @@ import {
 } from "@/lib/ledger";
 import { ChevronDownIcon } from "./icons";
 import { CopyButton, RoleTag, Segmented } from "./primitives";
-import { anchorHandlers, fnv32Hex, isSameName, lit, MIN_REASON, writeClipboard, type ProvAnchorProps } from "./lib";
+import { anchorHandlers, fnv32Hex, lit, MIN_REASON, writeClipboard, type ProvAnchorProps } from "./lib";
+import { useSpeakerMask } from "./SummaryDocument";
 
 /*
  * The message to the team, on a dark card beside the notes. One numbered
@@ -48,31 +47,15 @@ export function MessageComposer({
     customMinutesRewrites,
     isResearchMode,
     studyCondition,
-    facilitatorUnlocked,
-    groupFramingMode,
-    groupFramingExplicit,
     recheckProbes,
     recheckStaleByRow,
     exportRecheckPacketCode,
   } = useMeetingMirror();
   const generalMode = !isResearchMode && studyCondition === null;
-  const participantLocked = (studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked;
-  const namesLocked = participantLocked || (groupFramingExplicit && groupFramingMode === "anon");
+  const { namesLocked, mask, aliasMap } = useSpeakerMask();
   // The code carries only answers given to the current wording.
   const hasRecheckAnswers = Object.keys(recheckProbes).some((id) => !recheckStaleByRow[id]);
   const me = focusProfile.name || focusPerson;
-  const allSpeakers = useMemo(() => {
-    const seen: string[] = [];
-    for (const tr of parsedTranscript.turns) {
-      if (tr.speaker && !seen.some((n) => isSameName(n, tr.speaker))) seen.push(tr.speaker);
-    }
-    for (const a of attendeeProfiles) {
-      if (a.name && !seen.some((n) => isSameName(n, a.name))) seen.push(a.name);
-    }
-    if (me && !seen.some((n) => isSameName(n, me))) seen.push(me);
-    return seen;
-  }, [parsedTranscript.turns, attendeeProfiles, me]);
-  const aliasMap = useMemo(() => buildLockedSpeakerAliasMap(allSpeakers, lang), [allSpeakers, lang]);
   const displayMe = namesLocked
     ? aliasMap[me.trim().toLowerCase()] ?? t("quote.speakerHidden", { n: 1 })
     : me;
@@ -147,7 +130,6 @@ export function MessageComposer({
   );
   const out = useMemo(() => {
     if (!namesLocked) return rawOut;
-    const mask = (s: string) => maskLockedSpeakerNamesInText(s, allSpeakers, lang, aliasMap);
     return {
       ...rawOut,
       opener: mask(rawOut.opener),
@@ -159,12 +141,13 @@ export function MessageComposer({
         sideCheckText: cl.sideCheckText ? mask(cl.sideCheckText) : cl.sideCheckText,
       })),
     };
-  }, [rawOut, namesLocked, allSpeakers, lang, aliasMap]);
+  }, [rawOut, namesLocked, mask]);
 
   const key = `${lang}:${audience}:${tone}:${channel}:${withReason ? 1 : 0}:${neutral ? 1 : 0}:${cfSignature}:${rwSignature}:${fnv32Hex(out.plainText)}`;
   const hasOverride = Object.prototype.hasOwnProperty.call(followUpDraftOverrides, key);
   const editing = editKey === key || hasOverride;
-  const editText = hasOverride ? followUpDraftOverrides[key] : out.plainText;
+  const rawEditText = hasOverride ? followUpDraftOverrides[key] : out.plainText;
+  const editText = namesLocked ? mask(rawEditText) : rawEditText;
   const text = editing ? editText : out.plainText;
 
   function startEdit() {
@@ -178,9 +161,10 @@ export function MessageComposer({
   }
 
   async function copy() {
-    if (!(await writeClipboard(text))) return;
+    const outbound = namesLocked ? mask(text) : text;
+    if (!(await writeClipboard(outbound))) return;
     recordRepairCopy("followup", `${audience}:${tone}:${channel}`);
-    setCopiedText(text);
+    setCopiedText(outbound);
     setCopied(true);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopied(false), 1800);
@@ -274,6 +258,7 @@ export function MessageComposer({
                   clause={cl}
                   index={i + 1}
                   showRow={!generalMode}
+                  showSideCheck={!generalMode}
                   anchor={anchor}
                   onAnchor={onAnchor}
                 />
@@ -337,7 +322,7 @@ export function MessageComposer({
           </label>
         ) : null}
         <div className="mm-msgr-send">
-          {generalMode ? mobileExtra : null}
+          {!generalMode ? mobileExtra : null}
           {copyButton}
         </div>
         {generalMode ? (
@@ -345,19 +330,16 @@ export function MessageComposer({
             {copiedText === text ? t("composer.gCopied") : t("composer.gNoAutoSend")}
           </p>
         ) : null}
-        {generalMode && out.hasSelectedPatches ? (
+        {generalMode && out.hasSelectedPatches && hasRecheckAnswers ? (
           <div className="mm-msgr-code">
             <button
               type="button"
               className="mm-textlink"
-              disabled={!hasRecheckAnswers}
               onClick={() => void copyCode()}
             >
               <span aria-live="polite">{codeCopied ? t("common.copied") : t("intent.copyCode")}</span>
             </button>
-            <p className="mm-msgr-note">
-              {hasRecheckAnswers ? t("composer.codeHelp") : t("composer.codeNeedAnswer")}
-            </p>
+            <p className="mm-msgr-note">{t("composer.codeHelp")}</p>
           </div>
         ) : null}
       </footer>
@@ -369,9 +351,10 @@ function Clause({
   clause,
   index,
   showRow,
+  showSideCheck,
   anchor,
   onAnchor,
-}: { clause: FollowUpClauseItem; index: number; showRow: boolean } & ProvAnchorProps) {
+}: { clause: FollowUpClauseItem; index: number; showRow: boolean; showSideCheck: boolean } & ProvAnchorProps) {
   const { t } = useLang();
   const on = Boolean(
     anchor && (clause.cfId ? anchor.cfId === clause.cfId : anchor.rowId === clause.rowId && !anchor.cfId),
@@ -392,7 +375,7 @@ function Clause({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block">{clause.text}</span>
-        {clause.sideCheckText ? <span className="mm-clause-side">{clause.sideCheckText}</span> : null}
+        {showSideCheck && clause.sideCheckText ? <span className="mm-clause-side">{clause.sideCheckText}</span> : null}
       </span>
       <span className="mm-clause-prov" aria-hidden="true">
         {showRow ? <span className="mm-clause-row">{t("composer.fromRow", { n: clause.rowOrder })}</span> : null}

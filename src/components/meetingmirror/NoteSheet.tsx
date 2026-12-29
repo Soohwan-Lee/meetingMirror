@@ -1,18 +1,16 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import {
-  buildLockedSpeakerAliasMap,
   evaluateRowRepairState,
-  maskLockedSpeakerNamesInText,
   type DecisionLedgerRow,
   type DecisionResolutionStatus,
   type RowCollisionResult,
 } from "@/lib/ledger";
 import { evaluateLiveMinutesRewrite } from "@/lib/continuity";
-import { CfToggles, conditionViews, rowTitle } from "./SummaryDocument";
+import { CfToggles, conditionViews, rowTitle, useSpeakerMask } from "./SummaryDocument";
 import { StatusDot, type StatusTone } from "./DotMap";
 import { ProposalText } from "./marks";
 import { AvatarStack, Chip } from "./primitives";
@@ -31,7 +29,8 @@ import {
  * The updated notes: title, who was there, the decisions, and the lines
  * added under each one. The badge at the right says where a line stands:
  * still open, waiting for the team, rechecked, or marked done by hand (kept
- * neutral). Every added line is a provenance anchor shared with the message
+ * neutral). Added lines that clash keep the row open, whatever was marked by
+ * hand. Every added line is a provenance anchor shared with the message
  * clauses.
  */
 
@@ -44,6 +43,7 @@ export function NoteSheet({
   actions,
   footer,
   openCount = 0,
+  openAction,
   anchor,
   onAnchor,
 }: {
@@ -56,12 +56,13 @@ export function NoteSheet({
   footer?: ReactNode;
   /** Conditions nobody has written in yet, said in the sheet's own meta line (general mode). */
   openCount?: number;
+  /** Inline quick-fill button beside the openCount pill in the header. */
+  openAction?: ReactNode;
 } & ProvAnchorProps) {
   const { t, lang } = useLang();
   const {
     meetingBrief,
     attendeeProfiles,
-    parsedTranscript,
     focusPerson,
     selectedCounterfactuals,
     decisionResolutions,
@@ -71,31 +72,14 @@ export function NoteSheet({
     presetId,
     isResearchMode,
     studyCondition,
-    facilitatorUnlocked,
-    groupFramingMode,
-    groupFramingExplicit,
     rowVerificationStates,
   } = useMeetingMirror();
   const generalMode = !isResearchMode && studyCondition === null;
-  const participantLocked = (studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked;
-  const namesLocked = participantLocked || (groupFramingExplicit && groupFramingMode === "anon");
+  const { namesLocked, mask: maskText, aliasMap } = useSpeakerMask();
   // Which rows show their other ways to fill (general mode keeps them folded).
   const [changing, setChanging] = useState<string | null>(null);
 
   const roster = attendeeProfiles.map((a) => a.name);
-  const allSpeakers = useMemo(() => {
-    const seen: string[] = [];
-    for (const tr of parsedTranscript.turns) {
-      if (tr.speaker && !seen.some((n) => isSameName(n, tr.speaker))) seen.push(tr.speaker);
-    }
-    for (const a of attendeeProfiles) {
-      if (a.name && !seen.some((n) => isSameName(n, a.name))) seen.push(a.name);
-    }
-    return seen;
-  }, [parsedTranscript.turns, attendeeProfiles]);
-  const aliasMap = useMemo(() => buildLockedSpeakerAliasMap(allSpeakers, lang), [allSpeakers, lang]);
-  const maskText = (text: string) =>
-    namesLocked ? maskLockedSpeakerNamesInText(text, allSpeakers, lang, aliasMap) : text;
   const displayRoster = namesLocked
     ? roster.map((name) => aliasMap[name.trim().toLowerCase()] ?? name)
     : roster;
@@ -119,13 +103,16 @@ export function NoteSheet({
   /** What has been written into a line so far: picked sentences, or the reader's own. */
   function editsOf(c: (typeof collisions)[number]) {
     const row = rowsById.get(c.rowId);
-    const evaluation = evaluateRowRepairState({ row, collision: c, selectedCounterfactuals, lang });
     const rawRewrite = generalMode && row ? customMinutesRewrites[row.id] : undefined;
     const rewrite =
       row && rawRewrite?.trim() && evaluateLiveMinutesRewrite({ presetId, row, draftText: rawRewrite, lang }).isEdited
         ? rawRewrite.trim()
         : null;
-    const resolved = (decisionResolutions[c.rowId] ?? row?.resolution)?.status === "resolved";
+    // An active edited rewrite supersedes stale card selections on the same row.
+    const effectiveCfs = rewrite !== null ? {} : selectedCounterfactuals;
+    const evaluation = evaluateRowRepairState({ row, collision: c, selectedCounterfactuals: effectiveCfs, lang });
+    const resolved =
+      (decisionResolutions[c.rowId] ?? row?.resolution)?.status === "resolved" && !evaluation.hasInternalOrderConflict;
     const hasVisibleEdit = evaluation.activePatches.length > 0 || rewrite !== null;
     return {
       evaluation,
@@ -163,9 +150,12 @@ export function NoteSheet({
               </>
             ) : null}
             {openCount > 0 ? (
-              <span className="mm-done-left">
-                <StatusDot tone="open" />
-                {t("map.countOpen", { n: openCount })}
+              <span className="mm-done-left-group">
+                <span className="mm-done-left">
+                  <StatusDot tone="open" />
+                  {t("map.countOpen", { n: openCount })}
+                </span>
+                {openAction}
               </span>
             ) : null}
           </div>
@@ -176,20 +166,23 @@ export function NoteSheet({
         <ol className="mm-done-rows">
           {collisions.map((c) => {
             const row = rowsById.get(c.rowId);
-            const views = conditionViews(row, c, selectedCounterfactuals);
             const { evaluation, rewrite, edited } = editsOf(c);
+            const views = conditionViews(row, c, rewrite !== null ? {} : selectedCounterfactuals);
             const aligned = c.kind === "aligned";
             const resolution = decisionResolutions[c.rowId] ??
               row?.resolution ?? { status: "needs-check" as const, note: "", updatedAt: null };
-            const resolved = resolution.status === "resolved";
-            const hasWork = !aligned && views.length > 0;
+            // A clash between added lines outranks a mark made by hand.
+            const hasConflict = Boolean(evaluation.hasInternalOrderConflict);
+            const resolved = resolution.status === "resolved" && !hasConflict;
+            const shownStatus: DecisionResolutionStatus = hasConflict ? "needs-check" : resolution.status;
+            const hasWork = (!aligned || hasConflict) && views.length > 0;
             // A confirmed row keeps its status menu (in both modes) so confirming can be undone.
             const hasStatus = hasWork || (resolved && views.length > 0);
             const rowLit = Boolean(anchor && anchor.rowId === c.rowId && !anchor.cfId);
             const choosable = views.filter((v) => v.options.length > 0);
             const stage = rowVerificationStates[c.rowId]?.stage ?? "open";
-            const stillOpen = hasWork && stage === "open";
-            const rechecked = stage === "recheck-verified";
+            const stillOpen = hasWork && (hasConflict || stage === "open");
+            const rechecked = stage === "recheck-verified" && !hasConflict;
             const selfMarked = resolved && !rechecked;
             const tone: StatusTone = rechecked
               ? "done"
@@ -214,7 +207,7 @@ export function NoteSheet({
                     {String(c.order).padStart(2, "0")}
                   </span>
                   <span className="mm-done-title">
-                    {maskText(rewrite ?? rowTitle(c))}
+                    {rewrite ? maskText(rewrite) : rowTitle(c, maskText)}
                   </span>
                   <span className="mm-done-row-status">
                     {aligned && !hasStatus ? (
@@ -224,18 +217,18 @@ export function NoteSheet({
                         <StatusDot tone={tone} />
                         <select
                           aria-label={`${c.order} · ${t("status.label")}`}
-                          value={resolution.status}
+                          value={shownStatus}
                           onChange={(e) =>
                             setDecisionResolution(c.rowId, { status: e.target.value as DecisionResolutionStatus })
                           }
-                          data-status={resolution.status}
+                          data-status={shownStatus}
                           data-open={stillOpen ? "true" : undefined}
                           data-tone={tone}
                           className="mm-done-status"
                         >
                           {STATUS_ORDER.map((s) => (
                             <option key={s} value={s}>
-                              {s === "needs-check" && stage === "recheck-verified"
+                              {s === "needs-check" && rechecked
                                 ? t("map.done")
                                 : s === "needs-check" && stillOpen
                                   ? t("map.open")
@@ -297,7 +290,7 @@ export function NoteSheet({
                       );
                     })}
 
-                    {hasWork && !resolved && evaluation.hasInternalOrderConflict ? (
+                    {hasWork && hasConflict ? (
                       <p className="mm-done-conflict" role="note">
                         {maskText(evaluation.conflictNotice || t("mirror.conflictNote"))}
                       </p>
@@ -321,7 +314,7 @@ export function NoteSheet({
                             <span className="mm-done-cond-label">
                               {v.selected && !generalMode ? t("done.otherOption") : maskText(v.cond.label)}
                             </span>
-                            <CfToggles view={v} />
+                            <CfToggles view={v} mask={maskText} />
                           </div>
                         ))}
                       </div>
@@ -330,8 +323,8 @@ export function NoteSheet({
                     {hasStatus && resolution.status !== "needs-check" ? (
                       <input
                         type="text"
-                        value={resolution.note}
-                        onChange={(e) => setDecisionResolution(c.rowId, { note: e.target.value })}
+                        value={maskText(resolution.note)}
+                        onChange={(e) => setDecisionResolution(c.rowId, { note: maskText(e.target.value) })}
                         placeholder={t("status.notePh")}
                         aria-label={`${c.order} · ${t("status.notePh")}`}
                         className="mm-field mm-done-note"
