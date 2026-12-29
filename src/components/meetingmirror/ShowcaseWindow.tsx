@@ -12,14 +12,45 @@ import { TomorrowTrack } from "./TomorrowTrack";
 /*
  * Home: the split object. One rounded sheet cut in two by the seam, both
  * views live at once.
- *   Group half     daylight. What the notes say, tomorrow morning as written,
- *                  and one switch that writes the missing conditions in.
+ *   Group half     daylight. What the notes say and tomorrow morning as
+ *                  written. Pressing the dropped stop, or the switch, writes
+ *                  the missing conditions in.
  *   Personal half  obsidian, ink only. One hunch about the team beside what
- *                  the sample team answered, and what that says.
+ *                  the sample team answered, each drawn as a fork or a line.
  *
  * The hunch is local state and nothing else. It never reaches the session,
  * sessionStorage, a team code or the study record.
  */
+
+type Shape = "same" | "split" | "unsure" | "none";
+
+/** Two people, one road or two. Shape only: the words under it say the same. */
+function ForkMark({ shape }: { shape: Shape }) {
+  return (
+    <svg className="mm-home-fork" data-shape={shape} viewBox="0 0 96 28" fill="none" aria-hidden="true">
+      {shape === "same" ? (
+        <>
+          <path d="M8 11.5h80M8 16.5h80" />
+          <circle cx="8" cy="14" r="5" />
+          <circle cx="88" cy="14" r="5" />
+        </>
+      ) : shape === "split" ? (
+        <>
+          <path d="M8 14h34M42 14 86 5M42 14l44 9" />
+          <circle cx="8" cy="14" r="5" />
+          <circle cx="88" cy="5" r="4" />
+          <circle cx="88" cy="23" r="4" />
+        </>
+      ) : (
+        <>
+          <path d="M14 14h68" strokeDasharray="3 6" />
+          <circle cx="8" cy="14" r="4" data-hollow="true" />
+          <circle cx="88" cy="14" r="4" data-hollow="true" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 export function ShowcaseWindow({
   presetId,
@@ -54,8 +85,14 @@ export function ShowcaseWindow({
   const added = model.after?.addedLines ?? [];
   const [first, second] = storyboard.beats;
   const pickKey = roomPickKey(pick);
-  // Only true when the hunch was "same" and the sample team's first steps differed.
-  const learned = pick?.belief === "same" && model.sampleSplit;
+  const mine: Shape = !pick
+    ? "none"
+    : pick.belief === "same"
+      ? "same"
+      : pick.belief === "different"
+        ? "split"
+        : "unsure";
+  const team: Shape = !pick ? "none" : model.sampleSplit ? "split" : "same";
 
   function toggle(next: boolean) {
     recordXrayDemoToggled();
@@ -102,19 +139,23 @@ export function ShowcaseWindow({
                     ? t("showcase.split", { early: first.time, late: second.time })
                     : undefined
               }
+              interactivePatch={
+                model.after
+                  ? { conditionLabel: t("showcase.switch"), slots: [], quickToggle: () => toggle(!filled) }
+                  : null
+              }
             />
           </div>
 
           {model.after ? (
             <div className="mm-so-foot">
-              <div className="min-w-0">
-                <p id={switchId} className="mm-so-try">
-                  {t("showcase.switch")}
-                </p>
-                <p id={hintId} className="mm-help" aria-live="polite">
-                  {filled ? t("showcase.hintOn", { n: added.length }) : t("showcase.hintOff")}
-                </p>
-              </div>
+              <p id={switchId} className="mm-so-try">
+                {t("showcase.switch")}
+              </p>
+              {/* The timeline above shows this; here it is said for screen readers. */}
+              <p id={hintId} className="sr-only" aria-live="polite">
+                {filled ? t("showcase.hintOn", { n: added.length }) : t("showcase.hintOff")}
+              </p>
               <Switch checked={filled} onChange={toggle} labelledBy={switchId} describedBy={hintId} />
             </div>
           ) : null}
@@ -133,43 +174,26 @@ export function ShowcaseWindow({
           </p>
           <RoomScale value={pick} onChange={(next) => setState({ key: demoKey, filled, pick: next })} labelledBy={askId} />
 
-          {/* Mine beside the team's, as two facing tiles in one recess. */}
+          {/* Mine beside the team's, as two facing shapes in one recess. */}
           <dl className="mm-so-pair" aria-live="polite">
             <div>
               <dt>{t("showcase.pMine")}</dt>
               <dd>
-                {pickKey ? (
-                  t(pickKey)
-                ) : (
-                  <span className="mm-so-bars" aria-hidden="true">
-                    <i />
-                  </span>
-                )}
+                <ForkMark shape={mine} />
+                {pickKey ? <span>{t(pickKey)}</span> : null}
               </dd>
             </div>
             <div>
               <dt>{t("showcase.pTeam")}</dt>
               <dd>
-                {pick ? (
-                  model.sampleSplit ? (
-                    t("showcase.pSplit")
-                  ) : (
-                    t("showcase.pSame")
-                  )
-                ) : (
-                  <span className="mm-so-bars" aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                )}
+                <ForkMark shape={team} />
+                {pick ? <span>{t(model.sampleSplit ? "showcase.pSplit" : "showcase.pSame")}</span> : null}
               </dd>
             </div>
           </dl>
 
           {pick ? (
             <div className="mm-so-after">
-              {learned ? <p className="mm-so-learn">{t("showcase.pLearn")}</p> : null}
               <div className="mm-so-say">
                 <p>{t("showcase.pNext")}</p>
                 <p>&ldquo;{t("showcase.pPhrase")}&rdquo;</p>

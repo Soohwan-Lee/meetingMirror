@@ -10,8 +10,8 @@ import { ProposalText } from "./marks";
  * Under each station sits a real scrap of the example it describes: its first
  * two remarks, the guess scale with nothing picked (a filled key would suggest
  * an answer), and the line it adds. The middle scrap sits on obsidian, because
- * that step is the private one. The scraps are decoration; the titles and
- * sentences carry the meaning.
+ * that step is the private one. In sight, a title and its scrap say enough; the
+ * full sentence stays for screen readers, who can't see the scrap.
  */
 
 export function HowItWorks({ presetId, focus }: { presetId: string; focus?: string }) {
@@ -83,7 +83,7 @@ export function HowItWorks({ presetId, focus }: { presetId: string; focus?: stri
               {i + 1}
             </span>
             <h3>{title}</h3>
-            <p>{body}</p>
+            <p className="sr-only">{body}</p>
             <div className="mm-how-scrap" aria-hidden="true" data-surface={mine ? "obsidian" : undefined}>
               {scrap}
             </div>

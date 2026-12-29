@@ -272,6 +272,8 @@ export function SetupView() {
   const urlHasPid = useSyncExternalStore(noopSubscribe, readUrlHasPid, () => false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [dragging, setDragging] = useState(false);
+  /* Narrow screens show one half of the split object at a time. Wide ones show both and ignore this. */
+  const [half, setHalf] = useState<"group" | "personal">("group");
   const stageFresh = useSyncExternalStore(noopSubscribe, readStageFresh, readStageFreshOnServer);
   const [stageSettled, setStageSettled] = useState(false);
   const ownRef = useRef<HTMLElement | null>(null);
@@ -547,9 +549,20 @@ export function SetupView() {
           data-enter={stageFresh && !stageSettled ? "true" : undefined}
         >
           <div className="mm-split-ground" data-surface="obsidian" aria-hidden="true" />
-          <div className="mm-split-inner">
+          <div className="mm-split-inner" data-show={half}>
             <Headline />
             {stageActions("top")}
+            <div className="mm-split-switch">
+              <Segmented<"group" | "personal">
+                label={t("lens.aria")}
+                value={half}
+                onChange={setHalf}
+                options={[
+                  { value: "group", label: t("lens.group") },
+                  { value: "personal", label: t("lens.personal") },
+                ]}
+              />
+            </div>
             <p className="mm-split-lede" data-side="day">
               {t("home.lede")}
             </p>
@@ -584,11 +597,13 @@ export function SetupView() {
               {t("own.title")}
             </h2>
             <p>{t("own.body")}</p>
-            {/* The accepted shape, drawn once. The sentence above already says it. */}
-            <p className="mm-home-format" aria-hidden="true">
-              <span className="mm-t-ts">{t("home.pastePlaceholder").split(" ")[0]}</span>
-              <span>{t("home.pastePlaceholder").split(" ").slice(1).join(" ")}</span>
-            </p>
+            {/* Study sessions keep the page exactly as it was; elsewhere the field's own placeholder shows the shape. */}
+            {researchOn ? (
+              <p className="mm-home-format" aria-hidden="true">
+                <span className="mm-t-ts">{t("home.pastePlaceholder").split(" ")[0]}</span>
+                <span>{t("home.pastePlaceholder").split(" ").slice(1).join(" ")}</span>
+              </p>
+            ) : null}
           </div>
 
           <div

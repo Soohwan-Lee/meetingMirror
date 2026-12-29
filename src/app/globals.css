@@ -844,6 +844,10 @@
   .mm-tmr-order > span:last-child {
     min-width: 0;
   }
+  /* Focus lands here only so the new verdict is read out; it is not a control. */
+  .mm-tmr-order:focus-visible {
+    outline: none;
+  }
   .mm-tmr-order-times {
     display: inline-flex;
     flex: none;
@@ -1020,6 +1024,172 @@
     color: var(--ink-2);
     word-break: keep-all;
     overflow-wrap: anywhere;
+  }
+
+  /* The dropped stop as a control: the ring, the clock and the words are one target. */
+  .mm-beat[data-live="true"] {
+    position: relative;
+  }
+  .mm-beat[data-live="true"] > .mm-beat-node {
+    pointer-events: none;
+  }
+  .mm-beat-fix {
+    text-align: left;
+    cursor: pointer;
+  }
+  .mm-beat-fix::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+    border-radius: var(--r-ctl);
+    transition: box-shadow var(--d-1) var(--ease-out);
+  }
+  .mm-beat-fix[aria-expanded="true"]::after {
+    box-shadow: inset 0 0 0 1px var(--ctl);
+  }
+  .mm-beat-fix:focus-visible {
+    outline: none;
+  }
+  .mm-beat-fix:focus-visible::after {
+    outline: 2px solid var(--pen);
+  }
+  .mm-beat[data-dragging="true"] {
+    opacity: 0.55;
+  }
+  /* The one thing to press here, so it wears the choice colour, not the status one. */
+  .mm-beat-cue {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    margin-top: 8px;
+    padding: 3px 12px;
+    border-radius: var(--r-round);
+    background: var(--raised);
+    box-shadow: inset 0 0 0 1.5px var(--pen);
+    font-size: var(--t-meta);
+    font-weight: var(--w-semi);
+    line-height: 1.4;
+    color: var(--pen);
+    transition:
+      background-color var(--d-1) var(--ease-out),
+      color var(--d-1) var(--ease-out);
+  }
+  .mm-beat-fix[aria-expanded="true"] > .mm-beat-cue {
+    background: var(--pen);
+    color: var(--on-pen);
+  }
+
+  /* Where the stop can go. Dashed because each one is a place to put it. */
+  .mm-tray {
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px solid var(--hair-2);
+    scroll-margin-block: 80px 24px;
+    animation: mm-line-in var(--d-2) var(--ease-out) both;
+  }
+  .mm-tray-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+    font-size: var(--t-meta);
+    font-weight: var(--w-semi);
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .mm-tray-close {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    margin-right: -8px;
+    padding: 0 8px;
+    border-radius: var(--r-chip);
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+  .mm-tray-close:hover {
+    color: var(--ink);
+  }
+  .mm-tray-slots {
+    display: grid;
+    gap: 10px;
+  }
+  .mm-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    min-height: 64px;
+    padding: 12px 14px;
+    border: 1.5px dashed var(--ctl);
+    border-radius: var(--r-ctl);
+    background: var(--raised);
+    text-align: left;
+    transition: background-color var(--d-1) var(--ease-out);
+  }
+  /* Dragging across the words inside must not count as leaving the place. */
+  .mm-slot > * {
+    pointer-events: none;
+  }
+  .mm-slot[aria-pressed="true"],
+  .mm-slot[data-over="true"] {
+    border-color: var(--pen);
+    border-style: solid;
+  }
+  /* Only where a pointer really hovers: a tap must not leave one place looking picked. */
+  @media (hover: hover) {
+    .mm-beat-fix:hover::after {
+      box-shadow: inset 0 0 0 1px var(--ctl);
+    }
+    .mm-beat-fix:hover > .mm-beat-cue {
+      background: var(--pen);
+      color: var(--on-pen);
+    }
+    .mm-slot:hover {
+      border-color: var(--pen);
+      border-style: solid;
+    }
+  }
+  .mm-slot[aria-pressed="true"],
+  .mm-slot[data-over="true"] {
+    background: var(--pen-bg);
+    box-shadow: inset 0 0 0 0.5px var(--pen);
+  }
+  .mm-slot-badge {
+    font-size: var(--t-meta);
+    font-weight: var(--w-semi);
+    line-height: 1.5;
+    color: var(--pen);
+  }
+  .mm-slot-label {
+    font-size: var(--t-ui);
+    font-weight: var(--w-semi);
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .mm-slot-track {
+    font-size: var(--t-meta);
+    line-height: 1.5;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  @container (min-width: 480px) {
+    .mm-tray-slots {
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+    }
+  }
+  @media (pointer: coarse) {
+    .mm-tray-close {
+      min-height: 44px;
+    }
+    .mm-beat-cue {
+      min-height: 36px;
+    }
   }
 
   /* The return: from the dropped stop back to the earlier clock. */

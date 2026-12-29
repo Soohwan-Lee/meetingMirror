@@ -299,23 +299,30 @@
     line-height: 26px;
     letter-spacing: -0.005em;
   }
-  .mm-so-bars {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    padding: 7px 0 3px;
+  .mm-so-pair dd > span {
+    display: block;
   }
-  .mm-so-bars > i {
-    width: 72%;
-    height: 6px;
-    border-radius: 3px;
-    background: var(--well-2);
+  /* One road or two. Ink only; dashed while nothing is known. */
+  .mm-home-fork {
+    display: block;
+    width: 96px;
+    height: 28px;
+    margin: 6px 0 4px;
+    stroke: var(--ink);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
-  .mm-so-bars > i:nth-child(2) {
-    width: 54%;
+  .mm-home-fork > circle {
+    fill: var(--ink);
+    stroke: none;
   }
-  .mm-so-bars > i:nth-child(3) {
-    width: 36%;
+  .mm-home-fork > circle[data-hollow="true"] {
+    fill: none;
+    stroke: inherit;
+  }
+  .mm-home-fork[data-shape="none"] {
+    stroke: var(--ctl);
   }
   .mm-help.mm-so-first {
     margin-top: 12px;
@@ -328,12 +335,6 @@
     margin-top: 12px;
     animation: mm-line-in var(--d-2) var(--ease-out) both;
   }
-  .mm-so-learn {
-    font-size: var(--t-ui);
-    font-weight: 500;
-    line-height: 1.6;
-    color: var(--ink-2);
-  }
   .mm-so-say > p + p {
     margin-top: 2px;
     font-size: var(--t-ui);
@@ -342,7 +343,8 @@
   }
 
   /* ---------------- The first actions, on the seam ---------------- */
-  .mm-split-actions[data-at="top"] {
+  .mm-split-actions[data-at="top"],
+  .mm-split-switch {
     display: none;
   }
   .mm-split-actions[data-at="seam"] {
@@ -435,9 +437,6 @@
     .mm-so-track {
       margin: 10px 0;
     }
-    .mm-so-bars > i:nth-child(n + 2) {
-      display: none;
-    }
     .mm-split-actions[data-at="seam"] {
       margin-top: 20px;
     }
@@ -447,7 +446,8 @@
   }
 
   /* Narrow: the seam turns horizontal. The headline reads as a two-band flag,
-     the actions follow it, then each half of the object on its own field. */
+     the actions follow it, then one half of the object at a time on its own
+     field, turned over with the switch above it. */
   @media (max-width: 959px) {
     .mm-split {
       display: block;
@@ -467,11 +467,11 @@
       font-size: clamp(2.25rem, 9.4vw, 3.75rem);
     }
     .mm-split-h1 > span:first-child {
-      padding: 36px var(--gutter) 26px;
+      padding: 28px var(--gutter) 20px;
       text-align: left;
     }
     .mm-split-h1 > span:last-child {
-      padding: 26px var(--gutter) 36px;
+      padding: 20px var(--gutter) 28px;
       background: var(--canvas);
     }
     .mm-split-actions[data-at="seam"] {
@@ -483,7 +483,7 @@
       align-items: stretch;
       order: 1;
       gap: 10px;
-      padding: 24px var(--gutter) 4px;
+      padding: 20px var(--gutter) 0;
     }
     .mm-split-actions[data-at="top"] > .mm-btn[data-variant="primary"] {
       order: -1;
@@ -492,30 +492,44 @@
       align-self: center;
       min-height: 44px;
     }
+    .mm-split-switch {
+      display: block;
+      order: 2;
+      padding: 16px var(--gutter);
+    }
+    .mm-split-switch > .mm-segmented {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .mm-split-switch > .mm-segmented > button {
+      min-height: 44px;
+    }
     .mm-split-lede,
     .mm-split-lede[data-side="day"],
     .mm-split-lede[data-side="night"] {
-      order: 2;
+      order: 3;
       justify-self: auto;
       max-width: none;
       margin: 0;
-      padding: 24px var(--gutter) 0;
+      padding: 0 var(--gutter);
+      font-size: var(--t-ui);
       text-align: left;
     }
     .mm-split-lede[data-side="night"] {
-      order: 4;
-      padding-top: 40px;
+      padding-top: 24px;
       background: var(--canvas);
     }
     .mm-so-half {
-      order: 3;
+      order: 4;
       margin: 0;
-      padding: 18px var(--gutter) 44px;
+      padding: 14px var(--gutter) 40px;
     }
     .mm-so-half[data-half="personal"] {
-      order: 5;
-      padding-bottom: 56px;
       background: var(--canvas);
+    }
+    .mm-split-inner[data-show="group"] > :is(.mm-so-half[data-half="personal"], .mm-split-lede[data-side="night"]),
+    .mm-split-inner[data-show="personal"] > :is(.mm-so-half[data-half="group"], .mm-split-lede[data-side="day"]) {
+      display: none;
     }
     .mm-so-half > .mm-so-card,
     .mm-so-half[data-half="group"] > .mm-so-card,
@@ -538,14 +552,14 @@
      How it works: one sheet, three stations on one rail
      ================================================================ */
   .mm-how-sec {
-    padding-top: 120px;
+    padding-top: 88px;
   }
   .mm-how {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0 48px;
+    gap: 0 32px;
     margin: 0;
-    padding: 36px 40px 40px;
+    padding: 26px 28px 28px;
     border-radius: var(--r-stage);
     background: var(--surface);
     box-shadow: var(--elev-1);
@@ -553,28 +567,20 @@
   }
   .mm-how > li {
     position: relative;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: center;
+    gap: 14px 12px;
     min-width: 0;
-  }
-  /* The rail from one station to the next. */
-  .mm-how > li:not(:last-child)::before {
-    content: "";
-    position: absolute;
-    top: 15px;
-    left: 44px;
-    right: -36px;
-    height: 2px;
-    border-radius: 1px;
-    background: var(--hair-2);
   }
   .mm-how-num {
     display: inline-flex;
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     box-shadow: inset 0 0 0 1.5px var(--ctl);
     font-family: var(--font-num);
@@ -590,26 +596,19 @@
     color: var(--lens-night-ink);
   }
   .mm-how > li > h3 {
-    margin-top: 20px;
-    font-size: var(--t-line);
+    font-size: var(--t-lead);
     font-weight: 600;
     line-height: 1.4;
-    letter-spacing: -0.016em;
-  }
-  .mm-how > li > p {
-    max-width: 36ch;
-    margin: 6px 0 24px;
-    font-size: var(--t-ui);
-    line-height: 1.6;
-    color: var(--ink-2);
+    letter-spacing: -0.01em;
   }
   .mm-how-scrap {
     display: flex;
+    grid-column: 1 / -1;
     flex-direction: column;
+    align-self: stretch;
     justify-content: center;
-    min-height: 92px;
-    margin-top: auto;
-    padding: 14px 16px;
+    min-height: 84px;
+    padding: 12px 16px;
     border-radius: 14px;
     background: var(--inset);
     box-shadow: var(--recess);
@@ -680,32 +679,18 @@
   }
   @media (max-width: 899px) {
     .mm-how-sec {
-      padding-top: 80px;
+      padding-top: 56px;
     }
     .mm-how {
       grid-template-columns: minmax(0, 1fr);
-      gap: 36px 0;
-      padding: 28px 22px;
+      gap: 22px 0;
+      padding: 20px;
     }
     .mm-how > li {
-      padding-left: 48px;
+      gap: 10px 12px;
     }
-    .mm-how-num {
-      position: absolute;
-      top: 0;
-      left: 0;
-    }
-    .mm-how > li > h3 {
-      margin-top: 1px;
-    }
-    /* The rail runs down the left. */
-    .mm-how > li:not(:last-child)::before {
-      top: 40px;
-      right: auto;
-      bottom: -28px;
-      left: 15px;
-      width: 2px;
-      height: auto;
+    .mm-how-scrap {
+      min-height: 0;
     }
   }
 
@@ -713,8 +698,8 @@
      Example meetings: an asymmetric gallery, 7 + 5 then 5 + 7
      ================================================================ */
   .mm-bento-sec {
-    padding-top: 120px;
-    padding-bottom: 128px;
+    padding-top: 88px;
+    padding-bottom: 96px;
   }
   .mm-home[data-ink="plain"] .mm-bento-sec {
     padding-top: 40px;
@@ -938,8 +923,8 @@
   }
   @media (max-width: 899px) {
     .mm-bento-sec {
-      padding-top: 80px;
-      padding-bottom: 88px;
+      padding-top: 56px;
+      padding-bottom: 56px;
     }
     .mm-bento {
       gap: 16px;
@@ -948,6 +933,32 @@
     .mm-bento[data-plain="true"] > .mm-bento-card {
       grid-column: 1 / -1;
       padding: 22px;
+    }
+  }
+  /* Phones: one card and the edge of the next, swiped sideways. The strip runs to
+     the screen edges, exactly the wrap's own padding, so the page never widens. */
+  @media (max-width: 639px) {
+    .mm-bento:not([data-plain="true"]) {
+      display: flex;
+      gap: 12px;
+      margin-inline: calc(var(--gutter) * -1);
+      padding: 4px var(--gutter) 20px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-padding-inline: var(--gutter);
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+    }
+    .mm-bento:not([data-plain="true"])::-webkit-scrollbar {
+      display: none;
+    }
+    .mm-bento:not([data-plain="true"]) > .mm-bento-card {
+      flex: 0 0 84%;
+      scroll-snap-align: start;
+    }
+    .mm-home:not([data-ink="plain"]) .mm-home-h2 {
+      margin-bottom: 20px;
+      font-size: var(--t-title);
     }
   }
   @media (prefers-reduced-motion: reduce) {

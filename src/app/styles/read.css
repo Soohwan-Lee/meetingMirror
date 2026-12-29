@@ -6,20 +6,20 @@
  */
 @layer components {
   .mm-guess .mm-read-head {
-    padding: 40px 0 28px;
-  }
-  .mm-guess .mm-read-head > .mm-t-body {
-    font-size: var(--t-lead);
-    line-height: 1.55;
+    padding: 36px 0 20px;
   }
   .mm-read-meta {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 4px 16px;
-    font-size: var(--t-meta);
-    line-height: 1.54;
-    color: var(--ink-3);
+    margin-top: 6px;
+    font-size: var(--t-ui);
+    line-height: 1.6;
+    color: var(--ink-2);
+  }
+  .mm-read-meta > .mm-textlink {
+    flex: none;
   }
 
   /* Flat list on the canvas; only the active agenda item rises into a white sheet. */
@@ -32,11 +32,11 @@
     box-shadow: none;
   }
   .mm-guess .mm-read-card {
-    padding: 20px 4px;
+    padding: 10px 4px;
     border-radius: 0;
     background: transparent;
     box-shadow: none;
-    scroll-margin-block: 72px 112px;
+    scroll-margin-block: 72px 24px;
     transition:
       background-color var(--d-2) var(--ease-out),
       box-shadow var(--d-2) var(--ease-out);
@@ -44,13 +44,9 @@
   .mm-guess .mm-read-card + .mm-read-card {
     border-top: 1px solid var(--hair-2);
   }
-  /* A row waiting its turn stays compact and quiet on the canvas. */
-  .mm-guess .mm-read-card[data-state="todo"] {
-    padding-block: 16px;
-  }
   .mm-guess .mm-read-card[data-state="active"] {
     margin-block: 12px;
-    padding: 34px 36px;
+    padding: 28px 32px 32px;
     border-top: 0;
     border-radius: var(--r-stage);
     background: var(--surface);
@@ -66,17 +62,18 @@
     border-top: 0;
   }
 
-  /* Which topic, the line itself, and what can be done with it, on one baseline. */
+  /* Which topic, its line, and what can be done with it, on one row. */
   .mm-guess-row {
     display: grid;
-    grid-template-columns: 76px minmax(0, 1fr) auto;
-    align-items: baseline;
-    column-gap: 16px;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 14px;
   }
-  .mm-guess-row > .mm-t-xs {
-    white-space: nowrap;
+  .mm-guess .mm-read-card[data-state="done"] .mm-guess-row {
+    grid-template-columns: 24px minmax(0, 1fr) auto auto;
   }
   .mm-guess-row > .mm-textlink {
+    min-height: 44px;
     font-size: var(--t-meta);
   }
   .mm-guess-line {
@@ -86,35 +83,24 @@
     white-space: nowrap;
     font-size: var(--t-ui);
     font-weight: 500;
+    color: var(--ink-2);
+  }
+  .mm-guess-answer {
+    font-size: var(--t-meta);
+    white-space: nowrap;
     color: var(--ink-3);
   }
-  .mm-guess .mm-read-card[data-state="active"] .mm-guess-row > .mm-t-xs {
-    font-weight: var(--w-semi);
-    color: var(--ink);
+  .mm-guess .mm-read-card[data-state="active"] .mm-guess-row {
+    align-items: start;
+  }
+  .mm-guess .mm-read-card[data-state="active"] .mm-guess-num {
+    margin-top: 3px;
   }
   .mm-guess .mm-read-body {
-    margin-top: 22px;
-  }
-  .mm-guess .mm-read-mini {
-    margin-top: 12px;
-  }
-  /* Everything under the line keeps the line's left edge. */
-  @media (min-width: 640px) {
-    .mm-guess .mm-read-body,
-    .mm-guess .mm-read-mini {
-      padding-left: 92px;
-    }
-    .mm-guess .mm-read-card[data-state="active"] .mm-read-body {
-      padding-left: 0;
-    }
+    margin-top: 20px;
   }
 
-  /* The two numbered questions: 24px circular ink nodes matching HeaderNav stepper. */
-  .mm-guess-q {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
+  /* The agenda number: a 24px circular ink node matching the HeaderNav stepper. */
   .mm-guess .mm-guess-num {
     display: inline-flex;
     flex: none;
@@ -156,47 +142,174 @@
     width: 13px;
     height: 13px;
   }
-  .mm-guess-q > .mm-read-q {
-    min-width: 0;
-    border-radius: 4px;
+
+  /* One question at a time; the next one takes the same place. */
+  .mm-guess-swap {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    animation: mm-line-in var(--d-2) var(--ease-out) both;
+  }
+  .mm-guess-swap .mm-read-q {
+    font-size: var(--t-lead);
+  }
+  /* Focus lands here only so the question is read out; it is not a control. */
+  .mm-guess-swap .mm-read-q:focus-visible {
+    outline: none;
   }
 
-  /* Full-width tactile option rows (>= 64px, 14px radius, 1px --ctl, 2px --ink selected). */
-  .mm-guess .mm-read-options {
+  /* Three orders side by side, drawn alike: a filled stop, then a hollow one. */
+  .mm-orders {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
   }
-  .mm-guess .mm-read-options > .mm-option {
-    min-height: 64px;
-    padding: 16px 18px;
+  .mm-order {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    padding: 18px 16px 16px;
+    border-radius: 14px;
+    background: var(--field);
+    box-shadow: inset 0 0 0 1px var(--ctl);
+    text-align: left;
+    transition:
+      background-color var(--d-1) var(--ease-out),
+      box-shadow var(--d-1) var(--ease-out),
+      transform var(--d-1) var(--ease-out);
+  }
+  /* A tap leaves :hover behind on touch screens, and a tinted card would look like a hint. */
+  @media (hover: hover) {
+    .mm-order:hover,
+    .mm-order-unsure:hover {
+      background: var(--well);
+    }
+  }
+  .mm-order:active {
+    transform: scale(0.99);
+  }
+  .mm-order[aria-checked="true"],
+  .mm-order-unsure[aria-checked="true"] {
+    background: var(--well);
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  .mm-order-glyph {
+    display: block;
+    width: 100%;
+  }
+  .mm-order-line {
+    display: flex;
     align-items: center;
+    color: var(--ctl);
   }
-  @media (min-width: 640px) {
-    .mm-guess .mm-read-options > .mm-option {
-      grid-template-columns: 22px 176px minmax(0, 1fr);
-      align-items: baseline;
-      padding: 18px 20px;
-    }
-    .mm-guess .mm-read-options .mm-option-radio {
-      align-self: start;
-      margin-top: 1px;
-    }
-    .mm-guess .mm-read-options .mm-option-desc {
-      grid-column: 3;
-    }
+  .mm-order-line > i {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ink);
+  }
+  .mm-order-line > i:last-child {
+    margin-left: 4px;
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  .mm-order-line::before {
+    content: "";
+    flex: 1;
+    order: 1;
+    height: 2px;
+    margin-left: 4px;
+    background: currentColor;
+  }
+  .mm-order-line > svg {
+    flex: none;
+    order: 2;
+    width: 8px;
+    height: 10px;
+    margin-left: -6px;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .mm-order-line > i:last-child {
+    order: 3;
+  }
+  .mm-order-pair {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: var(--t-meta);
+    font-weight: 500;
+    line-height: 1.5;
+    white-space: nowrap;
+    color: var(--ink-2);
+  }
+  .mm-order-title {
+    font-size: var(--t-ui);
+    font-weight: var(--w-semi);
+    line-height: 1.45;
+    color: var(--ink);
+  }
+  /* Not an order, so it sits under them as one quiet row. */
+  .mm-order-unsure {
+    grid-column: 1 / -1;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: var(--r-ctl);
+    box-shadow: inset 0 0 0 1px var(--ctl);
+    font-size: var(--t-ui);
+    font-weight: 500;
+    color: var(--ink-2);
   }
 
+  /* The first answer, folded to one line above the second question. */
+  .mm-guess-picked {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: var(--r-ctl);
+    background: var(--well);
+    font-size: var(--t-ui);
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .mm-guess-picked strong {
+    font-weight: var(--w-semi);
+    color: var(--ink);
+  }
+  .mm-guess-picked > .mm-textlink {
+    min-height: 44px;
+    font-size: var(--t-meta);
+  }
   .mm-guess .mm-read-room {
-    margin-top: 10px;
-    padding-top: 22px;
-    border-top: 1px solid var(--hair);
+    gap: 14px;
+    padding-top: 6px;
+    border-top: 0;
   }
-  .mm-guess .mm-read-room[data-waiting="true"] .mm-read-q {
-    color: var(--ink-3);
+  .mm-room-ends {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    padding-inline: calc(10% - 14px);
+  }
+  .mm-room-ends > svg {
+    width: 28px;
+    height: 14px;
+    stroke: var(--ink-2);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
-  /* Floating GlassBar dock sits 16px above the viewport bottom. */
   .mm-guess .mm-glassbar-wrap {
-    bottom: 16px;
+    margin-top: 20px;
   }
 
   /* Progress, said in words beside the main button */
@@ -208,39 +321,40 @@
     color: var(--ink-2);
   }
 
-  /* Phones: the line takes the width and the topic moves to the right edge. */
   @media (max-width: 639px) {
     .mm-guess .mm-read-head {
-      padding: 24px 0 20px;
+      padding: 20px 0 14px;
     }
     .mm-guess .mm-read-card[data-state="active"] {
-      padding: 24px 20px;
+      padding: 20px 18px 22px;
     }
     .mm-guess-row {
-      grid-template-columns: minmax(0, 1fr) auto auto;
       column-gap: 12px;
     }
-    .mm-guess-row > .mm-t-xs {
-      grid-row: 1;
-      grid-column: 2;
-    }
-    .mm-guess-row > :is(.mm-guess-line, .mm-docline) {
-      grid-row: 1;
-      grid-column: 1;
-    }
     .mm-guess .mm-read-card[data-state="done"] .mm-guess-row {
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: 24px minmax(0, 1fr) auto;
     }
-    .mm-guess .mm-read-card[data-state="done"] .mm-guess-row > .mm-docline {
-      grid-column: 1 / -1;
+    .mm-guess-answer {
+      display: none;
     }
-    .mm-guess .mm-read-card[data-state="done"] .mm-guess-row > .mm-t-xs {
-      grid-row: 2;
+    .mm-guess .mm-read-body {
+      margin-top: 16px;
     }
-    .mm-guess .mm-read-card[data-state="done"] .mm-guess-row > .mm-textlink {
-      grid-row: 2;
-      grid-column: 1;
-      justify-self: start;
+    /* Three compact rows: the order on the left, its name on the right. */
+    .mm-orders {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+    .mm-order {
+      display: grid;
+      grid-template-columns: 116px minmax(0, 1fr);
+      align-items: center;
+      gap: 18px;
+      min-height: 64px;
+      padding: 10px 16px;
+    }
+    .mm-order-pair {
+      margin-top: 4px;
     }
   }
   @media (max-width: 479px) {

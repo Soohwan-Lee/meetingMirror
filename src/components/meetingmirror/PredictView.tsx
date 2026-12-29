@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import { encodePacketCode, type PinFeel } from "@/lib/rashomon";
 import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
-import { getMyPlanTrack, getTopicExecutionSpec, type MyPlanTrackStop } from "@/lib/ledger";
+import {
+  getMyPlanTrack,
+  getTopicActionShortPair,
+  getTopicExecutionSpec,
+  type MyPlanTrackStop,
+} from "@/lib/ledger";
 import { MeetingScoreTimeline, type FlowRange } from "./MeetingScoreTimeline";
 import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, DownloadIcon, EyeToggleIcon, RefreshIcon } from "./icons";
 import {
@@ -17,12 +22,10 @@ import {
   FlowLane,
   Fold,
   GlassBar,
-  OptionCard,
   PersonAvatar,
   Pills,
   RoleTag,
   RoomScale,
-  roomPickKey,
   Segmented,
   type RoomPick,
 } from "./primitives";
@@ -32,9 +35,10 @@ import { isSameName, shortMeetingMeta, writeClipboard } from "./lib";
  * Step 2 — My guess (optional).
  *
  * General mode: "with only this line, what would you do first tomorrow?",
- * then "would teammates pick the same?". Both questions are numbered and in
- * sight. One sheet, one topic in focus at a time, waiting topics on one row, a
- * mini lane once chosen. No transcript, no peek dialog.
+ * then "would teammates pick the same?". One question in sight at a time: the
+ * first folds into one line once answered and the second takes its place. One
+ * sheet, one topic in focus, the others on one row each. No transcript, no
+ * peek dialog.
  *
  * Research mode (?mode=research, C1, C2): strict pure-blind recall. Only
  * neutral topic titles (never the recorded line), masked conversation
@@ -92,6 +96,8 @@ export function PredictView() {
   const [range, setRange] = useState<FlowRange>("all");
   const [litTopic, setLitTopic] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
+  /* General mode: the answered topic whose first question is open again. */
+  const [reopenedId, setReopenedId] = useState<string | null>(null);
   const [popover, setPopover] = useState<{ turnId: string; left: number; top: number } | null>(null);
   const [waitingToAdvance, setWaitingToAdvance] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -113,7 +119,7 @@ export function PredictView() {
       ctaRef.current?.querySelector("button")?.focus({ preventScroll: true });
       return;
     }
-    const heading = document.getElementById(`q-${target}`);
+    const heading = document.getElementById(`q-${target}`) ?? document.getElementById(`room-${target}`);
     heading?.focus({ preventScroll: true });
     heading?.closest("li")?.scrollIntoView({ block: "nearest" });
   }, [activeId]);
@@ -307,13 +313,32 @@ export function PredictView() {
 
     const openCard = (topicId: string) => {
       window.clearTimeout(advanceTimer.current);
+      setReopenedId(null);
       setActiveId(topicId);
+    };
+
+    /* The question that was pressed is gone after a swap, so focus lands on the one that replaced it. */
+    const focusHeading = (id: string) => {
+      requestAnimationFrame(() => {
+        const heading = document.getElementById(id);
+        heading?.focus({ preventScroll: true });
+        heading?.closest("li")?.scrollIntoView({ block: "nearest" });
+      });
     };
 
     /* "Change" and "Pick" leave the screen when pressed, so focus follows into the card. */
     const openByHand = (topicId: string) => {
       focusAfterOpen.current = topicId;
       openCard(topicId);
+      // With no second question to land on, "Change" can only mean the first one.
+      const choice = topicActionChoices[topicId];
+      if (choice && (!rowIdFor(topicId) || isUnsure(topicId, choice))) setReopenedId(topicId);
+    };
+
+    const reopenFirst = (topicId: string) => {
+      openCard(topicId);
+      setReopenedId(topicId);
+      focusHeading(`q-${topicId}`);
     };
 
     /* Long enough to see the pick before the card closes. */
@@ -332,10 +357,7 @@ export function PredictView() {
       const stay = rowId !== null && !isUnsure(topicId, optionId) && !isLocked(rowId);
       openCard(topicId);
       if (stay) {
-        // On a phone the second question sits under the bar.
-        requestAnimationFrame(() =>
-          document.getElementById(`room-${topicId}`)?.closest(".mm-read-room")?.scrollIntoView({ block: "nearest" }),
-        );
+        focusHeading(`room-${topicId}`);
       } else {
         advanceFrom(topicId);
       }
@@ -359,9 +381,8 @@ export function PredictView() {
         <div className="mx-auto max-w-[760px] pb-8">
         <header className="mm-read-head">
           <h1 className="mm-t-h1">{t("read.title")}</h1>
-          <p className="mm-t-body mm-prose">{t("read.sub")}</p>
           <div className="mm-read-meta">
-            <span>{t("read.eyebrow")}</span>
+            <p>{t("read.gSub")}</p>
             <button type="button" className="mm-textlink" onClick={handleSkip}>
               {t("read.skip")}
             </button>
@@ -376,11 +397,12 @@ export function PredictView() {
             const state = topic.id === currentId ? "active" : finished ? "done" : "todo";
             const rowId = rowIdFor(topic.id);
             const askRoom = rowId && chosen && !isUnsure(topic.id, chosen) ? rowId : null;
-            const roomKey = askRoom ? roomPickKey(roomExpectations[askRoom]) : null;
             const line = recordedByTopic.get(topic.id) || topic.neutralTitle;
-            const stop = planByTopic.get(topic.id);
             const main = spec?.actionOptions.filter((o) => o.polarity !== "unsure") ?? [];
             const unsure = spec?.actionOptions.find((o) => o.polarity === "unsure") ?? null;
+            const picked = spec?.actionOptions.find((o) => o.id === chosen) ?? null;
+            const pickedLabel = picked ? (picked.polarity === "unsure" ? t("read.unsure") : picked.label) : null;
+            const askFirst = !pickedLabel || reopenedId === topic.id;
             const agenda = t("read.topicOf", { n: topic.order, total: topics.length });
             return (
               <li
@@ -390,110 +412,114 @@ export function PredictView() {
                 data-state={state}
               >
                 <div className="mm-guess-row">
-                  <span className="mm-t-xs">{agenda}</span>
-                  {state === "todo" ? (
-                    <span id={`line-${topic.id}`} className="mm-guess-line">
-                      {line}
-                    </span>
-                  ) : (
+                  <GuessMark
+                    n={topic.order}
+                    state={state === "active" ? "current" : state === "done" ? "answered" : "waiting"}
+                  />
+                  {state === "active" ? (
                     <DocLine>
+                      <span className="sr-only">{agenda}. </span>
                       <span className="mm-read-line">{line}</span>
                     </DocLine>
+                  ) : (
+                    <>
+                      <span id={`line-${topic.id}`} className="mm-guess-line" title={topic.neutralTitle}>
+                        <span className="sr-only">{agenda}. </span>
+                        {topic.neutralTitle}
+                      </span>
+                      {state === "done" && pickedLabel ? (
+                        <span className="mm-guess-answer">{pickedLabel}</span>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="mm-textlink"
+                        aria-describedby={`line-${topic.id}`}
+                        onClick={() => openByHand(topic.id)}
+                      >
+                        {t(state === "todo" ? "read.pick" : "read.edit")}
+                      </button>
+                    </>
                   )}
-                  {state !== "active" ? (
-                    <button
-                      type="button"
-                      className="mm-textlink"
-                      aria-describedby={state === "todo" ? `line-${topic.id}` : undefined}
-                      onClick={() => openByHand(topic.id)}
-                    >
-                      {t(state === "todo" ? "read.pick" : "read.edit")}
-                    </button>
-                  ) : null}
                 </div>
 
                 {state === "active" && spec ? (
                   <div className="mm-read-body">
-                    <div className="mm-guess-q">
-                      <GuessMark n={1} state={chosen ? "answered" : "current"} />
-                      <h2 id={`q-${topic.id}`} className="mm-read-q" tabIndex={-1}>
-                        {spec.questionPrompt}
-                      </h2>
-                    </div>
-                    <div role="radiogroup" aria-labelledby={`q-${topic.id}`} className="mm-read-options">
-                      {main.map((opt) => (
-                        <OptionCard
-                          key={opt.id}
-                          checked={chosen === opt.id}
-                          onSelect={() => choose(topic.id, opt.id)}
-                          title={opt.label}
-                          desc={
-                            opt.trackVisual.secondStep
-                              ? `${opt.trackVisual.firstStep} → ${opt.trackVisual.secondStep}`
-                              : opt.trackVisual.firstStep
-                          }
-                        />
-                      ))}
-                      {unsure ? (
-                        <OptionCard
-                          checked={chosen === unsure.id}
-                          onSelect={() => choose(topic.id, unsure.id)}
-                          title={t("read.unsure")}
-                        />
-                      ) : null}
-                    </div>
-                    {/* The second question is in sight from the start, so it never appears unannounced. */}
-                    {rowId ? (
-                      <div className="mm-read-room" data-waiting={chosen ? undefined : "true"}>
-                        {chosen && !askRoom ? (
-                          <p className="mm-help">{t("read.step2Skip")}</p>
-                        ) : (
-                          <>
-                            <div className="mm-guess-q">
-                              <GuessMark n={2} state={!askRoom ? "waiting" : roomKey ? "answered" : "current"} />
-                              <h2 id={`room-${topic.id}`} className="mm-read-q">
-                                {t("room.q")}
-                              </h2>
-                            </div>
-                            {askRoom ? (
-                              <>
-                                <RoomScale
-                                  value={roomExpectations[askRoom] ?? null}
-                                  onChange={(pick) => pickRoom(topic.id, askRoom, pick)}
-                                  labelledBy={`room-${topic.id}`}
-                                  locked={isLocked(askRoom)}
-                                />
-                                <p className="mm-help">{t(isLocked(askRoom) ? "room.locked" : "room.private")}</p>
-                              </>
-                            ) : (
-                              <p className="mm-help">{t("read.step2Wait")}</p>
-                            )}
-                          </>
-                        )}
+                    {askFirst ? (
+                      <div key="first" className="mm-guess-swap">
+                        <h2 id={`q-${topic.id}`} className="mm-read-q" tabIndex={-1}>
+                          {spec.questionPrompt}
+                        </h2>
+                        <div
+                          role="radiogroup"
+                          aria-labelledby={`q-${topic.id}`}
+                          className="mm-orders"
+                          onKeyDown={moveRadioFocus}
+                        >
+                          {main.map((opt, i) => (
+                            <OrderCard
+                              key={opt.id}
+                              pair={getTopicActionShortPair(opt, lang)}
+                              title={opt.label}
+                              checked={chosen === opt.id}
+                              tabbable={chosen ? chosen === opt.id : i === 0}
+                              onSelect={() => choose(topic.id, opt.id)}
+                            />
+                          ))}
+                          {unsure ? (
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={chosen === unsure.id}
+                              tabIndex={chosen === unsure.id || main.length === 0 ? 0 : -1}
+                              className="mm-order-unsure"
+                              onClick={() => choose(topic.id, unsure.id)}
+                            >
+                              {t("read.unsure")}
+                            </button>
+                          ) : null}
+                        </div>
                       </div>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {state === "done" && stop?.optionId ? (
-                  <div className="mm-read-mini">
-                    {stop.polarity === "unsure" || !stop.firstStep ? (
-                      <p className="mm-help">{t("read.fuzzy")}</p>
                     ) : (
-                      <FlowLane
-                        key={stop.optionId}
-                        name={me}
-                        steps={[
-                          { text: stop.firstStep, tone: "me" },
-                          ...(stop.secondStep ? [{ text: stop.secondStep, tone: "ghost" as const }] : []),
-                        ]}
-                      />
+                      <div key="second" className="mm-guess-swap">
+                        <div className="mm-guess-picked">
+                          <CheckIcon className="h-4 w-4" />
+                          <p>
+                            <span>{t("read.myFirstStep")}: </span>
+                            <strong>{pickedLabel}</strong>
+                          </p>
+                          <button type="button" className="mm-textlink" onClick={() => reopenFirst(topic.id)}>
+                            {t("read.changeStep")}
+                          </button>
+                        </div>
+                        {askRoom ? (
+                          <div className="mm-read-room">
+                            <h2 id={`room-${topic.id}`} className="mm-read-q" tabIndex={-1}>
+                              {t("room.q")}
+                            </h2>
+                            <div>
+                              {/* One road at the "same" end, two at the "different" end. */}
+                              <div className="mm-room-ends" aria-hidden="true">
+                                <svg viewBox="0 0 28 14" fill="none">
+                                  <path d="M3 4.5h22M3 9.5h22" />
+                                </svg>
+                                <svg viewBox="0 0 28 14" fill="none">
+                                  <path d="M25 2 3 7l22 5" />
+                                </svg>
+                              </div>
+                              <RoomScale
+                                value={roomExpectations[askRoom] ?? null}
+                                onChange={(pick) => pickRoom(topic.id, askRoom, pick)}
+                                labelledBy={`room-${topic.id}`}
+                                locked={isLocked(askRoom)}
+                              />
+                            </div>
+                            {isLocked(askRoom) ? <p className="mm-help">{t("room.locked")}</p> : null}
+                          </div>
+                        ) : rowId ? (
+                          <p className="mm-help">{t("read.step2Skip")}</p>
+                        ) : null}
+                      </div>
                     )}
-                    {roomKey ? (
-                      <p className="mm-help mt-2">
-                        {t("room.mine")} {t(roomKey)}
-                      </p>
-                    ) : null}
                   </div>
                 ) : null}
               </li>
@@ -503,7 +529,9 @@ export function PredictView() {
 
         {shareFold ? <div className="mt-6">{shareFold}</div> : null}
 
+        {/* In the flow, right under the card, so it never covers an answer. */}
         <GlassBar
+          sticky={false}
           left={
             <>
               <span className="mm-read-progress" aria-hidden="true">
@@ -916,11 +944,67 @@ export function PredictView() {
 /* 1 and 2 beside the two questions; the headings carry the meaning.   */
 /* ------------------------------------------------------------------ */
 
-function GuessMark({ n, state }: { n: 1 | 2; state: "current" | "answered" | "waiting" }) {
+function GuessMark({ n, state }: { n: number; state: "current" | "answered" | "waiting" }) {
   return (
     <span className="mm-guess-num" data-state={state} aria-hidden="true">
       {state === "answered" ? <CheckIcon className="h-3.5 w-3.5" /> : n}
     </span>
+  );
+}
+
+/** Arrow keys move focus only: a pick swaps the question, so it takes a click, Enter or Space. */
+function moveRadioFocus(e: ReactKeyboardEvent<HTMLElement>) {
+  const step =
+    e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+  if (!step) return;
+  const radios = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+  const at = radios.findIndex((el) => el === document.activeElement);
+  if (at < 0) return;
+  e.preventDefault();
+  radios[(at + step + radios.length) % radios.length]?.focus();
+}
+
+/** One order of two steps. Every card is drawn alike, so none of them looks like the answer. */
+function OrderCard({
+  pair,
+  title,
+  checked,
+  tabbable,
+  onSelect,
+}: {
+  pair: [string, string];
+  title: string;
+  checked: boolean;
+  tabbable: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      tabIndex={tabbable ? 0 : -1}
+      className="mm-order"
+      onClick={onSelect}
+    >
+      <span className="mm-order-glyph" aria-hidden="true">
+        <span className="mm-order-line">
+          <i />
+          <svg viewBox="0 0 8 10" fill="none">
+            <path d="m2 1 4 4-4 4" />
+          </svg>
+          <i />
+        </span>
+        <span className="mm-order-pair">
+          <span>{pair[0]}</span>
+          <span>{pair[1]}</span>
+        </span>
+      </span>
+      <span className="mm-order-title">{title}</span>
+      <span className="sr-only">
+        {pair[0]} → {pair[1]}
+      </span>
+    </button>
   );
 }
 
