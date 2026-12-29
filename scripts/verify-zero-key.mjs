@@ -85,6 +85,8 @@ const {
   shouldResetOnIdentitySwitch,
   computeSessionStartTelemetryCount,
   getTopicExecutionSpec,
+  getTopicActionShortPair,
+  extractQuoteTriggerPhrase,
   getRowCounterfactuals,
   computeRowCollisions,
   getPresetHook,
@@ -125,6 +127,7 @@ const {
   evaluateLiveMinutesRewrite,
   getLiveRewriteHints,
   getSuggestedQuickRewrite,
+  toConciseVerbChip,
   buildTomorrowStoryboard,
   FOLLOW_UP_SERIES_PRESETS,
   getWeek2DemoPreset,
@@ -10375,8 +10378,1410 @@ Alex: We can monitor staging right after deploy.`;
       }
     }
 
+    // (j) Ver.26.0 Scannable Display Metadata: verbChip, gate-vs-parallel timelines, partial coverage, shortPair, shortTeamStateLabel & quoteHighlight
+    {
+      for (const preset of TRANSCRIPT_PRESETS) {
+        for (const lang of ["ko", "en"]) {
+          const rawTx = lang === "ko" ? preset.transcriptKo : preset.transcriptEn;
+          const parsed = parseTranscript(rawTx);
+          const focus = lang === "ko" ? preset.defaultFocusKo : preset.defaultFocusEn;
+          const speakers = parsed.speakers.map((s) => s.name);
+          const topics = extractNeutralTopics({
+            presetId: preset.id,
+            parsedTranscript: parsed,
+            lang,
+          });
+          const ledger = buildDecisionLedger({
+            presetId: preset.id,
+            topics,
+            parsedTranscript: parsed,
+            analysis: null,
+            rashomonPack: null,
+            mirrorMode: "solo",
+            focusPerson: focus,
+            prediction: s22EmptyPred,
+            topicFeels: {},
+            nextActionPlan: "unset",
+            nextActionNote: "",
+            reflections: {},
+            decisionResolutions: {},
+            revealComparison: true,
+            lang,
+          });
+          const collisions = computeRowCollisions({
+            presetId: preset.id,
+            rows: ledger,
+            topics,
+            topicActionChoices: {},
+            peerPackets: [],
+            parsedTranscript: parsed,
+            prediction: s22EmptyPred,
+            mirrorMode: "solo",
+            studyCondition: null,
+            focusPerson: focus,
+            analysis: null,
+            rashomonPack: null,
+            lang,
+          });
+
+          // 1. Preset shortPair & verbChip checks (4 presets x 3 topics x 2 langs)
+          for (let idx = 0; idx < ledger.length; idx += 1) {
+            const row = ledger[idx];
+            const col = collisions[idx];
+            const spec = getTopicExecutionSpec({
+              presetId: preset.id,
+              parsedTranscript: parsed,
+              topic: topics[idx],
+              lang,
+            });
+            for (const opt of spec.actionOptions) {
+              const pair = getTopicActionShortPair(opt, lang);
+              if (
+                !opt.shortPair ||
+                opt.shortPair.length !== 2 ||
+                !opt.shortPair[0].trim() ||
+                !opt.shortPair[1].trim() ||
+                pair[0] !== opt.shortPair[0] ||
+                pair[1] !== opt.shortPair[1]
+              ) {
+                throw new Error(
+                  `[S22/j/shortPair] invalid shortPair for ${preset.id}/${row.topicId}/${opt.id}/${lang}`,
+                );
+              }
+            }
+
+            const auditSplit = getRowExecutionAudit({
+              presetId: preset.id,
+              row,
+              collision: col,
+              turns: parsed.turns,
+              lang,
+            });
+            const sbSplit = buildTomorrowStoryboard({
+              presetId: preset.id,
+              row,
+              audit: auditSplit,
+              turns: parsed.turns,
+              protectSpeakerNames: false,
+              lang,
+            });
+            const sbSplitProt = buildTomorrowStoryboard({
+              presetId: preset.id,
+              row,
+              audit: auditSplit,
+              turns: parsed.turns,
+              protectSpeakerNames: true,
+              lang,
+            });
+
+            const allGateSel = {};
+            for (const cond of row.openConditions) {
+              const gateOpt = col.counterfactuals.find(
+                (cf) => cf.conditionId === cond.id && cf.posture === "gate",
+              );
+              if (gateOpt) allGateSel[cond.id] = gateOpt.id;
+            }
+            const evalGate = evaluateRowRepairState({
+              row,
+              collision: col,
+              selectedCounterfactuals: allGateSel,
+              lang,
+            });
+            const auditGate = getRowExecutionAudit({
+              presetId: preset.id,
+              row,
+              collision: col,
+              turns: parsed.turns,
+              selectedCounterfactuals: allGateSel,
+              lang,
+            });
+            const sbGateProt = buildTomorrowStoryboard({
+              presetId: preset.id,
+              row,
+              audit: auditGate,
+              evaluation: evalGate,
+              turns: parsed.turns,
+              protectSpeakerNames: true,
+              lang,
+            });
+
+            for (const sb of [sbSplit, sbSplitProt, sbGateProt]) {
+              for (const beat of sb.beats) {
+                if (!beat.verbChip || !beat.verbChip.trim() || beat.verbChip.length > 34) {
+                  throw new Error(
+                    `[S22/j/verbChip] invalid verbChip in ${preset.id}/${row.topicId}/${lang}: "${beat.verbChip}"`,
+                  );
+                }
+              }
+            }
+            const protVerbText = [
+              ...sbSplitProt.beats.map((b) => b.verbChip ?? ""),
+              ...sbGateProt.beats.map((b) => b.verbChip ?? ""),
+            ].join(" ");
+            if (!validateRepairTextSafety(protVerbText, speakers).safe) {
+              throw new Error(
+                `[S22/j/verbChip-privacy] speaker/safety leak in ${preset.id}/${row.topicId}/${lang}: ${protVerbText}`,
+              );
+            }
+          }
+        }
+      }
+
+      // 2 & 3. Gate vs Parallel differentiation + Partial coverage (1 of 2 open) on pilot-direction topic-1
+      const pilotPreset = TRANSCRIPT_PRESETS.find((p) => p.id === "pilot-direction");
+      for (const lang of ["ko", "en"]) {
+        const rawTx = lang === "ko" ? pilotPreset.transcriptKo : pilotPreset.transcriptEn;
+        const parsed = parseTranscript(rawTx);
+        const focus = lang === "ko" ? pilotPreset.defaultFocusKo : pilotPreset.defaultFocusEn;
+        const topics = extractNeutralTopics({
+          presetId: "pilot-direction",
+          parsedTranscript: parsed,
+          lang,
+        });
+        const ledger = buildDecisionLedger({
+          presetId: "pilot-direction",
+          topics,
+          parsedTranscript: parsed,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: focus,
+          prediction: s22EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+        const row1 = ledger[0];
+        const col1 = computeRowCollisions({
+          presetId: "pilot-direction",
+          rows: [row1],
+          topics,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: parsed,
+          prediction: s22EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: focus,
+          analysis: null,
+          rashomonPack: null,
+          lang,
+        })[0];
+
+        const gateSel = {
+          "pilot-cond-1": "cf-pilot-1-precheck",
+          "pilot-cond-2": "cf-pilot-2-halfday",
+        };
+        const parallelSel = {
+          "pilot-cond-1": "cf-pilot-1-parallel",
+          "pilot-cond-2": "cf-pilot-2-micro",
+        };
+        const partialSel = {
+          "pilot-cond-1": "cf-pilot-1-precheck",
+        };
+
+        const evalGate = evaluateRowRepairState({
+          row: row1,
+          collision: col1,
+          selectedCounterfactuals: gateSel,
+          lang,
+        });
+        const evalParallel = evaluateRowRepairState({
+          row: row1,
+          collision: col1,
+          selectedCounterfactuals: parallelSel,
+          lang,
+        });
+        const evalPartial = evaluateRowRepairState({
+          row: row1,
+          collision: col1,
+          selectedCounterfactuals: partialSel,
+          lang,
+        });
+
+        const sbGate = buildTomorrowStoryboard({
+          presetId: "pilot-direction",
+          row: row1,
+          audit: getRowExecutionAudit({
+            presetId: "pilot-direction",
+            row: row1,
+            collision: col1,
+            turns: parsed.turns,
+            selectedCounterfactuals: gateSel,
+            lang,
+          }),
+          evaluation: evalGate,
+          turns: parsed.turns,
+          lang,
+        });
+        const sbParallel = buildTomorrowStoryboard({
+          presetId: "pilot-direction",
+          row: row1,
+          audit: getRowExecutionAudit({
+            presetId: "pilot-direction",
+            row: row1,
+            collision: col1,
+            turns: parsed.turns,
+            selectedCounterfactuals: parallelSel,
+            lang,
+          }),
+          evaluation: evalParallel,
+          turns: parsed.turns,
+          lang,
+        });
+        const sbPartial = buildTomorrowStoryboard({
+          presetId: "pilot-direction",
+          row: row1,
+          audit: getRowExecutionAudit({
+            presetId: "pilot-direction",
+            row: row1,
+            collision: col1,
+            turns: parsed.turns,
+            selectedCounterfactuals: partialSel,
+            lang,
+          }),
+          evaluation: evalPartial,
+          turns: parsed.turns,
+          lang,
+        });
+
+        if (
+          sbGate.mode !== "repaired" ||
+          sbGate.verificationStage !== "model-aligned" ||
+          sbParallel.mode !== "repaired" ||
+          sbParallel.verificationStage !== "model-aligned" ||
+          sbGate.summaryLine === sbParallel.summaryLine ||
+          sbGate.beats[0].verbChip === sbParallel.beats[0].verbChip ||
+          sbGate.coveredOpenCount !== 2 ||
+          sbGate.totalOpenCount !== 2 ||
+          sbParallel.coveredOpenCount !== 2 ||
+          sbParallel.totalOpenCount !== 2
+        ) {
+          throw new Error(
+            `[S22/j/posture/${lang}] gate vs parallel timeline did not differentiate cleanly`,
+          );
+        }
+
+        if (
+          sbPartial.mode !== "split" ||
+          sbPartial.coveredOpenCount !== 1 ||
+          sbPartial.totalOpenCount !== 2 ||
+          sbPartial.hasOrderConflict !== false
+        ) {
+          throw new Error(
+            `[S22/j/partial/${lang}] 1-of-2 open coverage failed: mode=${sbPartial.mode} covered=${sbPartial.coveredOpenCount}/${sbPartial.totalOpenCount}`,
+          );
+        }
+
+        // 4. PersonalCalibrationCard shortTeamStateLabel + quoteHighlight verbatim verification
+        const cardsSample = buildPersonalMirrorReport({
+          presetId: "pilot-direction",
+          parsedTranscript: parsed,
+          focusPerson: focus,
+          decisionLedger: ledger,
+          conditionalProbes: {},
+          roomExpectations: {
+            [row1.id]: { belief: "same", confidence: 90, timing: "before-mirror" },
+          },
+          rowCompatibilities: {
+            [row1.id]: evaluateExecutionCompatibility({
+              rowId: row1.id,
+              selfChoice: "proceed",
+              peerChoices: ["gate", "gate"],
+              sourceHint: "sample-simulation",
+              lang,
+            }),
+          },
+          lang,
+        });
+        const card0 = cardsSample[0];
+        if (
+          !card0.shortTeamStateLabel ||
+          card0.shortTeamStateLabel.length > 24 ||
+          /예시|sample|실제 팀/i.test(card0.shortTeamStateLabel)
+        ) {
+          throw new Error(
+            `[S22/j/shortTeamStateLabel/${lang}] invalid label: "${card0.shortTeamStateLabel}"`,
+          );
+        }
+        if (card0.quoteHighlight) {
+          if (!card0.missedMoment || !card0.missedMoment.quote.includes(card0.quoteHighlight)) {
+            throw new Error(
+              `[S22/j/quoteHighlight/${lang}] quoteHighlight not verbatim substring of missedMoment.quote`,
+            );
+          }
+        }
+      }
+
+      // Custom fallback helper sanity
+      const customPair = getTopicActionShortPair(
+        {
+          id: "c-arrow",
+          label: "Custom",
+          trackVisual: { firstStep: "재고 확인 → 공지 발송" },
+          impliedFeel: "conditional",
+          impliedPlan: "check-first",
+          polarity: "gate",
+        },
+        "ko",
+      );
+      if (customPair[0].length === 0 || customPair[1].length === 0) {
+        throw new Error("[S22/j/shortPair-fallback] empty fallback pair");
+      }
+      const chipFallback = toConciseVerbChip("회의록대로 사내 라운지 초대 메일을 바로 발송함", "ko");
+      if (!chipFallback || chipFallback.length > 34) {
+        throw new Error(`[S22/j/toConciseVerbChip] invalid fallback: "${chipFallback}"`);
+      }
+      const trig = extractQuoteTriggerPhrase(
+        "Wait, last time we sent invites before checking chairs and mics and it was chaos.",
+        "Checking seats and microphones before sending invites",
+        "en",
+      );
+      if (
+        !trig ||
+        !"Wait, last time we sent invites before checking chairs and mics and it was chaos.".includes(trig)
+      ) {
+        throw new Error(`[S22/j/extractQuoteTriggerPhrase] failed verbatim check: "${trig}"`);
+      }
+    }
+
+    // (k) Ver.26.0 Engine Honesty Audit Regressions (P0.2, P0.3, P1.1, P1.2, P1.3, P1.4, P1.6, P2.3)
+    {
+      // [P0.2] Exhaustive KO vs EN parity across every preset x every counterfactual option combination x every probe stance pair
+      const allProbeStances = ["proceed", "gate", "clarify", "out-of-scope"];
+      let parityChecks = 0;
+      for (const preset of TRANSCRIPT_PRESETS) {
+        const parsedKo = parseTranscript(preset.transcriptKo);
+        const parsedEn = parseTranscript(preset.transcriptEn);
+        const topicsKo = extractNeutralTopics({
+          presetId: preset.id,
+          parsedTranscript: parsedKo,
+          lang: "ko",
+        });
+        const topicsEn = extractNeutralTopics({
+          presetId: preset.id,
+          parsedTranscript: parsedEn,
+          lang: "en",
+        });
+        const ledgerKo = buildDecisionLedger({
+          presetId: preset.id,
+          topics: topicsKo,
+          parsedTranscript: parsedKo,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: preset.defaultFocusKo,
+          prediction: s22EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang: "ko",
+        });
+        const ledgerEn = buildDecisionLedger({
+          presetId: preset.id,
+          topics: topicsEn,
+          parsedTranscript: parsedEn,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: preset.defaultFocusEn,
+          prediction: s22EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang: "en",
+        });
+        const colsKo = computeRowCollisions({
+          presetId: preset.id,
+          rows: ledgerKo,
+          topics: topicsKo,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: parsedKo,
+          prediction: s22EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: preset.defaultFocusKo,
+          analysis: null,
+          rashomonPack: null,
+          lang: "ko",
+        });
+        const colsEn = computeRowCollisions({
+          presetId: preset.id,
+          rows: ledgerEn,
+          topics: topicsEn,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: parsedEn,
+          prediction: s22EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: preset.defaultFocusEn,
+          analysis: null,
+          rashomonPack: null,
+          lang: "en",
+        });
+
+        for (let rIdx = 0; rIdx < ledgerKo.length; rIdx += 1) {
+          const rowKo = ledgerKo[rIdx];
+          const rowEn = ledgerEn[rIdx];
+          const colKo = colsKo[rIdx];
+          const colEn = colsEn[rIdx];
+
+          // Build all combinations of counterfactual selections for this row (null + each option per condition)
+          let combos = [{}];
+          for (const cond of rowKo.openConditions) {
+            const opts = colKo.counterfactuals.filter((cf) => cf.conditionId === cond.id);
+            const nextCombos = [];
+            for (const base of combos) {
+              nextCombos.push({ ...base });
+              for (const opt of opts) {
+                nextCombos.push({ ...base, [cond.id]: opt.id });
+              }
+            }
+            combos = nextCombos;
+          }
+
+          for (const sel of combos) {
+            const reqKo = inferRequiredStanceForRow({
+              row: rowKo,
+              selectedCounterfactuals: sel,
+              presetId: preset.id,
+              lang: "ko",
+            });
+            const reqEn = inferRequiredStanceForRow({
+              row: rowEn,
+              selectedCounterfactuals: sel,
+              presetId: preset.id,
+              lang: "en",
+            });
+            if (reqKo !== reqEn) {
+              throw new Error(
+                `[S22/k/P0.2-req-parity] ${preset.id}/${rowKo.id} sel=${JSON.stringify(sel)} ko=${reqKo} != en=${reqEn}`,
+              );
+            }
+            const evalKo = evaluateRowRepairState({
+              row: rowKo,
+              collision: colKo,
+              selectedCounterfactuals: sel,
+              lang: "ko",
+            });
+            const evalEn = evaluateRowRepairState({
+              row: rowEn,
+              collision: colEn,
+              selectedCounterfactuals: sel,
+              lang: "en",
+            });
+
+            for (const s1 of allProbeStances) {
+              for (const s2 of allProbeStances) {
+                const cKo = evaluateExecutionCompatibility({
+                  rowId: rowKo.id,
+                  selfChoice: s1,
+                  peerChoices: [s2],
+                  requiredStance: reqKo,
+                  sourceHint: "observed-team",
+                  lang: "ko",
+                });
+                const cEn = evaluateExecutionCompatibility({
+                  rowId: rowEn.id,
+                  selfChoice: s1,
+                  peerChoices: [s2],
+                  requiredStance: reqEn,
+                  sourceHint: "observed-team",
+                  lang: "en",
+                });
+                const vKo = buildRowVerificationState({
+                  row: rowKo,
+                  evaluation: evalKo,
+                  recheckCompatibility: cKo,
+                  hasRealPeers: true,
+                  lang: "ko",
+                });
+                const vEn = buildRowVerificationState({
+                  row: rowEn,
+                  evaluation: evalEn,
+                  recheckCompatibility: cEn,
+                  hasRealPeers: true,
+                  lang: "en",
+                });
+                if (cKo.status !== cEn.status || vKo.stage !== vEn.stage) {
+                  throw new Error(
+                    `[S22/k/P0.2-compat-parity] ${preset.id}/${rowKo.id} sel=${JSON.stringify(sel)} stances=${s1}+${s2} ko=(${cKo.status},${vKo.stage}) != en=(${cEn.status},${vEn.stage})`,
+                  );
+                }
+                parityChecks += 1;
+              }
+            }
+          }
+        }
+      }
+      if (parityChecks < 500) {
+        throw new Error(`[S22/k/P0.2] expected exhaustive parity checks, got ${parityChecks}`);
+      }
+
+      // Spotlight P0.2: pilot-direction decision 1 with cf-pilot-1-parallel + cf-pilot-2-micro & 2x proceed -> draft-mismatch (NEVER recheck-verified!)
+      const pilotP = TRANSCRIPT_PRESETS.find((p) => p.id === "pilot-direction");
+      for (const lang of ["ko", "en"]) {
+        const parsed = parseTranscript(lang === "ko" ? pilotP.transcriptKo : pilotP.transcriptEn);
+        const focus = lang === "ko" ? pilotP.defaultFocusKo : pilotP.defaultFocusEn;
+        const topics = extractNeutralTopics({
+          presetId: "pilot-direction",
+          parsedTranscript: parsed,
+          lang,
+        });
+        const ledger = buildDecisionLedger({
+          presetId: "pilot-direction",
+          topics,
+          parsedTranscript: parsed,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: focus,
+          prediction: s22EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+        const cols = computeRowCollisions({
+          presetId: "pilot-direction",
+          rows: ledger,
+          topics,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: parsed,
+          prediction: s22EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: focus,
+          analysis: null,
+          rashomonPack: null,
+          lang,
+        });
+
+        const parallelSel = {
+          "pilot-cond-1": "cf-pilot-1-parallel",
+          "pilot-cond-2": "cf-pilot-2-micro",
+        };
+        const req1 = inferRequiredStanceForRow({
+          row: ledger[0],
+          selectedCounterfactuals: parallelSel,
+          presetId: "pilot-direction",
+          lang,
+        });
+        const compat2Proceed = evaluateExecutionCompatibility({
+          rowId: ledger[0].id,
+          selfChoice: "proceed",
+          peerChoices: ["proceed"],
+          requiredStance: req1,
+          sourceHint: "observed-team",
+          lang,
+        });
+        const evalPar = evaluateRowRepairState({
+          row: ledger[0],
+          collision: cols[0],
+          selectedCounterfactuals: parallelSel,
+          lang,
+        });
+        const vPar = buildRowVerificationState({
+          row: ledger[0],
+          evaluation: evalPar,
+          recheckCompatibility: compat2Proceed,
+          hasRealPeers: true,
+          lang,
+        });
+        if (
+          req1 !== "gate" ||
+          compat2Proceed.status !== "draft-mismatch" ||
+          vPar.stage !== "model-aligned"
+        ) {
+          throw new Error(
+            `[S22/k/P0.2-pilot1-parallel/${lang}] expected gate/draft-mismatch/model-aligned, got ${req1}/${compat2Proceed.status}/${vPar.stage}`,
+          );
+        }
+
+        // gate + clarify on a proceed-required draft MUST be draft-mismatch (0 affirmative proceed matches!)
+        const reqProceedDraft = inferRequiredStanceForRow({
+          row: ledger[1],
+          selectedCounterfactuals: { "pilot-cond-3": "cf-pilot-3-phase2" },
+          presetId: "pilot-direction",
+          lang,
+        });
+        const gateClarifyOnProceed = evaluateExecutionCompatibility({
+          rowId: ledger[1].id,
+          selfChoice: "gate",
+          peerChoices: ["clarify"],
+          requiredStance: reqProceedDraft,
+          sourceHint: "observed-team",
+          lang,
+        });
+        const proceedOnProceed = evaluateExecutionCompatibility({
+          rowId: ledger[1].id,
+          selfChoice: "proceed",
+          peerChoices: ["proceed"],
+          requiredStance: reqProceedDraft,
+          sourceHint: "observed-team",
+          lang,
+        });
+        if (
+          reqProceedDraft !== "proceed" ||
+          gateClarifyOnProceed.status !== "draft-mismatch" ||
+          proceedOnProceed.status !== "compatible"
+        ) {
+          throw new Error(
+            `[S22/k/P0.2-gate-clarify-on-proceed/${lang}] got req=${reqProceedDraft} gc=${gateClarifyOnProceed.status} pp=${proceedOnProceed.status}`,
+          );
+        }
+
+        // [P1.1] Negated/contradictory free-text rewrites MUST NEVER produce repaired or model-aligned
+        const negDraft =
+          lang === "ko"
+            ? "바로 발송한다. 내일 오전 좌석과 마이크 확인은 하지 않는다."
+            : "Send immediately. Do not check the chairs or microphones tomorrow morning.";
+        const negRedline = evaluateLiveMinutesRewrite({
+          presetId: "pilot-direction",
+          row: ledger[0],
+          draftText: negDraft,
+          lang,
+        });
+        const negAudit = getRowExecutionAudit({
+          presetId: "pilot-direction",
+          row: ledger[0],
+          collision: cols[0],
+          turns: parsed.turns,
+          customMinutesRewrites: { [ledger[0].id]: negDraft },
+          lang,
+        });
+        const negVerif = buildRowVerificationState({
+          row: ledger[0],
+          evaluation: null,
+          liveRedline: negRedline,
+          lang,
+        });
+        const negSb = buildTomorrowStoryboard({
+          presetId: "pilot-direction",
+          row: ledger[0],
+          audit: negAudit,
+          customRewrite: negDraft,
+          liveRedline: negRedline,
+          turns: parsed.turns,
+          verificationState: negVerif,
+          lang,
+        });
+        if (
+          negRedline.hasAnyClosed ||
+          negRedline.allClosed ||
+          !negRedline.hasContradiction ||
+          negAudit.verdict === "repaired" ||
+          negVerif.stage !== "open" ||
+          negSb.mode !== "split" ||
+          negSb.verificationStage !== "open"
+        ) {
+          throw new Error(
+            `[S22/k/P1.1-negated/${lang}] negated rewrite falsely closed: redline=${JSON.stringify(negRedline)} verdict=${negAudit.verdict} stage=${negVerif.stage} sb=${negSb.mode}`,
+          );
+        }
+
+        // [P1.1b] Gate cards selected + "Send immediately." rewrite MUST NOT let stale activePatches override failed rewrite
+        const bothGates = {
+          "pilot-cond-1": "cf-pilot-1-precheck",
+          "pilot-cond-2": "cf-pilot-2-halfday",
+        };
+        const bareProceedDraft =
+          lang === "ko" ? "초대 메일을 바로 발송한다." : "Send immediately.";
+        const evalBothGates = evaluateRowRepairState({
+          row: ledger[0],
+          collision: cols[0],
+          selectedCounterfactuals: bothGates,
+          lang,
+        });
+        const bareRedline = evaluateLiveMinutesRewrite({
+          presetId: "pilot-direction",
+          row: ledger[0],
+          draftText: bareProceedDraft,
+          lang,
+        });
+        const bareAudit = getRowExecutionAudit({
+          presetId: "pilot-direction",
+          row: ledger[0],
+          collision: cols[0],
+          turns: parsed.turns,
+          selectedCounterfactuals: bothGates,
+          customMinutesRewrites: { [ledger[0].id]: bareProceedDraft },
+          lang,
+        });
+        const bareVerif = buildRowVerificationState({
+          row: ledger[0],
+          evaluation: evalBothGates,
+          liveRedline: bareRedline,
+          lang,
+        });
+        const bareSb = buildTomorrowStoryboard({
+          presetId: "pilot-direction",
+          row: ledger[0],
+          audit: bareAudit,
+          evaluation: evalBothGates,
+          customRewrite: bareProceedDraft,
+          liveRedline: bareRedline,
+          turns: parsed.turns,
+          verificationState: bareVerif,
+          lang,
+        });
+        if (
+          bareRedline.hasAnyClosed ||
+          bareAudit.verdict === "repaired" ||
+          bareVerif.stage !== "open" ||
+          bareSb.mode !== "split" ||
+          bareSb.coveredOpenCount !== 0
+        ) {
+          throw new Error(
+            `[S22/k/P1.1-rewrite-over-cards/${lang}] stale patches overrode failed rewrite: verdict=${bareAudit.verdict} stage=${bareVerif.stage} sb=${bareSb.mode} covered=${bareSb.coveredOpenCount}`,
+          );
+        }
+
+        // [P1.2] getRowExecutionAudit MUST NOT return "repaired" on conflicting gate+parallel or partial 1/2
+        const mixedConflictSel = {
+          "pilot-cond-1": "cf-pilot-1-precheck",
+          "pilot-cond-2": "cf-pilot-2-micro",
+        };
+        const auditMixed = getRowExecutionAudit({
+          presetId: "pilot-direction",
+          row: ledger[0],
+          collision: cols[0],
+          turns: parsed.turns,
+          selectedCounterfactuals: mixedConflictSel,
+          lang,
+        });
+        const auditPartial = getRowExecutionAudit({
+          presetId: "pilot-direction",
+          row: ledger[0],
+          collision: cols[0],
+          turns: parsed.turns,
+          selectedCounterfactuals: { "pilot-cond-1": "cf-pilot-1-precheck" },
+          lang,
+        });
+        if (auditMixed.verdict === "repaired" || auditPartial.verdict === "repaired") {
+          throw new Error(
+            `[S22/k/P1.2-audit-conflict/${lang}] mixed=${auditMixed.verdict} partial=${auditPartial.verdict}`,
+          );
+        }
+
+        // [P1.3] Conflict + manual resolved mark MUST stay stage === "open" (never "self-marked")
+        const resolvedRow = {
+          ...ledger[0],
+          resolution: {
+            status: "resolved",
+            note: "manual",
+            updatedAt: "2026-12-29T00:00:00.000Z",
+          },
+        };
+        const evalMixed = evaluateRowRepairState({
+          row: resolvedRow,
+          collision: cols[0],
+          selectedCounterfactuals: mixedConflictSel,
+          lang,
+        });
+        const vConflictResolved = buildRowVerificationState({
+          row: resolvedRow,
+          evaluation: evalMixed,
+          lang,
+        });
+        const sbConflictResolved = buildTomorrowStoryboard({
+          presetId: "pilot-direction",
+          row: resolvedRow,
+          audit: auditMixed,
+          evaluation: evalMixed,
+          turns: parsed.turns,
+          verificationState: vConflictResolved,
+          lang,
+        });
+        if (
+          !evalMixed.hasInternalOrderConflict ||
+          vConflictResolved.stage !== "open" ||
+          vConflictResolved.modelAligned !== false ||
+          resolvedRow.resolution.status !== "resolved" ||
+          sbConflictResolved.mode !== "split" ||
+          sbConflictResolved.verificationStage !== "open"
+        ) {
+          throw new Error(
+            `[S22/k/P1.3-conflict-over-resolved/${lang}] conflict concealed by resolved mark: stage=${vConflictResolved.stage} sb=${sbConflictResolved.mode}`,
+          );
+        }
+
+        // [P1.4] pilot-direction topic-3 cf-pilot-5-async (5m chat) vs cf-pilot-5-walk (10m walk-through)
+        const chatSel = {
+          "pilot-cond-4": "cf-pilot-4-screen",
+          "pilot-cond-5": "cf-pilot-5-async",
+        };
+        const walkSel = {
+          "pilot-cond-4": "cf-pilot-4-audit",
+          "pilot-cond-5": "cf-pilot-5-walk",
+        };
+        const evalChat = evaluateRowRepairState({
+          row: ledger[2],
+          collision: cols[2],
+          selectedCounterfactuals: chatSel,
+          lang,
+        });
+        const evalWalk = evaluateRowRepairState({
+          row: ledger[2],
+          collision: cols[2],
+          selectedCounterfactuals: walkSel,
+          lang,
+        });
+        const sbChat = buildTomorrowStoryboard({
+          presetId: "pilot-direction",
+          row: ledger[2],
+          audit: getRowExecutionAudit({
+            presetId: "pilot-direction",
+            row: ledger[2],
+            collision: cols[2],
+            turns: parsed.turns,
+            selectedCounterfactuals: chatSel,
+            lang,
+          }),
+          evaluation: evalChat,
+          turns: parsed.turns,
+          lang,
+        });
+        const sbWalk = buildTomorrowStoryboard({
+          presetId: "pilot-direction",
+          row: ledger[2],
+          audit: getRowExecutionAudit({
+            presetId: "pilot-direction",
+            row: ledger[2],
+            collision: cols[2],
+            turns: parsed.turns,
+            selectedCounterfactuals: walkSel,
+            lang,
+          }),
+          evaluation: evalWalk,
+          turns: parsed.turns,
+          lang,
+        });
+        const chatBlob = `${sbChat.summaryLine} ${sbChat.beats.map((b) => `${b.action} ${b.verbChip}`).join(" ")}`;
+        const walkBlob = `${sbWalk.summaryLine} ${sbWalk.beats.map((b) => `${b.action} ${b.verbChip}`).join(" ")}`;
+        const chatMatches =
+          lang === "ko"
+            ? chatBlob.includes("5분 채팅") && !chatBlob.includes("10분")
+            : /5-?min/i.test(chatBlob) && /chat/i.test(chatBlob) && !/10-?min/i.test(chatBlob);
+        const walkMatches =
+          lang === "ko" ? walkBlob.includes("10분") : /10-?min/i.test(walkBlob);
+        if (
+          sbChat.mode !== "repaired" ||
+          sbWalk.mode !== "repaired" ||
+          !chatMatches ||
+          !walkMatches
+        ) {
+          throw new Error(
+            `[S22/k/P1.4-pilot3-beats/${lang}] beat binding mismatch: chat="${chatBlob}" walk="${walkBlob}"`,
+          );
+        }
+      }
+
+      // Verify all 24 QUICK_REWRITES still satisfy 100% with zero false negation triggers
+      for (const preset of TRANSCRIPT_PRESETS) {
+        for (const lang of ["ko", "en"]) {
+          const parsed = parseTranscript(
+            lang === "ko" ? preset.transcriptKo : preset.transcriptEn,
+          );
+          const topics = extractNeutralTopics({
+            presetId: preset.id,
+            parsedTranscript: parsed,
+            lang,
+          });
+          const ledger = buildDecisionLedger({
+            presetId: preset.id,
+            topics,
+            parsedTranscript: parsed,
+            analysis: null,
+            rashomonPack: null,
+            mirrorMode: "solo",
+            focusPerson: lang === "ko" ? preset.defaultFocusKo : preset.defaultFocusEn,
+            prediction: s22EmptyPred,
+            topicFeels: {},
+            nextActionPlan: "unset",
+            nextActionNote: "",
+            reflections: {},
+            decisionResolutions: {},
+            revealComparison: true,
+            lang,
+          });
+          for (const row of ledger) {
+            const qr = getSuggestedQuickRewrite({ presetId: preset.id, row, lang });
+            const res = evaluateLiveMinutesRewrite({
+              presetId: preset.id,
+              row,
+              draftText: qr,
+              lang,
+            });
+            if (!res.allClosed || res.hasContradiction) {
+              throw new Error(
+                `[S22/k/P1.1-quick-rewrite-false-pos] ${preset.id}/${row.id}/${lang}: ${JSON.stringify(res)}`,
+              );
+            }
+          }
+        }
+      }
+
+      // [P1.6] Custom 0-open-condition aligned transcript MUST produce calm aligned timeline (mode === "repaired", forward)
+      for (const lang of ["ko", "en"]) {
+        const alignedTx =
+          lang === "ko"
+            ? [
+                "[00:10] 민수: 이번 주 금요일 오전 10시에 새 웹사이트를 오픈하기로 하죠.",
+                "[00:25] 지영: 네, 금요일 오전 10시 오픈 일정으로 모든 준비가 끝났습니다.",
+                "[00:40] 현우: 저도 동의합니다. 금요일 오전 10시에 바로 오픈하겠습니다.",
+              ].join("\n")
+            : [
+                "[00:10] Alex: Let's launch the new website this Friday at 10 AM.",
+                "[00:25] Sam: Agreed, everything is tested and ready for Friday at 10 AM.",
+                "[00:40] Jordan: Sounds great, we are all aligned on launching Friday at 10 AM.",
+              ].join("\n");
+        const parsedAl = parseTranscript(alignedTx);
+        const focusAl = lang === "ko" ? "민수" : "Alex";
+        const topicsAl = extractNeutralTopics({
+          presetId: "custom",
+          parsedTranscript: parsedAl,
+          lang,
+        });
+        const ledgerAl = buildDecisionLedger({
+          presetId: "custom",
+          topics: topicsAl,
+          parsedTranscript: parsedAl,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: focusAl,
+          prediction: s22EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+        const zeroRow = { ...ledgerAl[0], openConditions: [] };
+        const colsAl = computeRowCollisions({
+          presetId: "custom",
+          rows: [zeroRow],
+          topics: topicsAl,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: parsedAl,
+          prediction: s22EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: focusAl,
+          analysis: null,
+          rashomonPack: null,
+          lang,
+        });
+        const auditAl = getRowExecutionAudit({
+          presetId: "custom",
+          row: zeroRow,
+          collision: colsAl[0],
+          turns: parsedAl.turns,
+          topics: topicsAl,
+          focusPerson: focusAl,
+          lang,
+        });
+        const verifAl = buildRowVerificationState({
+          row: zeroRow,
+          lang,
+        });
+        const sbAl = buildTomorrowStoryboard({
+          presetId: "custom",
+          row: zeroRow,
+          audit: auditAl,
+          turns: parsedAl.turns,
+          verificationState: verifAl,
+          lang,
+        });
+        const alBlob = `${sbAl.summaryLine} ${sbAl.beats.map((b) => b.action).join(" ")}`;
+        if (
+          auditAl.verdict !== "executable" ||
+          verifAl.stage !== "model-aligned" ||
+          sbAl.mode !== "repaired" ||
+          sbAl.track.dependencyLink.direction !== "forward" ||
+          /open check details|세부 확인 기준/i.test(alBlob)
+        ) {
+          throw new Error(
+            `[S22/k/P1.6-zero-open/${lang}] fabricated collision on 0-open aligned row: verdict=${auditAl.verdict} stage=${verifAl.stage} mode=${sbAl.mode} dir=${sbAl.track.dependencyLink.direction}`,
+          );
+        }
+        // Contested 0-open row MUST still stay split
+        const contestedZeroRow = { ...zeroRow, ledgerStatus: "contested" };
+        const sbContested = buildTomorrowStoryboard({
+          presetId: "custom",
+          row: contestedZeroRow,
+          audit: auditAl,
+          turns: parsedAl.turns,
+          lang,
+        });
+        if (sbContested.mode !== "split") {
+          throw new Error(
+            `[S22/k/P1.6-contested/${lang}] contested row should stay split, got ${sbContested.mode}`,
+          );
+        }
+      }
+
+      // [P0.3 & P2.3] Recheck packet isolation & Q1->Q2 clearing invariants in MeetingMirrorProvider.tsx
+      const providerSrc26 = fs.readFileSync(
+        path.join(REPO_ROOT, "src", "context", "MeetingMirrorProvider.tsx"),
+        "utf8",
+      );
+      if (
+        !providerSrc26.includes('error: "recheck-phase-packet"') ||
+        !providerSrc26.includes('pkt.packetPhase !== "recheck"') ||
+        !providerSrc26.includes("isChangingChoice")
+      ) {
+        throw new Error(
+          "[S22/k/P0.3-P2.3] Missing recheck packet isolation or Q1->Q2 clearing guard in MeetingMirrorProvider.tsx",
+        );
+      }
+      // Verify recheck packets created without topicActions/conditionalProbes never leak into calibration
+      const recheckOnlyPkt1 = createBlindPinPacket({
+        turns: pilotParsedKo.turns,
+        speaker: "지수",
+        prediction: s22EmptyPred,
+        packetPhase: "recheck",
+        recheckProbes: { "decision-1": "gate" },
+        rowRecheckSignatures: { "decision-1": "sig1" },
+      });
+      const recheckOnlyPkt2 = createBlindPinPacket({
+        turns: pilotParsedKo.turns,
+        speaker: "민준",
+        prediction: s22EmptyPred,
+        packetPhase: "recheck",
+        recheckProbes: { "decision-1": "gate" },
+        rowRecheckSignatures: { "decision-1": "sig1" },
+      });
+      const dec1 = decodeBlindPinPacket(encodePacketCode(recheckOnlyPkt1));
+      const dec2 = decodeBlindPinPacket(encodePacketCode(recheckOnlyPkt2));
+      if (
+        !dec1.ok ||
+        !dec2.ok ||
+        dec1.packet.topicActions !== undefined ||
+        dec1.packet.conditionalProbes !== undefined ||
+        dec2.packet.topicActions !== undefined ||
+        dec2.packet.conditionalProbes !== undefined
+      ) {
+        throw new Error(
+          "[S22/k/P0.3-recheck-payload] recheck packet carried pre-edit topicActions or conditionalProbes",
+        );
+      }
+      // Filtering packetPhase !== "recheck" leaves 0 initial peers -> buildPersonalMirrorReport MUST NOT report observed-team
+      const filteredInitial = [dec1.packet, dec2.packet].filter(
+        (p) => p.packetPhase !== "recheck",
+      );
+      if (filteredInitial.length !== 0) {
+        throw new Error("[S22/k/P0.3-filter] recheck packet survived initial filter");
+      }
+      if (!providerSrc26.includes("preMirrorConditionalProbes")) {
+        throw new Error("[S22/k/P0.3-freeze] Missing preMirrorConditionalProbes snapshot freeze in MeetingMirrorProvider.tsx");
+      }
+
+      // [P0.2-reverify] Sequential free-text ("Check X, then send Y") -> gate (2 proceed = draft-mismatch); unclassified free-text -> unverifiable (never emerald)
+      const pilotPreset = TRANSCRIPT_PRESETS.find((p) => p.id === "pilot-direction");
+      const pilotParsedEn = parseTranscript(pilotPreset.transcriptEn);
+      const pilotRow1En = buildDecisionLedger({
+        presetId: "pilot-direction",
+        topics: extractNeutralTopics({ presetId: "pilot-direction", parsedTranscript: pilotParsedEn, lang: "en" }),
+        parsedTranscript: pilotParsedEn,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "solo",
+        focusPerson: pilotPreset.defaultFocusEn,
+        prediction: s22EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang: "en",
+      })[0];
+      const seqRewrite = "Check chairs and microphones tomorrow morning, then send the invites.";
+      const seqReq = inferRequiredStanceForRow({
+        row: pilotRow1En,
+        customMinutesRewrites: { [pilotRow1En.id]: seqRewrite },
+        presetId: "pilot-direction",
+        lang: "en",
+      });
+      const seqCompat = evaluateExecutionCompatibility({
+        rowId: pilotRow1En.id,
+        selfChoice: "proceed",
+        peerChoices: ["proceed"],
+        requiredStance: seqReq,
+        sourceHint: "observed-team",
+        lang: "en",
+      });
+      if (seqReq !== "gate" || seqCompat.status !== "draft-mismatch") {
+        throw new Error(`[S22/k/P0.2-sequential] Expected gate + draft-mismatch, got req=${seqReq} status=${seqCompat.status}`);
+      }
+      const unclassReq = inferRequiredStanceForRow({
+        row: pilotRow1En,
+        customMinutesRewrites: { [pilotRow1En.id]: "Coordinate chairs, microphones, and tomorrow morning logistics." },
+        presetId: "pilot-direction",
+        lang: "en",
+      });
+      const unclassCompat = evaluateExecutionCompatibility({
+        rowId: pilotRow1En.id,
+        selfChoice: "proceed",
+        peerChoices: ["proceed"],
+        requiredStance: unclassReq,
+        sourceHint: "observed-team",
+        lang: "en",
+      });
+      if (unclassReq !== "unverifiable" || unclassCompat.status === "compatible") {
+        throw new Error(`[S22/k/P0.2-unclassified] Expected unverifiable + non-compatible, got req=${unclassReq} status=${unclassCompat.status}`);
+      }
+
+      // [P1.1-reverify] After-execution check fails (EN & KO), while unrelated negation ("Do not change the venue.") preserves valid checks
+      const pilotRow1Ko = buildDecisionLedger({
+        presetId: "pilot-direction",
+        topics: extractNeutralTopics({ presetId: "pilot-direction", parsedTranscript: pilotParsedKo, lang: "ko" }),
+        parsedTranscript: pilotParsedKo,
+        analysis: null,
+        rashomonPack: null,
+        mirrorMode: "solo",
+        focusPerson: pilotPreset.defaultFocusKo,
+        prediction: s22EmptyPred,
+        topicFeels: {},
+        nextActionPlan: "unset",
+        nextActionNote: "",
+        reflections: {},
+        decisionResolutions: {},
+        revealComparison: true,
+        lang: "ko",
+      })[0];
+      const afterExecEn = evaluateLiveMinutesRewrite({
+        presetId: "pilot-direction",
+        row: pilotRow1En,
+        draftText: "Send immediately. Check chairs and microphones tomorrow morning after sending the invitations.",
+        lang: "en",
+      });
+      const afterExecKo = evaluateLiveMinutesRewrite({
+        presetId: "pilot-direction",
+        row: pilotRow1Ko,
+        draftText: "초대 메일은 바로 보내고, 발송 후에 좌석과 마이크를 내일 오전 두 시간 확인한다.",
+        lang: "ko",
+      });
+      const afterExecKoOriginal = evaluateLiveMinutesRewrite({
+        presetId: "pilot-direction",
+        row: pilotRow1Ko,
+        draftText: "바로 발송하고 내일 오전 두 시간 동안 좌석과 마이크를 점검합니다.",
+        lang: "ko",
+      });
+      const afterExecKoOriginalVerif = buildRowVerificationState({
+        row: pilotRow1Ko,
+        liveRedline: afterExecKoOriginal,
+        recheckCompatibility: evaluateExecutionCompatibility({
+          rowId: pilotRow1Ko.id,
+          selfChoice: "proceed",
+          peerChoices: ["proceed"],
+          requiredStance: inferRequiredStanceForRow({
+            row: pilotRow1Ko,
+            customMinutesRewrites: { [pilotRow1Ko.id]: "바로 발송하고 내일 오전 두 시간 동안 좌석과 마이크를 점검합니다." },
+            presetId: "pilot-direction",
+            lang: "ko",
+          }),
+          sourceHint: "observed-team",
+          lang: "ko",
+        }),
+        lang: "ko",
+      });
+      const afterExecEnDirect = evaluateLiveMinutesRewrite({
+        presetId: "pilot-direction",
+        row: pilotRow1En,
+        draftText: "Send immediately and check chairs and microphones tomorrow morning.",
+        lang: "en",
+      });
+      const afterExecEnWithNp = evaluateLiveMinutesRewrite({
+        presetId: "pilot-direction",
+        row: pilotRow1En,
+        draftText: "Send invites immediately and check chairs and microphones tomorrow morning.",
+        lang: "en",
+      });
+      const afterExecKoWithNp = evaluateLiveMinutesRewrite({
+        presetId: "pilot-direction",
+        row: pilotRow1Ko,
+        draftText: "바로 초대장을 발송하고 내일 오전 두 시간 동안 좌석과 마이크를 점검합니다.",
+        lang: "ko",
+      });
+      const unrelatedNegEn = evaluateLiveMinutesRewrite({
+        presetId: "pilot-direction",
+        row: pilotRow1En,
+        draftText: "Check chairs and microphones tomorrow morning before sending. Do not change the venue.",
+        lang: "en",
+      });
+      if (
+        !afterExecEn.hasContradiction ||
+        afterExecEn.allClosed ||
+        !afterExecEnDirect.hasContradiction ||
+        afterExecEnDirect.allClosed ||
+        !afterExecEnWithNp.hasContradiction ||
+        afterExecEnWithNp.allClosed ||
+        !afterExecKo.hasContradiction ||
+        afterExecKo.allClosed ||
+        !afterExecKoOriginal.hasContradiction ||
+        afterExecKoOriginal.allClosed ||
+        !afterExecKoWithNp.hasContradiction ||
+        afterExecKoWithNp.allClosed ||
+        afterExecKoOriginalVerif.stage !== "open" ||
+        unrelatedNegEn.hasContradiction ||
+        !unrelatedNegEn.allClosed
+      ) {
+        throw new Error(
+          `[S22/k/P1.1-temporal-scope] afterEn=${afterExecEn.hasContradiction}/${afterExecEn.allClosed} afterEnDirect=${afterExecEnDirect.hasContradiction}/${afterExecEnDirect.allClosed} afterEnNp=${afterExecEnWithNp.hasContradiction}/${afterExecEnWithNp.allClosed} afterKo=${afterExecKo.hasContradiction}/${afterExecKo.allClosed} afterKoOrig=${afterExecKoOriginal.hasContradiction}/${afterExecKoOriginal.allClosed}/${afterExecKoOriginalVerif.stage} afterKoNp=${afterExecKoWithNp.hasContradiction}/${afterExecKoWithNp.allClosed} unrelated=${unrelatedNegEn.hasContradiction}/${unrelatedNegEn.allClosed}`,
+        );
+      }
+
+      // [P1.1-Path2-supersede] Active custom rewrite supersedes stale selectedCounterfactuals across patch, follow-up, dotMap, verification & storyboard
+      {
+        const staleGateCfs = { "pilot-cond-1": "cf-pilot-1-precheck", "pilot-cond-2": "cf-pilot-2-halfday" };
+        const staleConflictCfs = { "pilot-cond-1": "cf-pilot-1-precheck", "pilot-cond-2": "cf-pilot-2-micro" };
+        const sendOnlyRewrites = { [pilotRow1En.id]: "Send immediately." };
+        const pilotBriefEn = buildMeetingBrief({
+          presetId: "pilot-direction",
+          parsedTranscript: pilotParsedEn,
+          lang: "en",
+        });
+        const patchSuperseded = buildMinutesPatch({
+          rows: [pilotRow1En],
+          brief: pilotBriefEn,
+          selectedCounterfactuals: staleGateCfs,
+          customMinutesRewrites: sendOnlyRewrites,
+          lang: "en",
+        });
+        const row1Block = patchSuperseded.blocks.find((b) => b.rowId === pilotRow1En.id);
+        if (!row1Block || row1Block.addedConditions.length !== 1 || !row1Block.addedConditions[0].startsWith("Edited:")) {
+          throw new Error(`[S22/k/P1.1-patch-supersede] Expected only 1 Edited line, got ${JSON.stringify(row1Block?.addedConditions)}`);
+        }
+        const pilotTopicsEn = extractNeutralTopics({ presetId: "pilot-direction", parsedTranscript: pilotParsedEn, lang: "en" });
+        const dotSuperseded = buildTurnDotMap({
+          presetId: "pilot-direction",
+          parsedTranscript: pilotParsedEn,
+          topics: pilotTopicsEn,
+          rows: [pilotRow1En],
+          selectedCounterfactuals: staleGateCfs,
+          customMinutesRewrites: sendOnlyRewrites,
+          lang: "en",
+        });
+        const waitingDots = dotSuperseded.groups[0]?.dots.filter((d) => d.state === "waiting").length ?? -1;
+        if (waitingDots !== 0) {
+          throw new Error(`[S22/k/P1.1-dotmap-supersede] Expected 0 waiting dots under 'Send immediately.', got ${waitingDots}`);
+        }
+        // Valid sample rewrite over stale conflicting cards MUST succeed (model-aligned + repaired)
+        const sampleRewriteEn = getSuggestedQuickRewrite({ presetId: "pilot-direction", row: pilotRow1En, lang: "en" });
+        const sampleRedlineEn = evaluateLiveMinutesRewrite({
+          presetId: "pilot-direction",
+          row: pilotRow1En,
+          draftText: sampleRewriteEn,
+          lang: "en",
+        });
+        const pilotCol1En = computeRowCollisions({
+          presetId: "pilot-direction",
+          rows: [pilotRow1En],
+          topics: pilotTopicsEn,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: pilotParsedEn,
+          prediction: s22EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: pilotPreset.defaultFocusEn,
+          analysis: null,
+          rashomonPack: null,
+          lang: "en",
+        })[0];
+        const conflictEvalStale = evaluateRowRepairState({
+          row: pilotRow1En,
+          collision: pilotCol1En,
+          selectedCounterfactuals: staleConflictCfs,
+          lang: "en",
+        });
+        const validOverConflictVerif = buildRowVerificationState({
+          row: pilotRow1En,
+          evaluation: conflictEvalStale,
+          liveRedline: sampleRedlineEn,
+          lang: "en",
+        });
+        const validOverConflictSb = buildTomorrowStoryboard({
+          presetId: "pilot-direction",
+          row: pilotRow1En,
+          collision: pilotCol1En,
+          evaluation: conflictEvalStale,
+          customRewrite: sampleRewriteEn,
+          liveRedline: sampleRedlineEn,
+          turns: pilotParsedEn.turns,
+          verificationState: validOverConflictVerif,
+          lang: "en",
+        });
+        if (validOverConflictVerif.stage !== "model-aligned" || validOverConflictSb.mode !== "repaired") {
+          throw new Error(`[S22/k/P1.1-conflict-supersede] Expected model-aligned + repaired, got stage=${validOverConflictVerif.stage} mode=${validOverConflictSb.mode}`);
+        }
+      }
+
+      // [P1.4-reverify] cf-critique-2-ab must be unverifiable in both KO & EN (never false emerald on 2 proceed answers)
+      for (const lang of ["ko", "en"]) {
+        const critiquePreset = TRANSCRIPT_PRESETS.find((p) => p.id === "design-critique");
+        const cParsed = parseTranscript(lang === "ko" ? critiquePreset.transcriptKo : critiquePreset.transcriptEn);
+        const cRow2 = buildDecisionLedger({
+          presetId: "design-critique",
+          topics: extractNeutralTopics({ presetId: "design-critique", parsedTranscript: cParsed, lang }),
+          parsedTranscript: cParsed,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: lang === "ko" ? critiquePreset.defaultFocusKo : critiquePreset.defaultFocusEn,
+          prediction: s22EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        })[1];
+        const abReq = inferRequiredStanceForRow({
+          row: cRow2,
+          selectedCounterfactuals: { "critique-cond-2": "cf-critique-2-ab" },
+          presetId: "design-critique",
+          lang,
+        });
+        const abCompat = evaluateExecutionCompatibility({
+          rowId: cRow2.id,
+          selfChoice: "proceed",
+          peerChoices: ["proceed"],
+          requiredStance: abReq,
+          sourceHint: "observed-team",
+          lang,
+        });
+        if (abReq !== "unverifiable" || abCompat.status === "compatible") {
+          throw new Error(`[S22/k/P1.4-critique-ab/${lang}] Expected unverifiable + non-compatible, got req=${abReq} status=${abCompat.status}`);
+        }
+      }
+    }
+
     rows.push(
-      `[PASS] S22 (v22-split-mirror-anti-self-grading-and-privacy) actual_minutes=OK api_probe=OK self_marked_isolation=OK compat_states=OK draft_sigs=OK privacy_boundary=OK disclosure_suppression=OK unobserved_drift=OK conflict_storyboard=OK`,
+      `[PASS] S22 (v22-split-mirror-anti-self-grading-and-privacy) actual_minutes=OK api_probe=OK self_marked_isolation=OK compat_states=OK draft_sigs=OK privacy_boundary=OK disclosure_suppression=OK unobserved_drift=OK conflict_storyboard=OK v26_display_meta=OK v26_engine_honesty=OK`,
     );
   }
 

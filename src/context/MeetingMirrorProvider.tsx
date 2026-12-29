@@ -617,6 +617,7 @@ type PersistShape = {
   roomExpectations: Record<string, RoomExpectation>;
   roomExpectationsFrozenAt: string | null;
   preMirrorTopicActions: Record<string, string>;
+  preMirrorConditionalProbes?: Record<string, ConditionalActionStance>;
   personalHabits: Record<string, PersonalHabitDraft>;
   activeMirrorLens: SplitMirrorLens;
   groupFramingMode: GroupFramingMode;
@@ -1040,6 +1041,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const [preMirrorTopicActions, setPreMirrorTopicActions] = useState<
     Record<string, string>
   >({});
+  const [preMirrorConditionalProbes, setPreMirrorConditionalProbes] = useState<
+    Record<string, ConditionalActionStance>
+  >({});
   const [personalHabits, setPersonalHabits] = useState<
     Record<string, PersonalHabitDraft>
   >({});
@@ -1100,6 +1104,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setRoomExpectations({});
     setRoomExpectationsFrozenAt(null);
     setPreMirrorTopicActions({});
+    setPreMirrorConditionalProbes({});
     setPersonalHabits({});
     setActiveMirrorLensState("group");
     setPersonalViewVisits(0);
@@ -1130,6 +1135,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         setRoomExpectations({});
         setRoomExpectationsFrozenAt(null);
         setPreMirrorTopicActions({});
+        setPreMirrorConditionalProbes({});
         setPersonalHabits({});
         setRecheckProbeDraftSigs({});
         setConditionalProbes({});
@@ -1229,7 +1235,16 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           setMediationModeState(saved.mediationMode);
         if (typeof saved.pureBlindMode === "boolean")
           setPureBlindModeState(saved.pureBlindMode);
-        if (Array.isArray(saved.teamPackets)) setTeamPackets(saved.teamPackets);
+        if (Array.isArray(saved.teamPackets)) {
+          setTeamPackets(
+            saved.teamPackets.filter(
+              (p): p is BlindPinPacket =>
+                Boolean(p) &&
+                typeof p === "object" &&
+                (p as Partial<BlindPinPacket>).packetPhase !== "recheck",
+            ),
+          );
+        }
         if (typeof saved.teamPacketsSimulated === "boolean")
           setTeamPacketsSimulated(saved.teamPacketsSimulated);
         if (saved.mediatedOverrides && typeof saved.mediatedOverrides === "object")
@@ -1536,6 +1551,11 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         if (saved.preMirrorTopicActions) {
           setPreMirrorTopicActions(
             sanitizeStoredStringMap(saved.preMirrorTopicActions),
+          );
+        }
+        if (saved.preMirrorConditionalProbes) {
+          setPreMirrorConditionalProbes(
+            sanitizeStoredProbeMap(saved.preMirrorConditionalProbes),
           );
         }
         if (saved.personalHabits) {
@@ -1886,6 +1906,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       setRoomExpectationsFrozenAt((cur) => {
         if (cur !== null) return cur;
         setPreMirrorTopicActions({ ...topicActionChoices });
+        setPreMirrorConditionalProbes({ ...conditionalProbes });
         return new Date().toISOString();
       });
       setWithinModeProbe((cur) => {
@@ -1897,7 +1918,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       });
     }
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [pathname, mediationMode, topicActionChoices]);
+  }, [pathname, mediationMode, topicActionChoices, conditionalProbes]);
 
   // Automatically switch unmodified preset transcripts when toggling ENG/KOR before starting.
   useEffect(() => {
@@ -2016,6 +2037,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         roomExpectations,
         roomExpectationsFrozenAt,
         preMirrorTopicActions,
+        preMirrorConditionalProbes,
         personalHabits,
         activeMirrorLens,
         groupFramingMode,
@@ -2092,6 +2114,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     roomExpectations,
     roomExpectationsFrozenAt,
     preMirrorTopicActions,
+    preMirrorConditionalProbes,
     personalHabits,
     activeMirrorLens,
     groupFramingMode,
@@ -2201,9 +2224,13 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   );
 
   const myTopicActions = useMemo(() => {
+    const sourceChoices =
+      roomExpectationsFrozenAt !== null
+        ? preMirrorTopicActions
+        : topicActionChoices;
     const out: Record<string, PacketActionPolarity> = {};
     for (const topic of topics) {
-      const chosenId = topicActionChoices[topic.id];
+      const chosenId = sourceChoices[topic.id];
       if (!chosenId) continue;
       const spec = getTopicExecutionSpec({
         presetId,
@@ -2217,7 +2244,15 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       }
     }
     return out;
-  }, [topics, topicActionChoices, presetId, parsedTranscript, lang]);
+  }, [
+    topics,
+    roomExpectationsFrozenAt,
+    preMirrorTopicActions,
+    topicActionChoices,
+    presetId,
+    parsedTranscript,
+    lang,
+  ]);
 
   const selfPacket = useMemo(() => {
     if (!hasStartedSession || parsedTranscript.turns.length === 0) return null;
@@ -2239,11 +2274,12 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     nextActionPlan,
   ]);
 
-  // F5: Only peer packets matching current transcriptHash and NOT duplicating focusPerson enter live merge
+  // F5 & P0.3: Only initial peer packets matching current transcriptHash and NOT duplicating focusPerson enter live merge
   const validTeamPackets = useMemo(
     () =>
       teamPackets.filter(
         (pkt) =>
+          pkt.packetPhase !== "recheck" &&
           pkt.transcriptHash === transcriptHash &&
           (!focusPerson.trim() || !isSameSpeakerName(pkt.speaker, focusPerson)),
       ),
@@ -2534,7 +2570,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       Array<{ speaker: string; stance: ConditionalActionStance }>
     > = {};
     // Strictly pre-edit initial teammate packets (NEVER backfill pre-edit calibration from post-edit recheckPackets!)
-    const realInitialPackets = teamPacketsSimulated ? [] : validTeamPackets;
+    const realInitialPackets = teamPacketsSimulated
+      ? []
+      : validTeamPackets.filter((pkt) => pkt.packetPhase !== "recheck");
     const mapActionPolarityToStance = (
       polarity: PacketActionPolarity | undefined,
     ): ConditionalActionStance | null => {
@@ -2551,12 +2589,13 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       >();
       for (const pkt of realInitialPackets) {
         const key = pkt.speaker.trim().toLowerCase();
+        // Prioritize frozen pre-exposure Step 2 topicActions over mutable conditionalProbes
         const stance =
-          pkt.conditionalProbes?.[row.id] ??
-          pkt.conditionalProbes?.[row.topicId] ??
           mapActionPolarityToStance(
             pkt.topicActions?.[row.topicId] ?? pkt.topicActions?.[row.id],
-          );
+          ) ??
+          pkt.conditionalProbes?.[row.id] ??
+          pkt.conditionalProbes?.[row.topicId];
         if (key && stance) {
           bySpeaker.set(key, { speaker: pkt.speaker.trim(), stance });
         }
@@ -2585,7 +2624,6 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       isResearchMode ||
       studyCondition !== null ||
       parsedTranscript.speakers.length <= 5;
-    const realInitialPackets = teamPacketsSimulated ? [] : validTeamPackets;
 
     for (const row of decisionLedger) {
       const selfInitial =
@@ -2661,15 +2699,6 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           : null;
 
       const peerRecheckMap = new Map<string, ConditionalActionStance>();
-      for (const pkt of realInitialPackets) {
-        if (!matchesRowRecheck(pkt)) continue;
-        const key = pkt.speaker.trim().toLowerCase();
-        const stance =
-          pkt.recheckProbes?.[row.id] ?? pkt.recheckProbes?.[row.topicId] ?? null;
-        if (key && stance) {
-          peerRecheckMap.set(key, stance);
-        }
-      }
       for (const pkt of validRecheckPackets) {
         if (!matchesRowRecheck(pkt)) continue;
         const key = pkt.speaker.trim().toLowerCase();
@@ -2716,8 +2745,6 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     peerStancesByRow,
     selectedCounterfactuals,
     customMinutesRewrites,
-    validTeamPackets,
-    teamPacketsSimulated,
     validRecheckPackets,
     samplePeerProbesActive,
     isResearchMode,
@@ -3504,6 +3531,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         : null;
       const option =
         spec?.actionOptions.find((o) => o.id === optionId) ?? null;
+      const prevOptionId = topicActionChoices[topicId];
+      const isChangingChoice =
+        Boolean(prevOptionId) && prevOptionId !== optionId;
 
       setTopicActionChoices((cur) => ({
         ...cur,
@@ -3511,7 +3541,10 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       }));
 
       if (option) {
-        if (option.polarity === "unsure" && roomExpectationsFrozenAt === null) {
+        if (
+          roomExpectationsFrozenAt === null &&
+          (option.polarity === "unsure" || isChangingChoice)
+        ) {
           const matchedRowId =
             decisionLedger.find((r) => r.topicId === topicId)?.id ??
             (topic ? `decision-${topic.order}` : null);
@@ -3550,6 +3583,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       presetId,
       parsedTranscript,
       lang,
+      topicActionChoices,
       roomExpectationsFrozenAt,
       decisionLedger,
     ],
@@ -3558,9 +3592,35 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const selectCounterfactual = useCallback(
     (conditionId: string, counterfactualId: string | null) => {
       if (!conditionId) return;
+      const ownerRow = decisionLedger.find((r) =>
+        r.openConditions.some((c) => c.id === conditionId),
+      );
+      const hadRowRewrite = Boolean(
+        ownerRow && customMinutesRewrites[ownerRow.id]?.trim(),
+      );
+      if (ownerRow && counterfactualId !== null && hadRowRewrite) {
+        setCustomMinutesRewrites((cur) => {
+          if (!(ownerRow.id in cur)) return cur;
+          const next = { ...cur };
+          delete next[ownerRow.id];
+          return next;
+        });
+      }
       setSelectedCounterfactuals((cur) => {
         const prevId = cur[conditionId];
         const next = { ...cur };
+        // If a custom rewrite was authoritative for this row, clear any stale sibling selections and apply the explicit pick cleanly.
+        if (ownerRow && hadRowRewrite && counterfactualId !== null) {
+          for (const cond of ownerRow.openConditions) {
+            delete next[cond.id];
+          }
+          next[conditionId] = counterfactualId;
+          setTelemetry((t) => ({
+            ...t,
+            patchToggledCount: t.patchToggledCount + 1,
+          }));
+          return next;
+        }
         if (counterfactualId === null || prevId === counterfactualId) {
           if (!(conditionId in cur)) return cur;
           delete next[conditionId];
@@ -3582,7 +3642,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         return next;
       });
     },
-    [],
+    [decisionLedger, customMinutesRewrites],
   );
 
   const toggleCounterfactual = useCallback(
@@ -3595,6 +3655,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const applyRecommendedFixes = useCallback(() => {
     const allowRewrites = !isResearchMode && studyCondition === null;
     const additions: Record<string, string> = {};
+    const clearedRewriteRows: string[] = [];
     let addedCount = 0;
 
     for (const row of decisionLedger) {
@@ -3602,6 +3663,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       if (row.openConditions.length === 0) continue;
 
       const satisfiedByRewrite = new Set<string>();
+      let hasIncompleteRewrite = false;
       if (allowRewrites) {
         const rawDraft = customMinutesRewrites[row.id];
         if (rawDraft && rawDraft.trim()) {
@@ -3612,10 +3674,14 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
             lang,
           });
           if (redline.isEdited) {
-            for (const chk of redline.checks) {
-              if (chk.satisfied && chk.conditionId) {
-                satisfiedByRewrite.add(chk.conditionId);
+            if (redline.allClosed && !redline.hasContradiction) {
+              for (const chk of redline.checks) {
+                if (chk.satisfied && chk.conditionId) {
+                  satisfiedByRewrite.add(chk.conditionId);
+                }
               }
+            } else {
+              hasIncompleteRewrite = true;
             }
           }
         }
@@ -3628,19 +3694,31 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         lang,
       });
 
+      let rowAdded = 0;
       for (const cond of row.openConditions) {
-        if (selectedCounterfactuals[cond.id]) continue;
+        if (!hasIncompleteRewrite && selectedCounterfactuals[cond.id]) continue;
         if (satisfiedByRewrite.has(cond.id)) continue;
         if (additions[cond.id]) continue;
         const firstOpt = options.find((opt) => opt.conditionId === cond.id);
         if (!firstOpt) continue;
         additions[cond.id] = firstOpt.id;
         addedCount += 1;
+        rowAdded += 1;
+      }
+      if (hasIncompleteRewrite && rowAdded > 0) {
+        clearedRewriteRows.push(row.id);
       }
     }
 
     if (addedCount === 0) return;
 
+    if (clearedRewriteRows.length > 0) {
+      setCustomMinutesRewrites((cur) => {
+        const next = { ...cur };
+        for (const rid of clearedRewriteRows) delete next[rid];
+        return next;
+      });
+    }
     setSelectedCounterfactuals((cur) => ({ ...cur, ...additions }));
     setTelemetry((t) => ({
       ...t,
@@ -3719,8 +3797,15 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const setCustomMinutesRewrite = useCallback(
     (rowId: string, text: string | null) => {
       if (!rowId) return;
+      const targetRow = decisionLedger.find((r) => r.id === rowId);
+      const isActualEdit =
+        text !== null &&
+        text.trim().length > 0 &&
+        (!targetRow ||
+          text.trim().replace(/\s+/g, " ").toLowerCase() !==
+            (targetRow.recordedAs ?? "").trim().replace(/\s+/g, " ").toLowerCase());
       setCustomMinutesRewrites((cur) => {
-        if (text === null || !text.trim()) {
+        if (!isActualEdit) {
           if (!(rowId in cur)) return cur;
           const next = { ...cur };
           delete next[rowId];
@@ -3728,11 +3813,25 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         }
         return {
           ...cur,
-          [rowId]: text,
+          [rowId]: text as string,
         };
       });
+      // Enforce mutual exclusivity: an edited custom rewrite supersedes prior card selections on that row.
+      if (isActualEdit && targetRow && targetRow.openConditions.length > 0) {
+        setSelectedCounterfactuals((cur) => {
+          let changed = false;
+          const next = { ...cur };
+          for (const cond of targetRow.openConditions) {
+            if (cond.id in next) {
+              delete next[cond.id];
+              changed = true;
+            }
+          }
+          return changed ? next : cur;
+        });
+      }
     },
-    [],
+    [decisionLedger],
   );
 
   const setRealityCheck = useCallback(
@@ -4145,12 +4244,16 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     const pkt = createBlindPinPacket({
       turns: parsedTranscript.turns,
       speaker: focusPerson,
-      prediction,
-      topicFeels,
-      topicActions: myTopicActions,
-      nextActionPlan,
+      prediction: {
+        predictedDissentClosed: null,
+        predictedQuietSpeaker: "",
+        intendedStance: "",
+        intendedNote: "",
+        markedTurnIds: [],
+        pinFeels: {},
+        peekedTranscript: false,
+      },
       packetPhase: "recheck",
-      conditionalProbes,
       ...(Object.keys(freshRecheckProbes).length > 0
         ? { recheckProbes: freshRecheckProbes }
         : {}),
@@ -4170,11 +4273,6 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     recheckProbeDraftSigs,
     parsedTranscript.turns,
     focusPerson,
-    prediction,
-    topicFeels,
-    myTopicActions,
-    nextActionPlan,
-    conditionalProbes,
     recheckProbes,
   ]);
 
@@ -4268,7 +4366,10 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   );
 
   const exportMyPacket = useCallback((): BlindPinPacket => {
-    const hasProbes = Object.keys(conditionalProbes).length > 0;
+    // Once /mirror has been exposed, freeze initial conditionalProbes so post-exposure ExecutionProbe answers never leak into initial calibration packets!
+    const frozenInitialProbes =
+      roomExpectationsFrozenAt !== null ? preMirrorConditionalProbes : conditionalProbes;
+    const hasProbes = Object.keys(frozenInitialProbes).length > 0;
     return createBlindPinPacket({
       turns: parsedTranscript.turns,
       speaker: focusPerson,
@@ -4276,7 +4377,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       topicFeels,
       topicActions: myTopicActions,
       nextActionPlan,
-      ...(hasProbes ? { packetPhase: "initial" as const, conditionalProbes } : {}),
+      ...(hasProbes ? { packetPhase: "initial" as const, conditionalProbes: frozenInitialProbes } : {}),
     });
   }, [
     parsedTranscript.turns,
@@ -4285,6 +4386,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     topicFeels,
     myTopicActions,
     nextActionPlan,
+    roomExpectationsFrozenAt,
+    preMirrorConditionalProbes,
     conditionalProbes,
   ]);
 
@@ -4411,6 +4514,14 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         return decoded;
       }
       const pkt = decoded.packet;
+      // P0.3: Reject post-edit recheck packets in initial team packet ingestion
+      if (pkt.packetPhase === "recheck") {
+        return {
+          ok: false as const,
+          error: "recheck-phase-packet",
+          speaker: pkt.speaker,
+        };
+      }
       // F5: Reject peer packets duplicating the current focus speaker
       if (focusPerson.trim() && isSameSpeakerName(pkt.speaker, focusPerson)) {
         return {
@@ -4736,6 +4847,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         setFocusPersonState(trimmedFocus);
         setTopicActionChoices({});
         setPreMirrorTopicActions({});
+        setPreMirrorConditionalProbes({});
         setRoomExpectations({});
         setRoomExpectationsFrozenAt(null);
         setPersonalHabits({});

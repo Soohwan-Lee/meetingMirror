@@ -191,6 +191,7 @@ export type CollisionDimension = "order" | "scope" | "timing" | "owner";
 export type TopicActionOption = {
   id: string;
   label: string;
+  shortPair?: [string, string];
   trackVisual: {
     firstStep: string;
     secondStep?: string;
@@ -204,6 +205,7 @@ export type CounterfactualOption = {
   id: string;
   conditionId: string;
   posture: "gate" | "parallel";
+  requiredProbeStance?: "gate" | "proceed" | "clarify" | "unverifiable";
   chipLabel: string;
   patchLine: string;
   followUpClause: string;
@@ -3447,23 +3449,25 @@ export function buildMinutesPatch(params: {
 
   if (hasCounterfactualFilter) {
     for (const row of rows) {
-      const chosenLines: string[] = [];
-      for (const cond of row.openConditions) {
-        const chosenId = selectedCounterfactuals[cond.id];
-        if (!chosenId) continue;
-        const opt = resolveSelectedCounterfactualOption(
-          cond,
-          row.topicTitle,
-          chosenId,
-          lang,
-        );
-        if (opt) {
-          chosenLines.push(opt.patchLine);
-        }
-      }
       const rewriteLine = buildSafeRewriteLine(row);
+      const chosenLines: string[] = [];
       if (rewriteLine) {
+        // An active edited rewrite supersedes stale card selections on the same row.
         chosenLines.push(rewriteLine);
+      } else {
+        for (const cond of row.openConditions) {
+          const chosenId = selectedCounterfactuals[cond.id];
+          if (!chosenId) continue;
+          const opt = resolveSelectedCounterfactualOption(
+            cond,
+            row.topicTitle,
+            chosenId,
+            lang,
+          );
+          if (opt) {
+            chosenLines.push(opt.patchLine);
+          }
+        }
       }
       if (chosenLines.length === 0) continue;
       blocks.push({
@@ -3761,9 +3765,27 @@ export function buildRoleFollowUpClauses(
 
   const selectedPatchClauses: FollowUpClauseItem[] = [];
   const rewriteRowIds = new Set<string>();
+  const activeEditedRowIds = new Set<string>();
+  if (customMinutesRewrites) {
+    for (const row of rows) {
+      const rawDraft = customMinutesRewrites[row.id];
+      if (!rawDraft || !rawDraft.trim()) continue;
+      if (
+        evaluateLiveMinutesRewrite({
+          presetId: brief.presetId,
+          row,
+          draftText: rawDraft,
+          lang,
+        }).isEdited
+      ) {
+        activeEditedRowIds.add(row.id);
+      }
+    }
+  }
   const seenClauses = new Set<string>();
   if (hasCounterfactualFilter) {
     for (const row of rows) {
+      if (activeEditedRowIds.has(row.id)) continue;
       for (const cond of row.openConditions) {
         const chosenId = selectedCounterfactuals[cond.id];
         if (!chosenId) continue;
@@ -4123,6 +4145,9 @@ export function buildRoleFollowUpClauses(
   const neutralOpenerKo = isGentle
     ? `오늘 "${brief.title}" 회의록을 정리해 보니, 시작 전에 아래 항목만 같이 맞춰 두면 내일 엇갈림을 줄일 수 있어 공유드려요.`
     : `오늘 "${brief.title}" 회의록 점검 결과, 실행 전 아래 항목의 순서와 기준만 확정하면 바로 진행할 수 있습니다.`;
+  const neutralSlackOpenerKo = isGentle
+    ? `[${brief.title}] 시작 전 아래 순서만 같이 확인 부탁드려요.`
+    : `[${brief.title}] 시작 전 아래 확인 사항만 맞춰 두고 진행해요.`;
   const neutralCloserKo = isGentle
     ? "시작 전에 한 번만 훑어보고 의견 주시면 바로 반영해 둘게요."
     : "오늘 중 확인 주시면 확정본으로 정리해 두겠습니다.";
@@ -4130,12 +4155,21 @@ export function buildRoleFollowUpClauses(
   const neutralOpenerEn = isGentle
     ? `Sharing a quick notes check from "${brief.title}" — lining up these details before we start will help us avoid mixed next steps tomorrow.`
     : `Notes check from "${brief.title}": locking these open conditions before kickoff will keep tomorrow's work aligned.`;
+  const neutralSlackOpenerEn = isGentle
+    ? `[${brief.title}] Quick check on these steps before we start tomorrow:`
+    : `[${brief.title}] Let's confirm these steps before kicking off:`;
   const neutralCloserEn = isGentle
     ? "Take a quick look before kickoff and reply if anything should be adjusted."
     : "Please confirm these details today so we can finalize the notes.";
 
   const effectiveOpenerKo = neutralMirrorFrame ? neutralOpenerKo : openerKo;
   const effectiveOpenerEn = neutralMirrorFrame ? neutralOpenerEn : openerEn;
+  const effectiveSlackOpenerKo = neutralMirrorFrame
+    ? neutralSlackOpenerKo
+    : openerKo;
+  const effectiveSlackOpenerEn = neutralMirrorFrame
+    ? neutralSlackOpenerEn
+    : openerEn;
 
   const selectedTexts = selectedPatchClauses.map((c) => c.text);
 
@@ -4264,7 +4298,7 @@ export function buildRoleFollowUpClauses(
         ? "시작 전에 위 기준과 시점만 짧게 맞춰 볼 수 있을까요?"
         : "실행 전에 위 항목 기준과 확인 시점만 확정하고 넘어가시죠.";
     const plainText = [
-      effectiveOpenerKo,
+      effectiveSlackOpenerKo,
       bulletBlock,
       contestedAddendum ? contestedAddendum.trim() : "",
       tail,
@@ -4272,7 +4306,7 @@ export function buildRoleFollowUpClauses(
       .filter(Boolean)
       .join("\n");
     return {
-      opener: effectiveOpenerKo,
+      opener: effectiveSlackOpenerKo,
       clauses,
       closer: tail,
       plainText,
@@ -4292,7 +4326,7 @@ export function buildRoleFollowUpClauses(
       ? "Could we align briefly on the criteria and timing for these before we start?"
       : "Let's lock criteria and timing on these items before starting.";
   const plainText = [
-    effectiveOpenerEn,
+    effectiveSlackOpenerEn,
     bulletBlock,
     contestedAddendum ? contestedAddendum.trim() : "",
     tail,
@@ -4300,7 +4334,7 @@ export function buildRoleFollowUpClauses(
     .filter(Boolean)
     .join("\n");
   return {
-    opener: effectiveOpenerEn,
+    opener: effectiveSlackOpenerEn,
     clauses,
     closer: tail,
     plainText,
@@ -4649,6 +4683,10 @@ export function computeSessionStartTelemetryCount(params: {
 type LocalizedActionOptionSpec = {
   id: string;
   label: LocalizedText;
+  shortPair: {
+    ko: [string, string];
+    en: [string, string];
+  };
   trackVisual: {
     firstStep: LocalizedText;
     secondStep?: LocalizedText;
@@ -4676,6 +4714,7 @@ type PresetTopicExecutionSpec = {
 type LocalizedCounterfactualSpec = {
   id: string;
   posture?: "gate" | "parallel";
+  requiredProbeStance: "gate" | "proceed" | "clarify" | "unverifiable";
   chipLabel: LocalizedText;
   patchLine: LocalizedText;
   followUpClause: LocalizedText;
@@ -4700,6 +4739,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "p1-build-now",
           label: { ko: "안내부터 발송", en: "Send invites now" },
+          shortPair: { ko: ["발송", "정리"], en: ["Send", "Fix later"] },
           trackVisual: {
             firstStep: { ko: "안내 메일 발송", en: "Send invites" },
             secondStep: { ko: "행사 날 현장 정리", en: "Fix on the day" },
@@ -4711,6 +4751,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "p1-validate-first",
           label: { ko: "사전 확인부터", en: "Check room first" },
+          shortPair: { ko: ["확인", "발송"], en: ["Check", "Send"] },
           trackVisual: {
             firstStep: { ko: "좌석·마이크 확인", en: "Check chairs & mics" },
             secondStep: { ko: "안내 메일 발송", en: "Send invites" },
@@ -4722,6 +4763,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "p1-wait",
           label: { ko: "장소 재논의", en: "Reopen venue" },
+          shortPair: { ko: ["재논의", "확정"], en: ["Reopen", "Lock"] },
           trackVisual: {
             firstStep: { ko: "장소 재논의", en: "Reopen venue" },
             secondStep: { ko: "일정 확정", en: "Lock venue" },
@@ -4733,6 +4775,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "p1-unsure",
           label: { ko: "잘 모름", en: "Not sure" },
+          shortPair: { ko: ["모름", "확인"], en: ["Unsure", "Check"] },
           trackVisual: { firstStep: { ko: "확인 필요", en: "Unclear" } },
           impliedFeel: "unsure",
           impliedPlan: "unset",
@@ -4751,6 +4794,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "p2-a-only",
           label: { ko: "장소만 안내", en: "Venue only" },
+          shortPair: { ko: ["공지", "준비"], en: ["Post", "Prep"] },
           trackVisual: {
             firstStep: { ko: "라운지 공지", en: "Announce lounge" },
             secondStep: { ko: "행사 준비", en: "Start prep" },
@@ -4762,6 +4806,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "p2-keep-split",
           label: { ko: "주차·길 안내 같이", en: "Add directions" },
+          shortPair: { ko: ["약도", "공지"], en: ["Map", "Post"] },
           trackVisual: {
             firstStep: { ko: "주차·길 안내", en: "Parking guide" },
             secondStep: { ko: "라운지 공지", en: "Send lounge info" },
@@ -4773,6 +4818,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "p2-reopen",
           label: { ko: "카페 재검토", en: "Revisit cafe" },
+          shortPair: { ko: ["재검토", "확정"], en: ["Revisit", "Lock"] },
           trackVisual: {
             firstStep: { ko: "외부 카페 재검토", en: "Revisit cafe" },
           },
@@ -4783,6 +4829,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "p2-unsure",
           label: { ko: "잘 모름", en: "Not sure" },
+          shortPair: { ko: ["모름", "확인"], en: ["Unsure", "Check"] },
           trackVisual: { firstStep: { ko: "확인 필요", en: "Unclear" } },
           impliedFeel: "unsure",
           impliedPlan: "unset",
@@ -4801,6 +4848,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "p3-screen-only",
           label: { ko: "순서만 고정", en: "Keep order" },
+          shortPair: { ko: ["순서", "보완"], en: ["Order", "Tweak"] },
           trackVisual: {
             firstStep: { ko: "진행 순서 확정", en: "Set the order" },
             secondStep: { ko: "다음 주 보완", en: "Tweak later" },
@@ -4812,6 +4860,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "p3-bias-first",
           label: { ko: "인원 기준부터", en: "Set guest cap" },
+          shortPair: { ko: ["정원", "신청"], en: ["Cap", "Open"] },
           trackVisual: {
             firstStep: { ko: "인원 기준", en: "Guest cap" },
             secondStep: { ko: "행사 준비", en: "Prep event" },
@@ -4823,6 +4872,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "p3-ask-again",
           label: { ko: "질문 먼저 듣기", en: "Take questions" },
+          shortPair: { ko: ["질문", "마무리"], en: ["Q&A", "Wrap"] },
           trackVisual: {
             firstStep: { ko: "현장 질문 듣기", en: "Take questions" },
             secondStep: { ko: "순서 마무리", en: "Then wrap up" },
@@ -4834,6 +4884,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "p3-unsure",
           label: { ko: "잘 모름", en: "Not sure" },
+          shortPair: { ko: ["모름", "확인"], en: ["Unsure", "Check"] },
           trackVisual: { firstStep: { ko: "확인 필요", en: "Unclear" } },
           impliedFeel: "unsure",
           impliedPlan: "unset",
@@ -4854,6 +4905,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "c1-ship-as-is",
           label: { ko: "그대로 게시", en: "Publish as-is" },
+          shortPair: { ko: ["반영", "게시"], en: ["Add", "Publish"] },
           trackVisual: {
             firstStep: { ko: "3단계 반영", en: "Add 3 steps" },
             secondStep: { ko: "바로 게시", en: "Publish" },
@@ -4865,6 +4917,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "c1-trim-copy",
           label: { ko: "문구 점검 후", en: "Check length" },
+          shortPair: { ko: ["길이", "게시"], en: ["Trim", "Publish"] },
           trackVisual: {
             firstStep: { ko: "글 길이 점검", en: "Length check" },
             secondStep: { ko: "페이지 반영", en: "Publish guide" },
@@ -4876,6 +4929,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "c1-rethink",
           label: { ko: "구성 재논의", en: "Rethink top" },
+          shortPair: { ko: ["배치", "비교"], en: ["Rethink", "Compare"] },
           trackVisual: {
             firstStep: { ko: "다른 배치 비교", en: "Compare layout" },
           },
@@ -4886,6 +4940,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "c1-unsure",
           label: { ko: "잘 모름", en: "Not sure" },
+          shortPair: { ko: ["모름", "확인"], en: ["Unsure", "Check"] },
           trackVisual: { firstStep: { ko: "확인 필요", en: "Unclear" } },
           impliedFeel: "unsure",
           impliedPlan: "unset",
@@ -4904,6 +4959,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "c2-signup-now",
           label: { ko: "열자마자 노출", en: "Show right away" },
+          shortPair: { ko: ["노출", "확인"], en: ["Show", "Watch"] },
           trackVisual: {
             firstStep: { ko: "첫 화면 쿠폰 팝업", en: "Pop-up right away" },
             secondStep: { ko: "클릭 반응 확인", en: "Watch clicks" },
@@ -4915,6 +4971,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "c2-rollback-rule",
           label: { ko: "미룰 기준 먼저", en: "Set hold rule" },
+          shortPair: { ko: ["기준", "노출"], en: ["Rule", "Show"] },
           trackVisual: {
             firstStep: { ko: "바로 닫을 때 기준", en: "Set hold rule" },
             secondStep: { ko: "팝업 시점 결정", en: "Pick timing" },
@@ -4926,6 +4983,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "c2-after-task",
           label: { ko: "둘러본 뒤 노출", en: "After one item" },
+          shortPair: { ko: ["둘러봄", "노출"], en: ["Browse", "Show"] },
           trackVisual: {
             firstStep: { ko: "상품 둘러본 뒤", en: "After one item" },
           },
@@ -4936,6 +4994,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "c2-unsure",
           label: { ko: "잘 모름", en: "Not sure" },
+          shortPair: { ko: ["모름", "확인"], en: ["Unsure", "Check"] },
           trackVisual: { firstStep: { ko: "확인 필요", en: "Unclear" } },
           impliedFeel: "unsure",
           impliedPlan: "unset",
@@ -4954,6 +5013,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "c3-solo-draft",
           label: { ko: "초안 혼자 완성", en: "Single draft" },
+          shortPair: { ko: ["초안", "확인"], en: ["Draft", "Glance"] },
           trackVisual: {
             firstStep: { ko: "초안 완료", en: "Full draft" },
             secondStep: { ko: "직전 확인", en: "Last check" },
@@ -4965,6 +5025,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "c3-mid-review",
           label: { ko: "중간 공동 수정", en: "Mid edit pass" },
+          shortPair: { ko: ["수정", "게시"], en: ["Edit", "Publish"] },
           trackVisual: {
             firstStep: { ko: "문구·이미지 수정", en: "Edit pass" },
             secondStep: { ko: "최종 게시", en: "Publish" },
@@ -4976,6 +5037,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "c3-resplit",
           label: { ko: "역할 다시 나누기", en: "Re-split roles" },
+          shortPair: { ko: ["분담", "진행"], en: ["Split", "Start"] },
           trackVisual: {
             firstStep: { ko: "담당 재분배", en: "Split work" },
           },
@@ -4986,6 +5048,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "c3-unsure",
           label: { ko: "잘 모름", en: "Not sure" },
+          shortPair: { ko: ["모름", "확인"], en: ["Unsure", "Check"] },
           trackVisual: { firstStep: { ko: "확인 필요", en: "Unclear" } },
           impliedFeel: "unsure",
           impliedPlan: "unset",
@@ -5006,6 +5069,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "a1-run-all-3",
           label: { ko: "퀴즈 바로 추가", en: "Add quiz now" },
+          shortPair: { ko: ["추가", "진행"], en: ["Add", "Run"] },
           trackVisual: {
             firstStep: { ko: "저녁 퀴즈 추가", en: "Add evening quiz" },
             secondStep: { ko: "전체 일정 진행", en: "Run full plan" },
@@ -5017,6 +5081,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "a1-trim-first",
           label: { ko: "줄일 것 먼저", en: "Trim first" },
+          shortPair: { ko: ["축소", "분담"], en: ["Trim", "Split"] },
           trackVisual: {
             firstStep: { ko: "줄일 순서 합의", en: "Pick what to trim" },
             secondStep: { ko: "퀴즈 분담 확정", en: "Split quiz prep" },
@@ -5028,6 +5093,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "a1-keep-2",
           label: { ko: "기존 일정만", en: "Reopen scope" },
+          shortPair: { ko: ["제외", "유지"], en: ["Skip", "Keep"] },
           trackVisual: {
             firstStep: { ko: "퀴즈 제외 검토", en: "Keep base plan" },
           },
@@ -5038,6 +5104,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "a1-unsure",
           label: { ko: "잘 모름", en: "Not sure" },
+          shortPair: { ko: ["모름", "확인"], en: ["Unsure", "Check"] },
           trackVisual: { firstStep: { ko: "확인 필요", en: "Unclear" } },
           impliedFeel: "unsure",
           impliedPlan: "unset",
@@ -5056,6 +5123,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "a2-full-prompts",
           label: { ko: "전 질문 유지", en: "Keep all Qs" },
+          shortPair: { ko: ["유지", "공유"], en: ["Keep", "Share"] },
           trackVisual: {
             firstStep: { ko: "전체 질문 유지", en: "All questions" },
             secondStep: { ko: "금요 공유", en: "Fri share" },
@@ -5067,6 +5135,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "a2-cap-time",
           label: { ko: "건너뛸 순서 먼저", en: "Set skip order" },
+          shortPair: { ko: ["순위", "작성"], en: ["Rank", "Draft"] },
           trackVisual: {
             firstStep: { ko: "질문 우선순위", en: "Skip priority" },
             secondStep: { ko: "일정표 작성", en: "Draft schedule" },
@@ -5078,6 +5147,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "a2-trim-qs",
           label: { ko: "질문 수 줄이기", en: "Trim questions" },
+          shortPair: { ko: ["핵심", "진행"], en: ["Core", "Run"] },
           trackVisual: {
             firstStep: { ko: "핵심 질문만", en: "Core Qs only" },
           },
@@ -5088,6 +5158,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "a2-unsure",
           label: { ko: "잘 모름", en: "Not sure" },
+          shortPair: { ko: ["모름", "확인"], en: ["Unsure", "Check"] },
           trackVisual: { firstStep: { ko: "확인 필요", en: "Unclear" } },
           impliedFeel: "unsure",
           impliedPlan: "unset",
@@ -5106,6 +5177,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "a3-expedite-only",
           label: { ko: "전화 요청만", en: "Call venue only" },
+          shortPair: { ko: ["전화", "진행"], en: ["Call", "Keep"] },
           trackVisual: {
             firstStep: { ko: "사무실 전화", en: "Call venue" },
             secondStep: { ko: "원안 진행", en: "Keep plan" },
@@ -5117,6 +5189,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "a3-cutoff-date",
           label: { ko: "대체 공간 먼저", en: "Set backup room" },
+          shortPair: { ko: ["기준일", "대기"], en: ["Cutoff", "Wait"] },
           trackVisual: {
             firstStep: { ko: "대체 공간 기준일", en: "Backup cutoff" },
             secondStep: { ko: "강당 변경 대기", en: "Wait reply" },
@@ -5128,6 +5201,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "a3-replan",
           label: { ko: "일정 다시 짜기", en: "Reopen plan" },
+          shortPair: { ko: ["조정", "확정"], en: ["Adjust", "Lock"] },
           trackVisual: {
             firstStep: { ko: "워크숍 일정 조정", en: "Adjust date" },
           },
@@ -5138,6 +5212,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "a3-unsure",
           label: { ko: "잘 모름", en: "Not sure" },
+          shortPair: { ko: ["모름", "확인"], en: ["Unsure", "Check"] },
           trackVisual: { firstStep: { ko: "확인 필요", en: "Unclear" } },
           impliedFeel: "unsure",
           impliedPlan: "unset",
@@ -5158,6 +5233,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "i1-hotfix-only",
           label: { ko: "마감 변경부터", en: "Move cutoff first" },
+          shortPair: { ko: ["마감", "정리"], en: ["Cutoff", "Notes"] },
           trackVisual: {
             firstStep: { ko: "마감 시간 앞당김", en: "Move cutoff up" },
             secondStep: { ko: "기록 정리", en: "Save notes" },
@@ -5169,6 +5245,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "i1-joint-check",
           label: { ko: "창고까지 같이", en: "Check warehouse" },
+          shortPair: { ko: ["창고", "마감"], en: ["Stock", "Cutoff"] },
           trackVisual: {
             firstStep: { ko: "박스·수거 확인", en: "Box & pickup check" },
             secondStep: { ko: "마감 시간 변경", en: "Move cutoff" },
@@ -5180,6 +5257,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "i1-reopen-cause",
           label: { ko: "원인 다시 점검", en: "Reopen cause" },
+          shortPair: { ko: ["점검", "조치"], en: ["Review", "Act"] },
           trackVisual: {
             firstStep: { ko: "전체 흐름 점검", en: "Full review" },
           },
@@ -5190,6 +5268,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "i1-unsure",
           label: { ko: "잘 모름", en: "Not sure" },
+          shortPair: { ko: ["모름", "확인"], en: ["Unsure", "Check"] },
           trackVisual: { firstStep: { ko: "확인 필요", en: "Unclear" } },
           impliedFeel: "unsure",
           impliedPlan: "unset",
@@ -5208,6 +5287,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "i2-backoff-only",
           label: { ko: "마감 안내만", en: "Notice only" },
+          shortPair: { ko: ["공지", "다음달"], en: ["Post", "Later"] },
           trackVisual: {
             firstStep: { ko: "마감 변경 바로 공지", en: "Post earlier cutoff" },
             secondStep: { ko: "다음 달 알림 검토", en: "Alerts next month" },
@@ -5219,6 +5299,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "i2-add-alert",
           label: { ko: "알림도 같이", en: "Plus bulk alert" },
+          shortPair: { ko: ["알림", "공지"], en: ["Alert", "Post"] },
           trackVisual: {
             firstStep: { ko: "대량 주문 알림 합의", en: "Agree bulk alert" },
             secondStep: { ko: "마감 변경 공지", en: "Post cutoff notice" },
@@ -5230,6 +5311,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "i2-reopen-scope",
           label: { ko: "일정 다시 잡기", en: "Reopen plan" },
+          shortPair: { ko: ["일정", "조정"], en: ["Replan", "Post"] },
           trackVisual: {
             firstStep: { ko: "알림 일정 재조정", en: "Re-schedule" },
           },
@@ -5240,6 +5322,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "i2-unsure",
           label: { ko: "잘 모름", en: "Not sure" },
+          shortPair: { ko: ["모름", "확인"], en: ["Unsure", "Check"] },
           trackVisual: { firstStep: { ko: "확인 필요", en: "Unclear" } },
           impliedFeel: "unsure",
           impliedPlan: "unset",
@@ -5258,6 +5341,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "i3-close-now",
           label: { ko: "이대로 마무리", en: "Close as-is" },
+          shortPair: { ko: ["공유", "종료"], en: ["Share", "Close"] },
           trackVisual: {
             firstStep: { ko: "안내 공유", en: "Share notice" },
             secondStep: { ko: "종료", en: "Close" },
@@ -5269,6 +5353,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "i3-open-ticket",
           label: { ko: "창고 확인 추가", en: "Add check" },
+          shortPair: { ko: ["재고", "수거"], en: ["Stock", "Pickup"] },
           trackVisual: {
             firstStep: { ko: "박스 재고 확인", en: "Box stock check" },
             secondStep: { ko: "수거 시간 점검", en: "Pickup check" },
@@ -5280,6 +5365,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "i3-reopen-infra",
           label: { ko: "창고 재논의", en: "Reopen warehouse" },
+          shortPair: { ko: ["재논의", "확정"], en: ["Reopen", "Lock"] },
           trackVisual: {
             firstStep: { ko: "창고 기준 회의", en: "Review pickup" },
           },
@@ -5290,6 +5376,7 @@ const PRESET_EXECUTION_SPECS: Record<string, Record<string, PresetTopicExecution
         {
           id: "i3-unsure",
           label: { ko: "잘 모름", en: "Not sure" },
+          shortPair: { ko: ["모름", "확인"], en: ["Unsure", "Check"] },
           trackVisual: { firstStep: { ko: "확인 필요", en: "Unclear" } },
           impliedFeel: "unsure",
           impliedPlan: "unset",
@@ -5307,6 +5394,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "pilot-cond-1": [
     {
       id: "cf-pilot-1-precheck",
+      posture: "gate",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 확인 후 안내", en: "+ Check first" },
       patchLine: {
         ko: "제안: 초대 안내를 보내기 전 사내 라운지 좌석과 마이크를 먼저 점검하고 발송 (확인 필요)",
@@ -5325,6 +5414,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-pilot-1-parallel",
+      posture: "parallel",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 발송 전 30분 점검", en: "+ 30-min check before sending" },
       patchLine: {
         ko: "제안: 안내 초안은 오늘 준비하되 발송 직전 30분 좌석·마이크 점검을 함께 배치 (확인 필요)",
@@ -5345,6 +5436,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "pilot-cond-2": [
     {
       id: "cf-pilot-2-halfday",
+      posture: "gate",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 내일 오전 확보", en: "+ Book morning" },
       patchLine: {
         ko: "제안: 내일 오전 두 시간 동안 좌석 배치와 음향 점검 시간을 먼저 확보 (일정 확인 필요)",
@@ -5363,6 +5456,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-pilot-2-micro",
+      posture: "parallel",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 30분만 빠르게 확인", en: "+ Quick 30-min check" },
       patchLine: {
         ko: "제안: 두 시간이 부담스럽다면 의자 수와 마이크 소리만 30분 내로 먼저 점검 (범위 확인 필요)",
@@ -5383,6 +5478,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "pilot-cond-3": [
     {
       id: "cf-pilot-3-tag",
+      posture: "gate",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 주차·길 안내 추가", en: "+ Add directions" },
       patchLine: {
         ko: "제안: 사내 라운지 초대 안내에 주차 방법과 건물 출입구 약도를 함께 첨부 (확인 필요)",
@@ -5401,6 +5498,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-pilot-3-phase2",
+      posture: "parallel",
+      requiredProbeStance: "proceed",
       chipLabel: { ko: "+ 전날 리마인드", en: "+ Day-before note" },
       patchLine: {
         ko: "제안: 1차 초대엔 날짜와 장소만 보내고 주차·입구 안내는 행사 전날 별도 메시지로 발송 (확인 필요)",
@@ -5421,6 +5520,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "pilot-cond-4": [
     {
       id: "cf-pilot-4-screen",
+      posture: "gate",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 인원 제한 먼저", en: "+ Set guest cap" },
       patchLine: {
         ko: "제안: 신청 링크를 열기 전 사내 라운지 좌석 기준 선착순 인원 제한을 먼저 확정 (확인 필요)",
@@ -5439,6 +5540,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-pilot-4-audit",
+      posture: "parallel",
+      requiredProbeStance: "proceed",
       chipLabel: { ko: "+ 중간 신청 확인", en: "+ Mid-way count" },
       patchLine: {
         ko: "제안: 신청은 일정대로 열되 첫날 접수 상황을 보고 추가 마감 여부를 중간 확인 (확인 필요)",
@@ -5459,6 +5562,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "pilot-cond-5": [
     {
       id: "cf-pilot-5-async",
+      posture: "gate",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 5분 채팅 질문", en: "+ 5m chat thread" },
       patchLine: {
         ko: "제안: 당일 순서표 확정 전 채팅 스레드에서 못 다 한 현장 진행 질문을 먼저 모으기 (확인 필요)",
@@ -5477,6 +5582,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-pilot-5-walk",
+      posture: "parallel",
+      requiredProbeStance: "proceed",
       chipLabel: { ko: "+ 10분 질문 시간", en: "+ 10m walk-through" },
       patchLine: {
         ko: "제안: 현장 동선을 맞출 때 10분간 부스 안내와 질문 응대 의문점을 함께 확인 (확인 필요)",
@@ -5497,6 +5604,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "critique-cond-1": [
     {
       id: "cf-critique-1-light",
+      posture: "gate",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 짧은 문구 비교", en: "+ Test shorter copy" },
       patchLine: {
         ko: "제안: 3단계 안내는 유지하되 처음 보는 손님이 읽기 쉬운 짧은 문구 안을 먼저 비교 (확인 필요)",
@@ -5515,6 +5624,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-critique-1-skip",
+      posture: "parallel",
+      requiredProbeStance: "proceed",
       chipLabel: { ko: "+ 접기 버튼 추가", en: "+ Add collapse link" },
       patchLine: {
         ko: "제안: 상단 3단계 안내는 그대로 넣되 바로 접거나 넘기는 버튼을 함께 배치 (확인 필요)",
@@ -5535,6 +5646,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "critique-cond-2": [
     {
       id: "cf-critique-2-threshold",
+      posture: "gate",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 바로 닫으면 늦추기", en: "+ Hold if closed" },
       patchLine: {
         ko: "제안: 열자마자 쿠폰 팝업을 띄우되 바로 닫는 사람이 많으면 상품 둘러본 뒤로 이동 (기준 확인 필요)",
@@ -5553,6 +5666,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-critique-2-ab",
+      posture: "parallel",
+      requiredProbeStance: "unverifiable",
       chipLabel: { ko: "+ 두 시점 짧은 비교", en: "+ Compare both" },
       patchLine: {
         ko: "제안: 열자마자 노출과 상품 둘러본 뒤 노출 두 가지를 짧게 비교해 클릭·닫기 반응 확인 (확인 필요)",
@@ -5573,6 +5688,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "critique-cond-3": [
     {
       id: "cf-critique-3-split",
+      posture: "gate",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 흐름·문구 분담", en: "+ Split flow & copy" },
       patchLine: {
         ko: "제안: 전체 구성 초안과 최종 안내 문구·이미지 수정 범위를 게시 전 단계에서 나눠 맡기 (확인 필요)",
@@ -5591,6 +5708,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-critique-3-checkpoint",
+      posture: "parallel",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 중간 함께 보기", en: "+ Mid edit pass" },
       patchLine: {
         ko: "제안: 초안 담당은 유지하되 올리기 직전이 아닌 중간 시점에 문구·이미지를 함께 수정 (확인 필요)",
@@ -5611,6 +5730,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "advisor-cond-1": [
     {
       id: "cf-advisor-1-trade",
+      posture: "gate",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 기존 순서 축소", en: "+ Trim old item" },
       patchLine: {
         ko: "제안: 저녁 팀 퀴즈를 넣되 3주 안에 맞추기 위해 줄일 기존 일정과 담당을 먼저 확정 (확인 필요)",
@@ -5629,6 +5750,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-advisor-1-optional",
+      posture: "parallel",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 퀴즈 선택 진행", en: "+ Make quiz optional" },
       patchLine: {
         ko: "제안: 숙소·식사 예약을 먼저 끝내고 준비 여유가 남을 때 저녁 팀 퀴즈를 추가 (확인 필요)",
@@ -5649,6 +5772,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "advisor-cond-2": [
     {
       id: "cf-advisor-2-cap",
+      posture: "gate",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 토론 시간 상한", en: "+ Cap time limit" },
       patchLine: {
         ko: "제안: 조별 토론 질문은 유지하되 조별 진행 시간 상한과 넘칠 때 규칙을 미리 고정 (확인 필요)",
@@ -5667,6 +5792,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-advisor-2-tier",
+      posture: "parallel",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 필수·선택 구분", en: "+ Core vs optional" },
       patchLine: {
         ko: "제안: 조별 토론 질문을 필수 질문과 시간 남을 때 묻는 선택 질문으로 미리 구분 (확인 필요)",
@@ -5687,6 +5814,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "advisor-cond-3": [
     {
       id: "cf-advisor-3-cutoff",
+      posture: "gate",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 마감 기준일 설정", en: "+ Set cutoff date" },
       patchLine: {
         ko: "제안: 특정 날짜까지 강당 변경 답이 없으면 대체 공간으로 전환하는 기준일 명시 (확인 필요)",
@@ -5705,6 +5834,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-advisor-3-prep",
+      posture: "parallel",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 기존 공간 병행 준비", en: "+ Prep backup room" },
       patchLine: {
         ko: "제안: 강당 변경 답을 기다리는 동안 기존 예약 공간 기준으로 준비를 병행 (확인 필요)",
@@ -5725,6 +5856,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "incident-cond-1": [
     {
       id: "cf-incident-1-joint",
+      posture: "gate",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 창고 먼저 합동확인", en: "+ Check box stock" },
       patchLine: {
         ko: "제안: 주문 마감 시간을 바꾸기 전 창고 박스 재고와 택배 수거 시간을 함께 확인 (확인 필요)",
@@ -5743,6 +5876,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-incident-1-follow",
+      posture: "parallel",
+      requiredProbeStance: "proceed",
       chipLabel: { ko: "+ 변경 후 당일 점검", en: "+ Same-day check" },
       patchLine: {
         ko: "제안: 마감 변경 안내를 먼저 올리되 당일 안에 창고 박스·택배 수거 시간 확인을 고정 (확인 필요)",
@@ -5763,6 +5898,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "incident-cond-2": [
     {
       id: "cf-incident-2-alert",
+      posture: "gate",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 간단한 알림 병행", en: "+ Add quick alert" },
       patchLine: {
         ko: "제안: 정식 알림 규칙은 다음 달로 두되 대량 주문 시 간단한 미리 알림만 이번 주 함께 반영 (확인 필요)",
@@ -5781,6 +5918,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-incident-2-dash",
+      posture: "parallel",
+      requiredProbeStance: "proceed",
       chipLabel: { ko: "+ 하루 한 번 확인", en: "+ Daily check-in" },
       patchLine: {
         ko: "제안: 이번 주는 마감 안내만 바꾸되 다음 달 알림 전까지 오후 주문량 매일 확인 (확인 필요)",
@@ -5801,6 +5940,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
   "incident-cond-3": [
     {
       id: "cf-incident-3-ticket",
+      posture: "gate",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 창고 확인 추가", en: "+ Add check task" },
       patchLine: {
         ko: "제안: 점검 후속 목록에 창고 박스 재고와 택배 수거 시간 확인 할 일을 별도 등록 (확인 필요)",
@@ -5819,6 +5960,8 @@ const PRESET_COUNTERFACTUALS_MAP: Record<
     },
     {
       id: "cf-incident-3-review",
+      posture: "parallel",
+      requiredProbeStance: "gate",
       chipLabel: { ko: "+ 다음 주 확인 예약", en: "+ Next-week check" },
       patchLine: {
         ko: "제안: 마감 안내 공유 뒤 다음 주 정기 점검 첫 안건으로 창고 박스·수거 시간 확인을 예약 (확인 필요)",
@@ -6127,6 +6270,7 @@ function resolveSelectedCounterfactualOption(
         id: found.id,
         conditionId: cond.id,
         posture: found.posture ?? (foundIdx === 0 ? "gate" : "parallel"),
+        requiredProbeStance: found.requiredProbeStance,
         chipLabel: found.chipLabel[lang],
         patchLine: found.patchLine[lang],
         followUpClause: found.followUpClause[lang],
@@ -6145,6 +6289,197 @@ function resolveSelectedCounterfactualOption(
   }
   const customPair = buildCustomCounterfactualsForCondition(cond, topicTitle, lang);
   return customPair.find((item) => item.id === selectedOptionId) ?? null;
+}
+
+function trimShortPairStep(raw: string, lang: "en" | "ko"): string {
+  const cleaned = raw.replace(/\s+/g, " ").trim().replace(/[.。·,:;]+$/g, "");
+  if (!cleaned) return lang === "ko" ? "확인" : "Check";
+  if (lang === "ko") {
+    const words = cleaned.split(/\s+/);
+    const candidate = words[0].length >= 2 ? words[0] : cleaned;
+    return candidate.length <= 6 ? candidate : candidate.slice(0, 6);
+  }
+  const words = cleaned.split(/\s+/).slice(0, 2).join(" ");
+  return words.length <= 14 ? words : words.slice(0, 14).trim();
+}
+
+export function getTopicActionShortPair(
+  opt: TopicActionOption,
+  lang: "en" | "ko",
+): [string, string] {
+  if (opt.shortPair && opt.shortPair[0]?.trim() && opt.shortPair[1]?.trim()) {
+    return [opt.shortPair[0].trim(), opt.shortPair[1].trim()];
+  }
+  const ko = lang === "ko";
+  const firstRaw = opt.trackVisual.firstStep?.trim() ?? "";
+  if (firstRaw.includes("→")) {
+    const parts = firstRaw
+      .split("→")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length >= 2) {
+      return [
+        trimShortPairStep(parts[0], lang),
+        trimShortPairStep(parts[1], lang),
+      ];
+    }
+  }
+  const first = trimShortPairStep(firstRaw || opt.label, lang);
+  const secondFallback =
+    opt.polarity === "unsure"
+      ? ko
+        ? "확인"
+        : "Check"
+      : opt.polarity === "defer"
+        ? ko
+          ? "확정"
+          : "Lock"
+        : opt.polarity === "gate"
+          ? ko
+            ? "시작"
+            : "Start"
+          : ko
+            ? "보완"
+            : "Adjust";
+  const second = opt.trackVisual.secondStep?.trim()
+    ? trimShortPairStep(opt.trackVisual.secondStep, lang)
+    : secondFallback;
+  return [first, second];
+}
+
+const TRIGGER_STOP_WORDS = new Set([
+  "the",
+  "and",
+  "for",
+  "with",
+  "that",
+  "this",
+  "from",
+  "into",
+  "will",
+  "have",
+  "been",
+  "were",
+  "what",
+  "when",
+  "where",
+  "about",
+  "there",
+  "their",
+  "they",
+  "would",
+  "could",
+  "should",
+  "your",
+  "just",
+  "then",
+  "than",
+  "also",
+  "very",
+  "really",
+  "기준",
+  "시점",
+  "여부",
+  "관련",
+  "부분",
+  "대한",
+  "정도",
+  "우리",
+  "지금",
+  "일단",
+  "그냥",
+  "조금",
+  "아까",
+  "진행",
+  "확정",
+]);
+
+const TRIGGER_CUE_KO_RE =
+  /(?:먼저|전[에]?|확인|점검|기준|제한|상한|마감|질문|주차|약도|출입구|좌석|마이크|팝업|길이|분담|대체|박스|재고|수거|알림|잠깐|혹시|아직|그런데|모자라|늦어|밀리|줄이|건너뛰|바로|우선|빠듯|다음\s*주|다음\s*달|나중에|그대로)/;
+const TRIGGER_CUE_EN_RE =
+  /\b(?:before|first|check|checking|verify|cap|limit|backup|cutoff|delay|skip|question|questions|parking|entrance|chairs?|seats?|mics?|microphones?|pop-?up|shorter|trim|split|box|boxes|stock|pickup|alert|heads-?up|wait|unless|actually|two\s+hours|at\s+risk|lock|right\s+away|next\s+week|next\s+month|later|as-?is)\b/i;
+
+export function extractQuoteTriggerPhrase(
+  quote: string,
+  conditionLabel: string,
+  lang: "ko" | "en",
+): string | null {
+  const raw = quote ?? "";
+  if (raw.trim().length < 8) return null;
+
+  const words: Array<{ text: string; start: number; end: number }> = [];
+  const wordRe = /\S+/g;
+  let match: RegExpExecArray | null;
+  while ((match = wordRe.exec(raw)) !== null) {
+    words.push({
+      text: match[0],
+      start: match.index,
+      end: match.index + match[0].length,
+    });
+  }
+  if (words.length < 3) return null;
+
+  const condTokens = Array.from(
+    new Set(
+      (conditionLabel ?? "")
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s]/gu, " ")
+        .split(/\s+/)
+        .map((t) => t.trim())
+        .filter((t) => t.length >= (lang === "ko" ? 2 : 3) && !TRIGGER_STOP_WORDS.has(t)),
+    ),
+  );
+
+  const minW = 2;
+  const maxW = Math.min(lang === "ko" ? 4 : 5, words.length - 1);
+  if (maxW < minW) return null;
+  const maxCharLen = Math.max(18, Math.floor(raw.length * 0.72));
+
+  let bestPhrase: string | null = null;
+  let bestScore = 0;
+
+  for (let i = 0; i < words.length; i += 1) {
+    for (let len = minW; len <= maxW && i + len <= words.length; len += 1) {
+      const slice = raw.slice(words[i].start, words[i + len - 1].end);
+      if (slice.length > maxCharLen) continue;
+      const lower = slice.toLowerCase();
+
+      let score = 0;
+      const matchedCond = new Set<string>();
+      for (const tok of condTokens) {
+        const stem = lang === "ko" ? tok.slice(0, Math.min(tok.length, 3)) : tok.slice(0, Math.min(tok.length, 5));
+        if (lower.includes(tok) || (stem.length >= (lang === "ko" ? 2 : 4) && lower.includes(stem))) {
+          matchedCond.add(tok);
+        }
+      }
+      score += matchedCond.size * 5;
+
+      const cueHit = lang === "ko" ? TRIGGER_CUE_KO_RE.test(slice) : TRIGGER_CUE_EN_RE.test(slice);
+      if (cueHit) score += 2;
+
+      if (score <= 0) continue;
+
+      // Prefer cohesive phrases without crossing sentence boundaries
+      if (/[.?!]\s/.test(slice)) score -= 3;
+      // Slight preference for compact 2-3 word spans when scores tie
+      const compactnessBonus = len <= 3 ? 0.5 : 0;
+      const totalScore = score + compactnessBonus;
+
+      if (totalScore > bestScore) {
+        bestScore = totalScore;
+        bestPhrase = slice;
+      }
+    }
+  }
+
+  if (!bestPhrase) return null;
+
+  const trimmed = bestPhrase
+    .replace(/^["'“”‘’(]+/, "")
+    .replace(/["'“”‘’.,!?;:)]+$/, "")
+    .trim();
+  const candidate = trimmed.length >= 3 && raw.includes(trimmed) ? trimmed : bestPhrase;
+  return candidate.length >= 3 && raw.includes(candidate) ? candidate : null;
 }
 
 export function getTopicExecutionSpec(params: {
@@ -6170,6 +6505,7 @@ export function getTopicExecutionSpec(params: {
       actionOptions: presetTopicSpec.actionOptions.map((opt) => ({
         id: opt.id,
         label: opt.label[lang],
+        shortPair: opt.shortPair[lang],
         trackVisual: {
           firstStep: opt.trackVisual.firstStep[lang],
           ...(opt.trackVisual.secondStep
@@ -6191,6 +6527,7 @@ export function getTopicExecutionSpec(params: {
       {
         id: `${topic.id}-proceed`,
         label: ko ? "바로 시작" : "Start now",
+        shortPair: ko ? ["시작", "보완"] : ["Start", "Adjust"],
         trackVisual: {
           firstStep: ko ? "바로 시작" : "Start now",
           secondStep: ko ? "나중에 다듬기" : "Adjust later",
@@ -6202,6 +6539,7 @@ export function getTopicExecutionSpec(params: {
       {
         id: `${topic.id}-gate`,
         label: ko ? "기준 확인 후" : "Check first",
+        shortPair: ko ? ["확인", "시작"] : ["Check", "Start"],
         trackVisual: {
           firstStep: ko ? "기준 확인" : "Check rule",
           secondStep: ko ? "바로 시작" : "Start work",
@@ -6213,6 +6551,7 @@ export function getTopicExecutionSpec(params: {
       {
         id: `${topic.id}-defer`,
         label: ko ? "다시 논의" : "Reopen",
+        shortPair: ko ? ["재논의", "확정"] : ["Reopen", "Lock"],
         trackVisual: {
           firstStep: ko ? "다시 논의" : "Reopen",
         },
@@ -6223,6 +6562,7 @@ export function getTopicExecutionSpec(params: {
       {
         id: `${topic.id}-unsure`,
         label: ko ? "잘 모름" : "Not sure",
+        shortPair: ko ? ["모름", "확인"] : ["Unsure", "Check"],
         trackVisual: {
           firstStep: ko ? "확인 필요" : "Unclear",
         },
@@ -6253,6 +6593,7 @@ export function getRowCounterfactuals(params: {
           id: spec.id,
           conditionId: cond.id,
           posture: spec.posture ?? (idx === 0 ? "gate" : "parallel"),
+          requiredProbeStance: spec.requiredProbeStance,
           chipLabel: spec.chipLabel[lang],
           patchLine: spec.patchLine[lang],
           followUpClause: spec.followUpClause[lang],
@@ -8309,16 +8650,29 @@ export function getRowExecutionAudit(params: {
     }
   }
 
-  const allConditionsCovered =
-    openConditions.length > 0
-      ? openConditions.every(
-          (c) =>
-            Boolean(selectedCounterfactuals[c.id]) ||
-            satisfiedConditionIds.has(c.id),
-        )
-      : Boolean(liveRedline?.isEdited && liveRedline.allClosed);
+  const repairEval = evaluateRowRepairState({
+    row,
+    collision,
+    selectedCounterfactuals,
+    lang,
+  });
+  const hasInternalOrderConflict = Boolean(repairEval.hasInternalOrderConflict);
+  const coveredByPatch = new Set(
+    repairEval.activePatches.map((p) => p.conditionId),
+  );
+  const rewriteActive = Boolean(liveRedline?.isEdited);
+  const rewriteContradicted = Boolean(liveRedline?.hasContradiction);
+
+  const allConditionsCovered = rewriteActive
+    ? !rewriteContradicted &&
+      (openConditions.length > 0
+        ? openConditions.every((c) => satisfiedConditionIds.has(c.id))
+        : Boolean(liveRedline?.allClosed))
+    : !hasInternalOrderConflict &&
+      openConditions.length > 0 &&
+      openConditions.every((c) => coveredByPatch.has(c.id));
   const repairedByRewrite =
-    allConditionsCovered && satisfiedConditionIds.size > 0;
+    rewriteActive && allConditionsCovered && openConditions.length > 0;
 
   let verdict: MinutesExecutionAudit["verdict"];
   if (allConditionsCovered) {
@@ -9235,6 +9589,7 @@ export function buildTurnDotMap(params: {
 
     // Evaluate custom rewrite satisfaction for this row's open conditions
     const satisfiedConditionIds = new Set<string>();
+    let rowRewriteActive = false;
     const rawDraft = customMinutesRewrites[row.id];
     if (rawDraft && rawDraft.trim().length > 0) {
       const redline = evaluateLiveMinutesRewrite({
@@ -9245,6 +9600,7 @@ export function buildTurnDotMap(params: {
         lang,
       });
       if (redline.isEdited) {
+        rowRewriteActive = true;
         for (const chk of redline.checks) {
           if (chk.satisfied && chk.conditionId) {
             satisfiedConditionIds.add(chk.conditionId);
@@ -9325,8 +9681,9 @@ export function buildTurnDotMap(params: {
       if (isRowVerified) {
         state = "kept";
       } else if (
-        selectedCounterfactuals[cond.id] ||
-        satisfiedConditionIds.has(cond.id)
+        rowRewriteActive
+          ? satisfiedConditionIds.has(cond.id)
+          : Boolean(selectedCounterfactuals[cond.id])
       ) {
         state = "waiting";
       } else {
@@ -10296,11 +10653,17 @@ function isConditionalActionStance(
   );
 }
 
+const SKIP_CHECK_PROCEED_RE =
+  /\b(?:do\s+not|don't|does\s+not|doesn't|never|no\s+need(?:\s+to)?|without(?:\s+(?:any|first))?|skip(?:ping)?)\s+(?:check(?:ing)?|verify(?:ing)?|confirm(?:ing)?|test(?:ing)?|wait(?:ing)?|hold(?:ing)?|set(?:ting)?\s+(?:a\s+)?(?:cap|limit)|add(?:ing)?|attach(?:ing)?|include|includ(?:ing))\b|\bbefore\s+(?:checking|testing|confirming|verifying|reviewing)\b|(?:확인|점검|테스트|검토|제한|상한|주차|약도)\s*(?:없이|하지\s*않|하지\s*말|하지\s*마|안\s*하|안\s*해|안\s*함|생략|건너뛰|전[에]?\s*바로)/i;
+
+const AFTER_EXECUTION_PROCEED_RE =
+  /\b(?:check|verify|confirm|test|review)\b[^.!?;\n]{0,80}\bafter\s+(?:sending|sent|starting|started|launching|launched|opening|opened|publishing|published|shipping|shipped|applying|applied)\b|\b(?:send|start|launch|open|publish|ship)(?:\s+(?:out|the|our|[a-z-]+)){0,3}\s+(?:first|immediately|right\s+away)\b[^.!?;\n]{0,80}\b(?:then|and|later)\b[^.!?;\n]{0,40}\b(?:check|verify|confirm|test|review)\b|(?:발송|보낸|보내고|시작|오픈|게시|적용)\s*(?:뒤|후|이후|하고\s*나서|한\s*뒤|한\s*후)[^.!?;\n]{0,60}(?:확인|점검|테스트|검토)|(?:먼저|바로|일단)(?:\s*[가-힣A-Za-z0-9]+){0,2}\s*(?:발송|보내|보낸|시작|진행|오픈|열|게시|올리|적용)(?:하고|한\s*(?:뒤|후)|고)[^.!?;\n]{0,80}(?:확인|점검|테스트|검토|준비)/i;
+
 const REQUIRED_GATE_RE =
-  /먼저\s*확인|확인\s*(?:뒤|후)|점검\s*(?:뒤|후)|기준.*먼저|승인\s*(?:뒤|후)|보류|멈추|확정\s*전|확인하고\s*(?:시작|진행|발송|보내)|확인한\s*(?:뒤|후)|점검한\s*(?:뒤|후)|\bbefore\s+(?:sending|starting|launching|shipping|moving|announcing|posting)\b|\bafter\s+(?:checking|confirming|verifying|reviewing|approving|testing)\b|\bhold\s+until\b|\bwait\s+until\b|\bcheck\s+first\b|\bverify\s+first\b|\bconfirm\s+first\b/i;
+  /먼저\s*(?:확인|점검|테스트|확정|설정|비교|분담|등록)|확인\s*(?:뒤|후)|점검\s*(?:뒤|후)|발송\s*직전|시작\s*직전|게시\s*직전|오픈\s*직전|발송\s*전[에]?|보내기\s*전[에]?|시작\s*전[에]?|열기\s*전[에]?|게시\s*전[에]?|올리기\s*전[에]?|변경\s*전[에]?|바꾸기\s*전[에]?|기준.*먼저|승인\s*(?:뒤|후)|보류|멈추|확정\s*전|(?:확인|점검|테스트|검토|확정|설정|비교|분담|첨부)[^.!?;\n]{0,40}(?:한\s*(?:뒤|후)|하고\s*(?:나서)?|다음[에]?|후[에]?)[^.!?;\n]{0,30}(?:발송|보내|시작|진행|오픈|열|게시|적용)|\b(?:right\s+)?before\s+(?:sending|starting|launching|shipping|moving|announcing|posting|opening|publishing|changing|applying)\b|\bafter\s+(?:checking|confirming|verifying|reviewing|approving|testing|locking|setting)\b|\b(?:check|verify|confirm|test|review|set|lock|agree|assign|compare|attach|add)\b[^.!?;\n]{0,80}\b(?:and\s+then|then)\b[^.!?;\n]{0,50}\b(?:send|start|launch|ship|open|publish|move|proceed|apply|post|run|go\s+ahead)\b|\bhold\s+until\b|\bwait\s+until\b|\bcheck\s+first\b|\bverify\s+first\b|\bconfirm\s+first\b|\b(?:set|lock|assign|compare|split)\b[^.!?;\n]{0,40}\bbefore\b/i;
 
 const REQUIRED_PROCEED_RE =
-  /바로\s*(?:진행|시작|발송|배포|보내|열기|띄우)|먼저\s*(?:진행|시작|발송|배포|움직)|\bstart\s+now\b|\bproceed\s+immediately\b|\bgo\s+ahead\s+now\b|\bship\s+immediately\b|\bsend\s+(?:right\s+away|immediately)\b|\blaunch\s+now\b/i;
+  /바로\s*(?:진행|시작|발송|배포|보내|열기|열고|띄우|앞당기|적용|게시|공개|올리)|먼저\s*(?:진행|시작|발송|배포|보내|움직|열기|열고|올리)|\bstart\s+(?:now|immediately|right\s+away)\b|\bproceed\s+(?:immediately|right\s+away|now)\b|\bgo\s+ahead\s+(?:now|immediately|right\s+away)\b|\bship\s+(?:immediately|right\s+away|now)\b|\bsend\s+(?:right\s+away|immediately|now)\b|\blaunch\s+(?:now|immediately|right\s+away)\b|\bopen\s+(?:right\s+away|immediately|now)\b|\bpublish\s+(?:immediately|right\s+away|now)\b|\bapply\s+(?:immediately|right\s+away|now)\b/i;
 
 export function inferRequiredStanceForRow(params: {
   row: DecisionLedgerRow;
@@ -10308,7 +10671,7 @@ export function inferRequiredStanceForRow(params: {
   customMinutesRewrites?: Record<string, string>;
   presetId?: string;
   lang: "en" | "ko";
-}): "gate" | "proceed" | "any" {
+}): "gate" | "proceed" | "unverifiable" | "any" {
   const {
     row,
     selectedCounterfactuals = {},
@@ -10319,26 +10682,28 @@ export function inferRequiredStanceForRow(params: {
 
   const rawRewrite = customMinutesRewrites[row.id]?.trim() ?? "";
   if (rawRewrite.length > 0) {
+    if (SKIP_CHECK_PROCEED_RE.test(rawRewrite) || AFTER_EXECUTION_PROCEED_RE.test(rawRewrite)) {
+      return "proceed";
+    }
     if (REQUIRED_GATE_RE.test(rawRewrite)) return "gate";
     if (REQUIRED_PROCEED_RE.test(rawRewrite)) return "proceed";
-    return "any";
+    return "unverifiable";
   }
 
-  const activeCfs: Array<{ posture: "gate" | "parallel"; patchLine: string }> =
-    [];
+  // Strictly language-independent structured metadata for preset & custom counterfactuals (NEVER localized patchLine regex!)
+  const activeRequiredStances: Array<"gate" | "proceed" | "clarify" | "unverifiable"> = [];
   for (const cond of row.openConditions) {
     const cfId = selectedCounterfactuals[cond.id];
     if (!cfId) continue;
     const presetPair =
-      presetId !== "custom" ? PRESET_COUNTERFACTUALS_MAP[cond.id] : undefined;
+      presetId !== "custom"
+        ? PRESET_COUNTERFACTUALS_MAP[cond.id]
+        : PRESET_COUNTERFACTUALS_MAP[cond.id];
     if (presetPair) {
       const idx = presetPair.findIndex((spec) => spec.id === cfId);
       if (idx >= 0) {
         const spec = presetPair[idx];
-        activeCfs.push({
-          posture: spec.posture ?? (idx === 0 ? "gate" : "parallel"),
-          patchLine: spec.patchLine[lang],
-        });
+        activeRequiredStances.push(spec.requiredProbeStance);
         continue;
       }
     }
@@ -10349,27 +10714,21 @@ export function inferRequiredStanceForRow(params: {
     );
     const matchedCustom = customPair.find((opt) => opt.id === cfId);
     if (matchedCustom) {
-      activeCfs.push({
-        posture: matchedCustom.posture,
-        patchLine: matchedCustom.patchLine,
-      });
+      activeRequiredStances.push(
+        matchedCustom.requiredProbeStance ??
+          (matchedCustom.posture === "gate" ? "gate" : "proceed"),
+      );
     }
   }
 
-  if (activeCfs.length > 0) {
-    if (
-      activeCfs.some(
-        (cf) => cf.posture === "gate" || REQUIRED_GATE_RE.test(cf.patchLine),
-      )
-    ) {
+  if (activeRequiredStances.length > 0) {
+    if (activeRequiredStances.includes("unverifiable")) {
+      return "unverifiable";
+    }
+    if (activeRequiredStances.includes("gate")) {
       return "gate";
     }
-    if (
-      activeCfs.some(
-        (cf) =>
-          cf.posture === "parallel" || REQUIRED_PROCEED_RE.test(cf.patchLine),
-      )
-    ) {
+    if (activeRequiredStances.includes("proceed")) {
       return "proceed";
     }
   }
@@ -10381,7 +10740,7 @@ export function evaluateExecutionCompatibility(params: {
   rowId: string;
   selfChoice?: ConditionalActionStance | null;
   peerChoices?: Array<ConditionalActionStance | null | undefined>;
-  requiredStance?: "gate" | "proceed" | "any";
+  requiredStance?: "gate" | "proceed" | "unverifiable" | "any";
   sourceHint?: EvidenceSourceKind;
   protectSmallTeam?: boolean;
   lang: "en" | "ko";
@@ -10441,12 +10800,14 @@ export function evaluateExecutionCompatibility(params: {
     status = "insufficient-data";
   } else if (proceedCount >= 1 && (gateCount >= 1 || clarifyCount >= 1)) {
     status = "incompatible";
-  } else if (requiredStance === "gate" && proceedCount === observedCount) {
-    status = "draft-mismatch";
-  } else if (requiredStance === "proceed" && gateCount === observedCount) {
-    status = "draft-mismatch";
   } else if (clarifyCount === observedCount) {
     status = "deadlock-risk";
+  } else if (requiredStance === "unverifiable") {
+    status = "insufficient-data";
+  } else if (requiredStance === "gate" && gateCount === 0) {
+    status = "draft-mismatch";
+  } else if (requiredStance === "proceed" && proceedCount === 0) {
+    status = "draft-mismatch";
   } else {
     status = "compatible";
   }
@@ -10518,13 +10879,22 @@ export function evaluateExecutionCompatibility(params: {
           ? "같은 조건 아래 서로 부딪히는 행동 선택이 없었어요."
           : "No incompatible action order appeared under the same trigger.";
   } else {
-    headline = ko
-      ? "순서가 맞는지 보려면 팀원 답이 더 필요해요"
-      : "More independent answers are needed to check execution compatibility";
-    detail =
-      outOfScopeCount > 0 && observedCount === 0
+    headline =
+      requiredStance === "unverifiable"
         ? ko
-          ? "역할 밖이거나 보류한 응답은 충돌이나 합의로 치지 않아요. 담당하는 쪽의 팀원 답을 더 모아 주세요."
+          ? "지금 질문 선택지만으로는 이 문구의 실행 방식을 자동 검증할 수 없어요"
+          : "Current probe choices cannot automatically verify this specific wording"
+        : ko
+          ? "순서가 맞는지 보려면 팀원 답이 더 필요해요"
+          : "More independent answers are needed to check execution compatibility";
+    detail =
+      requiredStance === "unverifiable"
+        ? ko
+          ? "팀 메시지로 구체적인 실행 조건을 직접 맞춰 주세요. 자동 완료(재확인됨)로 표시하지 않았어요."
+          : "Confirm the exact execution steps directly in your team message; this stays unverified rather than claiming recheck approval."
+        : outOfScopeCount > 0 && observedCount === 0
+          ? ko
+            ? "역할 밖이거나 보류한 응답은 충돌이나 합의로 치지 않아요. 담당하는 쪽의 팀원 답을 더 모아 주세요."
           : "Out-of-scope answers do not count as conflict or agreement. Gather answers from roles involved in this step."
         : ko
           ? "실제로 움직일 팀원 답이 더 모여야 순서가 엇갈리는지 볼 수 있어요. 역할 밖 응답은 계산에서 빠져요."
@@ -10569,26 +10939,34 @@ export function buildRowVerificationState(params: {
   const coveredByPatch = new Set(
     (evaluation?.activePatches ?? []).map((p) => p.conditionId),
   );
+  const rewriteActive = Boolean(liveRedline?.isEdited);
+  const rewriteContradicted = Boolean(liveRedline?.hasContradiction);
   const coveredByRedline = new Set(
-    liveRedline?.isEdited
-      ? liveRedline.checks
+    rewriteActive && !rewriteContradicted
+      ? liveRedline!.checks
           .filter((c) => c.satisfied && c.conditionId)
           .map((c) => c.conditionId as string)
       : [],
   );
 
-  const lineUpdated =
-    (evaluation?.activePatches.length ?? 0) > 0 ||
-    Boolean(liveRedline?.isEdited && liveRedline.hasAnyClosed);
+  const lineUpdated = rewriteActive
+    ? Boolean(!rewriteContradicted && liveRedline?.hasAnyClosed)
+    : (evaluation?.activePatches.length ?? 0) > 0;
 
-  const hasInternalOrderConflict = Boolean(evaluation?.hasInternalOrderConflict);
-  const allOpenCovered =
-    row.openConditions.length > 0
-      ? row.openConditions.every(
-          (c) => coveredByPatch.has(c.id) || coveredByRedline.has(c.id),
-        )
+  // An active edited rewrite supersedes prior card selections, so stale card conflicts never lock out a valid rewrite.
+  const hasInternalOrderConflict =
+    !rewriteActive && Boolean(evaluation?.hasInternalOrderConflict);
+  const hasBlockingConflict =
+    hasInternalOrderConflict || (rewriteActive && rewriteContradicted);
+  const allOpenCovered = rewriteActive
+    ? !rewriteContradicted &&
+      (row.openConditions.length > 0
+        ? row.openConditions.every((c) => coveredByRedline.has(c.id))
+        : true)
+    : row.openConditions.length > 0
+      ? row.openConditions.every((c) => coveredByPatch.has(c.id))
       : true;
-  const modelAligned = !hasInternalOrderConflict && allOpenCovered;
+  const modelAligned = !hasBlockingConflict && allOpenCovered;
 
   const hasObservedTeamRecheck = Boolean(
     modelAligned &&
@@ -10599,13 +10977,16 @@ export function buildRowVerificationState(params: {
   );
   const teamRechecked = hasObservedTeamRecheck;
 
-  const stage: VerificationStage = hasObservedTeamRecheck
-    ? "recheck-verified"
-    : row.resolution.status === "resolved"
-      ? "self-marked"
-      : modelAligned
-        ? "model-aligned"
-        : "open";
+  // Unresolved order conflict or negated rewrite takes precedence over manual resolved mark
+  const stage: VerificationStage = hasBlockingConflict
+    ? "open"
+    : hasObservedTeamRecheck
+      ? "recheck-verified"
+      : row.resolution.status === "resolved"
+        ? "self-marked"
+        : modelAligned
+          ? "model-aligned"
+          : "open";
 
   let source: EvidenceSourceKind;
   if (
@@ -10663,13 +11044,21 @@ export function buildRowVerificationState(params: {
               : "The missing condition is written in. Independent team recheck is still needed before marking verified.";
   } else {
     statusLabel = ko ? "아직 비어 있어요" : "Still open";
-    detailLabel = lineUpdated
+    detailLabel = hasInternalOrderConflict
       ? ko
-        ? "일부 조건은 채웠지만 아직 비어 있는 확인 기준이 남아 있어요."
-        : "Some checks are filled, though at least one open condition still remains."
-      : ko
-        ? "회의록 문장만으로는 시작 전 확인 기준이나 순서가 비어 있어요."
-        : "The minutes line alone leaves pre-check timing or conditions open.";
+        ? "선택한 제안 중 선행 확인과 병행 착수가 섞여 있어요. 순서를 하나로 맞춰 주세요."
+        : "Selected proposals mix pre-start gating and parallel launch. Align the order first."
+      : rewriteContradicted
+        ? ko
+          ? "직접 수정한 문장에 확인을 건너뛰는 표현이 있어 조건이 채워지지 않았어요."
+          : "The edited line skips or negates a required check, so open conditions remain unfilled."
+        : lineUpdated
+          ? ko
+            ? "일부 조건은 채웠지만 아직 비어 있는 확인 기준이 남아 있어요."
+            : "Some checks are filled, though at least one open condition still remains."
+          : ko
+            ? "회의록 문장만으로는 시작 전 확인 기준이나 순서가 비어 있어요."
+            : "The minutes line alone leaves pre-check timing or conditions open.";
   }
 
   return {

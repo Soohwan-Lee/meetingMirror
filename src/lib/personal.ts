@@ -2,6 +2,7 @@ import {
   buildDecisionLedger,
   buildLockedSpeakerAliasMap,
   extractNeutralTopics,
+  extractQuoteTriggerPhrase,
   maskLockedSpeakerNamesInText,
   type DecisionLedgerRow,
   type ExecutionCompatibilityResult,
@@ -90,15 +91,18 @@ export type PersonalCalibrationCard = {
   outcome: CalibrationOutcome;
   basis: ComparisonBasis;
   teamState: "split" | "aligned" | "unknown";
+  shortTeamStateLabel?: string;
   myActionLabel: string | null;
   myExpectation: RoomExpectation | null;
   teamSplitSummary: string;
   calibrationHeadline: string;
   calibrationDetail: string;
+  quoteHighlight?: string;
   missedMoment: {
     turnId: string;
     timestamp: string;
     quote: string;
+    quoteHighlight?: string;
     speakerRoleNote: string;
     observation: string;
   } | null;
@@ -951,11 +955,23 @@ function buildMissedMomentForRow(params: {
     focusPerson,
     lang,
   );
+  const rawHighlight = extractQuoteTriggerPhrase(
+    scrubbedQuote,
+    condLabel,
+    lang,
+  );
+  const verifiedHighlight =
+    rawHighlight &&
+    scrubbedQuote.includes(rawHighlight) &&
+    !containsProbeTextLeak(rawHighlight)
+      ? rawHighlight
+      : undefined;
 
   return {
     turnId: chosen.id,
     timestamp: chosen.timestamp,
     quote: scrubbedQuote,
+    ...(verifiedHighlight ? { quoteHighlight: verifiedHighlight } : {}),
     speakerRoleNote,
     observation: containsProbeTextLeak(scrubbedObs)
       ? ko
@@ -1461,6 +1477,25 @@ export function buildPersonalMirrorReport(args: {
         )
       : pickActionLabel(myStance, probe, customProbe, lang);
 
+    const shortTeamStateLabel =
+      teamState === "split"
+        ? ko
+          ? "시작 순서 갈림"
+          : "First steps split"
+        : teamState === "aligned"
+          ? ko
+            ? "시작 순서 같음"
+            : "First steps aligned"
+          : ko
+            ? "아직 알 수 없음"
+            : "Not enough answers";
+
+    const quoteHighlight =
+      missedMoment?.quoteHighlight &&
+      missedMoment.quote.includes(missedMoment.quoteHighlight)
+        ? missedMoment.quoteHighlight
+        : undefined;
+
     return {
       rowId: row.id,
       topicId: row.topicId,
@@ -1469,6 +1504,7 @@ export function buildPersonalMirrorReport(args: {
       outcome,
       basis,
       teamState,
+      shortTeamStateLabel,
       myActionLabel: resolvedMyActionLabel,
       myExpectation,
       teamSplitSummary: scrubNonFocusSpeakers(
@@ -1489,6 +1525,7 @@ export function buildPersonalMirrorReport(args: {
         focusPerson,
         lang,
       ),
+      ...(quoteHighlight ? { quoteHighlight } : {}),
       missedMoment,
       microHabit,
     };
