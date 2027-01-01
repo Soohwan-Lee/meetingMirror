@@ -57,6 +57,7 @@ import {
 import {
   buildDecisionLedger,
   buildMeetingBrief,
+  buildNotesOnlyDecisionLedger,
   buildRowVerificationState,
   buildTurnDotMap,
   computeRowCollisions,
@@ -72,10 +73,12 @@ import {
   getTopicConditionalProbe,
   getTopicExecutionSpec,
   inferRequiredStanceForRow,
+  parseActualMinutesLines,
   sanitizeStudyExportFields,
   shouldResetOnIdentitySwitch,
   type AttendeeProfile,
   type CollisionDimension,
+  type ConditionOrigin,
   type CounterfactualOption,
   type CustomAttendeeRoleInput,
   type DecisionLedgerRow,
@@ -100,9 +103,11 @@ import {
   type TopicFeel,
   type TurnDotItem,
   type TurnDotState,
+  type TwoWayReading,
   type VerificationStage,
 } from "@/lib/ledger";
 import {
+  buildDynamicProbeFallback,
   buildGroupFramingView,
   buildPersonalMirrorReport,
   computeProbeInputHash,
@@ -137,6 +142,7 @@ export type {
   CalibrationOutcome,
   CollisionDimension,
   ComparisonBasis,
+  ConditionOrigin,
   ConditionalActionStance,
   ConfidenceLevel,
   CounterfactualOption,
@@ -172,6 +178,7 @@ export type {
   TopicFeel,
   TurnDotItem,
   TurnDotState,
+  TwoWayReading,
   VerificationStage,
 };
 
@@ -415,6 +422,17 @@ function sanitizeStoredStringMap(raw: unknown): Record<string, string> {
   return out;
 }
 
+function sanitizeStoredBoolMap(raw: unknown): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (k.trim() && typeof v === "boolean") {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
 function createInitialPostProbe(): PostProbeState {
   return { G1: null, G2: null, G3: null };
 }
@@ -603,6 +621,7 @@ type PersistShape = {
   followUpDraftOverrides: Record<string, string>;
   selectedCounterfactuals: Record<string, string>;
   customMinutesRewrites: Record<string, string>;
+  attachedQuestions?: Record<string, string>;
   realityChecks: Record<string, RealityCheckOutcome>;
   nextMeetingDraft: string;
   nextMeetingIsDemo: boolean;
@@ -611,6 +630,7 @@ type PersistShape = {
   showSampleTeamHistory: boolean;
   conditionalProbes: Record<string, ConditionalActionStance>;
   recheckProbes: Record<string, ConditionalActionStance>;
+  recheckPrereqOwners?: Record<string, boolean>;
   recheckPackets: BlindPinPacket[];
   samplePeerProbesActive: boolean;
   actualMinutes: string;
@@ -767,6 +787,9 @@ type MeetingMirrorContextValue = {
   setFollowUpDraftOverride: (key: string, text: string | null) => void;
   customMinutesRewrites: Record<string, string>;
   setCustomMinutesRewrite: (rowId: string, text: string | null) => void;
+  attachedQuestions: Record<string, string>;
+  setAttachedQuestion: (rowId: string, question: string | null) => void;
+  isNotesOnlySession: boolean;
   realityChecks: Record<string, RealityCheckOutcome>;
   setRealityCheck: (conditionId: string, outcome: RealityCheckOutcome) => void;
   nextMeetingDraft: string;
@@ -791,6 +814,8 @@ type MeetingMirrorContextValue = {
     rowId: string,
     stance: ConditionalActionStance | null,
   ) => void;
+  recheckPrereqOwners: Record<string, boolean>;
+  setRecheckPrereqOwner: (rowId: string, owns: boolean) => void;
   recheckPackets: BlindPinPacket[];
   validRecheckPackets: BlindPinPacket[];
   importRecheckPacketCode: (
@@ -890,6 +915,7 @@ type MeetingMirrorContextValue = {
   startSession: () => void;
   startExample: (targetPresetId: string, customFocus?: string) => void;
   startDirectAudit: (targetPresetId?: string, customFocus?: string) => void;
+  startNotesOnlyAudit: (notesText: string) => void;
   retryAnalyze: () => Promise<boolean>;
   refineMoment: (momentId: string) => Promise<void>;
   recomposePortrait: () => Promise<void>;
@@ -1010,6 +1036,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const [customMinutesRewrites, setCustomMinutesRewrites] = useState<
     Record<string, string>
   >({});
+  const [attachedQuestions, setAttachedQuestions] = useState<
+    Record<string, string>
+  >({});
   const [realityChecks, setRealityChecks] = useState<
     Record<string, RealityCheckOutcome>
   >({});
@@ -1027,6 +1056,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   >({});
   const [recheckProbes, setRecheckProbes] = useState<
     Record<string, ConditionalActionStance>
+  >({});
+  const [recheckPrereqOwners, setRecheckPrereqOwners] = useState<
+    Record<string, boolean>
   >({});
   const [recheckPackets, setRecheckPackets] = useState<BlindPinPacket[]>([]);
   const [samplePeerProbesActive, setSamplePeerProbesActiveState] =
@@ -1092,12 +1124,14 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setFollowUpDraftOverrides({});
     setSelectedCounterfactuals({});
     setCustomMinutesRewrites({});
+    setAttachedQuestions({});
     setRealityChecks({});
     setNextMeetingDraftState("");
     setNextMeetingIsDemo(false);
     setNextMeetingDriftActive(false);
     setConditionalProbes({});
     setRecheckProbes({});
+    setRecheckPrereqOwners({});
     setRecheckProbeDraftSigs({});
     setRecheckPackets([]);
     setSamplePeerProbesActiveState(false);
@@ -1140,6 +1174,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         setRecheckProbeDraftSigs({});
         setConditionalProbes({});
         setRecheckProbes({});
+        setRecheckPrereqOwners({});
         setTopicActionChoices({});
         setActiveMirrorLensState("group");
         setPersonalViewVisits(0);
@@ -1174,6 +1209,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     let savedIsResearchMode = false;
     let savedPid = "";
     let savedTeamId = "";
+    let savedGroupFramingMode: GroupFramingMode = "artifact";
+    let savedGroupFramingExplicit = false;
     try {
       const raw =
         sessionStorage.getItem(STORAGE_KEY) ??
@@ -1379,6 +1416,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           }
           setCustomMinutesRewrites(cleanRewrites);
         }
+        if (saved.attachedQuestions) {
+          setAttachedQuestions(sanitizeStoredStringMap(saved.attachedQuestions));
+        }
         if (
           saved.realityChecks &&
           typeof saved.realityChecks === "object" &&
@@ -1516,6 +1556,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         if (saved.recheckProbes) {
           setRecheckProbes(sanitizeStoredProbeMap(saved.recheckProbes));
         }
+        if (saved.recheckPrereqOwners) {
+          setRecheckPrereqOwners(sanitizeStoredBoolMap(saved.recheckPrereqOwners));
+        }
         if (Array.isArray(saved.recheckPackets)) {
           setRecheckPackets(
             saved.recheckPackets.filter(
@@ -1572,9 +1615,11 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           saved.groupFramingMode === "anon" ||
           saved.groupFramingMode === "artifact"
         ) {
+          savedGroupFramingMode = saved.groupFramingMode;
           setGroupFramingModeState(saved.groupFramingMode);
         }
         if (typeof saved.groupFramingExplicit === "boolean") {
+          savedGroupFramingExplicit = saved.groupFramingExplicit;
           setGroupFramingExplicit(saved.groupFramingExplicit);
         }
         if (
@@ -1849,10 +1894,22 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       setActualMinutesState("");
     }
 
-    // Apply ?framing and ?views guards strictly per Section 6 & Designer contract
-    if (!effectiveResearchMode || effectiveCond === "C0") {
+    // Apply ?framing and ?views guards strictly per Section 6 & Designer contract.
+    // ?framing=anon is privacy-strengthening and preserved in general mode; ?framing=raw stays gated to research mode.
+    if (effectiveCond === "C0") {
       setGroupFramingModeState("artifact");
       setGroupFramingExplicit(false);
+    } else if (!effectiveResearchMode) {
+      if (urlFraming === "anon") {
+        setGroupFramingModeState("anon");
+        setGroupFramingExplicit(true);
+      } else if (urlFraming !== null) {
+        setGroupFramingModeState("artifact");
+        setGroupFramingExplicit(urlFraming === "artifact");
+      } else if (!(savedGroupFramingExplicit && savedGroupFramingMode === "anon")) {
+        setGroupFramingModeState("artifact");
+        setGroupFramingExplicit(false);
+      }
     } else if (urlFraming !== null) {
       const guardedFraming: GroupFramingMode =
         urlFraming === "raw" &&
@@ -1890,7 +1947,13 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
 
   // Track route entry timestamps & initial /mirror mediation exposure order for study telemetry.
   useEffect(() => {
-    if (!pathname) return;
+    if (!pathname || !isHydrated) return;
+    const blockedByBlindRecall =
+      (studyCondition === "C1" || studyCondition === "C2") &&
+      !facilitatorUnlocked &&
+      !telemetry.blindRecallCompletedAt &&
+      (pathname.startsWith("/mirror") || pathname.startsWith("/takeaway"));
+    if (blockedByBlindRecall) return;
     /* eslint-disable react-hooks/set-state-in-effect */
     setTelemetry((cur) => {
       if (cur.stepEnteredAt[pathname]) return cur;
@@ -1918,7 +1981,16 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       });
     }
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [pathname, mediationMode, topicActionChoices, conditionalProbes]);
+  }, [
+    pathname,
+    isHydrated,
+    studyCondition,
+    facilitatorUnlocked,
+    telemetry.blindRecallCompletedAt,
+    mediationMode,
+    topicActionChoices,
+    conditionalProbes,
+  ]);
 
   // Automatically switch unmodified preset transcripts when toggling ENG/KOR before starting.
   useEffect(() => {
@@ -2023,6 +2095,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         followUpDraftOverrides,
         selectedCounterfactuals,
         customMinutesRewrites,
+        attachedQuestions,
         realityChecks,
         nextMeetingDraft,
         nextMeetingIsDemo,
@@ -2031,6 +2104,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         showSampleTeamHistory,
         conditionalProbes,
         recheckProbes,
+        recheckPrereqOwners,
         recheckPackets,
         samplePeerProbesActive,
         actualMinutes,
@@ -2100,6 +2174,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     followUpDraftOverrides,
     selectedCounterfactuals,
     customMinutesRewrites,
+    attachedQuestions,
     realityChecks,
     nextMeetingDraft,
     nextMeetingIsDemo,
@@ -2108,6 +2183,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     showSampleTeamHistory,
     conditionalProbes,
     recheckProbes,
+    recheckPrereqOwners,
     recheckPackets,
     samplePeerProbesActive,
     actualMinutes,
@@ -2340,17 +2416,60 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  const meetingBrief = useMemo(
-    () =>
-      buildMeetingBrief({
-        presetId,
-        parsedTranscript,
-        meetingGoal,
-        decisionNeeded,
-        lang,
-      }),
-    [presetId, parsedTranscript, meetingGoal, decisionNeeded, lang],
-  );
+  const isNotesOnlySession =
+    parsedTranscript.turns.length === 0 && actualMinutes.trim().length > 0;
+
+  const meetingBrief = useMemo(() => {
+    if (isNotesOnlySession) {
+      const ko = lang === "ko";
+      const lineCount = parseActualMinutesLines(actualMinutes).length;
+      return {
+        presetId: "custom",
+        title: ko ? "붙여 넣은 회의록 점검" : "Meeting notes check",
+        categoryLabel: ko ? "회의록 단독 점검" : "Notes-only check",
+        durationLabel: ko ? `${lineCount}개 항목` : `${lineCount} items`,
+        shortDurationLabel: ko ? `${lineCount}줄` : `${lineCount} lines`,
+        hookLine: ko
+          ? "회의록 문장에서 다르게 읽힐 수 있는 표현만 짚어 봐요."
+          : "Checks pasted meeting notes strictly for lines that could be read two ways.",
+        contextLine: ko
+          ? "대화 원문 없이 회의록 문장만 기준으로 해석이 갈릴 수 있는 부분을 확인해요."
+          : "Inspects only the pasted meeting notes for wording that leaves timing, ownership, or order open.",
+        goal: ko
+          ? "회의록 문장 중 팀에 다시 확인할 질문과 수정할 항목 정리"
+          : "Separate clear lines from items that need a quick team check before sharing",
+        decisionNeeded: ko
+          ? "바로 시작할 항목과 시작 전 확인할 질문 구분"
+          : "Which lines are ready to act on vs. which need a quick clarifying question",
+        sceneSynopsis: ko
+          ? [
+              `회의록에서 ${lineCount}개 항목을 읽었어요.`,
+              "기한·담당·순서가 분명한 문장은 그대로 두고, 해석이 갈릴 문장만 표시해요.",
+              "확인이 필요한 항목에 질문을 붙여 한 문서로 복사할 수 있어요.",
+            ]
+          : [
+              `Read ${lineCount} items from the pasted meeting notes.`,
+              "Clear lines with concrete timing and ownership stay untouched; ambiguous wording is flagged.",
+              "Attach clarifying questions and copy everything as one unified document.",
+            ],
+      };
+    }
+    return buildMeetingBrief({
+      presetId,
+      parsedTranscript,
+      meetingGoal,
+      decisionNeeded,
+      lang,
+    });
+  }, [
+    isNotesOnlySession,
+    actualMinutes,
+    presetId,
+    parsedTranscript,
+    meetingGoal,
+    decisionNeeded,
+    lang,
+  ]);
 
   const attendeeProfiles = useMemo(
     () =>
@@ -2384,28 +2503,20 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     [actualMinutes],
   );
 
-  const recallDecisionLedger = useMemo(
-    () =>
-      buildDecisionLedger({
-        presetId,
-        topics,
-        parsedTranscript,
-        analysis,
-        rashomonPack,
-        mirrorMode,
-        focusPerson,
-        prediction,
-        topicFeels,
-        nextActionPlan,
-        nextActionNote,
-        reflections,
-        decisionResolutions,
-        peerPackets: validTeamPackets,
-        actualMinutes: actualMinutes.trim() ? actualMinutes : undefined,
-        revealComparison: false,
-        lang,
-      }),
-    [
+  const recallDecisionLedger = useMemo(() => {
+    if (isNotesOnlySession) {
+      return buildNotesOnlyDecisionLedger({ actualMinutes, lang }).map((row) => {
+        const savedRes = decisionResolutions[row.id];
+        if (!savedRes) return row;
+        return {
+          ...row,
+          resolution: savedRes,
+          ledgerStatus:
+            savedRes.status === "resolved" ? "settled" : row.ledgerStatus,
+        };
+      });
+    }
+    return buildDecisionLedger({
       presetId,
       topics,
       parsedTranscript,
@@ -2419,34 +2530,45 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       nextActionNote,
       reflections,
       decisionResolutions,
-      validTeamPackets,
-      actualMinutes,
+      peerPackets: validTeamPackets,
+      actualMinutes: actualMinutes.trim() ? actualMinutes : undefined,
+      revealComparison: false,
       lang,
-    ],
-  );
+    });
+  }, [
+    isNotesOnlySession,
+    presetId,
+    topics,
+    parsedTranscript,
+    analysis,
+    rashomonPack,
+    mirrorMode,
+    focusPerson,
+    prediction,
+    topicFeels,
+    nextActionPlan,
+    nextActionNote,
+    reflections,
+    decisionResolutions,
+    validTeamPackets,
+    actualMinutes,
+    lang,
+  ]);
 
-  const decisionLedger = useMemo(
-    () =>
-      buildDecisionLedger({
-        presetId,
-        topics,
-        parsedTranscript,
-        analysis,
-        rashomonPack,
-        mirrorMode,
-        focusPerson,
-        prediction,
-        topicFeels,
-        nextActionPlan,
-        nextActionNote,
-        reflections,
-        decisionResolutions,
-        peerPackets: validTeamPackets,
-        actualMinutes: actualMinutes.trim() ? actualMinutes : undefined,
-        revealComparison: true,
-        lang,
-      }),
-    [
+  const decisionLedger = useMemo(() => {
+    if (isNotesOnlySession) {
+      return buildNotesOnlyDecisionLedger({ actualMinutes, lang }).map((row) => {
+        const savedRes = decisionResolutions[row.id];
+        if (!savedRes) return row;
+        return {
+          ...row,
+          resolution: savedRes,
+          ledgerStatus:
+            savedRes.status === "resolved" ? "settled" : row.ledgerStatus,
+        };
+      });
+    }
+    return buildDecisionLedger({
       presetId,
       topics,
       parsedTranscript,
@@ -2460,11 +2582,30 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       nextActionNote,
       reflections,
       decisionResolutions,
-      validTeamPackets,
-      actualMinutes,
+      peerPackets: validTeamPackets,
+      actualMinutes: actualMinutes.trim() ? actualMinutes : undefined,
+      revealComparison: true,
       lang,
-    ],
-  );
+    });
+  }, [
+    isNotesOnlySession,
+    presetId,
+    topics,
+    parsedTranscript,
+    analysis,
+    rashomonPack,
+    mirrorMode,
+    focusPerson,
+    prediction,
+    topicFeels,
+    nextActionPlan,
+    nextActionNote,
+    reflections,
+    decisionResolutions,
+    validTeamPackets,
+    actualMinutes,
+    lang,
+  ]);
 
   const orderedRowCollisions = useMemo(
     () =>
@@ -2527,13 +2668,18 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     const activeRewrites = allowRewrites ? customMinutesRewrites : {};
     const out: Record<string, string> = {};
     for (const row of decisionLedger) {
+      const attachedQ = attachedQuestions[row.id]?.trim();
+      const effectiveRewrites =
+        attachedQ && !activeRewrites[row.id]?.trim()
+          ? { ...activeRewrites, [row.id]: `__mm_q__:${attachedQ}` }
+          : activeRewrites;
       out[row.id] = computeDraftBoundRowSignature({
         transcriptHash,
         minutesHash,
         rowId: row.id,
         conditionIds: row.openConditions.map((c) => c.id),
         selectedCounterfactuals,
-        customMinutesRewrites: activeRewrites,
+        customMinutesRewrites: effectiveRewrites,
       });
     }
     return out;
@@ -2543,6 +2689,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     minutesHash,
     selectedCounterfactuals,
     customMinutesRewrites,
+    attachedQuestions,
     isResearchMode,
     studyCondition,
   ]);
@@ -2699,6 +2846,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           : null;
 
       const peerRecheckMap = new Map<string, ConditionalActionStance>();
+      const matchingRecheckPeersBySpeaker = new Map<string, BlindPinPacket>();
       for (const pkt of validRecheckPackets) {
         if (!matchesRowRecheck(pkt)) continue;
         const key = pkt.speaker.trim().toLowerCase();
@@ -2706,9 +2854,11 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           pkt.recheckProbes?.[row.id] ?? pkt.recheckProbes?.[row.topicId] ?? null;
         if (key && stance) {
           peerRecheckMap.set(key, stance);
+          matchingRecheckPeersBySpeaker.set(key, pkt);
         }
       }
       const peerRecheckChoices = Array.from(peerRecheckMap.values());
+      const matchingRecheckPeers = Array.from(matchingRecheckPeersBySpeaker.values());
       const requiredStance = inferRequiredStanceForRow({
         row,
         selectedCounterfactuals,
@@ -2716,6 +2866,17 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         presetId,
         lang,
       });
+      const hasPrereqOwner =
+        Boolean(
+          selfRecheck &&
+            (recheckPrereqOwners[row.id] ?? recheckPrereqOwners[row.topicId]),
+        ) ||
+        matchingRecheckPeers.some((pkt) =>
+          Boolean(
+            pkt.recheckPrereqOwners?.[row.id] ??
+              pkt.recheckPrereqOwners?.[row.topicId],
+          ),
+        );
       const recheck =
         selfRecheck || peerRecheckChoices.length > 0
           ? evaluateExecutionCompatibility({
@@ -2723,6 +2884,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
               selfChoice: selfRecheck,
               peerChoices: peerRecheckChoices,
               requiredStance,
+              prerequisiteOwned:
+                requiredStance === "gate" ? hasPrereqOwner : undefined,
               sourceHint:
                 peerRecheckChoices.length > 0
                   ? "observed-team"
@@ -2739,6 +2902,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     decisionLedger,
     conditionalProbes,
     recheckProbes,
+    recheckPrereqOwners,
     recheckProbeDraftSigs,
     currentRowDraftSigs,
     minutesHash,
@@ -2789,6 +2953,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         row,
         evaluation,
         liveRedline,
+        attachedQuestion: attachedQuestions[row.id] ?? null,
         initialCompatibility: compat?.initial ?? null,
         recheckCompatibility: compat?.recheck ?? null,
         hasRealPeers,
@@ -2801,6 +2966,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     orderedRowCollisions,
     selectedCounterfactuals,
     customMinutesRewrites,
+    attachedQuestions,
     rowCompatibilities,
     isResearchMode,
     studyCondition,
@@ -2811,9 +2977,15 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     lang,
   ]);
 
-  // Effective framing & view guards (Section 6 + Designer contract)
+  // Effective framing & view guards (Section 6 + Designer contract).
+  // Preserve privacy-strengthening ?framing=anon in general mode; keep ?framing=raw gated to research mode.
   const effectiveGroupFramingMode: GroupFramingMode = useMemo(() => {
-    if (!isResearchMode || studyCondition === "C0") return "artifact";
+    if (studyCondition === "C0") return "artifact";
+    if (!isResearchMode) {
+      return groupFramingExplicit && groupFramingMode === "anon"
+        ? "anon"
+        : "artifact";
+    }
     if (
       (studyCondition === "C1" || studyCondition === "C2") &&
       groupFramingMode === "raw"
@@ -2821,10 +2993,12 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       return "anon";
     }
     return groupFramingMode;
-  }, [isResearchMode, studyCondition, groupFramingMode]);
+  }, [isResearchMode, studyCondition, groupFramingMode, groupFramingExplicit]);
 
   const effectiveGroupFramingExplicit =
-    isResearchMode && studyCondition !== "C0" && groupFramingExplicit;
+    studyCondition !== "C0" &&
+    groupFramingExplicit &&
+    (isResearchMode || groupFramingMode === "anon");
 
   const effectiveStudyViewMode: StudyViewMode = useMemo(() => {
     if (studyCondition === "C0") return "group-only";
@@ -2835,9 +3009,32 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const effectiveActiveMirrorLens: SplitMirrorLens =
     effectiveStudyViewMode === "group-only" ? "group" : activeMirrorLens;
 
-  // Populate dynamic probes asynchronously via POST /api/probe for custom transcripts or actual minutes
+  // Populate dynamic probes: 100% local for notes-only sessions, async /api/probe for transcripts with custom/actual minutes
   useEffect(() => {
     if (!isHydrated || !hasStartedSession) return;
+    if (isNotesOnlySession) {
+      probeAbortRef.current?.abort();
+      probeAbortRef.current = null;
+      const expectedHash = computeProbeInputHash("", actualMinutes, lang);
+      const requestKey = `local-notes|${PROBE_VERSION}|${expectedHash}`;
+      if (lastProbeHashRef.current === requestKey) return;
+      lastProbeHashRef.current = requestKey;
+      const localResult = buildDynamicProbeFallback({
+        transcript: "",
+        actualMinutes,
+        focusPerson: "",
+        lang,
+        presetId: "custom",
+      });
+      const byRow: Record<string, DynamicProbeRow> = {};
+      for (const r of localResult.rows) {
+        if (r?.rowId) byRow[r.rowId] = r;
+      }
+      setDynamicProbes(byRow);
+      setDynamicProbeStatus("fallback");
+      return;
+    }
+
     const needsDynamicProbe =
       presetId === "custom" || actualMinutes.trim().length > 0;
     if (!needsDynamicProbe || parsedTranscript.turns.length === 0) {
@@ -2905,6 +3102,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   }, [
     isHydrated,
     hasStartedSession,
+    isNotesOnlySession,
     presetId,
     actualMinutes,
     transcript,
@@ -3091,9 +3289,11 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     const allowRewrites = !isResearchMode && studyCondition === null;
     for (const row of decisionLedger) {
       if (row.resolution.status === "resolved") continue;
+      let rowCounted = false;
       for (const cond of row.openConditions) {
         if (selectedCounterfactuals[cond.id]) {
           count += 1;
+          rowCounted = true;
         }
       }
       if (allowRewrites) {
@@ -3107,8 +3307,12 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           });
           if (redline.isEdited && redline.addedDeltaText) {
             count += 1;
+            rowCounted = true;
           }
         }
+      }
+      if (!rowCounted && attachedQuestions[row.id]?.trim()) {
+        count += 1;
       }
     }
     return count;
@@ -3116,6 +3320,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     decisionLedger,
     selectedCounterfactuals,
     customMinutesRewrites,
+    attachedQuestions,
     presetId,
     lang,
     isResearchMode,
@@ -3278,6 +3483,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     hasStartedSession ||
     analysis !== null ||
     actualMinutes.trim().length > 0 ||
+    Object.keys(attachedQuestions).length > 0 ||
     Object.keys(roomExpectations).length > 0 ||
     Object.keys(personalHabits).length > 0 ||
     prediction.markedTurnIds.length > 0 ||
@@ -3606,6 +3812,22 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           return next;
         });
       }
+      if (ownerRow && counterfactualId !== null) {
+        setAttachedQuestions((cur) => {
+          if (!(ownerRow.id in cur)) return cur;
+          const next = { ...cur };
+          delete next[ownerRow.id];
+          return next;
+        });
+      }
+      if (ownerRow) {
+        setRecheckPrereqOwners((cur) => {
+          if (!(ownerRow.id in cur)) return cur;
+          const next = { ...cur };
+          delete next[ownerRow.id];
+          return next;
+        });
+      }
       setSelectedCounterfactuals((cur) => {
         const prevId = cur[conditionId];
         const next = { ...cur };
@@ -3719,6 +3941,23 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         return next;
       });
     }
+    const addedCondIds = new Set(Object.keys(additions));
+    const clearedQuestionRows = decisionLedger
+      .filter((r) => r.openConditions.some((c) => addedCondIds.has(c.id)))
+      .map((r) => r.id);
+    if (clearedQuestionRows.length > 0) {
+      setAttachedQuestions((cur) => {
+        let changed = false;
+        const next = { ...cur };
+        for (const rid of clearedQuestionRows) {
+          if (rid in next) {
+            delete next[rid];
+            changed = true;
+          }
+        }
+        return changed ? next : cur;
+      });
+    }
     setSelectedCounterfactuals((cur) => ({ ...cur, ...additions }));
     setTelemetry((t) => ({
       ...t,
@@ -3738,6 +3977,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
   const clearAllFixes = useCallback(() => {
     setSelectedCounterfactuals({});
     setCustomMinutesRewrites({});
+    setAttachedQuestions({});
+    setRecheckPrereqOwners({});
   }, []);
 
   const setDecisionResolution = useCallback(
@@ -3816,8 +4057,70 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
           [rowId]: text as string,
         };
       });
-      // Enforce mutual exclusivity: an edited custom rewrite supersedes prior card selections on that row.
+      setRecheckPrereqOwners((cur) => {
+        if (!(rowId in cur)) return cur;
+        const next = { ...cur };
+        delete next[rowId];
+        return next;
+      });
+      // Enforce mutual exclusivity: an edited custom rewrite supersedes prior card selections and attached questions on that row.
+      if (isActualEdit) {
+        setAttachedQuestions((cur) => {
+          if (!(rowId in cur)) return cur;
+          const next = { ...cur };
+          delete next[rowId];
+          return next;
+        });
+      }
       if (isActualEdit && targetRow && targetRow.openConditions.length > 0) {
+        setSelectedCounterfactuals((cur) => {
+          let changed = false;
+          const next = { ...cur };
+          for (const cond of targetRow.openConditions) {
+            if (cond.id in next) {
+              delete next[cond.id];
+              changed = true;
+            }
+          }
+          return changed ? next : cur;
+        });
+      }
+    },
+    [decisionLedger],
+  );
+
+  const setAttachedQuestion = useCallback(
+    (rowId: string, question: string | null) => {
+      if (!rowId) return;
+      const trimmed = question !== null ? question.trim() : "";
+      if (!trimmed) {
+        setAttachedQuestions((cur) => {
+          if (!(rowId in cur)) return cur;
+          const next = { ...cur };
+          delete next[rowId];
+          return next;
+        });
+        return;
+      }
+      const targetRow = decisionLedger.find((r) => r.id === rowId);
+      setAttachedQuestions((cur) => ({
+        ...cur,
+        [rowId]: trimmed,
+      }));
+      setRecheckPrereqOwners((cur) => {
+        if (!(rowId in cur)) return cur;
+        const next = { ...cur };
+        delete next[rowId];
+        return next;
+      });
+      // Enforce clean mutual exclusivity: Attach Question clears custom rewrite and card patches on that row.
+      setCustomMinutesRewrites((cur) => {
+        if (!(rowId in cur)) return cur;
+        const next = { ...cur };
+        delete next[rowId];
+        return next;
+      });
+      if (targetRow && targetRow.openConditions.length > 0) {
         setSelectedCounterfactuals((cur) => {
           let changed = false;
           const next = { ...cur };
@@ -4075,8 +4378,18 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
 
   const setGroupFramingMode = useCallback(
     (mode: GroupFramingMode) => {
-      if (!isResearchMode || studyCondition === "C0") {
+      if (studyCondition === "C0") {
         setGroupFramingModeState("artifact");
+        return;
+      }
+      if (!isResearchMode) {
+        if (mode === "anon") {
+          setGroupFramingModeState("anon");
+          setGroupFramingExplicit(true);
+        } else {
+          setGroupFramingModeState("artifact");
+          setGroupFramingExplicit(false);
+        }
         return;
       }
       if (
@@ -4091,11 +4404,25 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     [isResearchMode, studyCondition],
   );
 
+  const setRecheckPrereqOwner = useCallback((rowId: string, owns: boolean) => {
+    if (!rowId) return;
+    setRecheckPrereqOwners((cur) => ({
+      ...cur,
+      [rowId]: Boolean(owns),
+    }));
+  }, []);
+
   const setRecheckProbe = useCallback(
     (rowId: string, stance: ConditionalActionStance | null) => {
       if (!rowId) return;
       if (stance === null) {
         setRecheckProbes((cur) => {
+          if (!(rowId in cur)) return cur;
+          const next = { ...cur };
+          delete next[rowId];
+          return next;
+        });
+        setRecheckPrereqOwners((cur) => {
           if (!(rowId in cur)) return cur;
           const next = { ...cur };
           delete next[rowId];
@@ -4231,6 +4558,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       activeRewrites,
     );
     const freshRecheckProbes: Record<string, ConditionalActionStance> = {};
+    const freshRecheckPrereqOwners: Record<string, boolean> = {};
     const rowRecheckSignatures: Record<string, string> = {};
     for (const row of decisionLedger) {
       const stance = recheckProbes[row.id];
@@ -4239,6 +4567,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       if (stance && currentDraftRowSig && boundSig === currentDraftRowSig) {
         freshRecheckProbes[row.id] = stance;
         rowRecheckSignatures[row.id] = currentDraftRowSig;
+        if (row.id in recheckPrereqOwners) {
+          freshRecheckPrereqOwners[row.id] = Boolean(recheckPrereqOwners[row.id]);
+        }
       }
     }
     const pkt = createBlindPinPacket({
@@ -4257,6 +4588,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       ...(Object.keys(freshRecheckProbes).length > 0
         ? { recheckProbes: freshRecheckProbes }
         : {}),
+      ...(Object.keys(freshRecheckPrereqOwners).length > 0
+        ? { recheckPrereqOwners: freshRecheckPrereqOwners }
+        : {}),
       ...(signature ? { recheckSignature: signature } : {}),
       ...(Object.keys(rowRecheckSignatures).length > 0
         ? { rowRecheckSignatures }
@@ -4274,6 +4608,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     parsedTranscript.turns,
     focusPerson,
     recheckProbes,
+    recheckPrereqOwners,
   ]);
 
   const setPinJot = useCallback((turnId: string, note: string) => {
@@ -4854,6 +5189,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
         setRecheckProbeDraftSigs({});
         setConditionalProbes({});
         setRecheckProbes({});
+        setRecheckPrereqOwners({});
         setActiveMirrorLensState("group");
         setPersonalViewVisits(0);
       }
@@ -4884,6 +5220,32 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       role,
       hierarchy,
     ],
+  );
+
+  const startNotesOnlyAudit = useCallback(
+    (notesText: string) => {
+      const trimmed = notesText.trim();
+      if (!trimmed) return;
+      analyzeSeqRef.current += 1;
+      setIsAnalyzing(false);
+      setPresetId("custom");
+      setTranscriptState("");
+      setActualMinutesState(trimmed);
+      setFocusPersonState("");
+      setMeetingGoal("");
+      setDecisionNeeded("");
+      setRole("");
+      setHierarchy("");
+      setCustomAttendeeRoles({});
+      setTeamPackets([]);
+      setTeamPacketsSimulated(false);
+      setRecheckPackets([]);
+      setSamplePeerProbesActiveState(false);
+      setMediatedOverrides({});
+      setMediatedRoomIllusion(null);
+      beginSessionRun();
+    },
+    [beginSessionRun],
   );
 
   const updateReflection = useCallback(
@@ -5414,10 +5776,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
       return "/takeaway";
     }
     if (!isResearchMode && studyCondition === null) {
-      if (hasStartedSession && analysis !== null) {
-        return "/mirror";
-      }
-      return "/predict";
+      return hasStartedSession ? "/mirror" : null;
     }
     if (
       analysis !== null &&
@@ -5590,6 +5949,9 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setFollowUpDraftOverride,
     customMinutesRewrites,
     setCustomMinutesRewrite,
+    attachedQuestions,
+    setAttachedQuestion,
+    isNotesOnlySession,
     realityChecks,
     setRealityCheck,
     nextMeetingDraft: resolvedNextMeetingDraft,
@@ -5608,6 +5970,8 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     setConditionalProbe,
     recheckProbes,
     setRecheckProbe,
+    recheckPrereqOwners,
+    setRecheckPrereqOwner,
     recheckPackets,
     validRecheckPackets,
     importRecheckPacketCode,
@@ -5673,6 +6037,7 @@ export function MeetingMirrorProvider({ children }: { children: ReactNode }) {
     startSession,
     startExample,
     startDirectAudit,
+    startNotesOnlyAudit,
     retryAnalyze,
     refineMoment,
     recomposePortrait,

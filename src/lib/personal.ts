@@ -1,6 +1,7 @@
 import {
   buildDecisionLedger,
   buildLockedSpeakerAliasMap,
+  buildNotesOnlyDecisionLedger,
   extractNeutralTopics,
   extractQuoteTriggerPhrase,
   maskLockedSpeakerNamesInText,
@@ -1815,6 +1816,73 @@ export function buildDynamicProbeFallback(args: {
   const lang: "ko" | "en" = args.lang === "en" ? "en" : "ko";
   const ko = lang === "ko";
 
+  if (!transcript.trim() && actualMinutes.trim()) {
+    const notesRows = buildNotesOnlyDecisionLedger({ actualMinutes, lang });
+    const rows: DynamicProbeRow[] = notesRows.slice(0, 6).map((ledgerRow) => {
+      const recordedLine = clipExcerpt(ledgerRow.recordedAs, 160);
+      const subjectLabel =
+        ledgerRow.displayTitle?.trim() ||
+        ledgerRow.topicTitle?.trim() ||
+        clipExcerpt(recordedLine, 48);
+      const hasOpen = ledgerRow.openConditions.length > 0;
+      const missingCondition = hasOpen
+        ? ledgerRow.openConditions[0].label
+        : ko
+          ? "추가 확인 없음"
+          : "No open condition";
+      const safePrompt =
+        ledgerRow.defaultCheckQuestion?.trim() ||
+        (hasOpen
+          ? ko
+            ? `'${subjectLabel}'에서 '${missingCondition}'이 아직 정해지지 않았어요. 지금 바로 움직여야 한다면 먼저 무엇을 하실래요?`
+            : `For '${subjectLabel}', '${missingCondition}' is still open. What would you do first right now?`
+          : ko
+            ? "현재 문장에서 실행 순서나 시점이 갈릴 만한 모호한 표현은 찾지 못했어요."
+            : "No execution timing or handoff ambiguity was flagged in this line.");
+      const safeHabitPhrase =
+        ledgerRow.defaultCheckQuestion?.trim() ||
+        (ko
+          ? "이 항목을 시작하기 전에 확인할 기준이나 시점을 먼저 맞춰 볼까요?"
+          : "Before starting this item, should we align on timing and prerequisites first?");
+
+      return {
+        rowId: ledgerRow.id,
+        topicTitle: subjectLabel,
+        recordedLine,
+        sourceKind: "actual-minutes",
+        missingCondition,
+        probePrompt: safePrompt,
+        proceedLabel: ko
+          ? "적힌 내용대로 바로 진행해요"
+          : "Start right away as written",
+        gateLabel: ko
+          ? "빠진 기준을 먼저 확인하고 시작해요"
+          : "Check the missing condition before starting",
+        clarifyLabel: ko
+          ? "관련 담당자에게 짧게 먼저 물어봐요"
+          : "Ask the owner briefly first",
+        outOfScopeLabel: ko
+          ? "내 역할이 아니거나 잘 모르겠어요"
+          : "Not my call or not sure",
+        requiredStanceAfterFix: hasOpen ? "gate" : "proceed",
+        missedMomentTurnId: null,
+        missedMomentQuote: "",
+        missedMomentTimestamp: "",
+        microHabitCue: ko
+          ? "회의록을 팀에 공유하기 전에"
+          : "Before sharing the meeting notes with the team",
+        microHabitPhrase: safeHabitPhrase,
+      };
+    });
+
+    return {
+      source: "fallback",
+      probeVersion: PROBE_VERSION,
+      inputHash: computeProbeInputHash(transcript, actualMinutes, lang),
+      rows,
+    };
+  }
+
   const parsed = parseTranscript(transcript);
   const allSpeakers = parsed.speakers.map((s) => s.name);
   const exactPreset = matchExactPresetId(parsed.turns);
@@ -1837,7 +1905,7 @@ export function buildDynamicProbeFallback(args: {
     pinFeels: {},
     peekedTranscript: false,
   };
-  const ledgerRows = buildDecisionLedger({
+  const primaryLedgerRows = buildDecisionLedger({
     presetId: resolvedPresetId,
     topics,
     parsedTranscript: parsed,
@@ -1855,10 +1923,46 @@ export function buildDynamicProbeFallback(args: {
     revealComparison: true,
     lang,
   });
+  let ledgerRows = primaryLedgerRows;
+  if (actualMinutes.trim() && topics.length > 0) {
+    const coveredTopicIds = new Set(primaryLedgerRows.map((r) => r.topicId));
+    const draftTopicRows = buildDecisionLedger({
+      presetId: resolvedPresetId,
+      topics,
+      parsedTranscript: parsed,
+      analysis: null,
+      rashomonPack: null,
+      mirrorMode: "solo",
+      focusPerson,
+      prediction: emptyPred,
+      topicFeels: {},
+      nextActionPlan: "unset",
+      nextActionNote: "",
+      reflections: {},
+      decisionResolutions: {},
+      revealComparison: true,
+      lang,
+    });
+    const extraDraftRows = draftTopicRows.filter(
+      (r) => !coveredTopicIds.has(r.topicId),
+    );
+    if (extraDraftRows.length > 0) {
+      ledgerRows = [
+        ...primaryLedgerRows,
+        ...extraDraftRows.map((r, idx) => ({
+          ...r,
+          id: `decision-${primaryLedgerRows.length + idx + 1}`,
+          order: primaryLedgerRows.length + idx + 1,
+        })),
+      ];
+    }
+  }
   const turnsById = new Map(parsed.turns.map((t) => [t.id, t]));
   const topicsById = new Map(topics.map((t) => [t.id, t]));
 
-  const rows: DynamicProbeRow[] = ledgerRows.slice(0, 4).map((ledgerRow) => {
+  const rows: DynamicProbeRow[] = ledgerRows
+    .slice(0, Math.max(4, primaryLedgerRows.length))
+    .map((ledgerRow) => {
     const topic = topicsById.get(ledgerRow.topicId);
     const presetSpec =
       PRESET_PERSONAL_TEMPLATES[resolvedPresetId]?.[ledgerRow.topicId] ??

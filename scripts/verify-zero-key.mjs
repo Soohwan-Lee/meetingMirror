@@ -75,6 +75,7 @@ const {
   getAttendeeProfiles,
   extractNeutralTopics,
   buildDecisionLedger,
+  buildNotesOnlyDecisionLedger,
   formatDecisionLedgerMarkdown,
   buildMinutesPatch,
   getDefaultFollowUpAudience,
@@ -11780,8 +11781,586 @@ Alex: We can monitor staging right after deploy.`;
       }
     }
 
+    // (l) Ver.27 Engine Honesty: notes-only inspection, unadopted-proposal origins, attached questions, and unowned-prerequisite deadlock guard
+    {
+      // 1. Notes-only ledger: flags ambiguous lines with zero hallucination, does NOT falsely flag clear explicit lines
+      const notesKo = buildNotesOnlyDecisionLedger({
+        actualMinutes: [
+          "- 초대 안내를 바로 준비한다",
+          "- 수요일 오후 2시까지 민수가 QA 체크리스트를 완료한 뒤 배포한다",
+        ].join("\n"),
+        lang: "ko",
+      });
+      if (notesKo.length !== 2) {
+        throw new Error(`[S22/l/notes-ko-len] expected 2 rows, got ${notesKo.length}`);
+      }
+      const [ambigKo, clearKo] = notesKo;
+      const ambigKoText = [
+        ambigKo.openConditions[0]?.label ?? "",
+        ambigKo.openConditions[0]?.why ?? "",
+        ambigKo.twoWayReading?.readingA ?? "",
+        ambigKo.twoWayReading?.readingB ?? "",
+        ambigKo.defaultCheckQuestion ?? "",
+      ].join(" ");
+      if (
+        ambigKo.inputOrigin !== "notes-only" ||
+        ambigKo.openConditions.length !== 1 ||
+        ambigKo.openConditions[0].timestamps.length !== 0 ||
+        ambigKo.openConditions[0].evidenceTurnIds.length !== 0 ||
+        ambigKo.openConditions[0].origin !== "wording-ambiguity" ||
+        !ambigKo.twoWayReading?.readingA ||
+        !ambigKo.twoWayReading?.readingB ||
+        !ambigKo.defaultCheckQuestion ||
+        /(?:마이크|주차|태윤|지수|\b09:\d\d\b)/.test(ambigKoText)
+      ) {
+        throw new Error(
+          `[S22/l/notes-ko-ambig] invalid ambiguous notes-only row: ${JSON.stringify(ambigKo)}`,
+        );
+      }
+      if (
+        clearKo.inputOrigin !== "notes-only" ||
+        clearKo.openConditions.length !== 0 ||
+        clearKo.ledgerStatus !== "aligned"
+      ) {
+        throw new Error(
+          `[S22/l/notes-ko-clear] false positive on clear KO line: ${JSON.stringify(clearKo)}`,
+        );
+      }
+
+      const notesEn = buildNotesOnlyDecisionLedger({
+        actualMinutes: [
+          "- Send event invites right away",
+          "- By Wednesday 2 PM, Minsu finishes the QA checklist before deploying",
+          "- Mina will send the follow-up email by 3 pm Friday",
+          "- Alex will send the report no later than Friday at 2 pm",
+        ].join("\n"),
+        lang: "en",
+      });
+      if (notesEn.length !== 4) {
+        throw new Error(`[S22/l/notes-en-len] expected 4 rows, got ${notesEn.length}`);
+      }
+      const [ambigEn, clearEn, clearFollowUpEn, clearNoLaterEn] = notesEn;
+      if (
+        ambigEn.inputOrigin !== "notes-only" ||
+        ambigEn.openConditions.length !== 1 ||
+        ambigEn.openConditions[0].timestamps.length !== 0 ||
+        ambigEn.openConditions[0].evidenceTurnIds.length !== 0 ||
+        ambigEn.openConditions[0].origin !== "wording-ambiguity" ||
+        !ambigEn.twoWayReading?.readingA ||
+        !ambigEn.twoWayReading?.readingB ||
+        !ambigEn.defaultCheckQuestion ||
+        clearEn.inputOrigin !== "notes-only" ||
+        clearEn.openConditions.length !== 0 ||
+        clearEn.ledgerStatus !== "aligned" ||
+        clearFollowUpEn.openConditions.length !== 0 ||
+        clearFollowUpEn.ledgerStatus !== "aligned" ||
+        clearNoLaterEn.openConditions.length !== 0 ||
+        clearNoLaterEn.ledgerStatus !== "aligned"
+      ) {
+        throw new Error(
+          `[S22/l/notes-en] unexpected EN notes-only result: ${JSON.stringify({ ambigEn, clearEn, clearFollowUpEn, clearNoLaterEn })}`,
+        );
+      }
+
+      // [P1-02] KO concrete next-week deadline + honest fallback prompt for non-timed clear notes ("Budget approved")
+      const nextWeekConcreteKo = buildNotesOnlyDecisionLedger({
+        actualMinutes: "- 민수가 다음 주 월요일 오전 9시에 보고서를 보낸다.",
+        lang: "ko",
+      });
+      if (
+        nextWeekConcreteKo.length !== 1 ||
+        nextWeekConcreteKo[0].openConditions.length !== 0 ||
+        nextWeekConcreteKo[0].ledgerStatus !== "aligned"
+      ) {
+        throw new Error(
+          `[S22/l/P1-02-next-week-ko] false positive on concrete next-week deadline: ${JSON.stringify(nextWeekConcreteKo)}`,
+        );
+      }
+      const budgetProbeEn = buildDynamicProbeFallback({
+        transcript: "",
+        actualMinutes: "- Budget approved",
+        lang: "en",
+      });
+      const budgetProbeKo = buildDynamicProbeFallback({
+        transcript: "",
+        actualMinutes: "- 예산 승인됨",
+        lang: "ko",
+      });
+      if (
+        !budgetProbeEn.rows[0] ||
+        /specifies timing and order/i.test(budgetProbeEn.rows[0].probePrompt) ||
+        !budgetProbeKo.rows[0] ||
+        /기한과 순서가 적혀/.test(budgetProbeKo.rows[0].probePrompt)
+      ) {
+        throw new Error(
+          `[S22/l/P1-02-honest-clear-probe] fabricated timing/order certainty: en=${budgetProbeEn.rows[0]?.probePrompt} ko=${budgetProbeKo.rows[0]?.probePrompt}`,
+        );
+      }
+
+      // [P1-01] Combined transcript + actualMinutes preserves EVERY pasted line in original order (fewer=1, equal=3, more=4)
+      {
+        const pilotParsedEn = parseTranscript(pilot.transcriptEn);
+        const pilotTopicsEn = extractNeutralTopics({
+          presetId: pilot.id,
+          parsedTranscript: pilotParsedEn,
+          lang: "en",
+        });
+        const runCombined = (minutesText) =>
+          buildDecisionLedger({
+            presetId: pilot.id,
+            topics: pilotTopicsEn,
+            parsedTranscript: pilotParsedEn,
+            analysis: null,
+            rashomonPack: null,
+            mirrorMode: "solo",
+            focusPerson: pilot.defaultFocusEn,
+            prediction: s22EmptyPred,
+            topicFeels: {},
+            nextActionPlan: "unset",
+            nextActionNote: "",
+            reflections: {},
+            decisionResolutions: {},
+            actualMinutes: minutesText,
+            revealComparison: true,
+            lang: "en",
+          });
+
+        const rowsFewer = runCombined("- Hold the event in the office lounge and send invites.");
+        const rowsEqual = runCombined([
+          "- Hold the event in the office lounge and send invites.",
+          "- Keep the office lounge instead of the outside cafe.",
+          "- Send guests straight to the demo booths.",
+        ].join("\n"));
+        const rowsMore = runCombined([
+          "- Hold the event in the office lounge and send invites.",
+          "- Keep the office lounge instead of the outside cafe.",
+          "- Send guests straight to the demo booths.",
+          "- Refund deposits",
+        ].join("\n"));
+        if (
+          rowsFewer.length !== 1 ||
+          rowsFewer[0].recordedSource !== "actual-minutes" ||
+          rowsEqual.length !== 3 ||
+          rowsMore.length !== 4 ||
+          rowsMore[3].recordedAs !== "Refund deposits" ||
+          rowsMore[3].inputOrigin !== "actual-minutes" ||
+          rowsMore[3].actualMinutesGrounded !== false ||
+          (rowsMore[3].actualMinutesMatchedTurnIds?.length ?? -1) !== 0 ||
+          rowsMore[3].openConditions.some((c) => c.timestamps.length > 0 || c.evidenceTurnIds.length > 0)
+        ) {
+          throw new Error(
+            `[S22/l/P1-01-cardinality] fewer=${rowsFewer.length} equal=${rowsEqual.length} more=${rowsMore.length} row4=${JSON.stringify(rowsMore[3])}`,
+          );
+        }
+      }
+
+      // 2. POST /api/probe accepts actualMinutes with empty transcript (200) and still rejects both-empty (400)
+      const bothEmptyRes = await fetch(`http://127.0.0.1:${PORT}/api/probe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transcript: "   ", actualMinutes: "   ", lang: "ko" }),
+      });
+      if (bothEmptyRes.status !== 400) {
+        throw new Error(
+          `[S22/l/probe-400] expected 400 when both transcript and actualMinutes empty, got ${bothEmptyRes.status}`,
+        );
+      }
+      const notesOnlyProbeRes = await fetch(`http://127.0.0.1:${PORT}/api/probe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          transcript: "",
+          actualMinutes: "- 초대 안내를 바로 준비한다",
+          lang: "ko",
+        }),
+      });
+      if (notesOnlyProbeRes.status !== 200) {
+        throw new Error(
+          `[S22/l/probe-notes-200] expected 200 on notes-only /api/probe, got ${notesOnlyProbeRes.status}`,
+        );
+      }
+      const notesOnlyProbeJson = await notesOnlyProbeRes.json();
+      if (
+        !Array.isArray(notesOnlyProbeJson.rows) ||
+        notesOnlyProbeJson.rows.length !== 1 ||
+        notesOnlyProbeJson.rows[0].sourceKind !== "actual-minutes" ||
+        notesOnlyProbeJson.rows[0].missedMomentTurnId !== null ||
+        notesOnlyProbeJson.rows[0].missedMomentQuote !== "" ||
+        notesOnlyProbeJson.rows[0].missedMomentTimestamp !== ""
+      ) {
+        throw new Error(
+          `[S22/l/probe-notes-body] invalid notes-only /api/probe payload: ${JSON.stringify(notesOnlyProbeJson)}`,
+        );
+      }
+
+      // 3. Unadopted-proposal origin honesty across presets (KO & EN)
+      for (const lang of ["ko", "en"]) {
+        for (const p of TRANSCRIPT_PRESETS) {
+          const pParsed = parseTranscript(lang === "ko" ? p.transcriptKo : p.transcriptEn);
+          const pRows = buildDecisionLedger({
+            presetId: p.id,
+            topics: extractNeutralTopics({ presetId: p.id, parsedTranscript: pParsed, lang }),
+            parsedTranscript: pParsed,
+            analysis: null,
+            rashomonPack: null,
+            mirrorMode: "solo",
+            focusPerson: lang === "ko" ? p.defaultFocusKo : p.defaultFocusEn,
+            prediction: s22EmptyPred,
+            topicFeels: {},
+            nextActionPlan: "unset",
+            nextActionNote: "",
+            reflections: {},
+            decisionResolutions: {},
+            revealComparison: true,
+            lang,
+          });
+          const pSpeakerNames = pParsed.speakers.map((s) => s.name);
+          const allConds = pRows.flatMap((r) => r.openConditions);
+          for (const cond of allConds) {
+            if (
+              !cond.origin ||
+              !cond.twoWayReading?.readingA ||
+              !cond.twoWayReading?.readingB ||
+              !cond.twoWayReading?.originLabel ||
+              !cond.defaultCheckQuestion
+            ) {
+              throw new Error(
+                `[S22/l/preset-meta/${p.id}/${lang}] missing Ver.27 fields on ${cond.id}`,
+              );
+            }
+            const blob = `${cond.twoWayReading.readingA} ${cond.twoWayReading.readingB} ${cond.defaultCheckQuestion}`;
+            if (/\b09:\d\d\b/.test(blob) || !validateRepairTextSafety(blob, pSpeakerNames).safe) {
+              throw new Error(
+                `[S22/l/preset-safety/${p.id}/${lang}] fake clock or speaker leak on ${cond.id}: ${blob}`,
+              );
+            }
+          }
+          if (p.id === "pilot-direction") {
+            const c1 = allConds.find((c) => c.id === "pilot-cond-1");
+            const c2 = allConds.find((c) => c.id === "pilot-cond-2");
+            const c4 = allConds.find((c) => c.id === "pilot-cond-4");
+            if (
+              c1?.origin !== "deferred-or-unadopted" ||
+              c2?.origin !== "deferred-or-unadopted" ||
+              c4?.origin !== "undecided"
+            ) {
+              throw new Error(
+                `[S22/l/pilot-origins/${lang}] c1=${c1?.origin} c2=${c2?.origin} c4=${c4?.origin}`,
+              );
+            }
+          }
+          if (p.id === "incident-retro") {
+            const ic2 = allConds.find((c) => c.id === "incident-cond-2");
+            if (ic2?.origin !== "deferred-or-unadopted") {
+              throw new Error(
+                `[S22/l/incident-origin/${lang}] expected deferred-or-unadopted, got ${ic2?.origin}`,
+              );
+            }
+          }
+        }
+      }
+
+      // 4. [P2-01] buildMinutesPatch deduplicated unifiedPlainText, questionsOnlyText, zero stacked draft qualifiers, and buildRowVerificationState honesty
+      for (const lang of ["ko", "en"]) {
+        const pParsed = parseTranscript(lang === "ko" ? pilot.transcriptKo : pilot.transcriptEn);
+        const pBrief = buildMeetingBrief({
+          presetId: pilot.id,
+          parsedTranscript: pParsed,
+          lang,
+        });
+        const pRows = buildDecisionLedger({
+          presetId: pilot.id,
+          topics: extractNeutralTopics({ presetId: pilot.id, parsedTranscript: pParsed, lang }),
+          parsedTranscript: pParsed,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: lang === "ko" ? pilot.defaultFocusKo : pilot.defaultFocusEn,
+          prediction: s22EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+        const row1 = pRows[0];
+        const qText = row1.defaultCheckQuestion;
+        const patchWithQ = buildMinutesPatch({
+          rows: pRows,
+          brief: pBrief,
+          selectedCounterfactuals: {},
+          attachedQuestions: { [row1.id]: qText },
+          lang,
+        });
+        const expectedPrefix = lang === "ko" ? "확인 필요:" : "To confirm:";
+        const expectedSection =
+          lang === "ko"
+            ? "시작 전 확인할 질문"
+            : "Questions to check before starting";
+        const qOccurrencesInUnified = patchWithQ.unifiedPlainText.split(qText).length - 1;
+        if (
+          patchWithQ.blocks.length !== 1 ||
+          patchWithQ.blocks[0].recordedAs !== row1.recordedAs ||
+          !patchWithQ.blocks[0].addedConditions[0]?.startsWith(expectedPrefix) ||
+          !patchWithQ.unifiedPlainText.includes(row1.recordedAs) ||
+          !patchWithQ.unifiedPlainText.includes(expectedPrefix) ||
+          qOccurrencesInUnified !== 1 ||
+          patchWithQ.unifiedPlainText.includes(expectedSection) ||
+          !patchWithQ.questionsOnlyText.includes(expectedSection) ||
+          !patchWithQ.questionsOnlyText.includes(qText)
+        ) {
+          throw new Error(
+            `[S22/l/patch-attached-q/${lang}] invalid attached question patch (qCount=${qOccurrencesInUnified}): ${JSON.stringify(patchWithQ)}`,
+          );
+        }
+        const patchNoQ = buildMinutesPatch({
+          rows: pRows,
+          brief: pBrief,
+          selectedCounterfactuals: {},
+          lang,
+        });
+        if (patchNoQ.questionsOnlyText !== "" || patchNoQ.unifiedPlainText.includes(expectedSection)) {
+          throw new Error(
+            `[S22/l/patch-no-q/${lang}] questionsOnlyText should be empty when no attachedQuestions`,
+          );
+        }
+        const patchProposal = buildMinutesPatch({
+          rows: pRows,
+          brief: pBrief,
+          selectedCounterfactuals: { "pilot-cond-1": "cf-pilot-1-precheck" },
+          lang,
+        });
+        if (
+          /\(to confirm\)\s*\(Draft/i.test(patchProposal.unifiedPlainText) ||
+          /\(확인\s*필요\)\s*\(수정안/.test(patchProposal.unifiedPlainText)
+        ) {
+          throw new Error(
+            `[S22/l/P2-01-stacked-qualifiers/${lang}] stacked draft qualifiers in unifiedPlainText: ${patchProposal.unifiedPlainText}`,
+          );
+        }
+        const qVerif = buildRowVerificationState({
+          row: row1,
+          attachedQuestion: qText,
+          lang,
+        });
+        const expectedLabelFrag = lang === "ko" ? "확인 질문 붙임" : "Question attached";
+        if (
+          qVerif.stage !== "model-aligned" ||
+          qVerif.teamRechecked !== false ||
+          !qVerif.statusLabel.includes(expectedLabelFrag)
+        ) {
+          throw new Error(
+            `[S22/l/verif-attached-q/${lang}] invalid verification state for attachedQuestion: ${JSON.stringify(qVerif)}`,
+          );
+        }
+      }
+
+      // 5. [P1-03] End-to-end MM1: recheck packet roundtrip with recheckPrereqOwners + unowned-prerequisite deadlock guard
+      for (const lang of ["ko", "en"]) {
+        const pParsed = parseTranscript(lang === "ko" ? pilot.transcriptKo : pilot.transcriptEn);
+        const pTopics = extractNeutralTopics({ presetId: pilot.id, parsedTranscript: pParsed, lang });
+        const pRows = buildDecisionLedger({
+          presetId: pilot.id,
+          topics: pTopics,
+          parsedTranscript: pParsed,
+          analysis: null,
+          rashomonPack: null,
+          mirrorMode: "solo",
+          focusPerson: lang === "ko" ? pilot.defaultFocusKo : pilot.defaultFocusEn,
+          prediction: s22EmptyPred,
+          topicFeels: {},
+          nextActionPlan: "unset",
+          nextActionNote: "",
+          reflections: {},
+          decisionResolutions: {},
+          revealComparison: true,
+          lang,
+        });
+        const row1 = pRows[0];
+        const allGateCfs = { "pilot-cond-1": "cf-pilot-1-precheck", "pilot-cond-2": "cf-pilot-2-halfday" };
+        const col1 = computeRowCollisions({
+          presetId: pilot.id,
+          rows: [row1],
+          topics: pTopics,
+          topicActionChoices: {},
+          peerPackets: [],
+          parsedTranscript: pParsed,
+          prediction: s22EmptyPred,
+          mirrorMode: "solo",
+          studyCondition: null,
+          focusPerson: lang === "ko" ? pilot.defaultFocusKo : pilot.defaultFocusEn,
+          analysis: null,
+          rashomonPack: null,
+          lang,
+        })[0];
+        const eval1 = evaluateRowRepairState({
+          row: row1,
+          collision: col1,
+          selectedCounterfactuals: allGateCfs,
+          lang,
+        });
+        const sig1 = computeDraftBoundRowSignature({
+          transcriptHash: computeTranscriptHash(pParsed.turns),
+          rowId: row1.id,
+          conditionIds: row1.openConditions.map((c) => c.id),
+          selectedCounterfactuals: allGateCfs,
+          customMinutesRewrites: {},
+        });
+        const peerUnownedPkt = createBlindPinPacket({
+          turns: pParsed.turns,
+          speaker: lang === "ko" ? "지수" : "Jisu",
+          prediction: s22EmptyPred,
+          packetPhase: "recheck",
+          recheckProbes: { [row1.id]: "gate" },
+          rowRecheckSignatures: { [row1.id]: sig1 },
+        });
+        const peerOwnedPkt = createBlindPinPacket({
+          turns: pParsed.turns,
+          speaker: lang === "ko" ? "지수" : "Jisu",
+          prediction: s22EmptyPred,
+          packetPhase: "recheck",
+          recheckProbes: { [row1.id]: "gate" },
+          recheckPrereqOwners: { [row1.id]: true },
+          rowRecheckSignatures: { [row1.id]: sig1 },
+        });
+        const decUnowned = decodeBlindPinPacket(encodePacketCode(peerUnownedPkt));
+        const decOwned = decodeBlindPinPacket(encodePacketCode(peerOwnedPkt));
+        if (
+          !decUnowned.ok ||
+          !decOwned.ok ||
+          decUnowned.packet.recheckPrereqOwners?.[row1.id] === true ||
+          decOwned.packet.recheckPrereqOwners?.[row1.id] !== true
+        ) {
+          throw new Error(`[S22/l/P1-03-roundtrip/${lang}] recheckPrereqOwners failed MM1 roundtrip`);
+        }
+
+        const unownedCompat = evaluateExecutionCompatibility({
+          rowId: row1.id,
+          selfChoice: "gate",
+          peerChoices: [decUnowned.packet.recheckProbes[row1.id]],
+          requiredStance: "gate",
+          prerequisiteOwned: Boolean(decUnowned.packet.recheckPrereqOwners?.[row1.id]),
+          sourceHint: "observed-team",
+          lang,
+        });
+        const unownedVerif = buildRowVerificationState({
+          row: row1,
+          evaluation: eval1,
+          recheckCompatibility: unownedCompat,
+          hasRealPeers: true,
+          lang,
+        });
+        const ownedCompat = evaluateExecutionCompatibility({
+          rowId: row1.id,
+          selfChoice: "gate",
+          peerChoices: [decOwned.packet.recheckProbes[row1.id]],
+          requiredStance: "gate",
+          prerequisiteOwned: Boolean(decOwned.packet.recheckPrereqOwners?.[row1.id]),
+          sourceHint: "observed-team",
+          lang,
+        });
+        const ownedVerif = buildRowVerificationState({
+          row: row1,
+          evaluation: eval1,
+          recheckCompatibility: ownedCompat,
+          hasRealPeers: true,
+          lang,
+        });
+        if (
+          unownedCompat.status !== "deadlock-risk" ||
+          unownedVerif.stage === "recheck-verified" ||
+          ownedCompat.status !== "compatible" ||
+          ownedVerif.stage !== "recheck-verified" ||
+          !validateRepairTextSafety(`${unownedCompat.headline} ${unownedCompat.detail}`, []).safe ||
+          containsProbeTextLeak(`${unownedCompat.headline} ${unownedCompat.detail}`)
+        ) {
+          throw new Error(
+            `[S22/l/P1-03-deadlock/${lang}] unowned=(${unownedCompat.status},${unownedVerif.stage}) owned=(${ownedCompat.status},${ownedVerif.stage})`,
+          );
+        }
+
+        // Mixed gate + clarify without an owner MUST also withhold verification (deadlock-risk), while owned gate + clarify stays compatible
+        const mixedUnownedCompat = evaluateExecutionCompatibility({
+          rowId: row1.id,
+          selfChoice: "gate",
+          peerChoices: ["clarify"],
+          requiredStance: "gate",
+          prerequisiteOwned: false,
+          sourceHint: "observed-team",
+          lang,
+        });
+        const mixedUnownedVerif = buildRowVerificationState({
+          row: row1,
+          evaluation: eval1,
+          recheckCompatibility: mixedUnownedCompat,
+          hasRealPeers: true,
+          lang,
+        });
+        const mixedOwnedCompat = evaluateExecutionCompatibility({
+          rowId: row1.id,
+          selfChoice: "gate",
+          peerChoices: ["clarify"],
+          requiredStance: "gate",
+          prerequisiteOwned: true,
+          sourceHint: "observed-team",
+          lang,
+        });
+        if (
+          mixedUnownedCompat.status !== "deadlock-risk" ||
+          mixedUnownedVerif.stage === "recheck-verified" ||
+          mixedOwnedCompat.status !== "compatible"
+        ) {
+          throw new Error(
+            `[S22/l/P1-03-mixed/${lang}] mixedUnowned=(${mixedUnownedCompat.status},${mixedUnownedVerif.stage}) mixedOwned=${mixedOwnedCompat.status}`,
+          );
+        }
+
+        // [P1-04] Korean "점검하기 전에 ... 먼저 보낸다" contradiction detection + positive controls
+        if (lang === "ko") {
+          const koBeforeCheckBad = evaluateLiveMinutesRewrite({
+            presetId: "pilot-direction",
+            row: row1,
+            draftText: "내일 오전 두 시간 동안 좌석과 마이크를 점검하기 전에 초대 안내를 먼저 보낸다.",
+            lang: "ko",
+          });
+          const koBeforeCheckVerif = buildRowVerificationState({
+            row: { ...row1, resolution: { ...row1.resolution, status: "resolved" } },
+            liveRedline: koBeforeCheckBad,
+            lang: "ko",
+          });
+          const koAfterCheckGood = evaluateLiveMinutesRewrite({
+            presetId: "pilot-direction",
+            row: row1,
+            draftText: "내일 오전 두 시간 동안 좌석과 마이크를 점검한 뒤 초대 안내를 보낸다.",
+            lang: "ko",
+          });
+          const koBeforeSendGood = evaluateLiveMinutesRewrite({
+            presetId: "pilot-direction",
+            row: row1,
+            draftText: "초대 안내를 보내기 전에 내일 오전 두 시간 동안 좌석과 마이크를 점검한다.",
+            lang: "ko",
+          });
+          if (
+            !koBeforeCheckBad.hasContradiction ||
+            koBeforeCheckBad.allClosed ||
+            koBeforeCheckVerif.stage !== "open" ||
+            koAfterCheckGood.hasContradiction ||
+            !koAfterCheckGood.allClosed ||
+            koBeforeSendGood.hasContradiction ||
+            !koBeforeSendGood.allClosed
+          ) {
+            throw new Error(
+              `[S22/l/P1-04-ko-before-check] bad=(${koBeforeCheckBad.hasContradiction},${koBeforeCheckBad.allClosed},${koBeforeCheckVerif.stage}) afterGood=(${koAfterCheckGood.hasContradiction},${koAfterCheckGood.allClosed}) beforeSendGood=(${koBeforeSendGood.hasContradiction},${koBeforeSendGood.allClosed})`,
+            );
+          }
+        }
+      }
+    }
+
     rows.push(
-      `[PASS] S22 (v22-split-mirror-anti-self-grading-and-privacy) actual_minutes=OK api_probe=OK self_marked_isolation=OK compat_states=OK draft_sigs=OK privacy_boundary=OK disclosure_suppression=OK unobserved_drift=OK conflict_storyboard=OK v26_display_meta=OK v26_engine_honesty=OK`,
+      `[PASS] S22 (v22-split-mirror-anti-self-grading-and-privacy) actual_minutes=OK api_probe=OK self_marked_isolation=OK compat_states=OK draft_sigs=OK privacy_boundary=OK disclosure_suppression=OK unobserved_drift=OK conflict_storyboard=OK v26_display_meta=OK v26_engine_honesty=OK v27_engine_honesty=OK`,
     );
   }
 

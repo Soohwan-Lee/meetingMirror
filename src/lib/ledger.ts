@@ -81,15 +81,55 @@ export type TopicChapter = {
   speakers: string[];
 };
 
+export type ConditionOrigin =
+  | "undecided"
+  | "deferred-or-unadopted"
+  | "omitted-detail"
+  | "wording-ambiguity";
+
+export type TwoWayReading = {
+  readingA: string;
+  readingB: string;
+  origin: ConditionOrigin;
+  originLabel: string;
+};
+
+export function formatConditionOriginLabel(
+  origin: ConditionOrigin,
+  lang: "en" | "ko",
+): string {
+  const ko = lang === "ko";
+  if (origin === "deferred-or-unadopted") {
+    return ko ? "논의됐으나 채택 안 됨" : "Raised, not adopted";
+  }
+  if (origin === "omitted-detail") {
+    return ko ? "세부 기준 생략" : "Detail omitted";
+  }
+  if (origin === "wording-ambiguity") {
+    return ko ? "문장 해석 갈림" : "Two ways to read this line";
+  }
+  return ko ? "회의에서 결론 없음" : "Left undecided";
+}
+
 export type OpenConditionItem = {
   id: string;
   label: string;
   why: string;
   evidenceTurnIds: string[];
   timestamps: string[];
+  origin?: ConditionOrigin;
+  twoWayReading?: TwoWayReading;
+  defaultCheckQuestion?: string;
 };
 
-export type LedgerRowStatus = "pending-recall" | "settled" | "needs-check" | "contested";
+export type OpenCondition = OpenConditionItem;
+
+export type LedgerRowStatus =
+  | "pending-recall"
+  | "settled"
+  | "aligned"
+  | "needs-check"
+  | "contested";
 
 export type DecisionResolutionStatus = "needs-check" | "sent" | "resolved";
 
@@ -128,6 +168,9 @@ export type DecisionLedgerRow = {
     | "draft-extracted"
     | "ai-summary-draft"
     | "custom-notes";
+  inputOrigin?: "transcript" | "actual-minutes" | "notes-only";
+  twoWayReading?: TwoWayReading;
+  defaultCheckQuestion?: string;
   actualMinutesMatchedTurnIds?: string[];
   actualMinutesGrounded?: boolean;
   myMemoryFeel: TopicFeel;
@@ -156,6 +199,8 @@ export type MinutesPatchBlock = {
 export type MinutesPatchOutput = {
   blocks: MinutesPatchBlock[];
   markdownText: string;
+  unifiedPlainText: string;
+  questionsOnlyText: string;
 };
 
 export type FollowUpAudience = "team-channel" | "lead-1on1" | "owner-peer";
@@ -420,8 +465,12 @@ type PresetAttendeeSpec = {
 
 type PresetConditionSpec = {
   id: string;
+  origin: ConditionOrigin;
   label: LocalizedText;
   why: LocalizedText;
+  readingA: LocalizedText;
+  readingB: LocalizedText;
+  defaultCheckQuestion: LocalizedText;
   evidenceTurnIds: string[];
 };
 
@@ -573,25 +622,51 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         openConditions: [
           {
             id: "pilot-cond-1",
+            origin: "deferred-or-unadopted",
             label: {
               ko: "안내 보내기 전 좌석·마이크 확인 기준과 시점",
               en: "Checking seats and microphones before sending invites",
             },
             why: {
-              ko: "지난 행사처럼 현장이 엉키지 않게 안내를 보내기 전 무엇을 언제 확인할지는 아직 정해지지 않았어요.",
-              en: "Before sending invites, when chairs and sound will be checked isn't settled yet.",
+              ko: "사전 점검이 제안됐지만 일정 때문에 채택되지 않아, 안내를 바로 보낼지 먼저 확인할지 해석이 갈릴 수 있어요.",
+              en: "A pre-check was proposed but not adopted due to schedule, so it can be read either as sending now or checking first.",
+            },
+            readingA: {
+              ko: "사내 라운지로 확정됐으니 초대 안내를 바로 발송해요.",
+              en: "Send the event invites right away since the office lounge is picked.",
+            },
+            readingB: {
+              ko: "초대 안내를 보내기 전에 좌석 배치와 마이크 작동부터 확인해요.",
+              en: "Check seating layout and microphones before sending the invites.",
+            },
+            defaultCheckQuestion: {
+              ko: "초대 안내를 바로 보낼까요, 아니면 좌석과 마이크를 먼저 확인한 뒤 보낼까요?",
+              en: "Should invites go out now, or after checking chairs and microphones first?",
             },
             evidenceTurnIds: ["turn-2", "turn-5", "turn-6"],
           },
           {
             id: "pilot-cond-2",
+            origin: "deferred-or-unadopted",
             label: {
               ko: "내일 오전 두 시간 사전 점검 일정 확보 여부",
               en: "Whether two hours tomorrow morning fit for setup checks",
             },
             why: {
-              ko: "이번 주 일정을 넘기지 않으면서 좌석과 음향 점검 시간을 어디에 넣을지는 아직 비어 있어요.",
-              en: "Where a quick chair and sound check fits into this week's prep isn't pinned down yet.",
+              ko: "내일 오전 점검 제안이 일정 부담으로 채택되지 않아, 행사 당일 아침에 할지 별도 시간을 잡을지 비어 있어요.",
+              en: "The tomorrow-morning check slot was declined under schedule pressure, leaving when room checks happen unconfirmed.",
+            },
+            readingA: {
+              ko: "사전 점검 없이 행사 당일 아침에 현장을 정리해요.",
+              en: "Skip a separate pre-check and set up the room on the morning of the event.",
+            },
+            readingB: {
+              ko: "행사 전날이나 내일 오전에 별도 사전 점검 시간을 먼저 잡아요.",
+              en: "Reserve a separate check slot before the event day.",
+            },
+            defaultCheckQuestion: {
+              ko: "현장 점검은 행사 당일 아침에 할까요, 아니면 그전에 따로 시간을 잡을까요?",
+              en: "Will room setup checks happen on event morning, or in an earlier slot?",
             },
             evidenceTurnIds: ["turn-4", "turn-5"],
           },
@@ -612,6 +687,7 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         openConditions: [
           {
             id: "pilot-cond-3",
+            origin: "undecided",
             label: {
               ko: "사내 라운지 진행 시 주차·찾아오는 길 안내 기준",
               en: "Parking and entrance directions for office lounge guests",
@@ -619,6 +695,18 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
             why: {
               ko: "날짜 때문에 외부 카페를 접었지만, 손님들이 헷갈리지 않게 주차와 출입구를 어떻게 안내할지는 아직 정해지지 않았어요.",
               en: "How to share clear parking and entrance directions for the office lounge isn't defined yet.",
+            },
+            readingA: {
+              ko: "초대장부터 먼저 보내고 주차·출입구 안내는 나중에 따로 알려요.",
+              en: "Send the invite first and share parking and entrance directions separately later.",
+            },
+            readingB: {
+              ko: "주차와 찾아오는 길 안내 문구를 먼저 정리해서 초대장에 함께 넣어요.",
+              en: "Include clear parking and entrance directions inside the initial invite.",
+            },
+            defaultCheckQuestion: {
+              ko: "주차와 찾아오는 길 안내를 초대장에 같이 넣을까요, 나중에 따로 보낼까요?",
+              en: "Should parking and entrance directions go inside the invite or follow later?",
             },
             evidenceTurnIds: ["turn-8", "turn-9", "turn-11"],
           },
@@ -648,6 +736,7 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         openConditions: [
           {
             id: "pilot-cond-4",
+            origin: "undecided",
             label: {
               ko: "선착순 인원 제한 기준과 신청 마감 시점",
               en: "Guest headcount cap and sign-up closing point",
@@ -656,10 +745,23 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
               ko: "준비 목록에 올리기로 했지만, 공간에 맞게 몇 명까지 받고 언제 닫을지는 아직 정해지지 않았어요.",
               en: "Adding it to the prep list was noted, though the exact guest cap before opening sign-ups isn't set yet.",
             },
+            readingA: {
+              ko: "인원 제한 없이 선착순 신청부터 먼저 열고, 세부 기준은 다음 주에 정해요.",
+              en: "Open sign-ups without a cap first and sort out the limit next week.",
+            },
+            readingB: {
+              ko: "수용 가능한 최대 인원과 마감 기준을 먼저 정한 뒤 신청을 열어요.",
+              en: "Set the maximum guest headcount and cutoff before opening sign-ups.",
+            },
+            defaultCheckQuestion: {
+              ko: "신청을 열기 전에 선착순 인원 상한과 마감 시점을 먼저 정할까요?",
+              en: "Should we set a guest headcount cap and sign-up cutoff before opening registration?",
+            },
             evidenceTurnIds: ["turn-17", "turn-18"],
           },
           {
             id: "pilot-cond-5",
+            origin: "undecided",
             label: {
               ko: "마무리 직전 못 다 한 현장 진행 질문 확인",
               en: "Remaining on-site question cut short before wrap-up",
@@ -667,6 +769,18 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
             why: {
               ko: "전체 순서 정리 뒤에 받기로 했던 현장 진행 관련 질문이 아직 오가지 않았어요.",
               en: "A question started right before closing hasn't had a turn to be heard yet.",
+            },
+            readingA: {
+              ko: "손님이 들어오면 별도 질의응답 순서 없이 바로 체험 부스로 안내해요.",
+              en: "Guide guests straight to the demo booths with no separate Q&A slot.",
+            },
+            readingB: {
+              ko: "체험 부스 앞뒤로 현장 질문을 받는 짧은 시간을 따로 넣어요.",
+              en: "Include a short Q&A slot in the event-day run-of-show.",
+            },
+            defaultCheckQuestion: {
+              ko: "당일 진행 순서에 손님 질문 받는 시간을 따로 넣을까요?",
+              en: "Should the event-day schedule include a short slot for guest questions?",
             },
             evidenceTurnIds: ["turn-14", "turn-15"],
           },
@@ -782,6 +896,7 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         openConditions: [
           {
             id: "critique-cond-1",
+            origin: "undecided",
             label: {
               ko: "글 길이·손님 반응 보고 문구를 줄일 기준",
               en: "Max text length and rule to shorten if visitors drop off",
@@ -789,6 +904,18 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
             why: {
               ko: "지난 할인 사례는 확인됐지만, 처음 보는 손님이 길게 느끼지 않는지 보고 줄일 기준은 아직 비어 있어요.",
               en: "Last sale's confusion backed the guide, though when to shorten the text if visitors drop off isn't set yet.",
+            },
+            readingA: {
+              ko: "3단계 안내 시안을 그대로 올리고, 수정 기준은 나중에 반응을 본 뒤 생각해요.",
+              en: "Publish the three-step guide as drafted and revisit only if issues come up later.",
+            },
+            readingB: {
+              ko: "올리기 전에 문구를 줄이거나 접을 판단 기준부터 먼저 정해 둬요.",
+              en: "Agree on the length limit or drop-off rule for shortening the guide before publishing.",
+            },
+            defaultCheckQuestion: {
+              ko: "상단 3단계 안내가 길게 느껴질 때 줄이는 기준을 미리 정해 둘까요?",
+              en: "Should we set a clear criterion for shortening the top guide if visitors leave early?",
             },
             evidenceTurnIds: ["turn-3", "turn-4"],
           },
@@ -809,6 +936,7 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         openConditions: [
           {
             id: "critique-cond-2",
+            origin: "undecided",
             label: {
               ko: "팝업을 바로 닫는 사람이 많을 때 시점을 미룰 기준",
               en: "Rule to delay the pop-up if visitors close it right away",
@@ -816,6 +944,18 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
             why: {
               ko: "열자마자 띄워 반응을 보기로 했지만, 손님들이 바로 닫을 때 언제 상품 둘러본 뒤로 옮길지는 아직 정해지지 않았어요.",
               en: "While starting right on page load, when to wait until after one item if visitors keep closing it isn't settled yet.",
+            },
+            readingA: {
+              ko: "페이지 열자마자 쿠폰 팝업을 띄우고, 당분간 시점을 바꾸지 않아요.",
+              en: "Keep the coupon pop-up on page load with no preset trigger to change it.",
+            },
+            readingB: {
+              ko: "바로 닫는 비율이 일정 수준을 넘으면 상품 하나 본 뒤로 띄우는 시점을 옮겨요.",
+              en: "Switch the pop-up to appear after one browsed item if immediate closes cross a threshold.",
+            },
+            defaultCheckQuestion: {
+              ko: "팝업을 바로 닫는 비율이 높으면 언제 시점을 옮길지 기준을 정해 둘까요?",
+              en: "What close-rate signal would trigger moving the coupon pop-up until after one item?",
             },
             evidenceTurnIds: ["turn-7", "turn-8"],
           },
@@ -836,6 +976,7 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         openConditions: [
           {
             id: "critique-cond-3",
+            origin: "omitted-detail",
             label: {
               ko: "초안 공유 시점과 안내 문구·이미지 수정 범위",
               en: "Draft handoff timing and edit scope before publishing",
@@ -843,6 +984,18 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
             why: {
               ko: "초안을 먼저 공유하고 올리기 전에 확인하기로 했지만, 언제 넘겨서 어디까지 함께 고칠지는 아직 구체화되지 않았어요.",
               en: "When the draft gets handed off and how much wording or imagery can be edited isn't settled yet.",
+            },
+            readingA: {
+              ko: "초안을 마친 뒤 올리기 직전에 오타 정도만 빠르게 확인하고 발행해요.",
+              en: "Do a quick final typo check right before publishing the draft.",
+            },
+            readingB: {
+              ko: "발행 전에 초안을 미리 넘겨 문구와 이미지를 충분히 다듬은 뒤 발행해요.",
+              en: "Hand off the draft early enough to edit wording and images before publishing.",
+            },
+            defaultCheckQuestion: {
+              ko: "초안은 언제 공유하고, 발행 전에 문구와 이미지를 어디까지 수정할 수 있나요?",
+              en: "When will the draft be shared, and how much wording or imagery stays open to edit?",
             },
             evidenceTurnIds: ["turn-11", "turn-12"],
           },
@@ -958,6 +1111,7 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         openConditions: [
           {
             id: "advisor-cond-1",
+            origin: "undecided",
             label: {
               ko: "퀴즈 준비 분담 범위와 기존 일정 중 줄일 순서",
               en: "Quiz prep ownership and what to trim from existing schedule",
@@ -965,6 +1119,18 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
             why: {
               ko: "작년 자료 재사용은 확인됐지만, 누가 어디까지 맡고 숙소·식사 외에 무엇을 줄일지는 아직 정해지지 않았어요.",
               en: "Reusing slides is covered, though who runs prep and which current item gets trimmed isn't worked out yet.",
+            },
+            readingA: {
+              ko: "기존 준비 항목을 모두 유지한 채 저녁 퀴즈 준비까지 그대로 덧붙여요.",
+              en: "Add the evening quiz on top of the full existing prep workload as-is.",
+            },
+            readingB: {
+              ko: "저녁 퀴즈를 넣는 대신 기존 일정에서 줄이거나 나눠 맡을 범위를 먼저 정해요.",
+              en: "Agree on prep ownership and what to trim from the schedule to fit the quiz.",
+            },
+            defaultCheckQuestion: {
+              ko: "저녁 퀴즈 준비는 어디까지 나눠 맡고, 기존 일정에서 줄일 항목이 있나요?",
+              en: "How will quiz prep be split, and should anything be trimmed from the current plan?",
             },
             evidenceTurnIds: ["turn-2", "turn-3"],
           },
@@ -993,6 +1159,7 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         openConditions: [
           {
             id: "advisor-cond-2",
+            origin: "undecided",
             label: {
               ko: "시간이 넘칠 때 건너뛸 질문 우선순위와 진행 한도",
               en: "Which questions to skip if afternoon discussion runs over",
@@ -1000,6 +1167,18 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
             why: {
               ko: "질문을 모두 살리기로 했지만, 시간이 밀릴 때 어느 순서부터 줄일지는 아직 정해지지 않았어요.",
               en: "Which questions can be skipped first if the schedule runs late isn't pinned down yet.",
+            },
+            readingA: {
+              ko: "시간이 빠듯해도 모든 조별 토론 질문을 끝까지 순서대로 다 진행해요.",
+              en: "Run every group discussion question in full even if the afternoon runs tight.",
+            },
+            readingB: {
+              ko: "오후 일정이 밀릴 때 건너뛸 선택 질문 우선순위를 미리 정해 둬요.",
+              en: "Mark lower-priority questions to skip first if the afternoon runs over.",
+            },
+            defaultCheckQuestion: {
+              ko: "오후 조별 토론이 예상보다 길어지면 건너뛸 질문 우선순위를 정해 둘까요?",
+              en: "If afternoon discussion runs long, which questions should we skip first?",
             },
             evidenceTurnIds: ["turn-6", "turn-8", "turn-9"],
           },
@@ -1020,6 +1199,7 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         openConditions: [
           {
             id: "advisor-cond-3",
+            origin: "omitted-detail",
             label: {
               ko: "강당 변경이 늦어질 때 쓸 대체 공간과 마감 기준일",
               en: "Backup room and cutoff date if hall approval slips",
@@ -1027,6 +1207,18 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
             why: {
               ko: "직접 전화해 보기로 했지만, 예약 변경이 늦어질 때 언제 어떤 대체 공간으로 돌릴지는 아직 비어 있어요.",
               en: "If the venue change doesn't clear in time, what backup room and date apply isn't set yet.",
+            },
+            readingA: {
+              ko: "직접 전화하면 확정될 거라 보고 별도 대체 공간 없이 일정표를 공유해요.",
+              en: "Share the updated schedule assuming the phone call secures the hall in time.",
+            },
+            readingB: {
+              ko: "회신 마감일과 그때까지 답이 없을 때 쓸 대체 공간을 미리 적어 둬요.",
+              en: "Set a confirmation deadline and backup room before finalizing the schedule.",
+            },
+            defaultCheckQuestion: {
+              ko: "강당 변경 회신이 며칠 안에 안 오면 어떤 대체 공간으로 돌릴까요?",
+              en: "By what date do we need hall confirmation, and what backup room will we use if it slips?",
             },
             evidenceTurnIds: ["turn-15", "turn-16"],
           },
@@ -1169,6 +1361,7 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         openConditions: [
           {
             id: "incident-cond-1",
+            origin: "undecided",
             label: {
               ko: "창고 박스 재고·택배 수거 시간 공동 확인 시점",
               en: "When to check packing box stock and courier pickup time",
@@ -1176,6 +1369,18 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
             why: {
               ko: "주문 마감 앞당기기는 정해졌지만, 조기 마감 배경과 창고 박스·수거 시간을 언제 함께 볼지는 아직 비어 있어요.",
               en: "When box stock and courier pickup timing will be checked alongside early closing isn't decided yet.",
+            },
+            readingA: {
+              ko: "주문 마감 시간부터 먼저 앞당기고, 창고 박스·수거 시간은 따로 다루지 않아요.",
+              en: "Move up the order cutoff first without reviewing box stock or courier pickup timing.",
+            },
+            readingB: {
+              ko: "마감 시간을 바꾸기 전에 창고 박스 재고와 택배 수거 시간 기록부터 같이 확인해요.",
+              en: "Check packing box stock and courier pickup timing together before changing the cutoff.",
+            },
+            defaultCheckQuestion: {
+              ko: "마감 시간을 바꾸기 전에 창고 박스 재고와 택배 수거 시간도 함께 확인할까요?",
+              en: "Should we check packing box stock and courier pickup timing before changing the cutoff?",
             },
             evidenceTurnIds: ["turn-3", "turn-5", "turn-6"],
           },
@@ -1196,13 +1401,26 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         openConditions: [
           {
             id: "incident-cond-2",
+            origin: "deferred-or-unadopted",
             label: {
               ko: "마감 변경과 함께 간단한 대량 주문 알림을 이번 주에 넣을지 여부",
               en: "Whether a simple bulk-order alert starts this week alongside the notice",
             },
             why: {
-              ko: "정식 알림 규칙은 다음 달로 넘겼지만, 이번 주 재발을 막는 간단한 미리 알림을 같이 둘지는 아직 정해지지 않았어요.",
-              en: "Full alert rules moved to next month, while a lightweight bulk-order heads-up for this week remains unsettled.",
+              ko: "대량 주문 알림이 제안됐으나 다음 달로 미뤄져, 이번 주에 임시 알림을 둘지 마감 변경만 먼저 올릴지 확인이 필요해요.",
+              en: "Bulk-order alerts were proposed then pushed to next month, leaving whether to add a temporary heads-up this week unconfirmed.",
+            },
+            readingA: {
+              ko: "이번 주에는 변경된 마감 안내만 올리고, 대량 주문 알림은 다음 달까지 기다려요.",
+              en: "Post only the earlier cutoff notice now and wait until next month for any bulk-order alert.",
+            },
+            readingB: {
+              ko: "정식 알림 전이라도 이번 주 대량 주문만 미리 알리는 간단한 규칙을 같이 올려요.",
+              en: "Pair the cutoff notice with a lightweight temporary heads-up for bulk orders this week.",
+            },
+            defaultCheckQuestion: {
+              ko: "대량 주문 알림은 다음 달로 두되, 이번 주 대량 주문만 미리 알릴 임시 방법이 필요할까요?",
+              en: "While full alerts wait until next month, do we need a simple heads-up rule for bulk orders this week?",
             },
             evidenceTurnIds: ["turn-10", "turn-11", "turn-12"],
           },
@@ -1223,6 +1441,7 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
         openConditions: [
           {
             id: "incident-cond-3",
+            origin: "omitted-detail",
             label: {
               ko: "말이 끊긴 창고 박스·택배 수거 시간 별도 확인 일정",
               en: "Follow-up check on packing box stock and courier pickup time",
@@ -1230,6 +1449,18 @@ const PRESET_META_SPECS: PresetMetaSpec[] = [
             why: {
               ko: "초반에 꺼내려던 박스 재고와 택배 수거 시간을 언제 따로 챙길지가 아직 할 일에 없어요.",
               en: "The cut-off box stock and pickup concern still isn't tracked as a follow-up check.",
+            },
+            readingA: {
+              ko: "추가 창고 확인 없이 바뀐 마감 안내 공유만으로 점검을 마쳐요.",
+              en: "Close the review once the cutoff notice goes out, with no separate warehouse check.",
+            },
+            readingB: {
+              ko: "바뀐 마감 안내를 적용하기 전에 창고 쪽 수거 시간과 박스 재고 이상 없음을 한 번 더 확인해요.",
+              en: "Confirm warehouse pickup timing and box stock before rolling out the updated cutoff.",
+            },
+            defaultCheckQuestion: {
+              ko: "바뀐 마감 안내를 적용하기 전에 창고 수거 시간과 박스 재고도 한 번 더 확인할까요?",
+              en: "Should we do a quick follow-up check on warehouse pickup timing and box stock before rollout?",
             },
             evidenceTurnIds: ["turn-5", "turn-14", "turn-15"],
           },
@@ -2523,6 +2754,52 @@ function buildTypedConditionLabelAndWhy(params: {
   };
 }
 
+function synthesizeCustomReadingAndQuestion(params: {
+  label: string;
+  origin: ConditionOrigin;
+  allSpeakers: string[];
+  lang: "en" | "ko";
+}): { twoWayReading: TwoWayReading; defaultCheckQuestion: string } {
+  const { label, origin, allSpeakers, lang } = params;
+  const ko = lang === "ko";
+  const safeLabel = scrubUnsafeRepairText(label, allSpeakers, lang) || (ko ? "확인 기준" : "open condition");
+  const originLabel = formatConditionOriginLabel(origin, lang);
+
+  if (origin === "deferred-or-unadopted") {
+    return {
+      twoWayReading: {
+        readingA: ko
+          ? "지금 적힌 방향대로 바로 진행하고, 미뤄 둔 항목은 다음 단계로 넘겨요."
+          : "Move ahead as written now and leave the deferred item for later.",
+        readingB: ko
+          ? `'${safeLabel}'에 대한 처리 기준과 시점을 먼저 정한 뒤 시작해요.`
+          : `Confirm how and when '${safeLabel}' is handled before starting.`,
+        origin,
+        originLabel,
+      },
+      defaultCheckQuestion: ko
+        ? `'${safeLabel}'은 다음으로 미루고 바로 시작할까요, 아니면 먼저 기준을 정할까요?`
+        : `Should we move ahead and defer '${safeLabel}', or align on it before starting?`,
+    };
+  }
+
+  return {
+    twoWayReading: {
+      readingA: ko
+        ? "추가 확인 없이 적힌 문장대로 바로 작업을 시작해요."
+        : "Start right away as written without an extra pre-check.",
+      readingB: ko
+        ? `'${safeLabel}'을 먼저 확인해 맞춘 뒤 작업을 시작해요.`
+        : `Confirm '${safeLabel}' first before starting.`,
+      origin,
+      originLabel,
+    },
+    defaultCheckQuestion: ko
+      ? `시작하기 전에 '${safeLabel}' 기준을 먼저 맞춰 둘까요?`
+      : `Should we align on '${safeLabel}' before getting started?`,
+  };
+}
+
 function buildCustomOpenConditions(
   topic: TopicChapter,
   linkedMoment: Moment | null,
@@ -2553,16 +2830,26 @@ function buildCustomOpenConditions(
     const subject = extractCategorySubject(deferralTurn.text, allSpeakers, lang);
     const prefix = subject ? `${subject} ` : "";
     const ts = deferralTurn.timestamp || topic.timestampEnd || topic.timestampStart;
+    const defLabel = ko
+      ? `${prefix}보류된 결정 재확인`
+      : `Reconfirm deferred ${prefix}decision`.replace(/\s+/g, " ").trim();
+    const defMeta = synthesizeCustomReadingAndQuestion({
+      label: defLabel,
+      origin: "deferred-or-unadopted",
+      allSpeakers,
+      lang,
+    });
     typedItems.push({
       id: `${topic.id}-cond-1-${defCat}`,
-      label: ko
-        ? `${prefix}보류된 결정 재확인`
-        : `Reconfirm deferred ${prefix}decision`.replace(/\s+/g, " ").trim(),
+      label: defLabel,
       why: ko
         ? `${ts} 무렵 앞선 결정이 보류·연기되어 다시 확정할 시점과 기준이 필요해요.`
         : `An earlier decision was deferred around ${ts} and still needs final confirmation.`,
       evidenceTurnIds: [deferralTurn.id],
       timestamps: [ts].filter(Boolean),
+      origin: "deferred-or-unadopted",
+      twoWayReading: defMeta.twoWayReading,
+      defaultCheckQuestion: defMeta.defaultCheckQuestion,
     });
   }
 
@@ -2594,6 +2881,13 @@ function buildCustomOpenConditions(
         wasTopicShifted: Boolean(qa.dismissalTurnId),
         lang,
       });
+      const qOrigin: ConditionOrigin = "undecided";
+      const qMeta = synthesizeCustomReadingAndQuestion({
+        label,
+        origin: qOrigin,
+        allSpeakers,
+        lang,
+      });
       typedItems.push({
         id: `${topic.id}-cond-${typedItems.length + 1}-${category}`,
         label,
@@ -2604,6 +2898,9 @@ function buildCustomOpenConditions(
           resolved.timestamps.length > 0
             ? resolved.timestamps
             : [turn.timestamp || topic.timestampStart].filter(Boolean),
+        origin: qOrigin,
+        twoWayReading: qMeta.twoWayReading,
+        defaultCheckQuestion: qMeta.defaultCheckQuestion,
       });
     } else if (cutoff) {
       if (usedCategories.has(category)) continue;
@@ -2616,12 +2913,22 @@ function buildCustomOpenConditions(
         wasTopicShifted: false,
         lang,
       });
+      const cOrigin: ConditionOrigin = "undecided";
+      const cMeta = synthesizeCustomReadingAndQuestion({
+        label,
+        origin: cOrigin,
+        allSpeakers,
+        lang,
+      });
       typedItems.push({
         id: `${topic.id}-cond-${typedItems.length + 1}-${category}`,
         label,
         why,
         evidenceTurnIds: [turn.id],
         timestamps: [turn.timestamp || topic.timestampStart].filter(Boolean),
+        origin: cOrigin,
+        twoWayReading: cMeta.twoWayReading,
+        defaultCheckQuestion: cMeta.defaultCheckQuestion,
       });
     }
 
@@ -2661,12 +2968,19 @@ function buildCustomOpenConditions(
       allSpeakers,
       lang,
     );
+    const hsLabel = ko
+      ? `${topic.neutralTitle} 실행 기준과 예외 확인`
+      : `Specific check criteria and edge cases for ${topic.neutralTitle}`;
+    const hsMeta = synthesizeCustomReadingAndQuestion({
+      label: hsLabel,
+      origin: "omitted-detail",
+      allSpeakers,
+      lang,
+    });
     return [
       {
         id: `${topic.id}-cond-1-validation`,
-        label: ko
-          ? `${topic.neutralTitle} 실행 기준과 예외 확인`
-          : `Specific check criteria and edge cases for ${topic.neutralTitle}`,
+        label: hsLabel,
         why: cleanTitle
           ? ko
             ? `${cleanTitle} 구간에서 세부 실행 기준과 시점이 아직 정해지지 않았어요.`
@@ -2676,6 +2990,9 @@ function buildCustomOpenConditions(
             : "Exact criteria and check timing for this topic aren't set yet.",
         evidenceTurnIds,
         timestamps,
+        origin: "omitted-detail",
+        twoWayReading: hsMeta.twoWayReading,
+        defaultCheckQuestion: hsMeta.defaultCheckQuestion,
       },
     ];
   }
@@ -2690,30 +3007,47 @@ function buildCustomOpenConditions(
       resolved.timestamps.length > 0
         ? resolved.timestamps
         : [topic.timestampStart];
+    const lmLabel = ko
+      ? `${topic.neutralTitle} 후속 기준과 담당 확인`
+      : `Follow-up criteria and owner check for ${topic.neutralTitle}`;
+    const lmMeta = synthesizeCustomReadingAndQuestion({
+      label: lmLabel,
+      origin: "omitted-detail",
+      allSpeakers,
+      lang,
+    });
 
     return [
       {
         id: `${topic.id}-cond-1-general`,
-        label: ko
-          ? `${topic.neutralTitle} 후속 기준과 담당 확인`
-          : `Follow-up criteria and owner check for ${topic.neutralTitle}`,
+        label: lmLabel,
         why: ko
           ? "빠르게 넘어간 논의의 확인 기준과 예외 처리가 아직 정해지지 않았어요."
           : "Verification criteria and edge handling from this quick wrap-up aren't settled yet.",
         evidenceTurnIds,
         timestamps,
+        origin: "omitted-detail",
+        twoWayReading: lmMeta.twoWayReading,
+        defaultCheckQuestion: lmMeta.defaultCheckQuestion,
       },
     ];
   }
 
   if (!hasExplicitDecision) {
     const lastTurn = topicTurns[topicTurns.length - 1];
+    const noDecLabel = ko
+      ? "구체적인 결론·담당 확인"
+      : "Confirm concrete conclusion and owner";
+    const noDecMeta = synthesizeCustomReadingAndQuestion({
+      label: noDecLabel,
+      origin: "omitted-detail",
+      allSpeakers,
+      lang,
+    });
     return [
       {
         id: `${topic.id}-cond-1-owner`,
-        label: ko
-          ? "구체적인 결론·담당 확인"
-          : "Confirm concrete conclusion and owner",
+        label: noDecLabel,
         why: ko
           ? "이 구간에서는 명시적인 결정 문장 없이 다음 이야기로 넘어갔어요."
           : "This part moved on without an explicit decision statement or owner.",
@@ -2721,6 +3055,9 @@ function buildCustomOpenConditions(
         timestamps: lastTurn?.timestamp
           ? [lastTurn.timestamp]
           : [topic.timestampEnd || topic.timestampStart].filter(Boolean),
+        origin: "omitted-detail",
+        twoWayReading: noDecMeta.twoWayReading,
+        defaultCheckQuestion: noDecMeta.defaultCheckQuestion,
       },
     ];
   }
@@ -2932,16 +3269,16 @@ function matchMinutesLineToTurns(
   return { matchedTurnIds: [], grounded: false };
 }
 
-function assignActualMinutesLinesToTopics(params: {
+function matchActualMinutesLinesToTopics(params: {
   lines: string[];
   topics: TopicChapter[];
   turnsById: Map<string, TranscriptTurn>;
   presetTopics?: PresetTopicSpec[];
   lang: "en" | "ko";
-}): Map<number, string> {
+}): Map<number, number> {
   const { lines, topics, turnsById, presetTopics, lang } = params;
-  const assigned = new Map<number, string>();
-  if (lines.length === 0 || topics.length === 0) return assigned;
+  const lineToTopic = new Map<number, number>();
+  if (lines.length === 0 || topics.length === 0) return lineToTopic;
 
   const lineTokenList = lines.map((line) => tokenizeMinutesMatch(line));
   const topicTokenList = topics.map((topic) => {
@@ -2960,8 +3297,8 @@ function assignActualMinutesLinesToTopics(params: {
   });
 
   const pairs: Array<{ topicIdx: number; lineIdx: number; score: number }> = [];
-  for (let tIdx = 0; tIdx < topics.length; tIdx += 1) {
-    for (let lIdx = 0; lIdx < lines.length; lIdx += 1) {
+  for (let lIdx = 0; lIdx < lines.length; lIdx += 1) {
+    for (let tIdx = 0; tIdx < topics.length; tIdx += 1) {
       const score = countMinutesTokenOverlap(
         lineTokenList[lIdx],
         topicTokenList[tIdx],
@@ -2973,7 +3310,7 @@ function assignActualMinutesLinesToTopics(params: {
   }
   pairs.sort(
     (a, b) =>
-      b.score - a.score || a.topicIdx - b.topicIdx || a.lineIdx - b.lineIdx,
+      b.score - a.score || a.lineIdx - b.lineIdx || a.topicIdx - b.topicIdx,
   );
 
   const usedTopics = new Set<number>();
@@ -2982,23 +3319,325 @@ function assignActualMinutesLinesToTopics(params: {
     if (usedTopics.has(pair.topicIdx) || usedLines.has(pair.lineIdx)) continue;
     usedTopics.add(pair.topicIdx);
     usedLines.add(pair.lineIdx);
-    assigned.set(pair.topicIdx, lines[pair.lineIdx]);
+    lineToTopic.set(pair.lineIdx, pair.topicIdx);
   }
 
-  let nextLineIdx = 0;
-  for (let tIdx = 0; tIdx < topics.length; tIdx += 1) {
-    if (usedTopics.has(tIdx)) continue;
-    while (nextLineIdx < lines.length && usedLines.has(nextLineIdx)) {
-      nextLineIdx += 1;
+  return lineToTopic;
+}
+
+const NOTES_CONCRETE_TIME_RE =
+  /(?:오늘|내일|모레|월요일|화요일|수요일|목요일|금요일|토요일|일요일|\d{1,2}월\s*\d{1,2}일|\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}\/\d{1,2}|오전\s*\d{1,2}시|오후\s*\d{1,2}시|\d{1,2}시(?:\s*\d{1,2}분)?(?:\s*까지)?|\d{1,2}:\d{2}|\b(?:no\s+later\s+than\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|\d{1,2}(?::\d{2})?\s*(?:am|pm))|monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|today|tomorrow|\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{4}-\d{2}-\d{2}|eod|cob)\b)/i;
+
+const NOTES_EXPLICIT_SEQUENCE_RE =
+  /(?:완료한\s*뒤|끝낸\s*뒤|확인한\s*뒤|점검한\s*뒤|검토한\s*뒤|승인한\s*뒤|마친\s*뒤|거친\s*뒤|끝난\s*뒤|완료\s*후|확인\s*후|점검\s*후|승인\s*후|검토\s*후|전에\s*(?:완료|확인|점검|검토|승인)|\b(?:before\s+(?:deploying|sending|shipping|publishing|launching|opening|releasing|starting|moving|announcing|rolling)|after\s+(?:finishing|completing|checking|confirming|reviewing|approving|verifying)|once\s+[^,.]+\s+(?:is|are)\s+(?:done|complete|completed|verified|checked|approved))\b)/i;
+
+const NOTES_DEFERRED_VAGUE_RE =
+  /(?:추후|나중에|다음\s*주(?!\s*(?:월요일|화요일|수요일|목요일|금요일|토요일|일요일|[월화수목금토일](?=[\s,에까지])|\d{1,2}월|\d{1,2}일|오전|오후|\d{1,2}시))|따로|별도로?|미정|검토하기로|보류|남은\s*건|세부\s*사항은?\s*(?:나중|추후|따로|별도)|일단\s+[^,.]*(?:하고|두고|진행)|적절히|상황\s*봐서|가능하면|필요\s*시|알아서|적당히|유연하게|(?<!\bno\s+)\blater\b(?!\s+than\b)|\btbd\b|\bto\s+be\s+determined\b|(?<!\b(?:the|a|an|this|that|our|my)\s+)\bfollow\s*-?\s*up\b(?!\s+(?:email|mail|note|notes|message|call|meeting|session|deck|doc|document|summary|report|invite|letter|ping|post|check-in|thread|item|task)s?\b)|\bnext\s+week\b(?!\s*(?:on\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}(?::\d{2})?\s*(?:am|pm)))|\b(?:separately|offline|revisit|for\s+now|as\s+needed|at\s+some\s+point|circle\s+back|as\s+appropriate|if\s+needed|if\s+possible|when\s+ready)\b)/i;
+
+const NOTES_VAGUE_IMMEDIATE_RE =
+  /(?:바로|즉시|먼저|우선|조속히|빠르게|진행한다|진행하기로|준비한다|준비하기로|확정한다|확정하기로|보낸다|보내기로|열기로|올리기로|적용한다|적용하기로|배포한다|배포하기로|공유한다|공유하기로|시작한다|시작하기로|띄우기로|\b(?:asap|right\s+away|immediately|soon|quickly|promptly|proceed|move\s+ahead|move\s+forward|go\s+ahead|prepare|send\s+out|send|launch|ship|publish|roll\s+out|start|finalize)\b)/i;
+
+const NOTES_NON_OWNER_KO_SUBJECTS = new Set([
+  "행사",
+  "일정",
+  "안내",
+  "초대",
+  "회의",
+  "회의록",
+  "자료",
+  "페이지",
+  "팝업",
+  "문구",
+  "이미지",
+  "예약",
+  "마감",
+  "주문",
+  "배송",
+  "창고",
+  "결과",
+  "내용",
+  "준비",
+  "진행",
+  "확인",
+  "작업",
+  "문제",
+  "계획",
+  "기준",
+  "조건",
+  "방안",
+  "안건",
+  "결정",
+  "사항",
+  "부분",
+  "시안",
+  "초안",
+  "배포",
+  "공유",
+  "변경",
+  "적용",
+  "발송",
+  "추가",
+  "유지",
+]);
+
+function hasExplicitOwnerInNoteLine(line: string): boolean {
+  if (/(?:담당\s*[:：]\s*\S+|\bowner\s*[:：]\s*\S+|\bassigned\s+to\s+\S+)/i.test(line)) {
+    return true;
+  }
+  if (/[가-힣A-Za-z0-9]+(?:팀|파트|부서|담당자?)(?:이|가|은|는|에서)\s/.test(line)) {
+    return true;
+  }
+  const koPersonMatches = line.matchAll(
+    /(?:^|\s)([가-힣]{2,4})(?:님|씨)?(?:이|가|께서)\s/g,
+  );
+  for (const m of koPersonMatches) {
+    const candidate = m[1];
+    if (candidate && !NOTES_NON_OWNER_KO_SUBJECTS.has(candidate)) {
+      return true;
     }
-    if (nextLineIdx >= lines.length) break;
-    usedTopics.add(tIdx);
-    usedLines.add(nextLineIdx);
-    assigned.set(tIdx, lines[nextLineIdx]);
-    nextLineIdx += 1;
+  }
+  const enOwnerRe =
+    /\b(?:[A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20})?)\s+(?:will|finishes|completes|reviews|checks|sends|publishes|shares|owns|confirms|updates|runs|verifies|signs|approves|deploys|prepares|drafts|handles)\b/;
+  const enMatch = line.match(enOwnerRe);
+  if (enMatch) {
+    const firstWord = enMatch[0].split(/\s+/)[0]?.toLowerCase() ?? "";
+    const nonActors = new Set([
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday",
+      "saturday",
+      "sunday",
+      "today",
+      "tomorrow",
+      "this",
+      "that",
+      "the",
+      "we",
+      "they",
+      "it",
+    ]);
+    if (!nonActors.has(firstWord)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function buildNotesLineShortTitle(line: string, order: number, lang: "en" | "ko"): string {
+  const cleaned = line
+    .replace(/[.!?。]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) {
+    return lang === "ko" ? `항목 ${order}` : `Item ${order}`;
+  }
+  const maxLen = lang === "ko" ? 34 : 44;
+  if (cleaned.length <= maxLen) return cleaned;
+  return `${cleaned.slice(0, maxLen - 1).trim()}…`;
+}
+
+function buildSingleNotesLineRow(params: {
+  line: string;
+  order: number;
+  lang: "en" | "ko";
+  inputOrigin: "notes-only" | "actual-minutes";
+  topicIdOverride?: string;
+  resolution?: DecisionResolutionRecord;
+  includeUnmatchedGrounding?: boolean;
+}): DecisionLedgerRow {
+  const {
+    line,
+    order,
+    lang,
+    inputOrigin,
+    topicIdOverride,
+    resolution,
+    includeUnmatchedGrounding = false,
+  } = params;
+  const ko = lang === "ko";
+  const rowId = `decision-${order}`;
+  const topicId = topicIdOverride ?? `topic-${order}`;
+  const title = buildNotesLineShortTitle(line, order, lang);
+  const resolvedRecord: DecisionResolutionRecord = resolution ?? {
+    status: "needs-check",
+    note: "",
+    updatedAt: null,
+  };
+
+  const hasDeferredVagueness = NOTES_DEFERRED_VAGUE_RE.test(line);
+  const hasConcreteTime = NOTES_CONCRETE_TIME_RE.test(line);
+  const hasExplicitSequence = NOTES_EXPLICIT_SEQUENCE_RE.test(line);
+  const hasExplicitOwner = hasExplicitOwnerInNoteLine(line);
+  const hasVagueImmediate = NOTES_VAGUE_IMMEDIATE_RE.test(line);
+
+  const isClearlySpecified =
+    !hasDeferredVagueness &&
+    hasConcreteTime &&
+    (hasExplicitSequence || hasExplicitOwner);
+
+  const isFlagged =
+    !isClearlySpecified &&
+    (hasDeferredVagueness || hasVagueImmediate);
+
+  if (!isFlagged) {
+    return {
+      id: rowId,
+      topicId,
+      order,
+      topicTitle: title,
+      displayTitle: title,
+      timestampRange: "",
+      linkedMomentId: null,
+      linkedHotspotId: null,
+      recordedAs: line,
+      recordedSource: "actual-minutes",
+      inputOrigin,
+      ...(includeUnmatchedGrounding
+        ? {
+            actualMinutesMatchedTurnIds: [],
+            actualMinutesGrounded: false,
+          }
+        : {}),
+      myMemoryFeel: "unset",
+      myPinSummary: { pinnedCount: 0, dominantFeel: null },
+      myNextStepLabel: "",
+      openConditions: [],
+      teamSignal: "solo",
+      assumptionGap: "unknown",
+      myStance: "unset",
+      myCounterReason: "",
+      ledgerStatus:
+        resolvedRecord.status === "resolved" ? "settled" : "aligned",
+      resolution: resolvedRecord,
+    };
   }
 
-  return assigned;
+  const origin: ConditionOrigin = "wording-ambiguity";
+  const originLabel = formatConditionOriginLabel(origin, lang);
+  const condId = `notes-cond-${order}`;
+  const shortQuoted =
+    line.length > 42 ? `${line.slice(0, 41).trim()}…` : line;
+
+  let condLabel: string;
+  let condWhy: string;
+  let readingA: string;
+  let readingB: string;
+  let defaultCheckQuestion: string;
+
+  if (hasDeferredVagueness) {
+    condLabel = ko
+      ? "미뤄 둔 항목의 담당·시점 기준"
+      : "Owner and timing for the deferred part";
+    condWhy = ko
+      ? `'${shortQuoted}' 문장에 미루거나 따로 챙기는 표현이 있어, 바로 시작할지 먼저 정리할지 다르게 읽힐 수 있어요.`
+      : `The phrasing in "${shortQuoted}" leaves follow-up timing or ownership open, so readers can interpret next steps differently.`;
+    readingA = ko
+      ? "앞부분부터 바로 시작하고, 미뤄 둔 내용은 나중에 따로 챙겨요."
+      : "Start the main task now and handle the deferred part separately later.";
+    readingB = ko
+      ? "미뤄 둔 내용의 담당과 기한을 먼저 정한 뒤 작업을 시작해요."
+      : "Confirm the owner and timing for the deferred part before starting.";
+    defaultCheckQuestion = ko
+      ? `'${shortQuoted}'에서 미뤄 둔 부분의 담당과 시점을 먼저 정할까요, 아니면 바로 시작할까요?`
+      : `For "${shortQuoted}", should we confirm who handles the deferred part and when before starting?`;
+  } else {
+    condLabel =
+      !hasConcreteTime && !hasExplicitOwner
+        ? ko
+          ? "시작 시점·담당과 사전 확인 여부"
+          : "Start timing, owner, and pre-check condition"
+        : !hasConcreteTime
+          ? ko
+            ? "구체적인 시점과 사전 확인 기준"
+            : "Concrete timing and pre-check rule"
+          : ko
+            ? "실행 담당과 선행 확인 순서"
+            : "Owner and prerequisite order before starting";
+    condWhy = ko
+      ? `'${shortQuoted}' 문장만으로는 별도 확인 없이 바로 움직일지, 기준이나 시점을 먼저 맞출지 다르게 읽힐 수 있어요.`
+      : `"${shortQuoted}" does not state concrete timing, owner, or prerequisites, so it can be read two ways.`;
+    readingA = ko
+      ? "별도 사전 확인 없이 지금 적힌 내용대로 바로 시작해요."
+      : "Begin right away as written without an extra pre-check.";
+    readingB = ko
+      ? "시작하기 전에 담당·기한이나 빠진 확인 기준을 먼저 맞춘 뒤 진행해요."
+      : "Confirm the owner, timing, or prerequisites first before starting.";
+    defaultCheckQuestion = ko
+      ? `'${shortQuoted}' 항목은 바로 시작할까요, 아니면 먼저 확인할 기준이나 시점을 정할까요?`
+      : `For "${shortQuoted}", should we start right away or confirm timing and prerequisites first?`;
+  }
+
+  const twoWayReading: TwoWayReading = {
+    readingA,
+    readingB,
+    origin,
+    originLabel,
+  };
+
+  const openCondition: OpenConditionItem = {
+    id: condId,
+    label: condLabel,
+    why: condWhy,
+    evidenceTurnIds: [],
+    timestamps: [],
+    origin,
+    twoWayReading,
+    defaultCheckQuestion,
+  };
+
+  return {
+    id: rowId,
+    topicId,
+    order,
+    topicTitle: title,
+    displayTitle: title,
+    timestampRange: "",
+    linkedMomentId: null,
+    linkedHotspotId: null,
+    recordedAs: line,
+    recordedSource: "actual-minutes",
+    inputOrigin,
+    twoWayReading,
+    defaultCheckQuestion,
+    ...(includeUnmatchedGrounding
+      ? {
+          actualMinutesMatchedTurnIds: [],
+          actualMinutesGrounded: false,
+        }
+      : {}),
+    myMemoryFeel: "unset",
+    myPinSummary: { pinnedCount: 0, dominantFeel: null },
+    myNextStepLabel: "",
+    openConditions: [openCondition],
+    teamSignal: "solo",
+    assumptionGap: "unknown",
+    myStance: "unset",
+    myCounterReason: "",
+    ledgerStatus:
+      resolvedRecord.status === "resolved" ? "settled" : "needs-check",
+    resolution: resolvedRecord,
+  };
+}
+
+export function buildNotesOnlyDecisionLedger({
+  actualMinutes,
+  lang,
+}: {
+  actualMinutes: string;
+  lang: "en" | "ko";
+}): DecisionLedgerRow[] {
+  const lines = parseActualMinutesLines(actualMinutes);
+  if (lines.length === 0) return [];
+  return lines.map((line, idx) =>
+    buildSingleNotesLineRow({
+      line,
+      order: idx + 1,
+      lang,
+      inputOrigin: "notes-only",
+    }),
+  );
 }
 
 export function buildDecisionLedger(params: {
@@ -3052,16 +3691,6 @@ export function buildDecisionLedger(params: {
   const actualMinutesLines = actualMinutes?.trim()
     ? parseActualMinutesLines(actualMinutes)
     : [];
-  const actualMinutesByTopicIdx =
-    revealComparison && actualMinutesLines.length > 0
-      ? assignActualMinutesLinesToTopics({
-          lines: actualMinutesLines,
-          topics,
-          turnsById,
-          presetTopics: spec?.topics,
-          lang,
-        })
-      : new Map<number, string>();
 
   const moments = analysis?.moments ?? [];
   const hotspots = rashomonPack?.hotspots ?? [];
@@ -3084,8 +3713,14 @@ export function buildDecisionLedger(params: {
           : []
       : [];
 
-  return topics.map((topic, topicIdx) => {
-    const rowId = `decision-${topic.order}`;
+  const buildTopicRow = (
+    topic: TopicChapter,
+    overrideOrder?: number,
+    matchedActualLine?: string,
+    actualMinutesMatch?: { matchedTurnIds: string[]; grounded: boolean } | null,
+  ): DecisionLedgerRow => {
+    const order = overrideOrder ?? topic.order;
+    const rowId = `decision-${order}`;
     const linkedMoment = findBestTurnEntityMatch(
       topic,
       moments,
@@ -3119,7 +3754,7 @@ export function buildDecisionLedger(params: {
       return {
         id: rowId,
         topicId: topic.id,
-        order: topic.order,
+        order,
         topicTitle: topic.neutralTitle,
         displayTitle: topic.neutralTitle,
         timestampRange: topic.timestampRange,
@@ -3147,13 +3782,6 @@ export function buildDecisionLedger(params: {
     const customRecorded = presetTopicSpec
       ? null
       : buildCustomRecordedAs(topic, turnsById, allSpeakers, lang);
-    const matchedActualLine = actualMinutesByTopicIdx.get(topicIdx);
-    const topicTurnsForMatch = topic.turnIds
-      .map((tid) => turnsById.get(tid))
-      .filter((t): t is TranscriptTurn => Boolean(t));
-    const actualMinutesMatch = matchedActualLine
-      ? matchMinutesLineToTurns(matchedActualLine, topicTurnsForMatch, turns)
-      : null;
     const recordedAs = matchedActualLine
       ? matchedActualLine
       : presetTopicSpec
@@ -3174,12 +3802,21 @@ export function buildDecisionLedger(params: {
             resolved.timestamps.length > 0
               ? resolved.timestamps
               : [topic.timestampStart].filter(Boolean);
+          const twoWayReading: TwoWayReading = {
+            readingA: cond.readingA[lang],
+            readingB: cond.readingB[lang],
+            origin: cond.origin,
+            originLabel: formatConditionOriginLabel(cond.origin, lang),
+          };
           return {
             id: cond.id,
             label: cond.label[lang],
             why: cond.why[lang],
             evidenceTurnIds: fallbackEvidence,
             timestamps: fallbackTs,
+            origin: cond.origin,
+            twoWayReading,
+            defaultCheckQuestion: cond.defaultCheckQuestion[lang],
           };
         })
       : buildCustomOpenConditions(
@@ -3273,10 +3910,13 @@ export function buildDecisionLedger(params: {
       ? topic.neutralTitle
       : extractConcreteCustomDisplayTitle(topic, turnsById, allSpeakers, lang);
 
+    const primaryTwoWayReading = openConditions[0]?.twoWayReading;
+    const primaryCheckQuestion = openConditions[0]?.defaultCheckQuestion;
+
     return {
       id: rowId,
       topicId: topic.id,
-      order: topic.order,
+      order,
       topicTitle: topic.neutralTitle,
       displayTitle,
       timestampRange: topic.timestampRange,
@@ -3284,6 +3924,9 @@ export function buildDecisionLedger(params: {
       linkedHotspotId,
       recordedAs,
       recordedSource,
+      inputOrigin: matchedActualLine ? "actual-minutes" : "transcript",
+      ...(primaryTwoWayReading ? { twoWayReading: primaryTwoWayReading } : {}),
+      ...(primaryCheckQuestion ? { defaultCheckQuestion: primaryCheckQuestion } : {}),
       ...(actualMinutesMatch
         ? {
             actualMinutesMatchedTurnIds: actualMinutesMatch.matchedTurnIds,
@@ -3301,7 +3944,49 @@ export function buildDecisionLedger(params: {
       ledgerStatus,
       resolution,
     };
-  });
+  };
+
+  // When actualMinutes is supplied on reveal, preserve EVERY pasted line in its exact original order.
+  // Matched lines attach transcript provenance; unmatched lines are evaluated honestly via notes-only text analysis.
+  if (revealComparison && actualMinutesLines.length > 0) {
+    const matchedTopicByLineIdx = matchActualMinutesLinesToTopics({
+      lines: actualMinutesLines,
+      topics,
+      turnsById,
+      presetTopics: spec?.topics,
+      lang,
+    });
+    return actualMinutesLines.map((line, lIdx) => {
+      const order = lIdx + 1;
+      const rowId = `decision-${order}`;
+      const matchedTopicIdx = matchedTopicByLineIdx.get(lIdx);
+      if (matchedTopicIdx !== undefined && topics[matchedTopicIdx]) {
+        const topic = topics[matchedTopicIdx];
+        const topicTurnsForMatch = topic.turnIds
+          .map((tid) => turnsById.get(tid))
+          .filter((t): t is TranscriptTurn => Boolean(t));
+        const actualMinutesMatch = matchMinutesLineToTurns(
+          line,
+          topicTurnsForMatch,
+          turns,
+        );
+        if (actualMinutesMatch.grounded) {
+          return buildTopicRow(topic, order, line, actualMinutesMatch);
+        }
+      }
+      return buildSingleNotesLineRow({
+        line,
+        order,
+        lang,
+        inputOrigin: "actual-minutes",
+        topicIdOverride: `minutes-line-${order}`,
+        resolution: decisionResolutions[rowId],
+        includeUnmatchedGrounding: true,
+      });
+    });
+  }
+
+  return topics.map((topic) => buildTopicRow(topic));
 }
 
 function formatTopicFeelLabel(
@@ -3341,6 +4026,7 @@ function formatLedgerStatusLabel(
 ): string {
   const ko = lang === "ko";
   if (status === "settled") return ko ? "확인 완료" : "Settled";
+  if (status === "aligned") return ko ? "명확함" : "Clear";
   if (status === "contested") return ko ? "다르게 봄" : "Seen differently";
   if (status === "pending-recall") return ko ? "회상 대기" : "Pending recall";
   return ko ? "확인 필요" : "Needs check";
@@ -3400,7 +4086,9 @@ export function buildMinutesPatch(params: {
   brief: MeetingBrief;
   selectedCounterfactuals?: Record<string, string>;
   customMinutesRewrites?: Record<string, string>;
+  attachedQuestions?: Record<string, string>;
   attendeeNames?: string[];
+  protectSpeakerNames?: boolean;
   lang: "en" | "ko";
 }): MinutesPatchOutput {
   const {
@@ -3408,7 +4096,9 @@ export function buildMinutesPatch(params: {
     brief,
     selectedCounterfactuals,
     customMinutesRewrites,
+    attachedQuestions,
     attendeeNames = [],
+    protectSpeakerNames = false,
     lang,
   } = params;
   const ko = lang === "ko";
@@ -3423,6 +4113,34 @@ export function buildMinutesPatch(params: {
       ...(PRESET_SPEAKER_VARIANTS[brief.presetId] ?? []),
     ]),
   );
+  const lockedAliasMap = protectSpeakerNames
+    ? buildLockedSpeakerAliasMap(patchSpeakerNames, lang)
+    : {};
+  const maskIfProtected = (text: string): string => {
+    if (!text) return "";
+    if (!protectSpeakerNames || patchSpeakerNames.length === 0) return text;
+    return maskLockedSpeakerNamesInText(
+      text,
+      patchSpeakerNames,
+      lang,
+      lockedAliasMap,
+    );
+  };
+  const sanitizeQuestionText = (raw: string): string => {
+    let clean = raw.replace(/\r?\n/g, " ").replace(/\s+/g, " ").trim();
+    if (!clean) return "";
+    if (protectSpeakerNames) {
+      clean = maskIfProtected(clean);
+    }
+    if (!validateRepairTextSafety(clean, protectSpeakerNames ? patchSpeakerNames : []).safe) {
+      clean = scrubUnsafeRepairText(
+        clean,
+        protectSpeakerNames ? patchSpeakerNames : [],
+        lang,
+      );
+    }
+    return clean;
+  };
   const buildSafeRewriteLine = (row: DecisionLedgerRow): string | null => {
     const rawDraft = customMinutesRewrites?.[row.id];
     if (!rawDraft || !rawDraft.trim()) return null;
@@ -3444,13 +4162,117 @@ export function buildMinutesPatch(params: {
     }
     return ko ? `직접 수정: ${safeText}` : `Edited: ${safeText}`;
   };
+  const getSafeAttachedQuestion = (row: DecisionLedgerRow): string | null => {
+    const rawQ = attachedQuestions?.[row.id]?.trim();
+    if (!rawQ) return null;
+    const safeQ = sanitizeQuestionText(rawQ);
+    return safeQ || null;
+  };
 
   const blocks: MinutesPatchBlock[] = [];
+  const unifiedLines: string[] = [];
+  const unifiedQuestions: string[] = [];
+
+  for (let idx = 0; idx < rows.length; idx += 1) {
+    const row = rows[idx];
+    const rowNum = idx + 1;
+    const safeRecorded = maskIfProtected(
+      row.recordedAs ||
+        (ko ? "기존 회의록 결정 요약" : "Existing minutes summary"),
+    );
+    const rawDraft = customMinutesRewrites?.[row.id];
+    const rewriteRedline =
+      rawDraft && rawDraft.trim()
+        ? evaluateLiveMinutesRewrite({
+            presetId: brief.presetId,
+            row,
+            draftText: rawDraft,
+            lang,
+          })
+        : null;
+    const hasActiveRewrite = Boolean(
+      rewriteRedline?.isEdited && rewriteRedline.addedDeltaText,
+    );
+
+    const selectedPatchLines: string[] = [];
+    if (!hasActiveRewrite && selectedCounterfactuals) {
+      for (const cond of row.openConditions) {
+        const chosenId = selectedCounterfactuals[cond.id];
+        if (!chosenId) continue;
+        const opt = resolveSelectedCounterfactualOption(
+          cond,
+          row.topicTitle,
+          chosenId,
+          lang,
+        );
+        if (opt) {
+          selectedPatchLines.push(maskIfProtected(opt.patchLine));
+        }
+      }
+    }
+
+    const safeAttachedQ =
+      !hasActiveRewrite && selectedPatchLines.length === 0
+        ? getSafeAttachedQuestion(row)
+        : null;
+
+    const alreadyQualifiedRe =
+      /(?:^\s*(?:제안|Proposal)\s*[:：]|\((?:확인\s*필요|to\s+confirm|수정안[^)]*|draft[^)]*)\))/i;
+
+    if (hasActiveRewrite && rawDraft) {
+      const safeFullRewrite = maskIfProtected(
+        rawDraft.replace(/\r?\n/g, " ").replace(/\s+/g, " ").trim(),
+      );
+      unifiedLines.push(
+        alreadyQualifiedRe.test(safeFullRewrite)
+          ? `${rowNum}. ${safeFullRewrite}`
+          : ko
+            ? `${rowNum}. ${safeFullRewrite} (수정안 · 팀 확인 전)`
+            : `${rowNum}. ${safeFullRewrite} (Draft edit · awaiting team check)`,
+      );
+    } else if (selectedPatchLines.length > 0) {
+      const draftTag = ko ? "수정안 · 팀 확인 전" : "Draft · unconfirmed";
+      const subLines = selectedPatchLines
+        .map((line) =>
+          alreadyQualifiedRe.test(line)
+            ? `   - ${line}`
+            : `   - ${line} (${draftTag})`,
+        )
+        .join("\n");
+      unifiedLines.push(`${rowNum}. ${safeRecorded}\n${subLines}`);
+    } else if (safeAttachedQ) {
+      const qPrefix = ko ? "확인 필요" : "To confirm";
+      unifiedLines.push(`${rowNum}. ${safeRecorded}\n   - ${qPrefix}: ${safeAttachedQ}`);
+      unifiedQuestions.push(safeAttachedQ);
+    } else {
+      unifiedLines.push(`${rowNum}. ${safeRecorded}`);
+    }
+  }
+
+  const unifiedHeader = maskIfProtected(brief.title);
+  const unifiedSections: string[] = [];
+  if (unifiedHeader) {
+    unifiedSections.push(unifiedHeader);
+  }
+  if (unifiedLines.length > 0) {
+    unifiedSections.push(unifiedLines.join("\n"));
+  }
+  const unifiedPlainText = unifiedSections.join("\n\n");
+  const questionsOnlyText =
+    unifiedQuestions.length > 0
+      ? [
+          ko
+            ? "시작 전 확인할 질문"
+            : "Questions to check before starting",
+          ...unifiedQuestions.map((q) => `- ${q}`),
+        ].join("\n")
+      : "";
 
   if (hasCounterfactualFilter) {
     for (const row of rows) {
       const rewriteLine = buildSafeRewriteLine(row);
       const chosenLines: string[] = [];
+      let isAttachedQuestionBlock = false;
       if (rewriteLine) {
         // An active edited rewrite supersedes stale card selections on the same row.
         chosenLines.push(rewriteLine);
@@ -3465,25 +4287,37 @@ export function buildMinutesPatch(params: {
             lang,
           );
           if (opt) {
-            chosenLines.push(opt.patchLine);
+            chosenLines.push(maskIfProtected(opt.patchLine));
+          }
+        }
+        if (chosenLines.length === 0) {
+          const safeQ = getSafeAttachedQuestion(row);
+          if (safeQ) {
+            chosenLines.push(ko ? `확인 필요: ${safeQ}` : `To confirm: ${safeQ}`);
+            isAttachedQuestionBlock = true;
           }
         }
       }
       if (chosenLines.length === 0) continue;
       blocks.push({
         rowId: row.id,
-        topicTitle: row.topicTitle,
-        recordedAs:
+        topicTitle: maskIfProtected(row.topicTitle),
+        recordedAs: maskIfProtected(
           row.recordedAs ||
-          (ko ? "기존 회의록 결정 요약" : "Existing minutes summary"),
+            (ko ? "기존 회의록 결정 요약" : "Existing minutes summary"),
+        ),
         addedConditions: chosenLines,
         statusLabel: rewriteLine
           ? ko
             ? "직접 보완됨"
             : "Rewritten"
-          : ko
-            ? "선택한 보완 제안"
-            : "Selected proposal",
+          : isAttachedQuestionBlock
+            ? ko
+              ? "확인 질문 붙임 · 팀 확인 전"
+              : "Question attached · unconfirmed"
+            : ko
+              ? "선택한 보완 제안"
+              : "Selected proposal",
       });
     }
   } else {
@@ -3491,15 +4325,18 @@ export function buildMinutesPatch(params: {
       (r) =>
         r.resolution.status !== "resolved" &&
         (r.openConditions.length > 0 ||
-          r.ledgerStatus !== "settled" ||
-          Boolean(customMinutesRewrites?.[r.id]?.trim())),
+          (r.ledgerStatus !== "settled" && r.ledgerStatus !== "aligned") ||
+          Boolean(customMinutesRewrites?.[r.id]?.trim()) ||
+          Boolean(attachedQuestions?.[r.id]?.trim())),
     );
 
     for (const row of targetRows) {
       const rewriteLine = buildSafeRewriteLine(row);
-      const addedConditions =
-        row.openConditions.length > 0
-          ? row.openConditions.map((c) => c.label)
+      const safeQ = !rewriteLine ? getSafeAttachedQuestion(row) : null;
+      const addedConditions = safeQ
+        ? [ko ? `확인 필요: ${safeQ}` : `To confirm: ${safeQ}`]
+        : row.openConditions.length > 0
+          ? row.openConditions.map((c) => maskIfProtected(c.label))
           : [
               ko
                 ? "실행 전 기준과 확인 시점 재확인"
@@ -3509,8 +4346,11 @@ export function buildMinutesPatch(params: {
         addedConditions.push(rewriteLine);
       }
 
-      const statusLabel =
-        row.ledgerStatus === "contested"
+      const statusLabel = safeQ
+        ? ko
+          ? "확인 질문 붙임 · 팀 확인 전"
+          : "Question attached · unconfirmed"
+        : row.ledgerStatus === "contested"
           ? ko
             ? "다르게 본 항목 · 기준 재확인 필요"
             : "Seen differently · needs check"
@@ -3524,10 +4364,11 @@ export function buildMinutesPatch(params: {
 
       blocks.push({
         rowId: row.id,
-        topicTitle: row.topicTitle,
-        recordedAs:
+        topicTitle: maskIfProtected(row.topicTitle),
+        recordedAs: maskIfProtected(
           row.recordedAs ||
-          (ko ? "기존 회의록 결정 요약" : "Existing minutes summary"),
+            (ko ? "기존 회의록 결정 요약" : "Existing minutes summary"),
+        ),
         addedConditions,
         statusLabel,
       });
@@ -3549,8 +4390,8 @@ export function buildMinutesPatch(params: {
     hasCounterfactualFilter && blocks.length === 0 && !allTrulyResolved;
 
   const heading = ko
-    ? `### ${brief.title} · 회의록 보완 패치`
-    : `### ${brief.title} · Minutes Patch`;
+    ? `### ${unifiedHeader} · 회의록 보완 패치`
+    : `### ${unifiedHeader} · Minutes Patch`;
 
   if (blocks.length === 0) {
     return {
@@ -3568,6 +4409,8 @@ export function buildMinutesPatch(params: {
               ? "모든 실행 조건이 확인 완료되어 추가할 보완 줄이 없어요."
               : "All execution conditions are confirmed—no pending patch lines needed."
       }`,
+      unifiedPlainText,
+      questionsOnlyText,
     };
   }
 
@@ -3609,6 +4452,8 @@ export function buildMinutesPatch(params: {
   return {
     blocks,
     markdownText: `${heading}\n\n${blockMarkdown}`,
+    unifiedPlainText,
+    questionsOnlyText,
   };
 }
 
@@ -10741,6 +11586,7 @@ export function evaluateExecutionCompatibility(params: {
   selfChoice?: ConditionalActionStance | null;
   peerChoices?: Array<ConditionalActionStance | null | undefined>;
   requiredStance?: "gate" | "proceed" | "unverifiable" | "any";
+  prerequisiteOwned?: boolean;
   sourceHint?: EvidenceSourceKind;
   protectSmallTeam?: boolean;
   lang: "en" | "ko";
@@ -10750,6 +11596,7 @@ export function evaluateExecutionCompatibility(params: {
     selfChoice = null,
     peerChoices = [],
     requiredStance = "any",
+    prerequisiteOwned,
     sourceHint,
     protectSmallTeam = true,
     lang,
@@ -10795,12 +11642,21 @@ export function evaluateExecutionCompatibility(params: {
     source = "inferred-transcript";
   }
 
+  const isUnownedPrerequisiteDeadlock =
+    prerequisiteOwned === false &&
+    requiredStance === "gate" &&
+    observedCount >= 2 &&
+    gateCount >= 1 &&
+    proceedCount === 0;
+
   let status: ExecutionCompatibilityStatus;
   if (observedCount < 2) {
     status = "insufficient-data";
   } else if (proceedCount >= 1 && (gateCount >= 1 || clarifyCount >= 1)) {
     status = "incompatible";
   } else if (clarifyCount === observedCount) {
+    status = "deadlock-risk";
+  } else if (isUnownedPrerequisiteDeadlock) {
     status = "deadlock-risk";
   } else if (requiredStance === "unverifiable") {
     status = "insufficient-data";
@@ -10854,12 +11710,21 @@ export function evaluateExecutionCompatibility(params: {
         : "The start-now wording conflicts with the chosen hold step. Write the check condition in or re-align the order.";
     }
   } else if (status === "deadlock-risk") {
-    headline = ko
-      ? "먼저 물어보려는 응답만 모여 실행이 멈출 수 있어요"
-      : "Every active reply waits to ask first, so work could stall";
-    detail = ko
-      ? "서로 확인을 기다리느라 먼저 움직이는 쪽이 비어 있어요. 누가 언제 확인할지 한 줄을 정해 주세요."
-      : "No one is queued to take the first step yet. Add one owner and check time to keep work moving.";
+    if (isUnownedPrerequisiteDeadlock) {
+      headline = ko
+        ? "모두 선행 조건을 기다리지만 먼저 시작할 담당이 비어 있어요"
+        : "Everyone is waiting on the prerequisite, with no one starting it";
+      detail = ko
+        ? "선행 확인을 마친 뒤 움직이기로 맞췄지만, 그 확인을 누가 언제 시작할지 정해지지 않아 일이 멈출 수 있어요. 확인 담당자와 시점을 한 줄 적어 주세요."
+        : "Replies agree to wait for the prerequisite first, yet nobody is assigned to start it, so work can stall. Add who runs that check and when.";
+    } else {
+      headline = ko
+        ? "먼저 물어보려는 응답만 모여 실행이 멈출 수 있어요"
+        : "Every active reply waits to ask first, so work could stall";
+      detail = ko
+        ? "서로 확인을 기다리느라 먼저 움직이는 쪽이 비어 있어요. 누가 언제 확인할지 한 줄을 정해 주세요."
+        : "No one is queued to take the first step yet. Add one owner and check time to keep work moving.";
+    }
   } else if (status === "compatible") {
     if (proceedCount >= 2 && gateCount === 0 && clarifyCount === 0) {
       headline = ko
@@ -10920,6 +11785,7 @@ export function buildRowVerificationState(params: {
   row: DecisionLedgerRow;
   evaluation?: RowRepairEvaluation | null;
   liveRedline?: LiveRedlineEvaluation | null;
+  attachedQuestion?: string | null;
   initialCompatibility?: ExecutionCompatibilityResult | null;
   recheckCompatibility?: ExecutionCompatibilityResult | null;
   hasRealPeers?: boolean;
@@ -10929,12 +11795,16 @@ export function buildRowVerificationState(params: {
     row,
     evaluation = null,
     liveRedline = null,
+    attachedQuestion = null,
     initialCompatibility = null,
     recheckCompatibility = null,
     hasRealPeers = false,
     lang,
   } = params;
   const ko = lang === "ko";
+  const hasAttachedQuestion = Boolean(
+    attachedQuestion && attachedQuestion.trim().length > 0,
+  );
 
   const coveredByPatch = new Set(
     (evaluation?.activePatches ?? []).map((p) => p.conditionId),
@@ -10984,7 +11854,7 @@ export function buildRowVerificationState(params: {
       ? "recheck-verified"
       : row.resolution.status === "resolved"
         ? "self-marked"
-        : modelAligned
+        : modelAligned || hasAttachedQuestion
           ? "model-aligned"
           : "open";
 
@@ -11023,25 +11893,34 @@ export function buildRowVerificationState(params: {
       ? "직접 완료로 표시했지만, 팀원 재확인은 아직 남아 있어요."
       : "Marked done locally; independent team recheck is still needed.";
   } else if (stage === "model-aligned") {
-    statusLabel = ko
-      ? "조건을 넣었어요 · 팀 재확인 전"
-      : "Line updated · awaiting team recheck";
-    detailLabel =
-      recheckCompatibility?.status === "incompatible"
-        ? ko
-          ? "문장은 채웠지만 재확인 응답에서 아직 실행 순서가 엇갈려요. 조건을 한 번 더 다듬어 주세요."
-          : "The line is updated, yet recheck answers still clash. Refine the condition before closing."
-        : recheckCompatibility?.status === "draft-mismatch"
+    if (hasAttachedQuestion && !lineUpdated) {
+      statusLabel = ko
+        ? "확인 질문 붙임 · 팀 확인 전"
+        : "Question attached · unconfirmed";
+      detailLabel = ko
+        ? "회의록 문장은 그대로 두고 팀에 확인할 질문을 붙였어요. 팀이 답하기 전까지 확정으로 표시하지 않아요."
+        : "Kept the recorded line intact and attached a question for the team. Stays unconfirmed until teammates answer.";
+    } else {
+      statusLabel = ko
+        ? "조건을 넣었어요 · 팀 재확인 전"
+        : "Line updated · awaiting team recheck";
+      detailLabel =
+        recheckCompatibility?.status === "incompatible"
           ? ko
-            ? "문장은 채웠지만 재확인 응답이 수정한 기준과 어긋나요. 문장이나 실행 순서를 한 번 더 맞춰 주세요."
-            : "The line is updated, yet recheck replies do not match the edited rule. Revisit the wording or order."
-          : recheckCompatibility?.status === "deadlock-risk"
+            ? "문장은 채웠지만 재확인 응답에서 아직 실행 순서가 엇갈려요. 조건을 한 번 더 다듬어 주세요."
+            : "The line is updated, yet recheck answers still clash. Refine the condition before closing."
+          : recheckCompatibility?.status === "draft-mismatch"
             ? ko
-              ? "문장은 채웠지만 재확인 응답이 확인 대기에 머물러 있어요. 먼저 확인할 담당과 시점을 적어 주세요."
-              : "The line is updated, yet recheck replies wait to clarify. Name who checks first and when."
-            : ko
-              ? "빠진 조건 문장은 채웠어요. 실제로 같은 순서로 움직이는지 팀 재확인이 아직 필요해요."
-              : "The missing condition is written in. Independent team recheck is still needed before marking verified.";
+              ? "문장은 채웠지만 재확인 응답이 수정한 기준과 어긋나요. 문장이나 실행 순서를 한 번 더 맞춰 주세요."
+              : "The line is updated, yet recheck replies do not match the edited rule. Revisit the wording or order."
+            : recheckCompatibility?.status === "deadlock-risk"
+              ? ko
+                ? "문장은 채웠지만 재확인 응답이 확인 대기에 머물러 있어요. 먼저 확인할 담당과 시점을 적어 주세요."
+                : "The line is updated, yet recheck replies wait to clarify. Name who checks first and when."
+              : ko
+                ? "빠진 조건 문장은 채웠어요. 실제로 같은 순서로 움직이는지 팀 재확인이 아직 필요해요."
+                : "The missing condition is written in. Independent team recheck is still needed before marking verified.";
+    }
   } else {
     statusLabel = ko ? "아직 비어 있어요" : "Still open";
     detailLabel = hasInternalOrderConflict

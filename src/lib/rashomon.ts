@@ -40,6 +40,7 @@ export type BlindPinPacket = {
   packetPhase?: PacketPhase;
   conditionalProbes?: Record<string, ConditionalActionStance>;
   recheckProbes?: Record<string, ConditionalActionStance>;
+  recheckPrereqOwners?: Record<string, boolean>;
   recheckSignature?: string;
   rowRecheckSignatures?: Record<string, string>;
 };
@@ -1395,6 +1396,21 @@ function sanitizeRowRecheckSignatures(
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+function sanitizeRecheckPrereqOwners(
+  raw: unknown,
+): Record<string, boolean> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, boolean> = {};
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    const cleanKey = key.trim();
+    if (!cleanKey || cleanKey.length > 64) continue;
+    if (typeof val === "boolean") {
+      out[cleanKey] = val;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export function createBlindPinPacket(params: {
   turns: TranscriptTurn[];
   speaker: string;
@@ -1406,6 +1422,7 @@ export function createBlindPinPacket(params: {
   packetPhase?: PacketPhase;
   conditionalProbes?: Record<string, string>;
   recheckProbes?: Record<string, string>;
+  recheckPrereqOwners?: Record<string, boolean>;
   recheckSignature?: string;
   rowRecheckSignatures?: Record<string, string>;
 }): BlindPinPacket {
@@ -1442,6 +1459,10 @@ export function createBlindPinPacket(params: {
   const cleanRecheckProbes = sanitizePacketConditionalProbes(
     params.recheckProbes,
   );
+  const cleanRecheckPrereqOwners =
+    cleanPhase === "recheck"
+      ? sanitizeRecheckPrereqOwners(params.recheckPrereqOwners)
+      : undefined;
   const cleanRecheckSignature = sanitizeRecheckSignature(
     params.recheckSignature,
   );
@@ -1482,6 +1503,9 @@ export function createBlindPinPacket(params: {
   }
   if (cleanRecheckProbes) {
     packet.recheckProbes = cleanRecheckProbes;
+  }
+  if (cleanRecheckPrereqOwners) {
+    packet.recheckPrereqOwners = cleanRecheckPrereqOwners;
   }
   if (cleanRecheckSignature) {
     packet.recheckSignature = cleanRecheckSignature;
@@ -1596,6 +1620,10 @@ export function decodeBlindPinPacket(
   const cleanRecheckProbes = sanitizePacketConditionalProbes(
     obj.recheckProbes,
   );
+  const cleanRecheckPrereqOwners =
+    cleanPhase === "recheck"
+      ? sanitizeRecheckPrereqOwners(obj.recheckPrereqOwners)
+      : undefined;
   const cleanRecheckSignature = sanitizeRecheckSignature(obj.recheckSignature);
   const cleanRowRecheckSignatures = sanitizeRowRecheckSignatures(
     obj.rowRecheckSignatures,
@@ -1644,6 +1672,9 @@ export function decodeBlindPinPacket(
   }
   if (cleanRecheckProbes) {
     packet.recheckProbes = cleanRecheckProbes;
+  }
+  if (cleanRecheckPrereqOwners) {
+    packet.recheckPrereqOwners = cleanRecheckPrereqOwners;
   }
   if (cleanRecheckSignature) {
     packet.recheckSignature = cleanRecheckSignature;

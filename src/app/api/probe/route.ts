@@ -96,9 +96,9 @@ export async function POST(request: Request) {
   const lang: Lang = body?.lang === "en" ? "en" : "ko";
   const presetId = body?.presetId?.trim();
 
-  if (!transcript.trim()) {
+  if (!transcript.trim() && !actualMinutes.trim()) {
     return NextResponse.json(
-      { error: "Transcript is required" },
+      { error: "Transcript or meeting notes are required" },
       { status: 400 },
     );
   }

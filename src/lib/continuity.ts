@@ -511,10 +511,10 @@ const EN_AFTER_EXECUTION_RE =
   /\b(?:after|once|following)\s+(?:sending|sent|starting|started|launching|launched|opening|opened|publishing|published|shipping|shipped|applying|applied|going\s+live)\b|\b(?:send|start|launch|open|publish|ship)(?:\s+(?:out|the|our|[a-z-]+)){0,3}\s+(?:first|immediately|right\s+away)\b[^.!?;\n]{0,80}\b(?:then|and|later)\b[^.!?;\n]{0,40}\b(?:check|verify|confirm|test|review)\b/i;
 
 const KO_AFTER_EXECUTION_RE =
-  /(?:발송|보낸|보내고|시작|오픈|게시|적용)\s*(?:뒤|후|이후|하고\s*나서|한\s*뒤|한\s*후)[^.!?;\n]{0,60}(?:확인|점검|테스트|검토|준비)|(?:먼저|바로|일단)(?:\s*[가-힣A-Za-z0-9]+){0,2}\s*(?:발송|보내|보낸|시작|진행|오픈|열|게시|올리|적용)(?:하고|한\s*(?:뒤|후)|고)[^.!?;\n]{0,80}(?:확인|점검|테스트|검토|준비)/;
+  /(?:발송|보낸|보내고|시작|오픈|게시|적용)\s*(?:뒤|후|이후|하고\s*나서|한\s*뒤|한\s*후)[^.!?;\n]{0,60}(?:확인|점검|테스트|검토|준비)|(?:먼저|바로|일단)(?:\s*[가-힣A-Za-z0-9]+){0,2}\s*(?:발송|보내|보낸|시작|진행|오픈|열|게시|올리|적용)(?:하고|한\s*(?:뒤|후)|고)[^.!?;\n]{0,80}(?:확인|점검|테스트|검토|준비)|(?:확인|점검|테스트|검토|맞추|확정|정하|설정|제한|첨부)하기\s*전에[^.!?;\n]{0,60}(?:발송|보내|보낸|시작|진행|오픈|열|게시|올리|배포|적용)/;
 
 const PREREQUISITE_SKIP_CLAUSE_RE =
-  /\b(?:do\s+not|don't|does\s+not|doesn't|never|no\s+need(?:\s+to)?|without(?:\s+(?:any|first))?|skip(?:ping)?)\s+(?:the\s+)?(?:check(?:s|ing)?|verify(?:ing)?|confirm(?:ing)?|test(?:s|ing)?|wait(?:ing)?|hold(?:ing)?|set(?:ting)?\s+(?:a\s+)?(?:cap|limit)|add(?:ing)?|attach(?:ing)?|include|includ(?:ing)|chair|seat|mic|sound|room|morning|parking|directions?|map|backup|cutoff|alert)\b|\bbefore\s+(?:checking|testing|confirming|verifying|reviewing)\b|(?:확인|점검|테스트|검토|제한|상한|정원|주차|약도|질문\s*시간|Q&A|대체\s*공간|기준일|알림)\s*(?:없이|하지\s*않|하지\s*말|하지\s*마|안\s*하|안\s*해|안\s*함|생략|건너뛰|전[에]?\s*바로)/i;
+  /\b(?:do\s+not|don't|does\s+not|doesn't|never|no\s+need(?:\s+to)?|without(?:\s+(?:any|first))?|skip(?:ping)?)\s+(?:the\s+)?(?:check(?:s|ing)?|verify(?:ing)?|confirm(?:ing)?|test(?:s|ing)?|wait(?:ing)?|hold(?:ing)?|set(?:ting)?\s+(?:a\s+)?(?:cap|limit)|add(?:ing)?|attach(?:ing)?|include|includ(?:ing)|chair|seat|mic|sound|room|morning|parking|directions?|map|backup|cutoff|alert)\b|\bbefore\s+(?:checking|testing|confirming|verifying|reviewing)\b|(?:확인|점검|테스트|검토|제한|상한|정원|주차|약도|질문\s*시간|Q&A|대체\s*공간|기준일|알림)\s*(?:없이|하지\s*않|하지\s*말|하지\s*마|안\s*하|안\s*해|안\s*함|생략|건너뛰|전[에]?\s*바로)|(?:확인|점검|테스트|검토|맞추|확정|정하|설정|제한|첨부)하기\s*전에[^.!?;\n]{0,60}(?:발송|보내|보낸|시작|진행|오픈|열|게시|올리|배포|적용)/i;
 
 function isClauseAfterExecution(clause: string): boolean {
   return EN_AFTER_EXECUTION_RE.test(clause) || KO_AFTER_EXECUTION_RE.test(clause);
