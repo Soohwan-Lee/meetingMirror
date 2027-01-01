@@ -1,4 +1,4 @@
-/* Read check (/predict) and send page (/takeaway) — Split Mirror Studio (Ver.25).
+/* Read check (/predict) and send page (/takeaway), Fluent 2 Web (Ver.27).
    Everything stays inside @layer components. */
 @layer components {
   /* ================================================================
@@ -9,24 +9,6 @@
     flex-direction: column;
     gap: 12px;
     padding: 14px 0 28px;
-  }
-  .mm-read-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    border: 0;
-    border-radius: var(--r-stage);
-    background: var(--surface);
-    box-shadow: var(--elev-2);
-  }
-  .mm-read-card {
-    padding: 20px 28px;
-  }
-  .mm-read-card + .mm-read-card {
-    border-top: 1px solid var(--hair);
-  }
-  .mm-read-card[data-state="active"] {
-    padding-block: 26px 28px;
   }
   .mm-read-num {
     display: inline-flex;
@@ -40,7 +22,7 @@
     font-size: var(--t-micro);
     font-weight: 600;
     color: var(--ink-3);
-    box-shadow: inset 0 0 0 1px var(--ctl);
+    box-shadow: inset 0 0 0 1px var(--edge);
     transition:
       background-color var(--d-2) var(--ease-out),
       color var(--d-2) var(--ease-out),
@@ -51,22 +33,6 @@
     color: var(--on-ink);
     box-shadow: none;
   }
-  .mm-read-line {
-    font-size: var(--t-lead);
-    font-weight: 500;
-    line-height: 1.55;
-  }
-  .mm-read-card[data-state="active"] .mm-read-line {
-    font-size: var(--t-line);
-    font-weight: var(--w-bold);
-    line-height: 1.38;
-    letter-spacing: -0.016em;
-  }
-  .mm-read-body {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
   .mm-read-room {
     scroll-margin-block: 72px 112px;
     display: flex;
@@ -76,47 +42,10 @@
     border-top: 1px solid var(--hair);
   }
   .mm-read-q {
-    font-size: var(--t-ui);
+    font-size: var(--t-body);
     font-weight: var(--w-semi);
-    line-height: 1.6;
+    line-height: 1.5;
     color: var(--ink);
-  }
-  .mm-read-options {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
-  /* Each answer reads like a timetable row: pick, what to do, in what order. */
-  @media (min-width: 640px) {
-    .mm-read-options > .mm-option {
-      grid-template-columns: 22px 176px minmax(0, 1fr);
-      align-items: baseline;
-    }
-    .mm-read-options .mm-option-radio {
-      align-self: start;
-    }
-    .mm-read-options .mm-option-desc {
-      grid-column: 3;
-    }
-  }
-  .mm-read-mini .mm-help {
-    margin: 0;
-  }
-  .mm-read-progress {
-    display: flex;
-    width: 60px;
-    min-width: 0;
-    gap: 3px;
-  }
-  .mm-read-progress > span {
-    flex: 1;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--well-2);
-    transition: background-color var(--d-2) var(--ease-out);
-  }
-  .mm-read-progress > span[data-on="true"] {
-    background: var(--ink);
   }
 
   /* Research pure-blind recall sheet (CSS-only styling; zero DOM/behavior diff). */
@@ -133,7 +62,7 @@
     transition: background-color var(--d-1) var(--ease-out);
   }
   .mm-brief-btn:hover {
-    background: var(--well);
+    background: var(--hover);
   }
   .mm-recall-head {
     display: flex;
@@ -166,13 +95,6 @@
     .mm-recall-head,
     .mm-recall-rows {
       padding-inline: 18px;
-    }
-    .mm-read-card,
-    .mm-read-card[data-state="active"] {
-      padding: 20px 18px;
-    }
-    .mm-read-card[data-state="active"] .mm-read-line {
-      font-size: 1.25rem;
     }
   }
 
@@ -223,7 +145,7 @@
   .mm-plan-seg[data-empty="true"] {
     padding-right: 5px;
     background: transparent;
-    box-shadow: inset 0 0 0 1px var(--ctl);
+    box-shadow: inset 0 0 0 1px var(--edge);
     color: var(--faint);
   }
   .mm-plan-seg[data-unsure="true"] {
@@ -245,7 +167,7 @@
   }
 
   /* ================================================================
-     Send (/takeaway) — Daylight NoteSheet, Klein slab, Obsidian memo
+     Send (/takeaway): the notes, the message, the private fold
      ================================================================ */
   .mm-done-head-actions {
     display: flex;
@@ -267,16 +189,11 @@
   .mm-done-h1 {
     font-size: var(--t-title);
     font-weight: var(--w-title);
-    line-height: 1.25;
-    letter-spacing: -0.022em;
-  }
-  html:lang(ko) .mm-done-h1 {
-    font-weight: 700;
-    line-height: 1.32;
+    line-height: 1.2857;
   }
   .mm-done-sub {
     font-size: var(--t-lead);
-    line-height: 1.55;
+    line-height: 1.5;
     color: var(--ink-2);
   }
   /* Conditions still missing: shown once in NoteSheet header beside quick-fill. */
@@ -284,9 +201,9 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-size: var(--t-ui);
+    font-size: var(--t-body);
     font-weight: var(--w-semi);
-    line-height: 1.6;
+    line-height: 1.5;
     color: var(--rose-ink);
   }
   .mm-done-left-group {
@@ -412,12 +329,11 @@
   .mm-done-doc-title {
     font-size: var(--t-line);
     font-weight: var(--w-bold);
-    line-height: 1.38;
-    letter-spacing: -0.016em;
+    line-height: 1.3;
   }
   .mm-done-doc-sub {
-    font-size: var(--t-ui);
-    line-height: 1.6;
+    font-size: var(--t-body);
+    line-height: 1.5;
     color: var(--ink-2);
   }
   .mm-done-doc-meta {
@@ -477,14 +393,27 @@
     color: var(--ink-3);
   }
   .mm-done-num[data-lit="true"] {
-    color: var(--pen);
+    color: var(--pen-ink);
   }
   .mm-done-title {
     min-width: 0;
     font-size: var(--t-lead);
     font-weight: var(--w-bold);
-    line-height: 1.55;
-    letter-spacing: -0.005em;
+    line-height: 1.5;
+  }
+  /* My own wording is a draft until the team has said yes to it. */
+  .mm-done-draft {
+    display: block;
+    width: fit-content;
+    margin-bottom: 4px;
+    padding: 0 6px;
+    border-radius: var(--r-ctl);
+    background: var(--doc-draft-bg);
+    box-shadow: inset 0 0 0 1px var(--doc-draft-line);
+    font-size: var(--t-micro);
+    font-weight: 600;
+    line-height: 18px;
+    color: var(--doc-draft-ink);
   }
   .mm-done-row-status {
     display: inline-flex;
@@ -503,11 +432,11 @@
     pointer-events: none;
   }
   .mm-done-status {
-    --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23566074' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23616161' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
     min-height: 32px;
     max-width: 100%;
     padding: 0 26px 0 28px;
-    border: 1px solid var(--ctl);
+    border: 1px solid var(--edge);
     border-radius: var(--r-chip);
     background: var(--well) var(--chev) no-repeat right 6px center / 15px;
     font-size: var(--t-meta);
@@ -520,16 +449,21 @@
       border-color var(--d-1) var(--ease-out),
       background-color var(--d-1) var(--ease-out);
   }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .mm-done-status {
+      --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23adadad' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    }
+  }
   .mm-done-status:hover {
     border-color: var(--ink-2);
   }
   .mm-done-status[data-tone="open"] {
-    border-color: var(--rose-dot);
+    border-color: var(--rose-line);
     background-color: var(--rose-bg);
     color: var(--rose-ink);
   }
   .mm-done-status[data-tone="filled"] {
-    border-color: var(--amber-dot);
+    border-color: var(--amber-line);
     background-color: var(--amber-bg);
     color: var(--amber-ink);
   }
@@ -539,7 +473,7 @@
     color: var(--ink-2);
   }
   .mm-done-status[data-tone="done"] {
-    border-color: var(--emerald-dot);
+    border-color: var(--emerald-line);
     background-color: var(--emerald-bg);
     color: var(--emerald-ink);
   }
@@ -587,7 +521,7 @@
     color: var(--ink-2);
   }
   .mm-done-row[data-self="true"] .mm-done-add[data-lit="true"] {
-    box-shadow: inset 0 0 0 1px var(--ctl);
+    box-shadow: inset 0 0 0 1px var(--edge);
   }
   .mm-done-ts {
     font-family: var(--font-num);
@@ -596,20 +530,23 @@
     letter-spacing: 0;
     color: var(--ink-3);
   }
+  .mm-done-row .mm-doc-question {
+    margin-top: 8px;
+  }
   /* Full-edge order conflict notice (zero left bar). */
   .mm-done-conflict {
     padding: 12px 16px;
     border-radius: var(--r-ctl);
-    background: var(--rose-bg);
-    box-shadow: inset 0 0 0 1px var(--rose-line);
-    font-size: var(--t-ui);
+    background: var(--doc-conflict-bg);
+    box-shadow: inset 0 0 0 1px var(--doc-conflict-line);
+    font-size: var(--t-body);
     font-weight: 500;
-    line-height: 1.6;
-    color: var(--rose-ink);
+    line-height: 1.5;
+    color: var(--doc-conflict-ink);
   }
   .mm-textlink.mm-done-change {
     align-self: flex-start;
-    font-size: var(--t-meta);
+    font-size: var(--t-ui);
   }
   .mm-done-conds {
     display: flex;
@@ -632,33 +569,8 @@
   .mm-field.mm-done-note {
     max-width: 420px;
   }
-  .mm-done-menu {
-    position: relative;
-    margin-left: auto;
-  }
-  .mm-done-menu > summary {
-    list-style: none;
-    cursor: pointer;
-  }
-  .mm-done-menu > summary::-webkit-details-marker {
-    display: none;
-  }
-  .mm-done-menu-body {
-    position: absolute;
-    right: 0;
-    left: auto;
-    bottom: calc(100% + 6px);
-    z-index: 20;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    width: max-content;
-    max-width: calc(100vw - 40px);
-    padding: 12px 16px;
-  }
 
-  /* Obsidian private memo island (mounted only while its fold is open). */
+  /* Private notes: a recessed neutral card, mounted only while its fold is open. */
   .mm-done-private {
     display: flex;
     flex-direction: column;
@@ -668,13 +580,7 @@
     background: var(--surface);
     box-shadow: var(--elev-1);
     font-weight: 500;
-    line-height: 1.66;
-    letter-spacing: 0.005em;
     color: var(--ink);
-  }
-  .mm-done-private .mm-help {
-    font-weight: 500;
-    line-height: 1.66;
   }
   .mm-done-private > ul {
     margin: 0;
@@ -687,34 +593,22 @@
     gap: 8px;
     padding: 16px 0;
     border-top: 1px solid var(--hair-2);
-    font-size: var(--t-ui);
-    line-height: 1.66;
+    font-size: var(--t-body);
+    line-height: 1.5;
   }
   .mm-done-private li:last-child {
     padding-bottom: 0;
   }
 
-  /* ---------------- Klein Blue Message Slab (graphite under C0 plain ink) ----------------
-     Carries data-surface="klein" so every token resolves automatically on Klein
-     and collapses to graphite under [data-ink="plain"] [data-surface="klein"]. */
+  /* ---------------- The message to the team ----------------
+     A neutral card. Only its copy button carries the brand colour. */
   .mm-msgr {
     border-radius: var(--r-stage);
-    background: var(--canvas);
-    box-shadow: 0 24px 48px -20px rgb(10 43 184 / 0.45);
-    font-weight: 500;
-    line-height: 1.72;
-    letter-spacing: 0.005em;
+    background: var(--surface);
+    box-shadow:
+      0 0 0 1px var(--colorNeutralStroke1),
+      var(--shadow4);
     color: var(--ink);
-  }
-  [data-ink="plain"] .mm-msgr {
-    box-shadow: var(--elev-2);
-  }
-  .mm-msgr ::selection {
-    background: var(--ink);
-    color: var(--canvas);
-  }
-  .mm-msgr :focus-visible {
-    outline-color: var(--pen);
   }
   .mm-msgr-head {
     display: flex;
@@ -730,7 +624,6 @@
     font-size: var(--t-lead);
     font-weight: var(--w-bold);
     line-height: 1.5;
-    letter-spacing: -0.005em;
     color: var(--ink);
   }
   .mm-msgr-heading {
@@ -752,10 +645,10 @@
   }
   .mm-msgr .mm-segmented > button[aria-checked="true"] {
     background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--ctl);
+    box-shadow: inset 0 0 0 1px var(--edge);
     color: var(--ink);
   }
-  /* Slack, email, in person: text tabs with 2px white underline on the slab divider. */
+  /* Slack, email, in person: underlined tabs on the head's rule. */
   .mm-msgr .mm-msgr-channel {
     gap: 18px;
   }
@@ -767,7 +660,7 @@
   }
   .mm-msgr .mm-segmented.mm-msgr-channel > button[aria-checked="true"] {
     background: transparent;
-    box-shadow: inset 0 -2px var(--pen);
+    box-shadow: inset 0 -2px var(--pen-ink);
   }
   .mm-msgr .mm-textlink,
   .mm-msgr-more > summary {
@@ -784,13 +677,13 @@
     flex-direction: column;
     gap: 14px;
     padding: 0 26px 18px;
-    font-size: 1rem;
-    line-height: 1.72;
+    font-size: var(--t-body);
+    line-height: 1.5;
   }
   .mm-msgr-note {
-    font-size: var(--t-meta);
+    font-size: var(--t-ui);
     font-weight: 500;
-    line-height: 1.6;
+    line-height: 1.4286;
     color: var(--ink-2);
   }
   .mm-msgr > .mm-msgr-note {
@@ -809,18 +702,16 @@
     gap: 10px;
     padding: 13px 0;
     border-top: 1px solid var(--hair);
-    font-size: 1rem;
-    font-weight: 500;
-    line-height: 1.72;
-    letter-spacing: 0.005em;
+    font-size: var(--t-body);
+    line-height: 1.5;
     transition:
       background-color var(--d-1) var(--ease-out),
       box-shadow var(--d-1) var(--ease-out);
   }
   /* The highlight reaches past the text without moving the rules. */
   .mm-clause[data-lit="true"] {
-    background: var(--surface);
-    box-shadow: -10px 0 var(--surface), 10px 0 var(--surface);
+    background: var(--pen-bg);
+    box-shadow: -10px 0 var(--pen-bg), 10px 0 var(--pen-bg);
   }
   .mm-clause-num,
   .mm-clause-ts {
@@ -852,7 +743,7 @@
     display: block;
     margin-top: 3px;
     font-size: var(--t-meta);
-    line-height: 1.62;
+    line-height: 1.3334;
     color: var(--ink-2);
   }
   .mm-msgr-edit {
@@ -868,19 +759,17 @@
     border: 0;
     border-radius: var(--r-ctl);
     background: var(--surface);
-    box-shadow: var(--recess), inset 0 0 0 1px var(--ctl);
+    box-shadow: inset 0 0 0 1px var(--ctl);
     caret-color: var(--ink);
     font-size: var(--t-field);
-    font-weight: 500;
-    line-height: 1.72;
-    letter-spacing: inherit;
+    line-height: 1.5;
     color: var(--ink);
     resize: vertical;
   }
   .mm-msgr-field:focus,
   .mm-msgr-field:focus-visible {
     outline: none;
-    box-shadow: var(--recess), inset 0 0 0 2px var(--pen);
+    box-shadow: inset 0 0 0 2px var(--pen-ink);
   }
   .mm-msgr-tools {
     display: flex;
@@ -948,7 +837,7 @@
     min-height: 44px;
     padding: 6px 0;
     font-size: var(--t-ui);
-    line-height: 1.6;
+    line-height: 1.4286;
     cursor: pointer;
   }
   .mm-check input {
@@ -956,25 +845,7 @@
     width: 18px;
     height: 18px;
     margin: 0;
-    accent-color: var(--ink);
-  }
-  /* Neutral-framing switch on the Klein slab (collapses to graphite under plain ink). */
-  .mm-msgr .mm-check input.mm-check-switch {
-    width: 46px;
-    height: 28px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--ctl);
-  }
-  .mm-msgr .mm-check input.mm-check-switch::after {
-    background: var(--ink);
-    box-shadow: none;
-  }
-  .mm-msgr .mm-check input.mm-check-switch:checked {
-    background: var(--ink);
-    box-shadow: none;
-  }
-  .mm-msgr .mm-check input.mm-check-switch:checked::after {
-    background: var(--on-pen);
+    accent-color: var(--pen);
   }
   .mm-msgr-code {
     display: flex;
@@ -989,12 +860,12 @@
   }
   .mm-msgr-copy {
     width: 100%;
-    border-radius: 14px;
+    border-radius: var(--r-ctl);
   }
   .mm-msgr-send > :not(.mm-msgr-copy) {
     display: none;
   }
-  /* On a short desktop window the slab scrolls internally and keeps the copy button reachable. */
+  /* On a short desktop window the card scrolls internally and keeps the copy button reachable. */
   @media (min-width: 1100px) {
     .mm-msgr {
       max-height: calc(100dvh - var(--header-h) - 32px);
@@ -1003,7 +874,7 @@
     .mm-msgr[data-general="true"] .mm-msgr-foot {
       position: sticky;
       bottom: 0;
-      background: var(--canvas);
+      background: var(--surface);
     }
   }
   @media (max-width: 639px) {
@@ -1074,7 +945,7 @@
     }
     .mm-cont-tabs .mm-tabs.mm-segmented > button {
       min-height: 44px;
-      font-size: var(--t-meta);
+      font-size: var(--t-ui);
       letter-spacing: -0.02em;
     }
   }
@@ -1146,22 +1017,21 @@
   }
   .mm-cont-privacy {
     font-size: var(--t-meta);
-    line-height: 1.54;
+    line-height: 1.3334;
     color: var(--ink-3);
   }
   .mm-cont-empty {
     padding: 20px 0;
     border-block: 1px solid var(--hair-2);
-    font-size: var(--t-ui);
-    line-height: 1.6;
+    font-size: var(--t-body);
+    line-height: 1.5;
     color: var(--ink-3);
   }
   .mm-cont-subh {
     margin: 12px 0 4px;
     font-size: var(--t-lead);
     font-weight: var(--w-bold);
-    line-height: 1.55;
-    letter-spacing: -0.005em;
+    line-height: 1.5;
   }
   .mm-outcome {
     display: inline-flex;
@@ -1176,14 +1046,14 @@
     font-size: var(--t-ui);
     font-weight: 500;
     color: var(--ink-2);
-    box-shadow: inset 0 0 0 1px var(--ctl);
+    box-shadow: inset 0 0 0 1px var(--edge);
     transition:
       background-color var(--d-1) var(--ease-out),
       box-shadow var(--d-1) var(--ease-out),
       color var(--d-1) var(--ease-out);
   }
   .mm-outcome > button:hover {
-    background: var(--well);
+    background: var(--hover);
     color: var(--ink);
   }
   .mm-outcome > button[aria-pressed="true"][data-value="prevented"] {
@@ -1200,7 +1070,7 @@
     background: var(--pen-bg);
     color: var(--ink);
     font-weight: var(--w-semi);
-    box-shadow: inset 0 0 0 2px var(--pen);
+    box-shadow: inset 0 0 0 2px var(--pen-ink);
   }
 
   /* Held, left out again, became a problem, unobserved */
@@ -1234,7 +1104,7 @@
     gap: 6px 10px;
     font-size: var(--t-ui);
     font-weight: var(--w-semi);
-    line-height: 1.6;
+    line-height: 1.4286;
     color: var(--ink-2);
   }
   .mm-drift-cell dd {
@@ -1242,8 +1112,7 @@
     font-size: var(--t-title);
     font-weight: var(--w-bold);
     font-variant-numeric: tabular-nums;
-    line-height: 1.25;
-    letter-spacing: -0.022em;
+    line-height: 1.2857;
   }
   .mm-drift-cell[data-status="held"] dd {
     color: var(--emerald-ink);
@@ -1255,9 +1124,9 @@
     color: var(--rose-ink);
   }
   .mm-drift-line {
-    font-size: var(--t-ui);
+    font-size: var(--t-body);
     font-weight: var(--w-semi);
-    line-height: 1.6;
+    line-height: 1.5;
     word-break: keep-all;
   }
   .mm-drift-item {
@@ -1280,8 +1149,8 @@
   }
   .mm-drift-expl {
     margin-top: 2px;
-    font-size: var(--t-ui);
-    line-height: 1.6;
+    font-size: var(--t-body);
+    line-height: 1.5;
     color: var(--ink-2);
   }
   .mm-drift-quote {
@@ -1290,8 +1159,8 @@
     align-items: baseline;
     gap: 2px 10px;
     margin-top: 8px;
-    font-size: var(--t-ui);
-    line-height: 1.6;
+    font-size: var(--t-body);
+    line-height: 1.5;
     color: var(--ink-2);
   }
 
@@ -1324,8 +1193,7 @@
     font-size: var(--t-title);
     font-weight: var(--w-bold);
     font-variant-numeric: tabular-nums;
-    line-height: 1.25;
-    letter-spacing: -0.022em;
+    line-height: 1.2857;
     color: var(--emerald-ink);
   }
   .mm-impact-num > span {
@@ -1341,9 +1209,9 @@
     color: var(--ink-3);
   }
   .mm-impact-head {
-    font-size: var(--t-ui);
+    font-size: var(--t-body);
     font-weight: var(--w-semi);
-    line-height: 1.6;
+    line-height: 1.5;
     word-break: keep-all;
   }
   .mm-pattern {
@@ -1383,8 +1251,8 @@
   }
   .mm-pattern-detail,
   .mm-pattern-tip {
-    font-size: var(--t-ui);
-    line-height: 1.6;
+    font-size: var(--t-body);
+    line-height: 1.5;
   }
   .mm-pattern-detail {
     color: var(--ink-2);
@@ -1416,7 +1284,7 @@
       border-top: 1px solid var(--hair);
     }
     .mm-drift-cell dd {
-      font-size: 1.625rem;
+      font-size: var(--t-line);
     }
   }
 
@@ -1456,19 +1324,19 @@
     padding: 12px 14px;
     border-radius: var(--r-ctl);
     background: var(--field);
-    font-size: var(--t-ui);
-    line-height: 1.6;
+    font-size: var(--t-body);
+    line-height: 1.5;
     text-align: left;
-    box-shadow: inset 0 0 0 1px var(--ctl);
+    box-shadow: inset 0 0 0 1px var(--edge);
     transition:
       background-color var(--d-1) var(--ease-out),
       box-shadow var(--d-1) var(--ease-out);
   }
   .mm-cue:hover {
-    background: var(--well);
+    background: var(--hover);
   }
   .mm-cue[aria-checked="true"] {
     background: var(--pen-bg);
-    box-shadow: inset 0 0 0 2px var(--pen);
+    box-shadow: inset 0 0 0 2px var(--pen-ink);
   }
 }

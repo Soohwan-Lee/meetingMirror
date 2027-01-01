@@ -1,8 +1,291 @@
-/* Home. Everything stays inside @layer components.
-   The page itself is the split mirror: a daylight field and an obsidian field
-   meeting on one hard seam, then the route, the gallery, the studio band and
-   one klein close. Research mode keeps daylight plain ink and none of the show. */
+/* Home, Fluent 2 Web (Ver.27). Everything stays inside @layer components.
+   First general mode's start surface (.mm-v27-home-*); then the page study sessions keep. */
 @layer components {
+  /* ================================================================
+     Ver.27 start surface
+     .mm-v27-home > -head (-title, -sub), -resume, -start (-top, -input, -read, -pair,
+     -tools, -privacy, -error), -examples (-example), -proof (-side)
+     ================================================================ */
+  .mm-v27-home {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    width: 100%;
+    max-width: calc(780px + 2 * var(--gutter));
+    margin: 0 auto;
+    padding: 32px var(--gutter) 32px;
+  }
+  .mm-v27-home-head {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .mm-v27-home-title {
+    font-size: var(--t-title);
+    font-weight: 600;
+    line-height: 1.2857;
+    text-wrap: balance;
+  }
+  .mm-v27-home-sub {
+    max-width: 60ch;
+    font-size: var(--t-body);
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  html:lang(ko) .mm-v27-home-sub {
+    max-width: 40em;
+  }
+  .mm-v27-home-resume {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 12px 16px;
+    border-radius: var(--r-card);
+    background: var(--well);
+    box-shadow: var(--recess);
+    font-size: var(--t-ui);
+    line-height: 20px;
+  }
+
+  /* The one thing to do here: paste, then check. */
+  .mm-v27-home-start {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px 24px;
+    border-radius: var(--r-card);
+    background: var(--surface);
+    box-shadow: var(--recess);
+  }
+  .mm-v27-home-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+  }
+  .mm-v27-home-upload {
+    flex: none;
+    margin-right: -8px;
+    cursor: pointer;
+  }
+  .mm-v27-home-upload:focus-within {
+    outline: 2px solid var(--pen-ink);
+    outline-offset: 2px;
+  }
+  .mm-v27-home-label {
+    font-size: var(--t-body);
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .mm-field.mm-v27-home-input {
+    display: block;
+    min-height: 168px;
+    padding: 12px;
+    font-size: var(--t-body);
+    line-height: 1.5;
+    resize: vertical;
+  }
+  .mm-v27-home-start[data-dragging="true"] .mm-v27-home-input {
+    outline: 2px dashed var(--pen-ink);
+    outline-offset: 2px;
+    background: var(--pen-bg);
+  }
+  /* What the field was read as, and the quiet ways to correct it. */
+  .mm-v27-home-read {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    font-size: var(--t-ui);
+    line-height: 20px;
+  }
+  .mm-v27-home-read[data-empty="true"] {
+    display: none;
+  }
+  .mm-v27-home-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border-radius: var(--r-ctl);
+    background: var(--well);
+    box-shadow: var(--recess);
+    font-weight: 600;
+  }
+  .mm-v27-home-seat {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mm-v27-home-seat > .mm-field {
+    width: auto;
+    min-height: 32px;
+    padding: 4px 8px;
+    font-size: var(--t-ui);
+  }
+  .mm-v27-home-pair {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: var(--t-ui);
+    line-height: 20px;
+  }
+  .mm-v27-home-pair > .mm-field {
+    resize: vertical;
+  }
+  .mm-v27-home-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+  }
+  .mm-v27-home-tools > .mm-btn[data-variant="primary"] {
+    margin-left: auto;
+  }
+  .mm-v27-home-privacy {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: var(--t-ui);
+    line-height: 20px;
+    color: var(--ink-3);
+  }
+  .mm-v27-home-privacy > svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+  }
+  .mm-v27-home-error {
+    padding: 8px 12px;
+    border-radius: var(--r-ctl);
+    background: var(--doc-conflict-bg);
+    box-shadow: inset 0 0 0 1px var(--doc-conflict-line);
+    font-size: var(--t-ui);
+    line-height: 20px;
+    color: var(--doc-conflict-ink);
+  }
+
+  /* One honest before and after: the line as written, then the same line with its question. */
+  .mm-v27-home-proof {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: var(--r-card);
+    background: var(--surface);
+    box-shadow: var(--recess);
+  }
+  .mm-v27-home-proof-side {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 16px 24px;
+  }
+  .mm-v27-home-proof-side + .mm-v27-home-proof-side {
+    border-left: 1px solid var(--hair);
+  }
+  .mm-v27-home-proof-k {
+    font-size: var(--t-meta);
+    font-weight: 600;
+    line-height: 16px;
+    color: var(--ink-3);
+  }
+  .mm-v27-home-proof-line {
+    font-size: var(--t-body);
+    line-height: 1.5;
+  }
+  .mm-v27-home-proof-src {
+    font-size: var(--t-ui);
+    line-height: 20px;
+    color: var(--ink-3);
+  }
+
+  .mm-v27-home-proof-list {
+    margin: 0;
+    padding-left: 16px;
+    list-style: disc;
+    font-size: var(--t-body);
+    line-height: 1.5;
+  }
+
+  /* Examples: one quiet row, never a gallery. It wraps when it can't fit, so none is cut off. */
+  .mm-v27-home-examples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .mm-v27-home-examples > .mm-btn {
+    flex: none;
+  }
+  .mm-v27-home-examples > ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    list-style: none;
+  }
+  .mm-v27-home-example {
+    min-height: 32px;
+    padding: 5px 12px;
+    border-radius: var(--r-round);
+    box-shadow: inset 0 0 0 1px var(--edge);
+    font-size: var(--t-ui);
+    line-height: 20px;
+    white-space: nowrap;
+    color: var(--ink-2);
+    transition: background-color var(--d-1) var(--ease-out);
+  }
+  .mm-v27-home-example:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .mm-v27-home-example:focus-visible {
+    outline-offset: 0;
+  }
+  @media (pointer: coarse) {
+    .mm-v27-home-example {
+      min-height: 44px;
+    }
+  }
+  @media (max-width: 639px) {
+    .mm-v27-home {
+      gap: 16px;
+      padding-block: 20px 40px;
+    }
+    .mm-v27-home-title {
+      font-size: 1.5rem;
+      line-height: 1.3334;
+    }
+    .mm-v27-home-start {
+      padding: 16px;
+    }
+    .mm-v27-home-tools > .mm-btn[data-variant="primary"] {
+      width: 100%;
+    }
+    .mm-v27-home-proof {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .mm-v27-home-proof-side {
+      padding: 16px;
+    }
+    .mm-v27-home-proof-side + .mm-v27-home-proof-side {
+      border-top: 1px solid var(--hair);
+      border-left: 0;
+    }
+    .mm-field.mm-v27-home-input {
+      min-height: 168px;
+    }
+  }
+
   .mm-home {
     display: flex;
     flex-direction: column;
@@ -21,18 +304,15 @@
     margin: 0 0 36px;
     font-size: var(--t-h2);
     font-weight: var(--w-display);
-    line-height: 1.12;
-    letter-spacing: -0.03em;
+    line-height: 1.2857;
   }
   html:lang(ko) .mm-home-h2 {
     line-height: 1.24;
-    letter-spacing: -0.026em;
   }
   .mm-home[data-ink="plain"] .mm-home-h2 {
     margin-bottom: 24px;
     font-size: var(--t-title);
     font-weight: var(--w-title);
-    letter-spacing: -0.022em;
   }
 
   /* ---------------- Continue where you left off: a strip above the stage ---------------- */
@@ -47,651 +327,7 @@
     background: var(--surface);
     box-shadow: inset 0 -1px 0 var(--hair-2);
     font-size: var(--t-ui);
-    line-height: 1.5;
-  }
-
-  /* ================================================================
-     The split stage
-     Daylight on the left, obsidian on the right, one seam down the
-     middle of the viewport. The headline, the ledes and the live object
-     are mirrored about it; the first action sits across it.
-     ================================================================ */
-  .mm-split {
-    --seam-x: 40px;
-    position: relative;
-    isolation: isolate;
-    display: flex;
-    min-height: clamp(640px, calc(100dvh - var(--header-h)), 880px);
-    background: var(--canvas);
-  }
-  /* The private field. It carries data-surface="obsidian", so --canvas is the dark ground. */
-  .mm-split-ground {
-    position: absolute;
-    inset: 0 0 0 50%;
-    z-index: -1;
-    background: var(--canvas);
-  }
-  .mm-split-inner {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto auto auto minmax(0, 1fr);
-    width: 100%;
-    max-width: 1440px;
-    margin: 0 auto;
-    padding: clamp(28px, 4.2vh, 44px) var(--gutter) clamp(22px, 3vh, 32px);
-  }
-
-  /* One heading, two fields: each sentence stands on its own side, set toward the seam. */
-  .mm-split-h1 {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
-    margin: 0;
-    font-size: var(--t-hero);
-    font-weight: var(--w-display);
-    line-height: 1.02;
-    letter-spacing: -0.035em;
-    word-break: keep-all;
-  }
-  html:lang(en) .mm-split-h1 {
-    font-size: clamp(2.35rem, 4.1vw, 4rem);
-  }
-  html:lang(ko) .mm-split-h1 {
-    font-weight: 800;
-    line-height: 1.16;
-    letter-spacing: -0.03em;
-  }
-  .mm-split-h1 > span {
-    display: block;
-    min-width: 0;
-    text-wrap: balance;
-  }
-  .mm-split-h1 > span:first-child {
-    padding-right: var(--seam-x);
-    text-align: right;
-  }
-  .mm-split-h1 > span:last-child {
-    padding-left: var(--seam-x);
-  }
-  .mm-split-lede {
-    max-width: calc(36ch + var(--seam-x));
-    margin-top: 14px;
-    font-size: var(--t-lead);
-    line-height: 1.6;
-    color: var(--ink-2);
-  }
-  .mm-split-lede[data-side="day"] {
-    justify-self: end;
-    padding-right: var(--seam-x);
-    text-align: right;
-  }
-  .mm-split-lede[data-side="night"] {
-    padding-left: var(--seam-x);
-    line-height: 1.66;
-  }
-
-  /* ---------------- The split object ----------------
-     One rounded sheet cut in two by the seam. Each half takes the surface
-     and the elevation of its own field; each shadow stops at the seam. */
-  .mm-so-half {
-    display: flex;
-    min-width: 0;
-    margin-top: clamp(18px, 2.8vh, 26px);
-  }
-  .mm-so-half[data-half="group"] {
-    justify-content: flex-end;
-  }
-  .mm-so-card {
-    display: flex;
-    flex-direction: column;
-    width: min(560px, 100%);
-    min-width: 0;
-    min-height: 368px;
-    padding: 20px 28px 18px;
-    background: var(--surface);
-    box-shadow: var(--elev-2);
-  }
-  .mm-so-half[data-half="group"] > .mm-so-card {
-    border-radius: var(--r-stage) 0 0 var(--r-stage);
-    clip-path: inset(-140px 0 -140px -140px);
-  }
-  .mm-so-half[data-half="personal"] > .mm-so-card {
-    border-radius: 0 var(--r-stage) var(--r-stage) 0;
-    clip-path: inset(-140px -140px -140px 0);
-  }
-  .mm-so-tag {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: var(--t-meta);
-    font-weight: 600;
-    line-height: 20px;
-    color: var(--ink);
-  }
-  .mm-so-tag > svg {
-    flex: none;
-    color: var(--ink-3);
-  }
-  .mm-so-tag-note {
-    margin-left: auto;
-    font-weight: 500;
-    color: var(--ink-3);
-  }
-
-  /* Group half */
-  .mm-so-label {
-    margin-top: 16px;
-    font-size: var(--t-meta);
-    font-weight: 500;
-    line-height: 1.5;
-    color: var(--ink-3);
-  }
-  .mm-so-line {
-    margin-top: 2px;
-    font-size: var(--t-line);
-    font-weight: 600;
-    line-height: 1.36;
-    letter-spacing: -0.016em;
-    text-wrap: balance;
-  }
-  .mm-show-add {
-    display: grid;
-    grid-template-rows: 0fr;
-    opacity: 0;
-    transition:
-      grid-template-rows var(--d-3) var(--ease-out),
-      opacity var(--d-3) var(--ease-out);
-  }
-  .mm-show-add[data-open="true"] {
-    grid-template-rows: 1fr;
-    opacity: 1;
-  }
-  .mm-show-add > ul {
-    min-height: 0;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    list-style: none;
-  }
-  .mm-so-track {
-    margin: 14px 0;
-  }
-  .mm-so-card .mm-tmr-title {
-    font-size: var(--t-meta);
-    font-weight: 500;
-    line-height: 1.5;
-    letter-spacing: 0;
-    color: var(--ink-3);
-  }
-  .mm-so-card .mm-tmr-order {
-    margin-top: 2px;
-  }
-  .mm-so-card .mm-tmr-frame {
-    margin-top: 10px;
-  }
-  .mm-so-card .mm-tmr-bed {
-    padding: 16px 18px 14px;
-    border-radius: 14px;
-  }
-  .mm-so-card .mm-beat-text {
-    display: -webkit-box;
-    overflow: hidden;
-    font-size: var(--t-meta);
-    line-height: 1.5;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-  .mm-so-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-top: auto;
-    padding-top: 14px;
-    border-top: 1px solid var(--hair);
-  }
-  .mm-so-try {
-    font-size: var(--t-ui);
-    font-weight: var(--w-semi);
-    line-height: 1.5;
-  }
-
-  /* Personal half: ink only, on obsidian */
-  .mm-so-ask {
-    margin-top: 16px;
-    font-size: var(--t-lead);
-    font-weight: 600;
-    line-height: 1.45;
-    letter-spacing: -0.005em;
-    text-wrap: balance;
-  }
-  .mm-so-card > .mm-room {
-    margin-top: 12px;
-  }
-  /* Mine beside the team's: two facing tiles in one recess, one seam between them. */
-  .mm-so-pair {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin: 12px 0 0;
-    border-radius: 14px;
-    background: var(--inset);
-    box-shadow: var(--recess);
-  }
-  .mm-so-pair > div {
-    min-width: 0;
-    padding: 11px 16px 12px;
-  }
-  .mm-so-pair > div + div {
-    box-shadow: inset 1px 0 0 var(--hair-2);
-  }
-  .mm-so-pair dt,
-  .mm-so-say > p:first-child {
-    font-size: var(--t-meta);
-    font-weight: 500;
-    line-height: 1.5;
-    color: var(--ink-3);
-  }
-  .mm-so-pair dd {
-    min-height: 26px;
-    margin: 2px 0 0;
-    font-size: 1rem;
-    font-weight: 600;
-    line-height: 26px;
-    letter-spacing: -0.005em;
-  }
-  .mm-so-pair dd > span {
-    display: block;
-  }
-  /* One road or two. Ink only; dashed while nothing is known. */
-  .mm-home-fork {
-    display: block;
-    width: 96px;
-    height: 28px;
-    margin: 6px 0 4px;
-    stroke: var(--ink);
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .mm-home-fork > circle {
-    fill: var(--ink);
-    stroke: none;
-  }
-  .mm-home-fork > circle[data-hollow="true"] {
-    fill: none;
-    stroke: inherit;
-  }
-  .mm-home-fork[data-shape="none"] {
-    stroke: var(--ctl);
-  }
-  .mm-help.mm-so-first {
-    margin-top: 12px;
-  }
-  .mm-so-after {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-    margin-top: 12px;
-    animation: mm-line-in var(--d-2) var(--ease-out) both;
-  }
-  .mm-so-say > p + p {
-    margin-top: 2px;
-    font-size: var(--t-ui);
-    font-weight: 500;
-    line-height: 1.6;
-  }
-
-  /* ---------------- The first actions, on the seam ---------------- */
-  .mm-split-actions[data-at="top"],
-  .mm-split-switch {
-    display: none;
-  }
-  .mm-split-actions[data-at="seam"] {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-    align-self: end;
-    gap: 20px;
-    margin-top: clamp(18px, 2.2vh, 26px);
-  }
-  .mm-split-actions > .mm-btn,
-  .mm-close-actions > .mm-btn {
-    min-height: 54px;
-    padding-inline: 28px;
-    border-radius: var(--r-round);
-  }
-  /* Seam primary button straddles Daylight and Obsidian: preserve >= 3:1 edge contrast in every state. */
-  .mm-split-actions[data-at="seam"] > .mm-btn[data-variant="primary"] {
-    box-shadow:
-      0 0 0 1.5px rgb(255 255 255 / 0.78),
-      0 10px 24px -8px rgb(12 17 29 / 0.28);
-  }
-  .mm-split-actions[data-at="seam"] > .mm-btn[data-variant="primary"]:hover:not(:disabled) {
-    background: #385fff;
-    box-shadow:
-      0 0 0 1.5px rgb(255 255 255 / 0.9),
-      0 12px 28px -8px rgb(12 17 29 / 0.34);
-  }
-  .mm-split-actions[data-at="seam"] > .mm-btn[data-variant="primary"]:active:not(:disabled) {
-    background: var(--pen);
-  }
-  .mm-split-actions[data-at="seam"] > .mm-btn[data-variant="secondary"] {
-    justify-self: end;
-  }
-  .mm-split-actions[data-at="seam"] > .mm-textlink {
-    justify-self: start;
-  }
-
-  /* The entrance, once per page load: the private field wipes in from the right,
-     the two sentences rise, the object settles. All of it is in place without it. */
-  .mm-split[data-enter="true"] .mm-split-ground {
-    animation: mm-wipe-from-right var(--d-seam) var(--ease-seam) both;
-  }
-  .mm-split[data-enter="true"] .mm-split-h1 > span {
-    animation: mm-rise 420ms var(--ease-out) 120ms both;
-  }
-  .mm-split[data-enter="true"] .mm-split-h1 > span:last-child {
-    animation-delay: 240ms;
-  }
-  .mm-split[data-enter="true"] .mm-split-lede {
-    animation: mm-fade 320ms var(--ease-out) 320ms both;
-  }
-  .mm-split[data-enter="true"] .mm-so-card {
-    animation: mm-settle 460ms var(--ease-out) 340ms both;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .mm-split[data-enter="true"] .mm-split-ground {
-      animation: mm-fade 160ms linear both !important;
-    }
-    .mm-split[data-enter="true"] :is(.mm-split-h1 > span, .mm-split-lede, .mm-so-card) {
-      animation: none !important;
-    }
-  }
-
-  /* Short windows: the action row stays above the fold. */
-  @media (min-width: 960px) and (max-height: 800px) {
-    .mm-split-inner {
-      padding-top: 30px;
-      padding-bottom: 22px;
-    }
-    .mm-split-h1 {
-      font-size: clamp(2.25rem, 3.4vw, 3.5rem);
-    }
-    .mm-split-lede {
-      max-width: calc(48ch + var(--seam-x));
-      margin-top: 10px;
-    }
-    .mm-so-half {
-      margin-top: 20px;
-    }
-    .mm-so-card {
-      min-height: 0;
-      padding: 18px 26px 16px;
-    }
-    .mm-so-label,
-    .mm-so-ask {
-      margin-top: 12px;
-    }
-    .mm-so-track {
-      margin: 10px 0;
-    }
-    .mm-split-actions[data-at="seam"] {
-      margin-top: 20px;
-    }
-    .mm-split-actions > .mm-btn {
-      min-height: 52px;
-    }
-  }
-
-  /* Narrow: the seam turns horizontal. The headline reads as a two-band flag,
-     the actions follow it, then one half of the object at a time on its own
-     field, turned over with the switch above it. */
-  @media (max-width: 959px) {
-    .mm-split {
-      display: block;
-      min-height: 0;
-    }
-    .mm-split-ground {
-      display: none;
-    }
-    .mm-split-inner {
-      display: flex;
-      flex-direction: column;
-      max-width: none;
-      padding: 0;
-    }
-    .mm-split-h1 {
-      display: block;
-      font-size: clamp(2.25rem, 9.4vw, 3.75rem);
-    }
-    .mm-split-h1 > span:first-child {
-      padding: 28px var(--gutter) 20px;
-      text-align: left;
-    }
-    .mm-split-h1 > span:last-child {
-      padding: 20px var(--gutter) 28px;
-      background: var(--canvas);
-    }
-    .mm-split-actions[data-at="seam"] {
-      display: none;
-    }
-    .mm-split-actions[data-at="top"] {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      order: 1;
-      gap: 10px;
-      padding: 20px var(--gutter) 0;
-    }
-    .mm-split-actions[data-at="top"] > .mm-btn[data-variant="primary"] {
-      order: -1;
-    }
-    .mm-split-actions[data-at="top"] > .mm-textlink {
-      align-self: center;
-      min-height: 44px;
-    }
-    .mm-split-switch {
-      display: block;
-      order: 2;
-      padding: 16px var(--gutter);
-    }
-    .mm-split-switch > .mm-segmented {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .mm-split-switch > .mm-segmented > button {
-      min-height: 44px;
-    }
-    .mm-split-lede,
-    .mm-split-lede[data-side="day"],
-    .mm-split-lede[data-side="night"] {
-      order: 3;
-      justify-self: auto;
-      max-width: none;
-      margin: 0;
-      padding: 0 var(--gutter);
-      font-size: var(--t-ui);
-      text-align: left;
-    }
-    .mm-split-lede[data-side="night"] {
-      padding-top: 24px;
-      background: var(--canvas);
-    }
-    .mm-so-half {
-      order: 4;
-      margin: 0;
-      padding: 14px var(--gutter) 40px;
-    }
-    .mm-so-half[data-half="personal"] {
-      background: var(--canvas);
-    }
-    .mm-split-inner[data-show="group"] > :is(.mm-so-half[data-half="personal"], .mm-split-lede[data-side="night"]),
-    .mm-split-inner[data-show="personal"] > :is(.mm-so-half[data-half="group"], .mm-split-lede[data-side="day"]) {
-      display: none;
-    }
-    .mm-so-half > .mm-so-card,
-    .mm-so-half[data-half="group"] > .mm-so-card,
-    .mm-so-half[data-half="personal"] > .mm-so-card {
-      width: 100%;
-      min-height: 0;
-      padding: 20px 20px 18px;
-      border-radius: var(--r-stage);
-      clip-path: none;
-    }
-    .mm-so-tag-note {
-      display: none;
-    }
-    .mm-split[data-enter="true"] .mm-split-h1 > span:last-child {
-      animation: mm-wipe-from-top var(--d-seam) var(--ease-seam) both;
-    }
-  }
-
-  /* ================================================================
-     How it works: one sheet, three stations on one rail
-     ================================================================ */
-  .mm-how-sec {
-    padding-top: 88px;
-  }
-  .mm-how {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0 32px;
-    margin: 0;
-    padding: 26px 28px 28px;
-    border-radius: var(--r-stage);
-    background: var(--surface);
-    box-shadow: var(--elev-1);
-    list-style: none;
-  }
-  .mm-how > li {
-    position: relative;
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    align-items: center;
-    gap: 14px 12px;
-    min-width: 0;
-  }
-  .mm-how-num {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 1.5px var(--ctl);
-    font-family: var(--font-num);
-    font-size: var(--t-meta);
-    font-weight: 600;
-    line-height: 1;
-    color: var(--ink);
-  }
-  /* The private step is the dark one, here as everywhere. */
-  .mm-how > li[data-private="true"] > .mm-how-num {
-    background: var(--lens-night);
-    box-shadow: none;
-    color: var(--lens-night-ink);
-  }
-  .mm-how > li > h3 {
-    font-size: var(--t-lead);
-    font-weight: 600;
-    line-height: 1.4;
-    letter-spacing: -0.01em;
-  }
-  .mm-how-scrap {
-    display: flex;
-    grid-column: 1 / -1;
-    flex-direction: column;
-    align-self: stretch;
-    justify-content: center;
-    min-height: 84px;
-    padding: 12px 16px;
-    border-radius: 14px;
-    background: var(--inset);
-    box-shadow: var(--recess);
-    font-size: var(--t-meta);
-    font-weight: 500;
-    line-height: 20px;
-    color: var(--ink-2);
-  }
-  .mm-how-scrap[data-surface="obsidian"] {
-    background: var(--canvas);
-    box-shadow: none;
-  }
-  .mm-how > li:last-child > .mm-how-scrap {
-    background: var(--amber-bg);
-    box-shadow: inset 0 0 0 1px var(--amber-line);
-  }
-  .mm-how-said {
-    display: grid;
-    gap: 6px;
-  }
-  .mm-how-said > span {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 10px;
-  }
-  .mm-how-said > span > span:last-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .mm-how-scale {
-    display: grid;
-    gap: 8px;
-  }
-  .mm-how-keys {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 3px;
-    padding: 3px;
-    border-radius: 10px;
-    background: var(--inset);
-    box-shadow: var(--recess);
-  }
-  .mm-how-keys > span {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 26px;
-  }
-  .mm-how-keys > span::before {
-    content: "";
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 1.5px var(--ctl);
-  }
-  .mm-how-ends {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    color: var(--ink-3);
-  }
-  .mm-how-added {
-    display: grid;
-    grid-template-columns: 14px minmax(0, 1fr);
-    gap: 8px;
-    color: var(--ink);
-  }
-  @media (max-width: 899px) {
-    .mm-how-sec {
-      padding-top: 56px;
-    }
-    .mm-how {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 22px 0;
-      padding: 20px;
-    }
-    .mm-how > li {
-      gap: 10px 12px;
-    }
-    .mm-how-scrap {
-      min-height: 0;
-    }
+    line-height: 1.4286;
   }
 
   /* ================================================================
@@ -738,7 +374,6 @@
   .mm-bento-card:hover,
   .mm-bento-card:focus-within {
     box-shadow: var(--elev-2);
-    transform: translateY(-2px);
   }
   .mm-bento-top {
     display: flex;
@@ -770,8 +405,7 @@
   .mm-bento-open {
     font-size: var(--t-line);
     font-weight: 600;
-    line-height: 1.36;
-    letter-spacing: -0.016em;
+    line-height: 1.3;
     text-align: left;
     text-wrap: balance;
   }
@@ -786,59 +420,24 @@
     outline: none;
   }
   .mm-bento-open:focus-visible::after {
-    outline: 2px solid var(--pen);
+    outline: 2px solid var(--pen-ink);
     outline-offset: 2px;
   }
   .mm-bento-title {
     margin-top: 6px;
     font-size: var(--t-meta);
     font-weight: 500;
-    line-height: 1.5;
+    line-height: 1.3334;
     color: var(--ink-3);
   }
   /* The meeting's fingerprint: one tick per remark. Taller and rose where a
      remark is tied to a condition the notes left out. */
-  .mm-print {
-    display: flex;
-    align-items: flex-end;
-    gap: 2px;
-    height: 44px;
-    margin-top: auto;
-    padding: 8px 10px;
-    border-radius: 10px;
-    background: var(--inset);
-    box-shadow: var(--recess);
-  }
-  .mm-print > i {
-    flex: 1 1 0;
-    min-width: 1px;
-    max-width: 3px;
-    height: 40%;
-    margin-inline: auto;
-    border-radius: 1.5px;
-    background: var(--hair-2);
-  }
-  .mm-print > i[data-state="kept"] {
-    height: 62%;
-    background: var(--ctl);
-  }
-  .mm-print > i[data-state="waiting"] {
-    height: 100%;
-    background: var(--amber-dot);
-  }
-  .mm-print > i[data-state="dropped"] {
-    height: 100%;
-    background: var(--rose-dot);
-  }
   .mm-bento-foot {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
     gap: 16px;
     margin-top: auto;
-  }
-  .mm-print + .mm-bento-foot {
-    margin-top: 0;
   }
   .mm-bento-facts {
     min-width: 0;
@@ -848,9 +447,9 @@
     grid-template-columns: 10px minmax(0, 1fr);
     align-items: baseline;
     gap: 8px;
-    font-size: var(--t-ui);
+    font-size: var(--t-body);
     font-weight: 600;
-    line-height: 1.55;
+    line-height: 1.5;
     color: var(--rose-ink);
   }
   .mm-bento-missing > .mm-status {
@@ -867,7 +466,7 @@
     margin-top: 2px;
     font-size: var(--t-meta);
     font-weight: 500;
-    line-height: 1.5;
+    line-height: 1.3334;
     color: var(--ink-3);
   }
   .mm-bento-go {
@@ -909,7 +508,7 @@
     transition: box-shadow var(--d-1) var(--ease-out);
   }
   .mm-bento-seat:hover > .mm-avatar {
-    box-shadow: 0 0 0 2px var(--pen);
+    box-shadow: 0 0 0 2px var(--pen-ink);
     color: var(--ink);
   }
   @media (pointer: fine) {
@@ -993,8 +592,8 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
-    font-size: var(--t-ui);
-    line-height: 1.6;
+    font-size: var(--t-body);
+    line-height: 1.5;
     color: var(--ink-2);
   }
   .mm-home-own-intro > .mm-home-h2 {
@@ -1007,7 +606,7 @@
     gap: 10px;
     margin-top: 6px;
     padding: 8px 12px;
-    border-radius: 10px;
+    border-radius: var(--r-ctl);
     background: var(--inset);
     box-shadow: var(--recess);
     font-size: var(--t-meta);
@@ -1047,7 +646,7 @@
     cursor: pointer;
   }
   .mm-home-upload:focus-within {
-    outline: 2px solid var(--pen);
+    outline: 2px solid var(--pen-ink);
     outline-offset: 2px;
   }
   /* The transcript goes into a recessed field, cut into the desk. */
@@ -1056,23 +655,21 @@
     min-height: 220px;
     padding: 14px 16px;
     background: var(--inset);
-    box-shadow:
-      var(--recess),
-      inset 0 0 0 1px var(--ctl);
+    box-shadow: inset 0 0 0 1px var(--ctl);
     resize: vertical;
-    line-height: 1.7;
+    line-height: 1.5;
     transition:
       background-color var(--d-1) var(--ease-out),
       box-shadow var(--d-1) var(--ease-out);
   }
   .mm-field.mm-home-paste:focus,
   .mm-field.mm-home-paste:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--pen);
+    box-shadow: inset 0 0 0 2px var(--pen-ink);
   }
   .mm-home-page[data-dragging="true"] .mm-field.mm-home-paste {
     background: var(--pen-bg);
     box-shadow: none;
-    outline: 2px dashed var(--pen);
+    outline: 2px dashed var(--pen-ink);
     outline-offset: 2px;
   }
   .mm-home-context {
@@ -1091,7 +688,7 @@
     padding: 6px 16px 6px 9px;
     border-radius: var(--r-round);
     background: var(--field);
-    box-shadow: inset 0 0 0 1px var(--ctl);
+    box-shadow: inset 0 0 0 1px var(--edge);
     font-size: var(--t-ui);
     font-weight: 500;
     transition:
@@ -1099,61 +696,11 @@
       box-shadow var(--d-1) var(--ease-out);
   }
   .mm-home-seatchip:hover {
-    background: var(--well);
+    background: var(--hover);
   }
   .mm-home-seatchip[aria-checked="true"] {
     background: var(--pen-bg);
-    box-shadow: inset 0 0 0 2px var(--pen);
+    box-shadow: inset 0 0 0 2px var(--pen-ink);
     font-weight: var(--w-semi);
-  }
-
-  /* ================================================================
-     The close: one klein band, one action. No footer follows.
-     ================================================================ */
-  .mm-close {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 36px;
-    padding: 112px var(--gutter);
-    background: var(--canvas);
-    text-align: center;
-  }
-  .mm-close-h {
-    max-width: 24ch;
-    font-size: var(--t-h2);
-    font-weight: var(--w-display);
-    line-height: 1.14;
-    letter-spacing: -0.03em;
-    text-wrap: balance;
-  }
-  html:lang(ko) .mm-close-h {
-    max-width: 20em;
-    line-height: 1.28;
-    letter-spacing: -0.026em;
-  }
-  .mm-close-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 12px;
-  }
-  .mm-close-actions > .mm-btn[data-variant="secondary"] {
-    background: transparent;
-    box-shadow: inset 0 0 0 1.5px var(--ctl);
-    color: var(--ink);
-  }
-  .mm-close-actions > .mm-btn[data-variant="secondary"]:hover:not(:disabled) {
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1.5px var(--ink);
-  }
-  @media (max-width: 639px) {
-    .mm-close {
-      padding-block: 80px;
-    }
-    .mm-close-actions {
-      flex-direction: column;
-      align-self: stretch;
-    }
   }
 }
