@@ -27,33 +27,6 @@ function Line({ className = "h-4 w-4", children }: IconProps & { children: React
 }
 
 /* ------------------------------------------------------------------ */
-/* Brand: the seam as a mark. A square split in two, shared side light  */
-/* and private side dark, with one circle counterchanged across it.     */
-/* Ink only, so it is already correct under plain ink and on obsidian.  */
-/* Geometry is shared with src/app/icon.svg; keep both in sync.         */
-/* ------------------------------------------------------------------ */
-
-export function BrandMark({ className = "h-7 w-7" }: IconProps) {
-  return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <rect
-        x="0.75"
-        y="0.75"
-        width="30.5"
-        height="30.5"
-        rx="8.25"
-        fill="var(--surface)"
-        stroke="var(--ink)"
-        strokeWidth="1.5"
-      />
-      <path d="M16 0h7a9 9 0 0 1 9 9v14a9 9 0 0 1-9 9h-7z" fill="var(--ink)" />
-      <path d="M16 10a6 6 0 0 0 0 12z" fill="var(--ink)" />
-      <path d="M16 10a6 6 0 0 1 0 12z" fill="var(--surface)" />
-    </svg>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /* Navigation & actions                                                 */
 /* ------------------------------------------------------------------ */
 

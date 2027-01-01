@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
-import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
 import {
   evaluateRowRepairState,
   getDivergenceHero,
@@ -13,51 +12,111 @@ import {
   getRowProofQuotes,
   type ProofQuoteItem,
 } from "@/lib/ledger";
-import {
-  buildTomorrowStoryboard,
-  evaluateLiveMinutesRewrite,
-  getSuggestedQuickRewrite,
-} from "@/lib/continuity";
 import { MeetingScoreTimeline, type FlowMarker, type FlowReaction } from "./MeetingScoreTimeline";
 import { InspectorSheet } from "./InspectorSheet";
 import { TeamPacketPanel } from "./TeamPacketPanel";
 import { DivergenceHero, GapCard, makePeopleDisplay, type DisplayQuote } from "./GapCard";
-import { conditionViews, maskCollision, maskRow, quoteText, rowTitle, useSpeakerMask } from "./SummaryDocument";
-import type { TomorrowWorkbenchData } from "./TomorrowWorkbench";
-import { DotMap, EvidenceBar, type DotMapLine, type StatusTone } from "./DotMap";
-import { GuideStrip } from "./GuideStrip";
-import { LineStage, type StageNext } from "./LineStage";
-import { ArrowLeftIcon, CheckIcon, ChevronDownIcon } from "./icons";
+import { conditionViews, maskCollision, maskRow, quoteText, useSpeakerMask } from "./SummaryDocument";
+import { NotesWorkspace } from "./NotesWorkspace";
+import { ArrowLeftIcon } from "./icons";
 import { PersonalMirrorView } from "./PersonalMirrorView";
-import { Avatar, Button, DocLine, Fold, GlassBar, LensTabs, RoleTag } from "./primitives";
+import { Button, DocLine, Fold, GlassBar, LensTabs } from "./primitives";
 import { isSameName, type ProvAnchor } from "./lib";
+import { useRecallPending } from "./useRecallPending";
 
+// Direct rewrites only count in general mode, so C0/C1/C2 stay faithful.
 const NO_REWRITES: Record<string, string> = {};
-const NOTHING: ReadonlySet<string> = new Set<string>();
 
 /*
  * Step 3, check.
- *   General mode: a short guide, the two tabs and one line on what this tab is
- *   for; then the decisions in a rail on the left (DotMap) and the one being
- *   checked on the right (LineStage). Evidence opens in a slide-over.
- *   Personal View (PersonalMirrorView) sits behind the second tab: the
- *   reader's own hunch about the team, never shared.
+ *   General mode: the notes as one document (NotesWorkspace).
  *   Study mode: the divergence hero, the conversation strip and one gap card
- *   per notes line; C0 gets the plain summary and nothing else.
+ *   per notes line; C0 gets the plain summary and nothing else. Personal View
+ *   (PersonalMirrorView) sits behind a second tab when the link asks for it.
  */
 export function MirrorView() {
+  const router = useRouter();
+  const {
+    analysis,
+    isAnalyzing,
+    hasStartedSession,
+    isHydrated,
+    isNotesOnlySession,
+    error,
+    retryAnalyze,
+    isResearchMode,
+    studyCondition,
+  } = useMeetingMirror();
+  const generalMode = !isResearchMode && studyCondition === null;
+  // Pasted notes alone have no conversation to analyse, so there is nothing to wait for.
+  const notesOnly = generalMode && isNotesOnlySession && hasStartedSession;
+
+  const recallPending = useRecallPending();
+
+  useEffect(() => {
+    if (!isHydrated || notesOnly) return;
+    if (!analysis && !isAnalyzing && !hasStartedSession) {
+      router.replace("/");
+      return;
+    }
+    if (recallPending) {
+      router.replace("/predict");
+      return;
+    }
+    if (hasStartedSession && !analysis && !isAnalyzing && !error) void retryAnalyze();
+  }, [isHydrated, notesOnly, recallPending, analysis, isAnalyzing, hasStartedSession, error, retryAnalyze, router]);
+
+  if (!isHydrated || recallPending) return null;
+  if (!generalMode) return <StudyMirrorView />;
+  if (notesOnly || analysis) return <NotesWorkspace />;
+  return hasStartedSession || isAnalyzing ? <ReadingState /> : null;
+}
+
+/** While the conversation is being read, or when that failed. */
+function ReadingState() {
+  const router = useRouter();
+  const { t } = useLang();
+  const { error, isAnalyzing, retryAnalyze } = useMeetingMirror();
+  return (
+    <div className="mm-page flex flex-col items-center gap-4 !py-32 text-center">
+      {error && !isAnalyzing ? (
+        <>
+          <p className="mm-t-body">{t("mirror.error")}</p>
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" onClick={() => router.push("/")}>
+              {t("common.back")}
+            </Button>
+            <Button size="sm" onClick={() => void retryAnalyze()}>
+              {t("common.retry")}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <span className="mm-loading" aria-hidden="true">
+            <span className="mm-skeleton" />
+            <span className="mm-skeleton" />
+            <span className="mm-skeleton" />
+          </span>
+          <p className="mm-t-body" role="status">
+            {t("mirror.loading")}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function StudyMirrorView() {
   const router = useRouter();
   const { t, lang } = useLang();
   const {
     presetId,
-    transcript,
     analysis,
     calibration,
     isAnalyzing,
     hasStartedSession,
     isHydrated,
-    error,
-    retryAnalyze,
     parsedTranscript,
     focusPerson,
     topics,
@@ -69,7 +128,6 @@ export function MirrorView() {
     topicActionChoices,
     inspectorSelection,
     setInspectorSelection,
-    meetingBrief,
     rashomonPack,
     mirrorMode,
     mediationMode,
@@ -80,36 +138,16 @@ export function MirrorView() {
     expectedPeerCount,
     reflections,
     updateReflection,
-    startDirectAudit,
-    customMinutesRewrites,
-    setCustomMinutesRewrite,
-    applyRecommendedFixes,
-    clearAllFixes,
-    dotMap,
-    rowVerificationStates,
     activeMirrorLens,
     setActiveMirrorLens,
     studyViewMode,
     groupFramingExplicit,
     groupFramingByRow,
-    roomExpectations,
   } = useMeetingMirror();
 
   const [expandedOverride, setExpandedOverride] = useState<Record<string, boolean>>({});
   const [anchor, setAnchor] = useState<ProvAnchor>(null);
-  const [timelineOpen, setTimelineOpen] = useState(false);
-  const [teamCodesOpen, setTeamCodesOpen] = useState(false);
   const [pickedLine, setPickedLine] = useState<string | null>(null);
-  const stageHeadingRef = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    if (!isHydrated) return;
-    if (!analysis && !isAnalyzing && !hasStartedSession) {
-      router.replace("/");
-      return;
-    }
-    if (hasStartedSession && !analysis && !isAnalyzing && !error) void retryAnalyze();
-  }, [isHydrated, analysis, isAnalyzing, hasStartedSession, error, retryAnalyze, router]);
 
   /* ---------- derived ---------- */
   const turns = parsedTranscript.turns;
@@ -118,27 +156,7 @@ export function MirrorView() {
   const { namesLocked, mask, aliasMap } = useSpeakerMask();
   const isProtected = mediationMode === "mediated" || namesLocked;
   const showTeam = mirrorMode === "rashomon" && studyCondition !== "C1";
-  const generalMode = !isResearchMode && studyCondition === null;
   const me = analysis?.focusPerson || focusPerson;
-  // Direct rewrites only count outside study conditions, so C0/C1/C2 stay faithful.
-  const rewrites = generalMode ? customMinutesRewrites : NO_REWRITES;
-
-  // Record Personal View visit in sessionStorage for GuideStrip when arriving on Personal View directly.
-  useEffect(() => {
-    if (!generalMode || activeMirrorLens !== "personal") return;
-    try {
-      const raw = window.sessionStorage.getItem("meetingmirror:guide");
-      const saved = raw ? (JSON.parse(raw) as { dismissed?: boolean; personalSeen?: boolean } | null) : null;
-      if (!saved?.personalSeen) {
-        window.sessionStorage.setItem(
-          "meetingmirror:guide",
-          JSON.stringify({ dismissed: saved?.dismissed === true, personalSeen: true }),
-        );
-      }
-    } catch {
-      // Ignore blocked sessionStorage.
-    }
-  }, [generalMode, activeMirrorLens]);
 
   const rowsById = useMemo(() => new Map(decisionLedger.map((r) => [r.id, r])), [decisionLedger]);
   const turnById = useMemo(() => new Map(turns.map((tr) => [tr.id, tr])), [turns]);
@@ -198,7 +216,7 @@ export function MirrorView() {
           attendeeProfiles,
           topicActionChoices,
           selectedCounterfactuals,
-          customMinutesRewrites: rewrites,
+          customMinutesRewrites: NO_REWRITES,
           peerPackets: validTeamPackets,
           focusPerson: me,
           allowTeamReadings: showTeam && !isProtected,
@@ -224,100 +242,20 @@ export function MirrorView() {
           protectSpeakerNames: namesLocked,
           lang,
         }).items.map((q, i) => toDisplayQuote(q, i + 1));
-        const rawRewrite = generalMode && rawRow && rewrites[rawRow.id]?.trim() ? rewrites[rawRow.id] : null;
-        const preLiveEval =
-          generalMode && rawRow && rawRewrite
-            ? evaluateLiveMinutesRewrite({
-                presetId,
-                row: rawRow,
-                slots: rawAudit.slots,
-                draftText: rawRewrite,
-                lang,
-              })
-            : null;
-        const rowRewriteActive = Boolean(preLiveEval?.isEdited);
-        const rowSelectedCfs = rowRewriteActive ? {} : selectedCounterfactuals;
-        const evaluation = evaluateRowRepairState({ row, collision: c, selectedCounterfactuals: rowSelectedCfs, lang });
-        const views = conditionViews(row, c, rowSelectedCfs);
-        const hasConflict = !rowRewriteActive && Boolean(evaluation.hasInternalOrderConflict);
+        const evaluation = evaluateRowRepairState({ row, collision: c, selectedCounterfactuals, lang });
+        const views = conditionViews(row, c, selectedCounterfactuals);
+        const hasConflict = Boolean(evaluation.hasInternalOrderConflict);
 
-        let workbench: TomorrowWorkbenchData | null = null;
-        if (generalMode && rawRow) {
-          const rewrite = rawRewrite;
-          // Score the draft against the line's slots as they were before any rewrite.
-          const baseSlots = rewrite
-            ? getRowExecutionAudit({
-                presetId,
-                row: rawRow,
-                collision: rawC,
-                turns,
-                topics,
-                attendeeProfiles,
-                topicActionChoices,
-                selectedCounterfactuals: rowSelectedCfs,
-                peerPackets: validTeamPackets,
-                focusPerson: me,
-                allowTeamReadings: showTeam && !isProtected,
-                protectSpeakerNames: namesLocked,
-                lang,
-              }).slots
-            : rawAudit.slots;
-          const original = rawRow.recordedAs || rowTitle(rawC);
-          const liveEval = evaluateLiveMinutesRewrite({
-            presetId,
-            row: rawRow,
-            slots: baseSlots,
-            draftText: rewrite ?? original,
-            lang,
-          });
-          const storyboard = buildTomorrowStoryboard({
-            presetId,
-            row: rawRow,
-            collision: rawC,
-            audit: rawAudit,
-            evaluation: evaluateRowRepairState({ row: rawRow, collision: rawC, selectedCounterfactuals: rowSelectedCfs, lang }),
-            customRewrite: rewrite,
-            liveRedline: rewrite ? liveEval : null,
-            turns,
-            protectSpeakerNames: namesLocked,
-            // A clash outranks a mark made by hand.
-            verificationStage: hasConflict ? "open" : undefined,
-            verificationState: rowVerificationStates[rawRow.id],
-            lang,
-          });
-          const rowId = rawRow.id;
-          workbench = {
-            storyboard,
-            liveEval,
-            rewrite: rewrite ? mask(rewrite) : null,
-            original: mask(original),
-            sample: mask(getSuggestedQuickRewrite({ presetId, row: rawRow, lang })),
-            onRewrite: (text) => setCustomMinutesRewrite(rowId, text),
-          };
-        }
         // Marked done by hand closes a line, unless the picked sentences still clash.
         const openConds = row && (row.resolution.status !== "resolved" || hasConflict) ? row.openConditions : [];
-        const byRewrite = new Set(
-          workbench?.liveEval.isEdited
-            ? workbench.liveEval.checks.filter((ck) => ck.satisfied && ck.conditionId).map((ck) => ck.conditionId as string)
-            : [],
-        );
-        const isCovered = (id: string) =>
-          workbench?.liveEval.isEdited ? byRewrite.has(id) : Boolean(selectedCounterfactuals[id]);
+        const isCovered = (id: string) => Boolean(selectedCounterfactuals[id]);
         const openTotal = openConds.length;
         const openRemaining = openConds.filter((cond) => !isCovered(cond.id)).length;
         // The two lanes line up on the timeline's own terms: everything covered, nothing clashing.
         const settled =
           !hasConflict &&
-          !(workbench?.liveEval.isEdited && workbench.liveEval.hasContradiction) &&
-          (row?.openConditions ?? []).every((cond) => isCovered(cond.id)) &&
-          (!workbench || workbench.storyboard.mode === "repaired");
-        let composed = settled ? evaluation.composedTrack : null;
-        if (settled && !composed && workbench?.liveEval.isEdited) {
-          const [first, second] = workbench.storyboard.beats;
-          if (first) composed = { firstStep: first.action, ...(second ? { secondStep: second.action } : {}) };
-        }
-        const fillable = openTotal > 0 && views.some((v) => v.options.length > 0 && !isCovered(v.cond.id));
+          (row?.openConditions ?? []).every((cond) => isCovered(cond.id));
+        const composed = settled ? evaluation.composedTrack : null;
         return {
           c,
           row,
@@ -325,12 +263,9 @@ export function MirrorView() {
           quotes,
           evaluation,
           views,
-          workbench,
           composed,
-          byRewrite,
           openTotal,
           openRemaining,
-          fillable,
         };
       }),
     [
@@ -342,9 +277,6 @@ export function MirrorView() {
       attendeeProfiles,
       topicActionChoices,
       selectedCounterfactuals,
-      rewrites,
-      generalMode,
-      setCustomMinutesRewrite,
       validTeamPackets,
       me,
       showTeam,
@@ -353,7 +285,6 @@ export function MirrorView() {
       mask,
       lang,
       toDisplayQuote,
-      rowVerificationStates,
     ],
   );
 
@@ -368,7 +299,7 @@ export function MirrorView() {
         attendeeProfiles,
         topicActionChoices,
         selectedCounterfactuals,
-        customMinutesRewrites: rewrites,
+        customMinutesRewrites: NO_REWRITES,
         peerPackets: validTeamPackets,
         focusPerson: me,
         allowTeamReadings: showTeam && !isProtected,
@@ -384,7 +315,6 @@ export function MirrorView() {
       attendeeProfiles,
       topicActionChoices,
       selectedCounterfactuals,
-      rewrites,
       validTeamPackets,
       me,
       showTeam,
@@ -399,34 +329,8 @@ export function MirrorView() {
   /* ---------- loading / error ---------- */
   if (!analysis || !calibration) {
     if (!(isAnalyzing || hasStartedSession)) return null;
-    return (
-      <div className="mm-page flex flex-col items-center gap-4 !py-32 text-center">
-        {error && !isAnalyzing ? (
-          <>
-            <p className="mm-t-body">{t("mirror.error")}</p>
-            <div className="flex gap-2">
-              <Button variant="secondary" size="sm" onClick={() => router.push("/")}>
-                {t("common.back")}
-              </Button>
-              <Button size="sm" onClick={() => void retryAnalyze()}>
-                {t("common.retry")}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <span className="mm-loading" aria-hidden="true">
-              <span className="mm-skeleton" />
-              <span className="mm-skeleton" />
-              <span className="mm-skeleton" />
-            </span>
-            <p className="mm-t-body" role="status">
-              {t("mirror.loading")}
-            </p>
-          </>
-        )}
-      </div>
-    );
+    return <ReadingState />;
+
   }
 
   /* ---------- C2 readiness gate ---------- */
@@ -534,9 +438,6 @@ export function MirrorView() {
   const defaultOpenId =
     (hero?.rowId && collided.some((c) => c.rowId === hero.rowId) ? hero.rowId : null) ?? collided[0]?.rowId ?? null;
   const gapRows = cards.filter((x) => x.openTotal > 0);
-  const canFillAll = cards.some((x) => x.fillable);
-  const hasAnyFix =
-    activePatchCount > 0 || cards.some((x) => Boolean(x.workbench?.liveEval.isEdited));
   const isOpen = (rowId: string) => expandedOverride[rowId] ?? rowId === defaultOpenId;
   const topicById = new Map(topics.map((tp) => [tp.id, tp]));
 
@@ -567,28 +468,10 @@ export function MirrorView() {
   }
 
   function revealRow(rowId: string) {
-    if (generalMode) {
-      goToLine(rowId);
-      return;
-    }
     setExpandedOverride((cur) => ({ ...cur, [rowId]: true }));
     requestAnimationFrame(() =>
       document.getElementById(`row-${rowId}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
     );
-  }
-
-  /** Move the stage to a line and hand it the keyboard. */
-  function goToLine(rowId: string) {
-    setPickedLine(rowId);
-    requestAnimationFrame(() => stageHeadingRef.current?.focus());
-  }
-
-  function switchSeat(name: string) {
-    if (!generalMode || namesLocked || isSameName(name, me)) return;
-    const isPreset = TRANSCRIPT_PRESETS.some((p) => transcript === p.transcriptKo || transcript === p.transcriptEn);
-    setExpandedOverride({});
-    setPickedLine(null);
-    startDirectAudit(isPreset ? presetId : undefined, name);
   }
 
   /** Flip between Group View (Daylight) and Personal View (Obsidian) along the seam. */
@@ -618,7 +501,6 @@ export function MirrorView() {
     revealRow(rowId);
   }
 
-  // Study sessions only; general mode builds its own head around the same tabs.
   const lensTabs = hasLenses ? (
     <div className="mm-lens" data-study="true" data-ink={lens === "personal" ? "plain" : undefined}>
       <LensTabs value={lens} onChange={switchLens} idBase="lens" />
@@ -651,7 +533,7 @@ export function MirrorView() {
         <h2 id="strip-title" className="mm-t-h3">
           {t("gap.stripTitle")}
         </h2>
-        {generalMode ? null : <p className="mm-help">{t("gap.stripHelp")}</p>}
+        <p className="mm-help">{t("gap.stripHelp")}</p>
       </div>
       <MeetingScoreTimeline
         density="thin"
@@ -687,249 +569,11 @@ export function MirrorView() {
   ) : null;
 
   const teamCodes =
-    generalMode || (mirrorMode === "rashomon" && !participantLocked) ? (
-      <Fold title={t("mirror.teamCodes")} defaultOpen={generalMode}>
+    mirrorMode === "rashomon" && !participantLocked ? (
+      <Fold title={t("mirror.teamCodes")} >
         <TeamPacketPanel />
       </Fold>
     ) : null;
-
-  /* ---------- general mode: the guide, the decision rail and one decision ---------- */
-  if (generalMode) {
-    // Opens on the first line with something missing and stays there until the reader moves.
-    const activeIndex = Math.max(
-      0,
-      cards.findIndex((x) => x.c.rowId === (pickedLine ?? gapRows[0]?.c.rowId ?? cards[0]?.c.rowId)),
-    );
-    const active = cards[activeIndex];
-    const groups = new Map(dotMap.groups.map((g) => [g.rowId, g]));
-    const isCardOpen = (x: (typeof cards)[number]) => {
-      const vState = rowVerificationStates[x.c.rowId];
-      const hasConflict = Boolean(x.evaluation.hasInternalOrderConflict);
-      return x.openRemaining > 0 || hasConflict || (vState?.stage === "open" && x.openTotal > 0);
-    };
-    const lines: DotMapLine[] = cards.map((x) => {
-      const vState = rowVerificationStates[x.c.rowId];
-      const stage = vState?.stage;
-      const rowOpen = isCardOpen(x);
-      const tone: StatusTone = x.evaluation.hasInternalOrderConflict
-        ? "open"
-        : stage === "recheck-verified"
-          ? "done"
-          : stage === "self-marked"
-            ? "self"
-            : rowOpen
-              ? "open"
-              : x.openTotal > 0
-                ? "filled"
-                : "fine";
-      const fullText =
-        x.workbench?.liveEval.isEdited && x.workbench.rewrite
-          ? x.workbench.rewrite
-          : x.workbench?.original ?? rowTitle(x.c);
-      const rawTopic = (x.row?.topicTitle || x.c.topicTitle || "").trim();
-      const shortTopic =
-        rawTopic && rawTopic.length <= 36
-          ? rawTopic
-          : fullText.length > 28
-            ? `${fullText.slice(0, 27).trimEnd()}…`
-            : fullText;
-      return {
-        id: x.c.rowId,
-        order: x.c.order,
-        text: shortTopic,
-        fullText,
-        dots: (groups.get(x.c.rowId)?.dots ?? []).map((d) => (namesLocked ? { ...d, excerpt: mask(d.excerpt) } : d)),
-        status:
-          tone === "open"
-            ? x.openRemaining > 0
-              ? t("map.missing", { n: x.openRemaining })
-              : t("map.open")
-            : t(
-                tone === "done"
-                  ? "map.done"
-                  : tone === "self"
-                    ? "map.self"
-                    : tone === "filled"
-                      ? "map.waiting"
-                      : "map.fine",
-              ),
-        tone,
-      };
-    });
-    // Counted per missing condition (or unresolved order conflict), so the rail adds up cleanly.
-    const missing = cards.reduce(
-      (n, x, i) => n + (x.openRemaining > 0 ? x.openRemaining : lines[i].tone === "open" ? 1 : 0),
-      0,
-    );
-    const filled = cards.reduce(
-      (n, x, i) =>
-        n + (lines[i].tone === "done" || lines[i].tone === "open" || lines[i].tone === "self" ? 0 : x.openTotal - x.openRemaining),
-      0,
-    );
-    const selfMarked = lines.filter((l) => l.tone === "self").length;
-    const counts = [
-      missing > 0 ? t("map.countOpen", { n: missing }) : null,
-      filled > 0 ? t("map.countWaiting", { n: filled }) : null,
-      selfMarked > 0 ? t("map.countSelf", { n: selfMarked }) : null,
-    ].filter(Boolean);
-
-    const laterOpen = cards.find((x, i) => i > activeIndex && isCardOpen(x));
-    const anyOpen = laterOpen ?? cards.find((x, i) => i !== activeIndex && isCardOpen(x));
-    const activeOpen = active ? isCardOpen(active) : false;
-    const target = activeOpen ? laterOpen : anyOpen;
-    const next: StageNext = {
-      label: !target ? t("gap.goSend") : activeOpen ? t("gap.skipLine") : t("gap.nextLine"),
-      quiet: activeOpen,
-      onClick: () => (target ? goToLine(target.c.rowId) : router.push("/takeaway")),
-    };
-
-    const lensHead = hasLenses ? (
-      <div className="mm-lens" data-ink={lens === "personal" ? "plain" : undefined}>
-        <LensTabs value={lens} onChange={switchLens} idBase="lens" />
-        {/* Contextual guide: only mounted in Group View so Personal View never shows Group prompts. */}
-        {lens === "group" ? (
-          <GuideStrip
-            guessedFirst={Object.values(roomExpectations).some((e) => e?.timing === "before-mirror")}
-            fixed={hasAnyFix}
-            inPersonal={false}
-            onFix={() => {
-              const rowId = (gapRows.find((x) => x.openRemaining > 0) ?? gapRows[0] ?? cards[0])?.c.rowId;
-              if (rowId) fixInGroup(rowId);
-            }}
-            onPersonal={() => {
-              switchLens("personal");
-              requestAnimationFrame(() => document.getElementById("lens-tab-personal")?.focus());
-            }}
-            onSend={() => router.push("/takeaway")}
-          />
-        ) : null}
-      </div>
-    ) : null;
-
-    if (lens === "personal") {
-      return (
-        <>
-          {lensHead}
-          {personalView}
-        </>
-      );
-    }
-
-    const activeLine = lines[activeIndex];
-
-    return (
-      <>
-      {lensHead}
-      <div className="mm-mirror" {...groupPanel}>
-        <DotMap
-          title={mask(meetingBrief.title)}
-          progress={
-            counts.length > 0
-              ? counts.join(" · ")
-              : gapRows.length === 0 && lines.every((l) => l.tone !== "done")
-                ? t("gap.progressFine")
-                : t("gap.progressDone")
-          }
-          lines={lines}
-          activeId={active?.c.rowId ?? null}
-          onPick={setPickedLine}
-          onTurn={(rowId, turnId) => {
-            setPickedLine(rowId);
-            inspect(rowId, turnId);
-          }}
-          foot={
-            <Fold title={t("map.gMore")} className="mm-map-more">
-              {attendeeProfiles.length > 0 && !namesLocked ? (
-                <SeatSwitcher
-                  current={me}
-                  seats={attendeeProfiles.map((a) => ({ name: a.name, roleTag: a.roleTag }))}
-                  onPick={switchSeat}
-                />
-              ) : null}
-              {canFillAll ? (
-                <Button variant="secondary" size="sm" onClick={applyRecommendedFixes}>
-                  {t("gap.fillAll")}
-                </Button>
-              ) : null}
-              {hasAnyFix ? (
-                <button type="button" className="mm-textlink" onClick={clearAllFixes}>
-                  {t("gap.clearAll")}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="mm-textlink"
-                aria-expanded={timelineOpen}
-                aria-controls="gap-strip"
-                onClick={() => setTimelineOpen((v) => !v)}
-              >
-                {timelineOpen ? t("gap.timelineHide") : t("gap.timelineShow")}
-              </button>
-              {teamCodes ? (
-                <button
-                  type="button"
-                  className="mm-textlink"
-                  aria-expanded={teamCodesOpen}
-                  onClick={() => setTeamCodesOpen((v) => !v)}
-                >
-                  {t("mirror.teamCodes")}
-                </button>
-              ) : null}
-            </Fold>
-          }
-        />
-        {timelineOpen || (teamCodes && teamCodesOpen) ? (
-          <div className="mm-mirror-extra">
-            {timelineOpen && activeLine && activeLine.dots.length > 0 ? (
-              <div className="mm-card mm-map-evidence">
-                <p className="mm-help">{t("map.gLegend")}</p>
-                <EvidenceBar
-                  dots={activeLine.dots}
-                  total={dotMap.totalTurns}
-                  label={t("turn.groupAria", { n: activeLine.order })}
-                  verified={activeLine.tone === "done"}
-                  activeTurnId={inspectorSelection?.turnId ?? null}
-                  onPick={(dot) => inspect(activeLine.id, dot.turnId)}
-                />
-              </div>
-            ) : null}
-            {timelineOpen ? timeline : null}
-            {teamCodesOpen ? teamCodes : null}
-          </div>
-        ) : null}
-        {active?.workbench ? (
-          <LineStage
-            key={`stage-${active.c.rowId}`}
-            collision={active.c}
-            row={active.row}
-            audit={active.audit}
-            quotes={active.quotes}
-            views={active.views}
-            evaluation={active.evaluation}
-            workbench={active.workbench}
-            composed={active.composed}
-            coveredIds={active.byRewrite.size > 0 ? active.byRewrite : NOTHING}
-            openTotal={active.openTotal}
-            openRemaining={active.openRemaining}
-            people={people}
-            teamNote={showTeam && validTeamPackets.length > 0 ? active.c.teamSignalLabel || null : null}
-            position={t("gap.lineIndex", {
-              n: String(activeIndex + 1).padStart(2, "0"),
-              total: String(cards.length).padStart(2, "0"),
-            })}
-            tones={lines.map((l) => l.tone)}
-            index={activeIndex}
-            headingRef={stageHeadingRef}
-            next={next}
-            onBack={() => router.push("/")}
-            onInspect={inspect}
-          />
-        ) : null}
-        {inspector}
-      </div>
-      </>
-    );
-  }
 
   /* ---------- study mode ---------- */
   if (lens === "personal") {
@@ -1057,89 +701,6 @@ export function MirrorView() {
 
       {inspector}
       </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* "Viewing as" seat switcher                                           */
-/* ------------------------------------------------------------------ */
-
-function SeatSwitcher({
-  current,
-  seats,
-  onPick,
-}: {
-  current: string;
-  seats: { name: string; roleTag?: string }[];
-  onPick: (name: string) => void;
-}) {
-  const { t } = useLang();
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const currentSeat = seats.find((s) => isSameName(s.name, current));
-
-  useEffect(() => {
-    if (!open) return;
-    function onDown(e: MouseEvent) {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setOpen(false);
-        btnRef.current?.focus();
-      }
-    }
-    document.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  return (
-    <div ref={wrapRef} className="mm-seat">
-      <button
-        ref={btnRef}
-        type="button"
-        className="mm-seat-btn"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span>{t("gap.viewAs")}</span>
-        <span className="max-w-[140px] truncate font-bold text-ink">{current}</span>
-        {currentSeat?.roleTag ? <RoleTag tag={currentSeat.roleTag} /> : null}
-        <ChevronDownIcon className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open ? (
-        <div role="menu" aria-label={t("gap.viewAs")} className="mm-popover mm-seat-menu">
-          <p className="mm-help px-3 pb-1.5 pt-2">{t("gap.seatHelp")}</p>
-          {seats.map((s) => {
-            const on = isSameName(s.name, current);
-            return (
-              <button
-                key={s.name}
-                type="button"
-                role="menuitemradio"
-                aria-checked={on}
-                className="mm-seat-item"
-                onClick={() => {
-                  setOpen(false);
-                  onPick(s.name);
-                }}
-              >
-                <Avatar name={s.name} who={on ? "me" : "1"} size="sm" />
-                <span className="min-w-0 flex-1 truncate text-left">{s.name}</span>
-                {s.roleTag ? <RoleTag tag={s.roleTag} /> : null}
-                {on ? <CheckIcon className="h-3.5 w-3.5" /> : null}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
     </div>
   );
 }

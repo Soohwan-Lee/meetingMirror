@@ -17,11 +17,11 @@ import { anchorHandlers, fnv32Hex, lit, MIN_REASON, writeClipboard, type ProvAnc
 import { useSpeakerMask } from "./SummaryDocument";
 
 /*
- * The message to the team, on a dark card beside the notes. One numbered
+ * The message to the team, on a neutral card beside the notes. One numbered
  * clause per line written in; pointing at a clause lights its line on the
  * sheet, and vice versa. "Edit" detaches to plain text (keyed to the exact
  * draft, so any upstream change invalidates a stale override); "Back to
- * clauses" restores the linked draft. One white button copies it, and a
+ * clauses" restores the linked draft. The one brand-coloured button copies it, and a
  * short code lets teammates answer the revised lines on their own.
  */
 export function MessageComposer({
@@ -50,6 +50,7 @@ export function MessageComposer({
     recheckProbes,
     recheckStaleByRow,
     exportRecheckPacketCode,
+    attachedQuestions,
   } = useMeetingMirror();
   const generalMode = !isResearchMode && studyCondition === null;
   const { namesLocked, mask, aliasMap } = useSpeakerMask();
@@ -128,20 +129,44 @@ export function MessageComposer({
       lang,
     ],
   );
+  // Questions attached to a line on /mirror go out in the message too, in their own words.
+  const withQuestions = useMemo(() => {
+    const asked: FollowUpClauseItem[] = !generalMode
+      ? []
+      : decisionLedger.flatMap((row) => {
+          const text = attachedQuestions[row.id]?.trim();
+          if (!text) return [];
+          return [
+            { id: `ask-${row.id}`, rowId: row.id, rowOrder: row.order, conditionId: null, cfId: null, text, timestamps: [], turnIds: [], tone: "open" as const },
+          ];
+        });
+    if (asked.length === 0) return rawOut;
+    const list = asked.map((a) => `- ${a.text}`).join("\n");
+    if (!rawOut.hasSelectedPatches) {
+      const opener = t("composer.askOpener", { title: meetingBrief.title });
+      return { ...rawOut, opener, closer: "", clauses: asked, plainText: `${opener}\n\n${list}`, hasSelectedPatches: true };
+    }
+    const at = rawOut.closer ? rawOut.plainText.lastIndexOf(rawOut.closer) : -1;
+    const plainText =
+      at < 0
+        ? `${rawOut.plainText}\n${list}`
+        : `${rawOut.plainText.slice(0, at).trimEnd()}\n${list}\n\n${rawOut.plainText.slice(at)}`;
+    return { ...rawOut, clauses: [...rawOut.clauses, ...asked], plainText };
+  }, [generalMode, decisionLedger, attachedQuestions, rawOut, meetingBrief.title, t]);
   const out = useMemo(() => {
-    if (!namesLocked) return rawOut;
+    if (!namesLocked) return withQuestions;
     return {
-      ...rawOut,
-      opener: mask(rawOut.opener),
-      closer: mask(rawOut.closer),
-      plainText: mask(rawOut.plainText),
-      clauses: rawOut.clauses.map((cl) => ({
+      ...withQuestions,
+      opener: mask(withQuestions.opener),
+      closer: mask(withQuestions.closer),
+      plainText: mask(withQuestions.plainText),
+      clauses: withQuestions.clauses.map((cl) => ({
         ...cl,
         text: mask(cl.text),
         sideCheckText: cl.sideCheckText ? mask(cl.sideCheckText) : cl.sideCheckText,
       })),
     };
-  }, [rawOut, namesLocked, mask]);
+  }, [withQuestions, namesLocked, mask]);
 
   const key = `${lang}:${audience}:${tone}:${channel}:${withReason ? 1 : 0}:${neutral ? 1 : 0}:${cfSignature}:${rwSignature}:${fnv32Hex(out.plainText)}`;
   const hasOverride = Object.prototype.hasOwnProperty.call(followUpDraftOverrides, key);
@@ -181,7 +206,7 @@ export function MessageComposer({
 
   const copyButton = (
     <CopyButton
-      variant="light"
+      variant="primary"
       size="lg"
       className="mm-msgr-copy"
       label={generalMode ? t("composer.copyMessage") : t("composer.copy")}
@@ -194,7 +219,6 @@ export function MessageComposer({
   return (
     <section
       className="mm-msgr"
-      data-surface="klein"
       aria-labelledby="composer-title"
       data-general={generalMode ? "true" : undefined}
     >
@@ -327,7 +351,9 @@ export function MessageComposer({
         </div>
         {generalMode ? (
           <p className="mm-msgr-note mm-msgr-after" aria-live="polite">
-            {copiedText === text ? t("composer.gCopied") : t("composer.gNoAutoSend")}
+            {copiedText !== text
+              ? t("composer.gNoAutoSend")
+              : t("doc.copied")}
           </p>
         ) : null}
         {generalMode && out.hasSelectedPatches && hasRecheckAnswers ? (

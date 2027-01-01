@@ -75,16 +75,6 @@ export function markdownToPlain(md: string): string {
     .trim();
 }
 
-/** Korean instrumental particle: "태윤으로", "지호로". Other langs: name as-is. */
-export function nameWithRo(name: string, lang: "en" | "ko"): string {
-  if (lang !== "ko") return name;
-  const trimmed = name.trim();
-  const last = trimmed.charCodeAt(trimmed.length - 1);
-  if (Number.isNaN(last) || last < 0xac00 || last > 0xd7a3) return `${trimmed}(으)로`;
-  const jong = (last - 0xac00) % 28;
-  return jong === 0 || jong === 8 ? `${trimmed}로` : `${trimmed}으로`;
-}
-
 /** "결정 회의 · 약 25분" — category without headcount, duration without range. */
 export function shortMeetingMeta(brief: {
   categoryLabel: string;

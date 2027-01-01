@@ -12,8 +12,9 @@ import { isSameName } from "./lib";
 import { useSpeakerMask, type TextMask } from "./SummaryDocument";
 
 /*
- * Personal View: strictly monochrome Obsidian studio (data-surface="obsidian",
- * data-ink="plain"). Compares my frozen read against anonymized team or clearly
+ * Personal View (research ?views=split): a recessed neutral card with a lock, in
+ * the reader's own light or dark theme (data-surface="obsidian" is only its old
+ * name; data-ink="plain" keeps brand and status out). Compares my frozen read against anonymized team or clearly
  * dashed sample answers via minimal geometric fork glyphs, highlights the key
  * phrase of my own remark, and presents a 1-tap next-meeting speech bubble.
  */
@@ -111,7 +112,7 @@ function ForkGlyph({ kind }: { kind: "same" | "split" | "unsure" }) {
   );
 }
 
-function renderObsidianQuote(quote: string, highlight?: string): ReactNode {
+function renderQuote(quote: string, highlight?: string): ReactNode {
   if (!highlight) return quote;
   const idx = quote.indexOf(highlight);
   if (idx < 0) return quote;
@@ -187,7 +188,15 @@ export function PersonalMirrorView({
   const lock = (
     <div className="mm-personal-lock">
       <LockIcon />
-      <span>{t(generalMode ? "personal.gPrivacy" : "personal.privacyStudy")}</span>
+      {/* A study keeps the answers in its record, so there "only you" would be untrue. */}
+      {generalMode ? (
+        <strong>{t("personal.lockGeneral")}</strong>
+      ) : (
+        <>
+          <strong>{t("personal.lockStudy")}</strong>
+          <span>{t("personal.privacyStudy")}</span>
+        </>
+      )}
     </div>
   );
 
@@ -443,7 +452,7 @@ export function PersonalMirrorView({
                         <span className="mm-t-ts">{moment.timestamp}</span>
                         <strong>{moment.speakerRoleNote}</strong>
                       </p>
-                      <p>&ldquo;{renderObsidianQuote(moment.quote, quoteHighlight)}&rdquo;</p>
+                      <p>&ldquo;{renderQuote(moment.quote, quoteHighlight)}&rdquo;</p>
                     </div>
                     {expectation ? (
                       generalMode ? (

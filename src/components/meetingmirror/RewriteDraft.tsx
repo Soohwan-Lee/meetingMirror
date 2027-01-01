@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLang } from "@/i18n/LanguageProvider";
-import type { LiveRedlineEvaluation, TomorrowStoryboard } from "@/lib/continuity";
+import type { LiveRedlineEvaluation } from "@/lib/continuity";
 import { StatusDot } from "./DotMap";
 
 /*
@@ -12,24 +12,20 @@ import { StatusDot } from "./DotMap";
  * LiveChecks       what the draft still leaves open, updated per keystroke.
  */
 
-export type TomorrowWorkbenchData = {
-  storyboard: TomorrowStoryboard;
-  liveEval: LiveRedlineEvaluation;
+type RewriteSource = {
   /** The user's rewrite as stored upstream (null = untouched). */
   rewrite: string | null;
   /** The line as it stands in the minutes. */
   original: string;
-  /** A ready-made rewrite that closes the open items. */
-  sample: string;
   onRewrite: (text: string | null) => void;
 };
 
 /**
  * Editing a notes line in place. The local text can be emptied mid-edit;
  * upstream stays the source of truth and hears about every keystroke, so
- * the decision rail, the morning and /takeaway follow instantly.
+ * the document, the preview and /takeaway follow instantly.
  */
-export function useRewriteDraft(data: TomorrowWorkbenchData): { text: string; push: (next: string) => void } {
+export function useRewriteDraft(data: RewriteSource): { text: string; push: (next: string) => void } {
   const { rewrite, original, onRewrite } = data;
   const [text, setText] = useState<string>(rewrite ?? original);
   const [prevRewrite, setPrevRewrite] = useState<string | null>(rewrite);

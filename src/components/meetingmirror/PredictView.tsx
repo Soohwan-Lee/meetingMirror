@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
@@ -8,17 +8,15 @@ import { encodePacketCode, type PinFeel } from "@/lib/rashomon";
 import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
 import {
   getMyPlanTrack,
-  getTopicActionShortPair,
   getTopicExecutionSpec,
   type MyPlanTrackStop,
 } from "@/lib/ledger";
 import { MeetingScoreTimeline, type FlowRange } from "./MeetingScoreTimeline";
-import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, DownloadIcon, EyeToggleIcon, RefreshIcon } from "./icons";
+import { ArrowLeftIcon, ChevronDownIcon, DownloadIcon, EyeToggleIcon, RefreshIcon } from "./icons";
 import {
   Button,
   CopyButton,
   Dialog,
-  DocLine,
   FlowLane,
   Fold,
   GlassBar,
@@ -27,23 +25,16 @@ import {
   RoleTag,
   RoomScale,
   Segmented,
-  type RoomPick,
 } from "./primitives";
 import { isSameName, shortMeetingMeta, writeClipboard } from "./lib";
+import { MaskedInput, useSpeakerMask } from "./SummaryDocument";
 
 /*
- * Step 2 — My guess (optional).
- *
- * General mode: "with only this line, what would you do first tomorrow?",
- * then "would teammates pick the same?". One question in sight at a time: the
- * first folds into one line once answered and the second takes its place. One
- * sheet, one topic in focus, the others on one row each. No transcript, no
- * peek dialog.
- *
- * Research mode (?mode=research, C1, C2): strict pure-blind recall. Only
- * neutral topic titles (never the recorded line), masked conversation
- * lanes with zero cut-off cues while words are hidden, peek telemetry,
- * and no skip under C1 / C2.
+ * Step 2, study sessions only (?mode=research, C1, C2): strict pure-blind
+ * recall. Only neutral topic titles (never the recorded line), masked
+ * conversation lanes with zero cut-off cues while words are hidden, peek
+ * telemetry, and no skip under C1 / C2, where every topic needs an answer
+ * before the results open. General mode has no such step and is sent on.
  */
 
 const FEELS: PinFeel[] = ["unresolved", "cutoff", "aligned"];
@@ -84,7 +75,7 @@ export function PredictView() {
     roomExpectations,
     roomExpectationsFrozenAt,
     setRoomExpectation,
-    setActiveMirrorLens,
+    facilitatorUnlocked,
     recordBlindRecallCompleted,
     recordKeyboardScrubUsed,
     retryAnalyze,
@@ -95,47 +86,30 @@ export function PredictView() {
   const [pinsOpen, setPinsOpen] = useState(false);
   const [range, setRange] = useState<FlowRange>("all");
   const [litTopic, setLitTopic] = useState<string | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  /* General mode: the answered topic whose first question is open again. */
-  const [reopenedId, setReopenedId] = useState<string | null>(null);
   const [popover, setPopover] = useState<{ turnId: string; left: number; top: number } | null>(null);
   const [waitingToAdvance, setWaitingToAdvance] = useState(false);
   const [copied, setCopied] = useState(false);
   const flowWrapRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const briefRef = useRef<HTMLDivElement>(null);
-  const advanceTimer = useRef<number | undefined>(undefined);
-  /* General mode: the card that should take keyboard focus once it opens ("none": the main button). */
-  const focusAfterOpen = useRef<string | null>(null);
-  const ctaRef = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => () => window.clearTimeout(advanceTimer.current), []);
-
-  useEffect(() => {
-    const target = focusAfterOpen.current;
-    if (target === null || target !== activeId) return;
-    focusAfterOpen.current = null;
-    if (target === "none") {
-      ctaRef.current?.querySelector("button")?.focus({ preventScroll: true });
-      return;
-    }
-    const heading = document.getElementById(`q-${target}`) ?? document.getElementById(`room-${target}`);
-    heading?.focus({ preventScroll: true });
-    heading?.closest("li")?.scrollIntoView({ block: "nearest" });
-  }, [activeId]);
+  const { namesLocked, mask, aliasMap } = useSpeakerMask();
 
   const blindProtocol = studyCondition === "C1" || studyCondition === "C2";
-  const researchRecall = isResearchMode || blindProtocol;
+  const generalMode = !isResearchMode && studyCondition === null;
 
   /* Guards */
   useEffect(() => {
     if (!isHydrated) return;
+    if (generalMode) {
+      router.replace(hasStartedSession ? "/mirror" : "/");
+      return;
+    }
     if (studyCondition === "C0") {
       router.replace("/mirror");
       return;
     }
     if (parsedTranscript.turns.length === 0 || (!hasStartedSession && !analysis)) router.replace("/");
-  }, [isHydrated, studyCondition, parsedTranscript.turns.length, hasStartedSession, analysis, router]);
+  }, [isHydrated, generalMode, studyCondition, parsedTranscript.turns.length, hasStartedSession, analysis, router]);
 
   useEffect(() => {
     if (waitingToAdvance && analysis) {
@@ -188,7 +162,7 @@ export function PredictView() {
     return encodePacketCode(exportMyPacket());
   }, [canShare, parsedTranscript.turns.length, exportMyPacket]);
 
-  if (!isHydrated || parsedTranscript.turns.length === 0) return null;
+  if (!isHydrated || generalMode || studyCondition === "C0" || parsedTranscript.turns.length === 0) return null;
 
   const rowIdFor = (topicId: string) => decisionLedger.find((r) => r.topicId === topicId)?.id ?? null;
   /* A read made before the results were seen can't be changed afterwards. */
@@ -196,20 +170,20 @@ export function PredictView() {
     roomExpectationsFrozenAt !== null && roomExpectations[rowId]?.timing === "before-mirror";
   const isUnsure = (topicId: string, optionId: string) =>
     specs.get(topicId)?.actionOptions.find((o) => o.id === optionId)?.polarity === "unsure";
-  /* General mode: an action, plus a read of the team when there is one to ask for. */
-  const isFinished = (topicId: string) => {
-    const choice = topicActionChoices[topicId];
-    if (!choice) return false;
-    const rowId = rowIdFor(topicId);
-    return !rowId || Boolean(roomExpectations[rowId]) || isUnsure(topicId, choice);
-  };
-  const doneCount = topics.filter((tp) =>
-    researchRecall ? Boolean(topicActionChoices[tp.id]) : isFinished(tp.id),
-  ).length;
-  const plan = getMyPlanTrack({ topics, specs, topicActionChoices });
+  const doneCount = topics.filter((tp) => Boolean(topicActionChoices[tp.id])).length;
+  const allAnswered = topics.length > 0 && doneCount >= topics.length;
+  /* C1 and C2 can't move on with a gap; a facilitator who unlocked the session can. */
+  const mustFinish = blindProtocol && !facilitatorUnlocked && !allAnswered;
+  const plan = getMyPlanTrack({ topics, specs, topicActionChoices }).map((stop) => ({
+    ...stop,
+    firstStep: stop.firstStep ? mask(stop.firstStep) : stop.firstStep,
+    secondStep: stop.secondStep ? mask(stop.secondStep) : stop.secondStep,
+    choiceLabel: stop.choiceLabel ? mask(stop.choiceLabel) : stop.choiceLabel,
+  }));
   const planByTopic = new Map(plan.map((stop) => [stop.topicId, stop]));
   const waiting = waitingToAdvance && isAnalyzing;
-  const me = focusProfile.name || focusPerson;
+  const nameOf = (name: string) => (namesLocked ? aliasMap[name.trim().toLowerCase()] ?? mask(name) : name);
+  const me = nameOf(focusProfile.name || focusPerson);
 
   function goToRow(topicId: string) {
     const el = document.getElementById(`recall-${topicId}`);
@@ -218,8 +192,9 @@ export function PredictView() {
   }
 
   function handleProceed() {
-    recordBlindRecallCompleted();
-    if (!researchRecall && Object.keys(roomExpectations).length > 0) setActiveMirrorLens("personal");
+    if (mustFinish) return;
+    // Recall counts as done only when it was: every topic under C1 / C2, at least one elsewhere.
+    if (blindProtocol ? allAnswered : doneCount > 0) recordBlindRecallCompleted();
     if (analysis) {
       router.push("/mirror");
       return;
@@ -229,7 +204,6 @@ export function PredictView() {
   }
 
   function handleSkip() {
-    if (!researchRecall) setActiveMirrorLens("group");
     if (analysis) {
       router.push("/mirror");
       return;
@@ -248,7 +222,7 @@ export function PredictView() {
   function downloadCode() {
     const packet = exportMyPacket();
     const slug =
-      packet.speaker
+      (namesLocked ? "me" : packet.speaker)
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9가-힣]+/g, "-")
@@ -286,274 +260,14 @@ export function PredictView() {
 
   const proceedButton = (
     <Button
-      variant={!researchRecall && doneCount === 0 ? "secondary" : "primary"}
       onClick={handleProceed}
-      disabled={waiting}
+      disabled={waiting || mustFinish}
+      aria-describedby={mustFinish ? "recall-left" : undefined}
       leading={waiting ? <RefreshIcon className="h-4 w-4 animate-spin" /> : undefined}
     >
-      {waiting ? t("common.loading") : researchRecall ? t("predict.cta") : t("read.cta")}
+      {waiting ? t("common.loading") : t("predict.cta")}
     </Button>
   );
-
-  /* ================================================================ */
-  /* General mode — 30-second guess                                    */
-  /* ================================================================ */
-  if (!researchRecall) {
-    const recordedByTopic = new Map(decisionLedger.map((r) => [r.topicId, r.recordedAs]));
-    const firstOpen = topics.find((tp) => !isFinished(tp.id))?.id ?? null;
-    const currentId = activeId === "none" ? null : activeId ?? firstOpen;
-
-    const nextOpen = (topicId: string) => {
-      const idx = topics.findIndex((tp) => tp.id === topicId);
-      const next =
-        topics.slice(idx + 1).find((tp) => !isFinished(tp.id)) ??
-        topics.slice(0, idx).find((tp) => !isFinished(tp.id));
-      return next ? next.id : "none";
-    };
-
-    const openCard = (topicId: string) => {
-      window.clearTimeout(advanceTimer.current);
-      setReopenedId(null);
-      setActiveId(topicId);
-    };
-
-    /* The question that was pressed is gone after a swap, so focus lands on the one that replaced it. */
-    const focusHeading = (id: string) => {
-      requestAnimationFrame(() => {
-        const heading = document.getElementById(id);
-        heading?.focus({ preventScroll: true });
-        heading?.closest("li")?.scrollIntoView({ block: "nearest" });
-      });
-    };
-
-    /* "Change" and "Pick" leave the screen when pressed, so focus follows into the card. */
-    const openByHand = (topicId: string) => {
-      focusAfterOpen.current = topicId;
-      openCard(topicId);
-      // With no second question to land on, "Change" can only mean the first one.
-      const choice = topicActionChoices[topicId];
-      if (choice && (!rowIdFor(topicId) || isUnsure(topicId, choice))) setReopenedId(topicId);
-    };
-
-    const reopenFirst = (topicId: string) => {
-      openCard(topicId);
-      setReopenedId(topicId);
-      focusHeading(`q-${topicId}`);
-    };
-
-    /* Long enough to see the pick before the card closes. */
-    const advanceFrom = (topicId: string) => {
-      const next = nextOpen(topicId);
-      advanceTimer.current = window.setTimeout(() => {
-        focusAfterOpen.current = next;
-        setActiveId(next);
-      }, 450);
-    };
-
-    const choose = (topicId: string, optionId: string) => {
-      setTopicActionChoice(topicId, optionId);
-      // Stay for the second question, unless there is none left to answer.
-      const rowId = rowIdFor(topicId);
-      const stay = rowId !== null && !isUnsure(topicId, optionId) && !isLocked(rowId);
-      openCard(topicId);
-      if (stay) {
-        focusHeading(`room-${topicId}`);
-      } else {
-        advanceFrom(topicId);
-      }
-    };
-
-    const pickRoom = (topicId: string, rowId: string, pick: RoomPick) => {
-      setRoomExpectation(rowId, pick);
-      openCard(topicId);
-      advanceFrom(topicId);
-    };
-
-    const feedback =
-      doneCount === 0
-        ? t("read.fb0")
-        : doneCount >= topics.length
-          ? t("read.fbAll")
-          : t("read.fbSome", { n: doneCount, total: topics.length });
-
-    return (
-      <div className="mm-page mm-guess" data-ink="plain">
-        <div className="mx-auto max-w-[760px] pb-8">
-        <header className="mm-read-head">
-          <h1 className="mm-t-h1">{t("read.title")}</h1>
-          <div className="mm-read-meta">
-            <p>{t("read.gSub")}</p>
-            <button type="button" className="mm-textlink" onClick={handleSkip}>
-              {t("read.skip")}
-            </button>
-          </div>
-        </header>
-
-        <ol className="mm-read-list">
-          {topics.map((topic) => {
-            const spec = specs.get(topic.id);
-            const chosen = topicActionChoices[topic.id] ?? null;
-            const finished = isFinished(topic.id);
-            const state = topic.id === currentId ? "active" : finished ? "done" : "todo";
-            const rowId = rowIdFor(topic.id);
-            const askRoom = rowId && chosen && !isUnsure(topic.id, chosen) ? rowId : null;
-            const line = recordedByTopic.get(topic.id) || topic.neutralTitle;
-            const main = spec?.actionOptions.filter((o) => o.polarity !== "unsure") ?? [];
-            const unsure = spec?.actionOptions.find((o) => o.polarity === "unsure") ?? null;
-            const picked = spec?.actionOptions.find((o) => o.id === chosen) ?? null;
-            const pickedLabel = picked ? (picked.polarity === "unsure" ? t("read.unsure") : picked.label) : null;
-            const askFirst = !pickedLabel || reopenedId === topic.id;
-            const agenda = t("read.topicOf", { n: topic.order, total: topics.length });
-            return (
-              <li
-                key={topic.id}
-                id={`recall-${topic.id}`}
-                className="mm-read-card scroll-mt-24"
-                data-state={state}
-              >
-                <div className="mm-guess-row">
-                  <GuessMark
-                    n={topic.order}
-                    state={state === "active" ? "current" : state === "done" ? "answered" : "waiting"}
-                  />
-                  {state === "active" ? (
-                    <DocLine>
-                      <span className="sr-only">{agenda}. </span>
-                      <span className="mm-read-line">{line}</span>
-                    </DocLine>
-                  ) : (
-                    <>
-                      <span id={`line-${topic.id}`} className="mm-guess-line" title={topic.neutralTitle}>
-                        <span className="sr-only">{agenda}. </span>
-                        {topic.neutralTitle}
-                      </span>
-                      {state === "done" && pickedLabel ? (
-                        <span className="mm-guess-answer">{pickedLabel}</span>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="mm-textlink"
-                        aria-describedby={`line-${topic.id}`}
-                        onClick={() => openByHand(topic.id)}
-                      >
-                        {t(state === "todo" ? "read.pick" : "read.edit")}
-                      </button>
-                    </>
-                  )}
-                </div>
-
-                {state === "active" && spec ? (
-                  <div className="mm-read-body">
-                    {askFirst ? (
-                      <div key="first" className="mm-guess-swap">
-                        <h2 id={`q-${topic.id}`} className="mm-read-q" tabIndex={-1}>
-                          {spec.questionPrompt}
-                        </h2>
-                        <div
-                          role="radiogroup"
-                          aria-labelledby={`q-${topic.id}`}
-                          className="mm-orders"
-                          onKeyDown={moveRadioFocus}
-                        >
-                          {main.map((opt, i) => (
-                            <OrderCard
-                              key={opt.id}
-                              pair={getTopicActionShortPair(opt, lang)}
-                              title={opt.label}
-                              checked={chosen === opt.id}
-                              tabbable={chosen ? chosen === opt.id : i === 0}
-                              onSelect={() => choose(topic.id, opt.id)}
-                            />
-                          ))}
-                          {unsure ? (
-                            <button
-                              type="button"
-                              role="radio"
-                              aria-checked={chosen === unsure.id}
-                              tabIndex={chosen === unsure.id || main.length === 0 ? 0 : -1}
-                              className="mm-order-unsure"
-                              onClick={() => choose(topic.id, unsure.id)}
-                            >
-                              {t("read.unsure")}
-                            </button>
-                          ) : null}
-                        </div>
-                      </div>
-                    ) : (
-                      <div key="second" className="mm-guess-swap">
-                        <div className="mm-guess-picked">
-                          <CheckIcon className="h-4 w-4" />
-                          <p>
-                            <span>{t("read.myFirstStep")}: </span>
-                            <strong>{pickedLabel}</strong>
-                          </p>
-                          <button type="button" className="mm-textlink" onClick={() => reopenFirst(topic.id)}>
-                            {t("read.changeStep")}
-                          </button>
-                        </div>
-                        {askRoom ? (
-                          <div className="mm-read-room">
-                            <h2 id={`room-${topic.id}`} className="mm-read-q" tabIndex={-1}>
-                              {t("room.q")}
-                            </h2>
-                            <div>
-                              {/* One road at the "same" end, two at the "different" end. */}
-                              <div className="mm-room-ends" aria-hidden="true">
-                                <svg viewBox="0 0 28 14" fill="none">
-                                  <path d="M3 4.5h22M3 9.5h22" />
-                                </svg>
-                                <svg viewBox="0 0 28 14" fill="none">
-                                  <path d="M25 2 3 7l22 5" />
-                                </svg>
-                              </div>
-                              <RoomScale
-                                value={roomExpectations[askRoom] ?? null}
-                                onChange={(pick) => pickRoom(topic.id, askRoom, pick)}
-                                labelledBy={`room-${topic.id}`}
-                                locked={isLocked(askRoom)}
-                              />
-                            </div>
-                            {isLocked(askRoom) ? <p className="mm-help">{t("room.locked")}</p> : null}
-                          </div>
-                        ) : rowId ? (
-                          <p className="mm-help">{t("read.step2Skip")}</p>
-                        ) : null}
-                      </div>
-                    )}
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ol>
-
-        {shareFold ? <div className="mt-6">{shareFold}</div> : null}
-
-        {/* In the flow, right under the card, so it never covers an answer. */}
-        <GlassBar
-          sticky={false}
-          left={
-            <>
-              <span className="mm-read-progress" aria-hidden="true">
-                {topics.map((tp) => (
-                  <span key={tp.id} data-on={isFinished(tp.id) ? "true" : undefined} />
-                ))}
-              </span>
-              <span className="mm-guess-feedback" aria-live="polite">
-                {feedback}
-              </span>
-            </>
-          }
-          right={<span ref={ctaRef}>{proceedButton}</span>}
-        />
-        </div>
-      </div>
-    );
-  }
-
-  /* ================================================================ */
-  /* Research mode — strict pure-blind recall                          */
-  /* ================================================================ */
 
   const popTurn = popover ? parsedTranscript.turns.find((tr) => tr.id === popover.turnId) ?? null : null;
   const popMarked = popTurn ? prediction.markedTurnIds.includes(popTurn.id) : false;
@@ -597,7 +311,8 @@ export function PredictView() {
   ];
   const stanceOptions = [t("q.stancePace"), t("q.stanceListen"), t("q.stanceHarmony"), t("q.stanceUnsure")];
   const noneLabel = t("q.none");
-  const popSpeaker = popTurn ? popTurn.speaker : "";
+  const popSpeaker = popTurn ? nameOf(popTurn.speaker) : "";
+  const focusName = nameOf(focusPerson);
 
   return (
     <div className="mm-page" data-ink="plain">
@@ -612,12 +327,12 @@ export function PredictView() {
         >
           <PersonAvatar name={me} isMe size="sm" />
           <span className="shrink-0 font-semibold text-ink">{me}</span>
-          <RoleTag tag={focusProfile.roleTag} className="hidden sm:inline-flex" />
+          {namesLocked ? null : <RoleTag tag={focusProfile.roleTag} className="hidden sm:inline-flex" />}
           <span aria-hidden="true" className="text-faint">
             ·
           </span>
           <span className="truncate text-ink-3">
-            {meetingBrief.title} · {shortMeetingMeta(meetingBrief).split(" · ").pop()}
+            {mask(meetingBrief.title)} · {shortMeetingMeta(meetingBrief).split(" · ").pop()}
           </span>
           <ChevronDownIcon className={`h-3.5 w-3.5 shrink-0 text-muted transition-transform ${briefOpen ? "rotate-180" : ""}`} />
         </button>
@@ -637,18 +352,18 @@ export function PredictView() {
             <dl className="space-y-2 text-[0.9375rem]">
               <div>
                 <dt className="mm-label">{t("brief.goal")}</dt>
-                <dd className="text-ink">{meetingBrief.goal}</dd>
+                <dd className="text-ink">{mask(meetingBrief.goal)}</dd>
               </div>
               <div>
                 <dt className="mm-label">{t("brief.decision")}</dt>
-                <dd className="text-ink">{meetingBrief.decisionNeeded}</dd>
+                <dd className="text-ink">{mask(meetingBrief.decisionNeeded)}</dd>
               </div>
             </dl>
             <ul className="flex flex-wrap gap-1.5 border-t border-hair pt-3">
               {attendeeProfiles.map((a) => (
                 <li key={a.name} className="inline-flex items-center gap-1.5 text-[0.8125rem] text-ink-2">
-                  {a.name}
-                  <RoleTag tag={a.roleTag} />
+                  {nameOf(a.name)}
+                  {namesLocked ? null : <RoleTag tag={a.roleTag} />}
                 </li>
               ))}
             </ul>
@@ -696,19 +411,19 @@ export function PredictView() {
                   </span>
                   <div className="min-w-0 space-y-3">
                     <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="text-[0.9375rem] font-semibold text-ink">{topic.neutralTitle}</span>
+                      <span className="text-[0.9375rem] font-semibold text-ink">{mask(topic.neutralTitle)}</span>
                       <span className="mm-t-ts">{topic.timestampStart}</span>
                     </p>
                     {spec ? (
                       <>
                         <p id={`q-${topic.id}`} className="mm-help">
-                          {spec.questionPrompt}
+                          {mask(spec.questionPrompt)}
                         </p>
                         <Pills
                           labelledBy={`q-${topic.id}`}
                           value={chosen}
                           onChange={(id) => setTopicActionChoice(topic.id, id)}
-                          options={spec.actionOptions.map((opt) => ({ value: opt.id, label: opt.label }))}
+                          options={spec.actionOptions.map((opt) => ({ value: opt.id, label: mask(opt.label) }))}
                         />
                         {stop?.optionId ? (
                           stop.polarity === "unsure" || !stop.firstStep ? (
@@ -733,7 +448,7 @@ export function PredictView() {
                               value={roomExpectations[askRoom] ?? null}
                               onChange={(pick) => setRoomExpectation(askRoom, pick)}
                               labelledBy={`room-${topic.id}`}
-                          locked={isLocked(askRoom)}
+                              locked={isLocked(askRoom)}
                             />
                             <p className="mm-help">{t(isLocked(askRoom) ? "room.locked" : "room.privateStudy")}</p>
                           </div>
@@ -774,11 +489,14 @@ export function PredictView() {
               <MeetingScoreTimeline
                 turns={parsedTranscript.turns}
                 focusPerson={focusPerson}
+                maskSpeakerNames={namesLocked}
                 hideWords={pureBlindMode}
                 showCutIcons={!pureBlindMode}
                 markedTurnIds={prediction.markedTurnIds}
                 pinFeels={prediction.pinFeels}
-                pinJots={pinJots}
+                pinJots={
+                  namesLocked ? Object.fromEntries(Object.entries(pinJots).map(([id, jot]) => [id, mask(jot)])) : pinJots
+                }
                 range={range}
                 topics={topics}
                 activeTurnId={popover?.turnId ?? null}
@@ -797,7 +515,7 @@ export function PredictView() {
                     <span className="mm-t-ts">{popTurn.timestamp}</span>
                     <span className="font-medium text-ink">{popSpeaker}</span>
                   </p>
-                  {pureBlindMode ? null : <p className="line-clamp-3 text-[0.9375rem] leading-6 text-ink-2">{popTurn.text}</p>}
+                  {pureBlindMode ? null : <p className="line-clamp-3 text-[0.9375rem] leading-6 text-ink-2">{mask(popTurn.text)}</p>}
                   <div role="radiogroup" aria-label={t("pin.feel")} className="mm-segmented flex w-full">
                     {FEELS.map((feel) => (
                       <button
@@ -814,7 +532,8 @@ export function PredictView() {
                   </div>
                   {popMarked ? (
                     <div className="flex items-center gap-2">
-                      <input
+                      <MaskedInput
+                        mask={mask}
                         type="text"
                         maxLength={80}
                         value={pinJots[popTurn.id] ?? ""}
@@ -845,9 +564,9 @@ export function PredictView() {
         <Fold title={t("q.title")} defaultOpen={questionsOpen}>
             <div className="space-y-5">
               <fieldset className="space-y-2">
-                <legend className="mm-label mb-2">{t("q.q1", { name: focusPerson })}</legend>
+                <legend className="mm-label mb-2">{t("q.q1", { name: focusName })}</legend>
                 <Segmented
-                  label={t("q.q1", { name: focusPerson })}
+                  label={t("q.q1", { name: focusName })}
                   value={prediction.predictedDissentClosed ?? ("" as "0")}
                   onChange={(v) => setPrediction({ predictedDissentClosed: v })}
                   options={dissentOptions}
@@ -861,7 +580,7 @@ export function PredictView() {
                   onChange={(name) => setPrediction({ predictedQuietSpeaker: name })}
                   options={[...parsedTranscript.speakers.map((s) => s.name), noneLabel].map((name) => ({
                     value: name,
-                    label: isSameName(name, focusPerson) ? `${name} · ${t("common.me")}` : name,
+                    label: isSameName(name, focusPerson) ? `${nameOf(name)} · ${t("common.me")}` : nameOf(name),
                   }))}
                 />
               </fieldset>
@@ -873,7 +592,8 @@ export function PredictView() {
                   onChange={(label) => setPrediction({ intendedStance: label })}
                   options={stanceOptions.map((label) => ({ value: label, label }))}
                 />
-                <input
+                <MaskedInput
+                  mask={mask}
                   type="text"
                   value={prediction.intendedNote}
                   onChange={(e) => setPrediction({ intendedNote: e.target.value })}
@@ -889,7 +609,16 @@ export function PredictView() {
 
       <GlassBar
         sticky={topics.length > 4}
-        top={<PlanStrip plan={plan} onHover={setLitTopic} onGo={goToRow} />}
+        top={
+          <>
+            <PlanStrip plan={plan} onHover={setLitTopic} onGo={goToRow} />
+            {mustFinish ? (
+              <p id="recall-left" className="mm-recall-left" role="status">
+                {t("predict.needAll", { n: topics.length - doneCount })}
+              </p>
+            ) : null}
+          </>
+        }
         left={
           <>
             <Button variant="quiet" size="sm" leading={<ArrowLeftIcon className="h-4 w-4" />} onClick={() => router.push("/")}>
@@ -937,74 +666,6 @@ export function PredictView() {
       ) : null}
       </div>
     </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* 1 and 2 beside the two questions; the headings carry the meaning.   */
-/* ------------------------------------------------------------------ */
-
-function GuessMark({ n, state }: { n: number; state: "current" | "answered" | "waiting" }) {
-  return (
-    <span className="mm-guess-num" data-state={state} aria-hidden="true">
-      {state === "answered" ? <CheckIcon className="h-3.5 w-3.5" /> : n}
-    </span>
-  );
-}
-
-/** Arrow keys move focus only: a pick swaps the question, so it takes a click, Enter or Space. */
-function moveRadioFocus(e: ReactKeyboardEvent<HTMLElement>) {
-  const step =
-    e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-  if (!step) return;
-  const radios = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
-  const at = radios.findIndex((el) => el === document.activeElement);
-  if (at < 0) return;
-  e.preventDefault();
-  radios[(at + step + radios.length) % radios.length]?.focus();
-}
-
-/** One order of two steps. Every card is drawn alike, so none of them looks like the answer. */
-function OrderCard({
-  pair,
-  title,
-  checked,
-  tabbable,
-  onSelect,
-}: {
-  pair: [string, string];
-  title: string;
-  checked: boolean;
-  tabbable: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={checked}
-      tabIndex={tabbable ? 0 : -1}
-      className="mm-order"
-      onClick={onSelect}
-    >
-      <span className="mm-order-glyph" aria-hidden="true">
-        <span className="mm-order-line">
-          <i />
-          <svg viewBox="0 0 8 10" fill="none">
-            <path d="m2 1 4 4-4 4" />
-          </svg>
-          <i />
-        </span>
-        <span className="mm-order-pair">
-          <span>{pair[0]}</span>
-          <span>{pair[1]}</span>
-        </span>
-      </span>
-      <span className="mm-order-title">{title}</span>
-      <span className="sr-only">
-        {pair[0]} → {pair[1]}
-      </span>
-    </button>
   );
 }
 

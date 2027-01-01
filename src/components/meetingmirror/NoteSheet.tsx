@@ -73,6 +73,7 @@ export function NoteSheet({
     isResearchMode,
     studyCondition,
     rowVerificationStates,
+    attachedQuestions,
   } = useMeetingMirror();
   const generalMode = !isResearchMode && studyCondition === null;
   const { namesLocked, mask: maskText, aliasMap } = useSpeakerMask();
@@ -104,19 +105,32 @@ export function NoteSheet({
   function editsOf(c: (typeof collisions)[number]) {
     const row = rowsById.get(c.rowId);
     const rawRewrite = generalMode && row ? customMinutesRewrites[row.id] : undefined;
-    const rewrite =
-      row && rawRewrite?.trim() && evaluateLiveMinutesRewrite({ presetId, row, draftText: rawRewrite, lang }).isEdited
-        ? rawRewrite.trim()
-        : null;
+    const live =
+      row && rawRewrite?.trim() ? evaluateLiveMinutesRewrite({ presetId, row, draftText: rawRewrite, lang }) : null;
+    const rewrite = live?.isEdited && rawRewrite ? rawRewrite.trim() : null;
     // An active edited rewrite supersedes stale card selections on the same row.
     const effectiveCfs = rewrite !== null ? {} : selectedCounterfactuals;
     const evaluation = evaluateRowRepairState({ row, collision: c, selectedCounterfactuals: effectiveCfs, lang });
-    const resolved =
-      (decisionResolutions[c.rowId] ?? row?.resolution)?.status === "resolved" && !evaluation.hasInternalOrderConflict;
-    const hasVisibleEdit = evaluation.activePatches.length > 0 || rewrite !== null;
+    const markedDone = (decisionResolutions[c.rowId] ?? row?.resolution)?.status === "resolved";
+    // A clash, or a wording that skips its own check, outranks a mark made by hand.
+    const contradicted = Boolean(rewrite && live?.hasContradiction);
+    const hasConflict =
+      contradicted ||
+      Boolean(evaluation.hasInternalOrderConflict) ||
+      (markedDone && (rowVerificationStates[c.rowId]?.stage ?? "open") === "open");
+    const conflictText = contradicted && live ? live.statusLabel : evaluation.conflictNotice || t("mirror.conflictNote");
+    const resolved = markedDone && !hasConflict;
+    const question =
+      generalMode && rewrite === null && evaluation.activePatches.length === 0
+        ? attachedQuestions[c.rowId]?.trim() || null
+        : null;
+    const hasVisibleEdit = evaluation.activePatches.length > 0 || rewrite !== null || question !== null;
     return {
       evaluation,
       rewrite,
+      question,
+      hasConflict,
+      conflictText,
       hasVisibleEdit,
       edited: !resolved && hasVisibleEdit,
       fillable: !resolved && Boolean(row?.openConditions.length),
@@ -166,13 +180,11 @@ export function NoteSheet({
         <ol className="mm-done-rows">
           {collisions.map((c) => {
             const row = rowsById.get(c.rowId);
-            const { evaluation, rewrite, edited } = editsOf(c);
+            const { evaluation, rewrite, question, edited, hasConflict, conflictText } = editsOf(c);
             const views = conditionViews(row, c, rewrite !== null ? {} : selectedCounterfactuals);
             const aligned = c.kind === "aligned";
             const resolution = decisionResolutions[c.rowId] ??
               row?.resolution ?? { status: "needs-check" as const, note: "", updatedAt: null };
-            // A clash between added lines outranks a mark made by hand.
-            const hasConflict = Boolean(evaluation.hasInternalOrderConflict);
             const resolved = resolution.status === "resolved" && !hasConflict;
             const shownStatus: DecisionResolutionStatus = hasConflict ? "needs-check" : resolution.status;
             const hasWork = (!aligned || hasConflict) && views.length > 0;
@@ -181,7 +193,7 @@ export function NoteSheet({
             const rowLit = Boolean(anchor && anchor.rowId === c.rowId && !anchor.cfId);
             const choosable = views.filter((v) => v.options.length > 0);
             const stage = rowVerificationStates[c.rowId]?.stage ?? "open";
-            const stillOpen = hasWork && (hasConflict || stage === "open");
+            const stillOpen = hasConflict || (hasWork && stage === "open");
             const rechecked = stage === "recheck-verified" && !hasConflict;
             const selfMarked = resolved && !rechecked;
             const tone: StatusTone = rechecked
@@ -191,6 +203,8 @@ export function NoteSheet({
                 : stillOpen
                   ? "open"
                   : "filled";
+            // The reader's own wording is a draft until the team has rechecked it.
+            const isDraft = rewrite !== null && !rechecked;
             const showChoices = changing === c.rowId;
             const shownChoices = generalMode && !showChoices ? choosable.filter((v) => !v.selected && !rewrite) : choosable;
             const canChange = generalMode && hasWork && !resolved && choosable.some((v) => v.selected);
@@ -207,10 +221,17 @@ export function NoteSheet({
                     {String(c.order).padStart(2, "0")}
                   </span>
                   <span className="mm-done-title">
+                    {isDraft ? (
+                      <span className="mm-done-draft">
+                        {t("doc.draftTag")}
+                      </span>
+                    ) : null}
                     {rewrite ? maskText(rewrite) : rowTitle(c, maskText)}
                   </span>
                   <span className="mm-done-row-status">
-                    {aligned && !hasStatus ? (
+                    {hasConflict && !hasStatus ? (
+                      <Chip>{t("doc.conflict")}</Chip>
+                    ) : aligned && !hasStatus ? (
                       <Chip>{t("collision.aligned")}</Chip>
                     ) : hasStatus ? (
                       <span className="mm-done-status-wrap">
@@ -241,9 +262,15 @@ export function NoteSheet({
                   </span>
                 </div>
 
+                {question ? (
+                  <p className="mm-doc-question" data-solo="true">
+                    <strong className="mm-doc-question-k">{t("doc.toConfirm")}</strong> {maskText(question)}
+                  </p>
+                ) : null}
+
                 {evaluation.activePatches.length > 0 ||
                 rewrite ||
-                (hasWork && !resolved) ||
+                (hasWork && !resolved && !question) ||
                 (hasStatus && resolution.status !== "needs-check") ? (
                   <div className="mm-done-body">
                     {rewrite && !resolved ? (
@@ -290,9 +317,9 @@ export function NoteSheet({
                       );
                     })}
 
-                    {hasWork && hasConflict ? (
+                    {hasConflict ? (
                       <p className="mm-done-conflict" role="note">
-                        {maskText(evaluation.conflictNotice || t("mirror.conflictNote"))}
+                        {maskText(conflictText)}
                       </p>
                     ) : null}
 
@@ -307,7 +334,7 @@ export function NoteSheet({
                       </button>
                     ) : null}
 
-                    {hasWork && !resolved && shownChoices.length > 0 ? (
+                    {hasWork && !resolved && !question && shownChoices.length > 0 ? (
                       <div className="mm-done-conds">
                         {shownChoices.map((v) => (
                           <div key={v.cond.id} className="mm-done-cond">

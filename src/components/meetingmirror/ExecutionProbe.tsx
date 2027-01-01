@@ -3,7 +3,12 @@
 import { useState } from "react";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
-import type { ConditionalActionStance, TopicConditionalProbe, VerificationStage } from "@/lib/ledger";
+import {
+  inferRequiredStanceForRow,
+  type ConditionalActionStance,
+  type TopicConditionalProbe,
+  type VerificationStage,
+} from "@/lib/ledger";
 import { CopyButton, Switch } from "./primitives";
 import { writeClipboard } from "./lib";
 
@@ -60,7 +65,7 @@ export function ExecutionProbe({
   /** Sits under a heading of its own, so it keeps its title for assistive tech only. */
   embedded?: boolean;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const {
     presetId,
     isResearchMode,
@@ -72,6 +77,11 @@ export function ExecutionProbe({
     setConditionalProbe,
     recheckProbes,
     setRecheckProbe,
+    recheckPrereqOwners,
+    setRecheckPrereqOwner,
+    decisionLedger,
+    selectedCounterfactuals,
+    customMinutesRewrites,
     recheckPackets,
     validRecheckPackets,
     importRecheckPacketCode,
@@ -83,14 +93,13 @@ export function ExecutionProbe({
     rowVerificationStates,
     recheckStaleByRow,
     validTeamPackets,
-    groupFramingExplicit,
     groupFramingMode,
   } = useMeetingMirror();
 
   const generalMode = !isResearchMode && studyCondition === null;
   const isProtectedView =
     mediationMode === "mediated" ||
-    (groupFramingExplicit && groupFramingMode === "anon") ||
+    groupFramingMode === "anon" ||
     ((studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked);
   const verification = rowVerificationStates[probe.rowId];
   const stage: VerificationStage = verification?.stage ?? "open";
@@ -117,13 +126,29 @@ export function ExecutionProbe({
   const sampled = compat?.source === "sample-simulation";
   const split = compat?.status === "incompatible";
   const canSample = generalMode && !rechecking && presetId !== "custom" && validTeamPackets.length === 0;
+  // When the revised line waits on a check, everyone waiting is a standstill unless someone starts it.
+  const row = decisionLedger.find((r) => r.id === probe.rowId);
+  const asksStarter =
+    rechecking &&
+    answer === "gate" &&
+    row !== undefined &&
+    inferRequiredStanceForRow({
+      row,
+      selectedCounterfactuals,
+      customMinutesRewrites: generalMode ? customMinutesRewrites : {},
+      presetId,
+      lang,
+    }) === "gate";
   const groupId = `probe-${probe.rowId}`;
   const Heading = embedded ? "h4" : "h3";
 
   function pick(stance: ConditionalActionStance) {
     const next = answer === stance ? null : stance;
-    if (rechecking) setRecheckProbe(probe.rowId, next);
-    else setConditionalProbe(probe.rowId, next);
+    if (rechecking) {
+      setRecheckProbe(probe.rowId, next);
+      // Only someone who checks first can be the one who starts the check.
+      if (next !== "gate" && recheckPrereqOwners[probe.rowId]) setRecheckPrereqOwner(probe.rowId, false);
+    } else setConditionalProbe(probe.rowId, next);
   }
 
   async function copyCode() {
@@ -206,6 +231,17 @@ export function ExecutionProbe({
           );
         })}
       </div>
+
+      {asksStarter ? (
+        <label className="mm-check mm-probe-starter">
+          <input
+            type="checkbox"
+            checked={Boolean(recheckPrereqOwners[probe.rowId])}
+            onChange={(e) => setRecheckPrereqOwner(probe.rowId, e.target.checked)}
+          />
+          <span>{t("intent.starter")}</span>
+        </label>
+      ) : null}
 
       <div className="mm-probe-foot">
         <p className="mm-probe-result" data-status={compat?.status} aria-live="polite">

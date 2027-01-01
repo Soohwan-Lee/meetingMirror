@@ -5,21 +5,23 @@ import { useRouter } from "next/navigation";
 import { useMeetingMirror, type CheckInState, type PostProbeState } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import { stripCitationTokens, type EvidenceBullet } from "@/lib/meetingmirror";
-import { buildMinutesPatch, evaluateRowRepairState } from "@/lib/ledger";
+import { evaluateRowRepairState } from "@/lib/ledger";
 import { evaluateLiveMinutesRewrite } from "@/lib/continuity";
 import { NoteSheet } from "./NoteSheet";
 import { MessageComposer } from "./MessageComposer";
 import { ContinuityPanel } from "./ContinuityPanel";
-import { useSpeakerMask } from "./SummaryDocument";
+import { MaskedInput, MaskedTextArea, useSpeakerMask } from "./SummaryDocument";
+import { useMinutesPatch } from "./useMinutesPatch";
+import { useRecallPending } from "./useRecallPending";
 import type { ProvAnchor } from "./lib";
 import type { MessageKey } from "@/i18n/messages";
-import { ArrowLeftIcon, DownloadIcon, LockIcon, MoreIcon, RefreshIcon, RotateCcwIcon, XIcon } from "./icons";
+import { ArrowLeftIcon, DownloadIcon, LockIcon, RefreshIcon, RotateCcwIcon, XIcon } from "./icons";
 import { Button, Chip, CopyButton, Dialog, Fold, GlassBar, LikertScale, Pills, Segmented } from "./primitives";
 import { markdownToPlain, MIN_REASON, writeClipboard } from "./lib";
 
 /*
  * Step 4, send.
- *   Left: the updated notes. Right: the message on its dark card.
+ *   Left: the updated notes. Right: the message, with the one primary button.
  *   Below: quiet folds only, the next-week comparison first (general mode);
  *   study sessions keep all four folds and the export.
  */
@@ -41,7 +43,7 @@ function BulletList({
       <p className="mm-label">{title}</p>
       <ul className="space-y-1">
         {bullets.map((b, i) => (
-          <li key={i} className="text-[0.9375rem] leading-6 text-ink-2">
+          <li key={i} className="text-base text-ink-2">
             {mask(b.text)}
           </li>
         ))}
@@ -86,7 +88,7 @@ function PrivateNotes({ mask = (s: string) => s }: { mask?: (s: string) => strin
             const labelId = `private-use-${card.rowId}`;
             return (
               <li key={card.rowId}>
-                <p className="text-[0.9375rem] leading-6 text-ink">{mask(habit.phrase || card.microHabit.defaultPhrase)}</p>
+                <p className="text-base text-ink">{mask(habit.phrase || card.microHabit.defaultPhrase)}</p>
                 <p className="mm-help">{mask(card.microHabit.cue)}</p>
                 <p id={labelId} className="mm-label">
                   {t("personal.useQ")}
@@ -118,7 +120,6 @@ export function TakeawayView() {
   const {
     isHydrated,
     analysis,
-    meetingBrief,
     decisionLedger,
     orderedRowCollisions,
     selectedCounterfactuals,
@@ -151,7 +152,6 @@ export function TakeawayView() {
     buildStudyTelemetryExport,
     resetSession,
     customMinutesRewrites,
-    attendeeProfiles,
     activePatchCount,
     applyRecommendedFixes,
     clearAllFixes,
@@ -159,6 +159,10 @@ export function TakeawayView() {
     rowVerificationStates,
     studyViewMode,
     setActiveMirrorLens,
+    attachedQuestions,
+    personalHabits,
+    isNotesOnlySession,
+    hasStartedSession,
   } = useMeetingMirror();
 
   const [format, setFormat] = useState<"md" | "text">("md");
@@ -169,49 +173,58 @@ export function TakeawayView() {
   const [anchor, setAnchor] = useState<ProvAnchor>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    if (isHydrated && !analysis) router.replace("/");
-  }, [isHydrated, analysis, router]);
-
   const generalMode = !isResearchMode && studyCondition === null;
+
+  const recallPending = useRecallPending();
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    if (recallPending && hasStartedSession) {
+      router.replace("/predict");
+      return;
+    }
+    if (analysis) return;
+    // Pasted notes alone have no message or next-week check, only the document.
+    router.replace(generalMode && isNotesOnlySession && hasStartedSession ? "/mirror" : "/");
+  }, [isHydrated, recallPending, analysis, generalMode, isNotesOnlySession, hasStartedSession, router]);
   const { mask: maskText } = useSpeakerMask();
   const rowsById = useMemo(() => new Map(decisionLedger.map((r) => [r.id, r])), [decisionLedger]);
 
-  const patch = useMemo(
-    () =>
-      buildMinutesPatch({
-        rows: decisionLedger,
-        brief: meetingBrief,
-        selectedCounterfactuals,
-        customMinutesRewrites: generalMode ? customMinutesRewrites : undefined,
-        attendeeNames: attendeeProfiles.map((a) => a.name),
-        lang,
-      }),
-    [decisionLedger, meetingBrief, selectedCounterfactuals, generalMode, customMinutesRewrites, attendeeProfiles, lang],
-  );
+  const { patch, unifiedText } = useMinutesPatch();
 
-  // Lines whose added sentences ask for two different orders. They stay open even when marked done by hand.
+  // Lines whose wording works against itself: two orders at once, or a draft that skips its own check.
+  // They stay open even when marked done by hand.
   const conflictIds = useMemo(
     () =>
       new Set(
         orderedRowCollisions
           .filter((c) => {
             const row = rowsById.get(c.rowId);
+            if (row?.resolution.status === "resolved" && (rowVerificationStates[row.id]?.stage ?? "open") === "open") {
+              return true;
+            }
             if (generalMode && row) {
               const rawDraft = customMinutesRewrites[row.id];
-              if (
-                rawDraft?.trim() &&
-                evaluateLiveMinutesRewrite({ presetId, row, draftText: rawDraft, lang }).isEdited
-              ) {
-                return false;
-              }
+              const redline = rawDraft?.trim()
+                ? evaluateLiveMinutesRewrite({ presetId, row, draftText: rawDraft, lang })
+                : null;
+              if (redline?.isEdited) return Boolean(redline.hasContradiction);
             }
             return evaluateRowRepairState({ row, collision: c, selectedCounterfactuals, lang })
               .hasInternalOrderConflict;
           })
           .map((c) => c.rowId),
       ),
-    [orderedRowCollisions, rowsById, selectedCounterfactuals, generalMode, customMinutesRewrites, presetId, lang],
+    [
+      orderedRowCollisions,
+      rowsById,
+      selectedCounterfactuals,
+      generalMode,
+      customMinutesRewrites,
+      rowVerificationStates,
+      presetId,
+      lang,
+    ],
   );
 
   // General mode: open conditions not yet covered by a picked line or a direct rewrite (or blocked by order conflict).
@@ -219,7 +232,10 @@ export function TakeawayView() {
     if (!generalMode) return 0;
     return decisionLedger.reduce((n, row) => {
       const conflict = conflictIds.has(row.id);
-      if ((row.resolution.status === "resolved" && !conflict) || row.openConditions.length === 0) return n;
+      if (row.openConditions.length === 0) return conflict ? n + 1 : n;
+      if (row.resolution.status === "resolved" && !conflict) return n;
+      // A question goes out with the line, so nothing is left to fill in here.
+      if (!conflict && attachedQuestions[row.id]?.trim()) return n;
       const draft = customMinutesRewrites[row.id];
       const redline = draft?.trim() ? evaluateLiveMinutesRewrite({ presetId, row, draftText: draft, lang }) : null;
       const left = row.openConditions.filter((cond) =>
@@ -231,16 +247,16 @@ export function TakeawayView() {
       if (conflict || rowVerificationStates[row.id]?.stage === "open") return n + 1;
       return n;
     }, 0);
-  }, [generalMode, decisionLedger, customMinutesRewrites, selectedCounterfactuals, presetId, lang, rowVerificationStates, conflictIds]);
+  }, [generalMode, decisionLedger, customMinutesRewrites, selectedCounterfactuals, presetId, lang, rowVerificationStates, conflictIds, attachedQuestions]);
   const hasUncovered = openCount > 0;
   const hasActiveRewrite = useMemo(() => {
     if (!generalMode) return false;
     return decisionLedger.some((row) => {
-      if (row.resolution.status === "resolved") return false;
+      if (row.resolution.status === "resolved" && !conflictIds.has(row.id)) return false;
       const draft = customMinutesRewrites[row.id];
       return Boolean(draft?.trim()) && evaluateLiveMinutesRewrite({ presetId, row, draftText: draft, lang }).isEdited;
     });
-  }, [generalMode, decisionLedger, customMinutesRewrites, presetId, lang]);
+  }, [generalMode, decisionLedger, customMinutesRewrites, presetId, lang, conflictIds]);
   const hasAnyFix = activePatchCount > 0 || hasActiveRewrite || patch.blocks.some((b) => b.addedConditions.length > 0);
   const anyConfirmed = decisionLedger.some((row) => row.resolution.status === "resolved" && !conflictIds.has(row.id));
   // Marked done by hand and not rechecked. It adds no line, so no subline may say one is waiting.
@@ -278,17 +294,19 @@ export function TakeawayView() {
       .filter((it) => it.moment !== null);
   }, [analysis, reflections]);
 
-  if (!isHydrated || !analysis) return null;
+  if (!isHydrated || !analysis || recallPending) return null;
 
   const portrait = analysis.collaboratorPortrait;
   const whenCue = maskText(customWhenCue || chosenTrigger?.whenCue || "");
   const thenMove = maskText(customThenMove || chosenTrigger?.thenMove || "");
 
   async function copyPatch() {
-    const rawBody = format === "md" ? patch.markdownText : markdownToPlain(patch.markdownText);
-    const body = maskText(rawBody);
+    // General mode copies the same full notes as /mirror; study sessions keep the added lines.
+    const body = generalMode
+      ? unifiedText
+      : maskText(format === "md" ? patch.markdownText : markdownToPlain(patch.markdownText));
     if (!(await writeClipboard(body))) return;
-    recordRepairCopy("patch", format);
+    recordRepairCopy("patch", generalMode ? "text" : format);
     setCopied(true);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopied(false), 1800);
@@ -355,10 +373,9 @@ export function TakeawayView() {
   const copyNotes = (
     <CopyButton
       variant="ghost"
-      label={generalMode ? t("done.copyAdded") : t("done.copyNotes")}
+      label={generalMode ? t("doc.copyNotes") : t("done.copyNotes")}
       copiedLabel={t("common.copied")}
       copied={copied}
-      disabled={generalMode && patch.blocks.length === 0}
       onClick={() => void copyPatch()}
     />
   );
@@ -373,19 +390,11 @@ export function TakeawayView() {
   const actions = (
     <>
       {copyNotes}
-      <details className="mm-done-menu">
-        <summary className="mm-icon-btn" aria-label={t("done.menu")}>
-          <MoreIcon className="h-5 w-5" />
-        </summary>
-        <div className="mm-popover mm-done-menu-body">
-          {formatSwitch}
-          {hasAnyFix ? (
-            <button type="button" className="mm-textlink" onClick={clearAllFixes}>
-              {t("gap.clearAll")}
-            </button>
-          ) : null}
-        </div>
-      </details>
+      {hasAnyFix ? (
+        <button type="button" className="mm-textlink" onClick={clearAllFixes}>
+          {t("gap.clearAll")}
+        </button>
+      ) : null}
     </>
   );
 
@@ -401,7 +410,7 @@ export function TakeawayView() {
       {carriedBridges.length > 0 ? (
         <ol className="space-y-2">
           {carriedBridges.map((b, i) => (
-            <li key={b.hotspotId} className="flex items-start gap-3 text-[0.9375rem] leading-6 text-ink">
+            <li key={b.hotspotId} className="flex items-start gap-3 text-base text-ink">
               <span className="mm-num w-4 shrink-0 pt-0.5">{i + 1}</span>
               <span className="flex-1">{maskText(b.text)}</span>
               <button
@@ -456,7 +465,7 @@ export function TakeawayView() {
 
   const habitsBody = (
     <div className="space-y-4">
-      <p className="text-[0.9375rem] leading-7 text-ink">{maskText(portrait.headline)}</p>
+      <p className="text-base text-ink">{maskText(portrait.headline)}</p>
       <div className="grid gap-4 sm:grid-cols-3">
         <BulletList title={t("more.strengths")} bullets={portrait.strengths} mask={maskText} />
         <BulletList title={t("more.pressures")} bullets={portrait.pressures} mask={maskText} />
@@ -487,7 +496,7 @@ export function TakeawayView() {
         <ul className="space-y-3">
           {contestedItems.map((it) => (
             <li key={it.moment!.id} className="space-y-1.5">
-              <p className="flex items-baseline gap-2 text-[0.9375rem] font-medium text-ink">
+              <p className="flex items-baseline gap-2 text-base font-medium text-ink">
                 <span className="mm-t-ts">{it.moment!.timestampStart}</span>
                 {maskText(it.moment!.title)}
               </p>
@@ -502,13 +511,20 @@ export function TakeawayView() {
   );
 
   return (
-    <div className="mm-page mm-done" data-ink={studyCondition === "C0" ? "plain" : undefined}>
+    <div
+      className="mm-page mm-done"
+      data-tone={generalMode ? "document" : undefined}
+      data-ink={studyCondition === "C0" ? "plain" : undefined}
+    >
       <header className="mm-done-head">
         <h1 className={generalMode ? "mm-done-h1" : "mm-t-h1"}>{t(headline)}</h1>
         <p className="mm-done-sub">{t(subline, { n: selfMarkedCount })}</p>
         {headline === "done.emptyTitle" ? (
           <div className="mm-done-head-actions">
-            <Button onClick={applyRecommendedFixes}>{t("done.fillAll")}</Button>
+            {/* Copying the message is the page's one primary action. */}
+            <Button variant="secondary" onClick={applyRecommendedFixes}>
+              {t("done.fillAll")}
+            </Button>
             <button
               type="button"
               className="mm-textlink"
@@ -578,7 +594,7 @@ export function TakeawayView() {
       <div className="mm-folds">
       {generalMode ? <ContinuityPanel /> : null}
 
-      {generalMode || studyViewMode === "split" ? (
+      {(generalMode ? Object.values(personalHabits).some((h) => h?.savedIntention) : studyViewMode === "split") ? (
         <Fold
           title={t(generalMode ? "personal.gFoldTitle" : "personal.foldTitle")}
           meta={
@@ -644,7 +660,8 @@ export function TakeawayView() {
                 options={outcomes}
               />
               <div className="flex gap-2 pt-1">
-                <input
+                <MaskedInput
+                  mask={maskText}
                   value={checkIn.note}
                   onChange={(e) => setCheckIn({ note: e.target.value, saved: false })}
                   placeholder={t("checkin.notePh")}
@@ -660,7 +677,8 @@ export function TakeawayView() {
               <label htmlFor="followup-transcript" className="mm-label">
                 {t("followup.label")}
               </label>
-              <textarea
+              <MaskedTextArea
+                mask={maskText}
                 id="followup-transcript"
                 rows={4}
                 value={followUpTranscript}
@@ -683,11 +701,11 @@ export function TakeawayView() {
                     {followUpReport.appeared ? t("followup.appeared") : t("followup.notYet")}
                   </Chip>
                   {followUpReport.evidenceQuotes.map((q, i) => (
-                    <p key={i} className="rounded-[8px] bg-accent-tint px-3 py-2 text-[0.9375rem] leading-6 text-ink">
+                    <p key={i} className="rounded-[4px] bg-accent-tint px-3 py-2 text-base text-ink">
                       {maskText(q)}
                     </p>
                   ))}
-                  <p className="text-[0.9375rem] leading-6 text-ink">{maskText(followUpReport.reflectionPrompt)}</p>
+                  <p className="text-base text-ink">{maskText(followUpReport.reflectionPrompt)}</p>
                 </div>
               ) : null}
             </div>
@@ -700,7 +718,7 @@ export function TakeawayView() {
             <div className="space-y-5">
               {PROBE_KEYS.map((k) => (
                 <div key={k} className="space-y-2">
-                  <p id={`probe-${k}`} className="text-[0.9375rem] leading-6 text-ink">
+                  <p id={`probe-${k}`} className="text-base text-ink">
                     {t(`probe.${k}`)}
                   </p>
                   <LikertScale labelId={`probe-${k}`} value={postProbe[k]} onChange={(v) => setPostProbeItem(k, v)} />

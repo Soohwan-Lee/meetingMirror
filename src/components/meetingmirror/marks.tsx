@@ -4,31 +4,38 @@
  * Small text helpers for proposed lines.
  */
 
+const LEAD = /^\s*(제안|Proposal)\s*:\s*/i;
+const TAIL = /\s*(\([^()]*(?:확인 필요|to confirm)\))\s*$/i;
+
 /** "+ Check first" -> "Check first" */
 export function chipText(chipLabel: string): string {
   return chipLabel.replace(/^\+\s*/, "").trim();
 }
 
 /**
- * The status beside a line already says it is waiting for the team, so the
- * wrapper words are hidden on screen. Copied text and screen readers keep
- * the full sentence.
+ * A proposed line with its status in sight: a "Proposal" tag, the sentence,
+ * and the quiet "(to confirm)". A line without those markers is shown as it is.
  */
-export function bareProposal(line: string): string {
-  const cleaned = line
-    .replace(/^\s*(제안|Proposal)\s*:\s*/i, "")
-    .replace(/\s*\([^()]*(확인 필요|to confirm)\)\s*$/i, "")
-    .trim();
-  return cleaned.replace(/^[a-z]/, (ch) => ch.toUpperCase());
-}
-
 export function ProposalText({ line }: { line: string }) {
-  const bare = bareProposal(line);
-  if (bare === line.trim()) return <>{line}</>;
+  const lead = line.match(LEAD);
+  const rest = lead ? line.slice(lead[0].length) : line;
+  const tail = rest.match(TAIL);
+  if (!lead && !tail) return <>{line}</>;
+  const body = (tail ? rest.slice(0, tail.index) : rest).trim();
   return (
-    <>
-      <span aria-hidden="true">{bare}</span>
-      <span className="sr-only">{line}</span>
-    </>
+    <span className="mm-proposal">
+      {lead ? (
+        <>
+          <span className="mm-proposal-tag">{lead[1]}</span>{" "}
+        </>
+      ) : null}
+      {body}
+      {tail ? (
+        <>
+          {" "}
+          <span className="mm-proposal-note">{tail[1]}</span>
+        </>
+      ) : null}
+    </span>
   );
 }

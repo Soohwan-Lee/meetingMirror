@@ -10,6 +10,7 @@ import {
 } from "@/lib/continuity";
 import { resolveEffectivePresetId } from "@/lib/ledger";
 import { OutcomeIcon } from "./DotMap";
+import { MaskedTextArea, useSpeakerMask } from "./SummaryDocument";
 import { CheckIcon } from "./icons";
 import { Button, Fold, Segmented, Tabs, tabPanelProps } from "./primitives";
 
@@ -104,6 +105,7 @@ function useConditionRows() {
 function CheckTab() {
   const { t } = useLang();
   const { realityChecks, setRealityCheck, saveCurrentMeetingToSessionHistory } = useMeetingMirror();
+  const { mask } = useSpeakerMask();
   const rows = useConditionRows();
   const shown = rows.slice(0, MAX_ROWS);
   const checked = shown.filter((r) => realityChecks[r.id] && realityChecks[r.id] !== "unset").length;
@@ -152,7 +154,7 @@ function CheckTab() {
                 <span className="mm-cont-num">{String(r.order).padStart(2, "0")}</span>
                 <span className="mm-cont-row-main">
                   <span id={labelId} className="mm-cont-row-label">
-                    {r.label}
+                    {mask(r.label)}
                   </span>
                   <span className="mm-cont-tag" data-tone={r.repaired ? "added" : undefined}>
                     {r.repaired ? t("check.repaired") : t("check.unrepaired")}
@@ -224,6 +226,7 @@ function DiffTab() {
     presetId,
     parsedTranscript,
   } = useMeetingMirror();
+  const { mask } = useSpeakerMask();
   // The Week-2 demo only continues the built-in sample meetings; custom uploads paste their own follow-up.
   const isCustom = useMemo(
     () => resolveEffectivePresetId(presetId, parsedTranscript) === "custom",
@@ -261,7 +264,8 @@ function DiffTab() {
           <label htmlFor="next-meeting-field" className="sr-only">
             {t("diff.paste")}
           </label>
-          <textarea
+          <MaskedTextArea
+            mask={mask}
             id="next-meeting-field"
             rows={5}
             value={nextMeetingDraft}
@@ -294,7 +298,7 @@ function DiffTab() {
       {nextMeetingDrift ? (
         <div className="mm-drift" aria-live="polite">
           <div className="mm-drift-title">
-            <span className="mm-t-xs">{nextMeetingDrift.week2Title}</span>
+            <span className="mm-t-xs">{mask(nextMeetingDrift.week2Title)}</span>
             {nextMeetingIsDemo ? <span className="mm-cont-tag">{t("diff.demoTag")}</span> : null}
             {!pasteOpen ? (
               <button type="button" className="mm-textlink text-[0.9375rem]" onClick={clearNextMeetingDrift}>
@@ -320,7 +324,7 @@ function DiffTab() {
               </div>
             ))}
           </dl>
-          <p className="mm-drift-line">{nextMeetingDrift.summaryLine}</p>
+          <p className="mm-drift-line">{mask(nextMeetingDrift.summaryLine)}</p>
           <ul className="mm-drift-items">
             {nextMeetingDrift.items.map((it) => (
               <li key={it.id} className="mm-drift-item" data-status={it.status}>
@@ -328,18 +332,18 @@ function DiffTab() {
                 <div className="min-w-0">
                   <p className="mm-drift-item-head">
                     <span className="mm-cont-num">{String(it.rowOrder).padStart(2, "0")}</span>
-                    <span className="mm-drift-item-label">{it.conditionLabel}</span>
+                    <span className="mm-drift-item-label">{mask(it.conditionLabel)}</span>
                     <span className="sr-only">· {it.statusLabel}</span>
                     <span className="mm-cont-tag" data-tone={it.wasRepairedInWeek1 ? "added" : undefined}>
                       {it.wasRepairedInWeek1 ? t("diff.wk1Fixed") : t("diff.wk1Open")}
                     </span>
                   </p>
-                  <p className="mm-drift-expl">{it.explanation}</p>
+                  <p className="mm-drift-expl">{mask(it.explanation)}</p>
                   {it.evidenceQuote ? (
                     <p className="mm-drift-quote">
                       <span className="mm-num">{it.evidenceQuote.timestamp}</span>
-                      <span className="font-bold text-ink">{it.evidenceQuote.speaker}</span>
-                      <span className="min-w-0">&ldquo;{it.evidenceQuote.excerpt}&rdquo;</span>
+                      <span className="font-bold text-ink">{mask(it.evidenceQuote.speaker)}</span>
+                      <span className="min-w-0">&ldquo;{mask(it.evidenceQuote.excerpt)}&rdquo;</span>
                     </p>
                   ) : null}
                 </div>
@@ -375,6 +379,7 @@ function MapTab() {
     meetingBrief,
     transcriptHash,
   } = useMeetingMirror();
+  const { mask } = useSpeakerMask();
   const n = sessionHistory.length;
   const useSample = showSampleTeamHistory || n < 2;
 
@@ -467,8 +472,8 @@ function MapTab() {
             <p className="mm-impact-note">{t("map.unrepairedNote")}</p>
           </div>
         </div>
-        <p className="mm-impact-head">{ci.headline}</p>
-        <p className="mm-help">{ci.detail}</p>
+        <p className="mm-impact-head">{mask(ci.headline)}</p>
+        <p className="mm-help">{mask(ci.detail)}</p>
       </div>
 
       <div>
@@ -477,7 +482,7 @@ function MapTab() {
           {map.patterns.map((p) => (
             <li key={p.id} className="mm-pattern">
               <div className="mm-pattern-head">
-                <span className="mm-pattern-title">{p.label}</span>
+                <span className="mm-pattern-title">{mask(p.label)}</span>
                 <span className="mm-pattern-freq">{p.frequencyLabel}</span>
               </div>
               <span
@@ -486,7 +491,7 @@ function MapTab() {
                 style={{ ["--r" as string]: Math.max(0, Math.min(1, p.ratio)) }}
                 aria-hidden="true"
               />
-              <p className="mm-pattern-detail">{p.detail}</p>
+              <p className="mm-pattern-detail">{mask(p.detail)}</p>
               <p className="mm-pattern-tip">
                 <span className="mm-pattern-tip-label">{t("map.habit")}</span>
                 {p.actionTip}
@@ -497,7 +502,7 @@ function MapTab() {
       </div>
 
       <p className="mm-cont-privacy">
-        {map.meetingTitles.length > 0 ? `${t("map.meetings", { titles: map.meetingTitles.join(", ") })}. ` : ""}
+        {map.meetingTitles.length > 0 ? `${t("map.meetings", { titles: mask(map.meetingTitles.join(", ")) })}. ` : ""}
         {t("map.note")}
       </p>
     </div>

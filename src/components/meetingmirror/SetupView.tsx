@@ -7,10 +7,9 @@ import { useMeetingMirror, type StudyCondition } from "@/context/MeetingMirrorPr
 import { useLang } from "@/i18n/LanguageProvider";
 import { detectTranscriptFormat, normalizeTranscript } from "@/lib/cadence";
 import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
-import { getPresetBriefBundle, getPresetCardSummary } from "@/lib/ledger";
+import { getPresetCardSummary } from "@/lib/ledger";
 import { TeamPacketPanel } from "./TeamPacketPanel";
-import { ShowcaseWindow } from "./ShowcaseWindow";
-import { HowItWorks } from "./HowItWorks";
+import { HomeStart } from "./HomeStart";
 import { ScenarioBento } from "./ScenarioBento";
 import {
   CheckIcon,
@@ -23,11 +22,6 @@ import { Avatar, Button, RoleTag, Segmented } from "./primitives";
 import { isSameName } from "./lib";
 
 const noopSubscribe = () => () => {};
-
-/* The seam wipe is an entrance, so it plays once per page load and never again on the way back. */
-let stageEntered = false;
-const readStageFresh = () => !stageEntered;
-const readStageFreshOnServer = () => true;
 
 function readStartMine(): boolean {
   try {
@@ -43,19 +37,6 @@ function readUrlHasPid(): boolean {
   } catch {
     return false;
   }
-}
-
-/**
- * Two short sentences mirrored about the seam: the shared half on daylight,
- * the private half on obsidian. One heading, two fields.
- */
-function Headline() {
-  const { t } = useLang();
-  return (
-    <h1 id="home-title" className="mm-split-h1">
-      <span>{t("home.h1a")}</span> <span data-surface="obsidian">{t("home.h1b")}</span>
-    </h1>
-  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -233,7 +214,13 @@ function ResearcherSettings({ defaultOpen }: { defaultOpen: boolean }) {
 /* Step 1: Home                                                        */
 /* ------------------------------------------------------------------ */
 
+/** General mode gets the start surface; a study session keeps the page it was designed with. */
 export function SetupView() {
+  const { isResearchMode, studyCondition } = useMeetingMirror();
+  return isResearchMode || studyCondition !== null ? <StudySetupView /> : <HomeStart />;
+}
+
+function StudySetupView() {
   const router = useRouter();
   const { lang, t } = useLang();
   const {
@@ -252,7 +239,6 @@ export function SetupView() {
     setCustomAttendeeRole,
     attendeeProfiles,
     studyCondition,
-    isResearchMode,
     participantId,
     setParticipantId,
     facilitatorUnlocked,
@@ -265,28 +251,18 @@ export function SetupView() {
     hasResumableSession,
     resumeRoute,
     resetSession,
-    setActiveMirrorLens,
   } = useMeetingMirror();
 
   const startMine = useSyncExternalStore(noopSubscribe, readStartMine, () => false);
   const urlHasPid = useSyncExternalStore(noopSubscribe, readUrlHasPid, () => false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [dragging, setDragging] = useState(false);
-  /* Narrow screens show one half of the split object at a time. Wide ones show both and ignore this. */
-  const [half, setHalf] = useState<"group" | "personal">("group");
-  const stageFresh = useSyncExternalStore(noopSubscribe, readStageFresh, readStageFreshOnServer);
-  const [stageSettled, setStageSettled] = useState(false);
   const ownRef = useRef<HTMLElement | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const researchOn = isResearchMode || studyCondition !== null;
   const isBlindCondition = studyCondition === "C1" || studyCondition === "C2";
   const showParticipantEntry = isBlindCondition && !facilitatorUnlocked;
-  // General mode guesses first; an unlocked facilitator or a C0 baseline goes straight to the results.
-  const exampleRoute = !researchOn || (isBlindCondition && !facilitatorUnlocked) ? "/predict" : "/mirror";
-
-  const heroPreset = TRANSCRIPT_PRESETS[0];
-  const heroFocus = useMemo(() => getPresetBriefBundle(heroPreset.id, lang).defaultFocus, [heroPreset.id, lang]);
+  // An unlocked facilitator or a C0 baseline goes straight to the results.
+  const exampleRoute = isBlindCondition && !facilitatorUnlocked ? "/predict" : "/mirror";
 
   const holdsSampleText = useMemo(
     () => TRANSCRIPT_PRESETS.some((p) => transcript === p.transcriptKo || transcript === p.transcriptEn),
@@ -312,16 +288,6 @@ export function SetupView() {
     if (!preset || !holdsSampleText) return null;
     return getPresetCardSummary(preset.id, lang).title;
   }, [presetId, holdsSampleText, lang]);
-
-  // The entrance has a second to play, then it is spent for this page load.
-  useEffect(() => {
-    if (!stageFresh || researchOn) return;
-    const id = window.setTimeout(() => {
-      stageEntered = true;
-      setStageSettled(true);
-    }, 1000);
-    return () => window.clearTimeout(id);
-  }, [stageFresh, researchOn]);
 
   // `?start=mine` (e.g. from the header) lands on the own-notes panel.
   useEffect(() => {
@@ -363,19 +329,6 @@ export function SetupView() {
     router.push(exampleRoute);
   }
 
-  /** The hero example, guess first. */
-  function handleTryRead() {
-    startDirectAudit(heroPreset.id, heroFocus);
-    router.push("/predict");
-  }
-
-  /** The hero example, straight to the shared results. */
-  function handleExampleResults() {
-    startDirectAudit(heroPreset.id, heroFocus);
-    setActiveMirrorLens("group");
-    router.push("/mirror");
-  }
-
   /** Own notes, straight to the gaps (or the C0 summary baseline). */
   function handleMineSkip() {
     if (mineBlocked) return;
@@ -399,11 +352,6 @@ export function SetupView() {
     if (parsedTranscript.turns.length === 0 || !focusPerson.trim()) return;
     startSession();
     router.push(studyCondition === "C0" ? "/mirror" : "/predict");
-  }
-
-  function goToOwn() {
-    ownRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    textareaRef.current?.focus({ preventScroll: true });
   }
 
   /* ---------- research participant entry (C1 / C2) ---------- */
@@ -472,30 +420,8 @@ export function SetupView() {
     roleTag: customAttendeeRoles[sp.name]?.roleTag || undefined,
   }));
 
-  /* The three first actions. Drawn once across the seam on wide screens and once
-     under the headline on narrow ones; only one of the two is ever displayed. */
-  const stageActions = (at: "seam" | "top") => (
-    <div className="mm-split-actions" data-at={at}>
-      <Button size="lg" variant="secondary" onClick={goToOwn}>
-        {t("home.ctaOwn")}
-      </Button>
-      <Button size="lg" orb onClick={handleTryRead}>
-        {t("home.ctaExample")}
-      </Button>
-      <button
-        type="button"
-        className="mm-textlink"
-        // Across the seam this link stands on the obsidian side; under the headline it is on daylight.
-        data-surface={at === "seam" ? "obsidian" : undefined}
-        onClick={handleExampleResults}
-      >
-        {t("home.ctaDirect")}
-      </button>
-    </div>
-  );
-
   return (
-    <div className="mm-home" data-ink={researchOn ? "plain" : undefined}>
+    <div className="mm-home" data-ink="plain">
       {hasResumableSession && resumeRoute ? (
         <div className="mm-home-resume" role="status">
           {confirmReset ? (
@@ -534,55 +460,12 @@ export function SetupView() {
         </div>
       ) : null}
 
-      {researchOn ? (
-        <div className="mm-home-wrap mm-home-settings">
-          <ResearcherSettings defaultOpen={studyCondition !== null} />
-        </div>
-      ) : null}
-
-      {/* The page itself is the split mirror: daylight for what the team shares,
-          obsidian for what only you see. General mode only. */}
-      {!researchOn ? (
-        <section
-          className="mm-split"
-          aria-labelledby="home-title"
-          data-enter={stageFresh && !stageSettled ? "true" : undefined}
-        >
-          <div className="mm-split-ground" data-surface="obsidian" aria-hidden="true" />
-          <div className="mm-split-inner" data-show={half}>
-            <Headline />
-            {stageActions("top")}
-            <div className="mm-split-switch">
-              <Segmented<"group" | "personal">
-                label={t("lens.aria")}
-                value={half}
-                onChange={setHalf}
-                options={[
-                  { value: "group", label: t("lens.group") },
-                  { value: "personal", label: t("lens.personal") },
-                ]}
-              />
-            </div>
-            <p className="mm-split-lede" data-side="day">
-              {t("home.lede")}
-            </p>
-            <p className="mm-split-lede" data-side="night" data-surface="obsidian">
-              {t("personal.gPrivacy")}
-            </p>
-            <ShowcaseWindow presetId={heroPreset.id} focus={heroFocus} onTryRead={handleTryRead} />
-            {stageActions("seam")}
-          </div>
-        </section>
-      ) : null}
-
-      {!researchOn ? (
-        <div className="mm-home-wrap">
-          <HowItWorks presetId={heroPreset.id} focus={heroFocus} />
-        </div>
-      ) : null}
+      <div className="mm-home-wrap mm-home-settings">
+        <ResearcherSettings defaultOpen={studyCondition !== null} />
+      </div>
 
       <div className="mm-home-wrap">
-        <ScenarioBento onStart={handleStartExample} plain={researchOn} />
+        <ScenarioBento onStart={handleStartExample} />
       </div>
 
       <section
@@ -597,13 +480,10 @@ export function SetupView() {
               {t("own.title")}
             </h2>
             <p>{t("own.body")}</p>
-            {/* Study sessions keep the page exactly as it was; elsewhere the field's own placeholder shows the shape. */}
-            {researchOn ? (
-              <p className="mm-home-format" aria-hidden="true">
-                <span className="mm-t-ts">{t("home.pastePlaceholder").split(" ")[0]}</span>
-                <span>{t("home.pastePlaceholder").split(" ").slice(1).join(" ")}</span>
-              </p>
-            ) : null}
+            <p className="mm-home-format" aria-hidden="true">
+              <span className="mm-t-ts">{t("home.pastePlaceholder").split(" ")[0]}</span>
+              <span>{t("home.pastePlaceholder").split(" ").slice(1).join(" ")}</span>
+            </p>
           </div>
 
           <div
@@ -637,7 +517,6 @@ export function SetupView() {
               </div>
               <textarea
                 id="mine-transcript"
-                ref={textareaRef}
                 value={mineTranscript}
                 onChange={(e) => handleMineChange(e.target.value)}
                 placeholder={t("home.pastePlaceholder")}
@@ -792,22 +671,13 @@ export function SetupView() {
                 <Button disabled={mineBlocked !== null} onClick={handleMineCheck}>
                   {t("common.start")}
                 </Button>
-              ) : researchOn ? (
+              ) : (
                 <>
                   <Button disabled={mineBlocked !== null} onClick={handleMineSkip}>
                     {t("own.ctaSkip")}
                   </Button>
                   <Button variant="quiet" disabled={mineBlocked !== null} onClick={handleMineCheck}>
                     {t("own.ctaCheck")}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button disabled={mineBlocked !== null} onClick={handleMineCheck}>
-                    {t("own.ctaCheck")}
-                  </Button>
-                  <Button variant="quiet" disabled={mineBlocked !== null} onClick={handleMineSkip}>
-                    {t("own.ctaSkip")}
                   </Button>
                 </>
               )}
@@ -817,22 +687,6 @@ export function SetupView() {
         </div>
       </section>
 
-      {/* The page ends on its one action. General mode only. */}
-      {!researchOn ? (
-        <section className="mm-close" data-surface="klein" aria-labelledby="close-title">
-          <h2 id="close-title" className="mm-close-h">
-            {t("how.end")}
-          </h2>
-          <div className="mm-close-actions">
-            <Button variant="light" size="lg" orb onClick={handleTryRead}>
-              {t("home.ctaExample")}
-            </Button>
-            <Button variant="secondary" size="lg" onClick={goToOwn}>
-              {t("home.ctaOwn")}
-            </Button>
-          </div>
-        </section>
-      ) : null}
     </div>
   );
 }

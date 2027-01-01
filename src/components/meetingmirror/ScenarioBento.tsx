@@ -3,67 +3,38 @@
 import { useMemo } from "react";
 import { useLang } from "@/i18n/LanguageProvider";
 import { TRANSCRIPT_PRESETS } from "@/lib/transcript";
-import { getPresetBriefBundle, getPresetCardSummary, type MeetingDotMap, type TurnDotState } from "@/lib/ledger";
-import { buildPresetTurns } from "./demoModel";
+import { getPresetBriefBundle, getPresetCardSummary } from "@/lib/ledger";
 import { StatusDot } from "./DotMap";
 import { ArrowRightIcon } from "./icons";
 import { Avatar } from "./primitives";
 
 /*
- * Four everyday meetings as a small gallery. Each card shows the line its
- * notes kept, the condition they left out, and the meeting's fingerprint: one
- * tick per remark, taller and rose where a remark is tied to a missing
- * condition. The whole card starts the meeting; each initial starts it from
- * that person's place.
- * `plain` (study sessions) states the same facts with no fingerprint and no
- * conflict colour.
+ * Study sessions: four everyday meetings. Each card shows the line its notes
+ * kept and the condition they left out, with no conflict colour. The whole card
+ * starts the meeting; each initial starts it from that person's place.
  */
 
-/** One tick per remark, in the order they were said. Decorative: the count beside it says the same. */
-function Fingerprint({ map }: { map: MeetingDotMap }) {
-  const states: TurnDotState[] = Array.from({ length: map.totalTurns }, () => "passed");
-  for (const group of map.groups) {
-    for (const dot of group.dots) {
-      if (dot.turnIndex >= 0 && dot.turnIndex < states.length) states[dot.turnIndex] = dot.state;
-    }
-  }
-  return (
-    <span className="mm-print" aria-hidden="true">
-      {states.map((state, i) => (
-        <i key={i} data-state={state} />
-      ))}
-    </span>
-  );
-}
-
-export function ScenarioBento({
-  onStart,
-  plain = false,
-}: {
-  onStart: (presetId: string, seat: string) => void;
-  plain?: boolean;
-}) {
+export function ScenarioBento({ onStart }: { onStart: (presetId: string, seat: string) => void }) {
   const { t, lang } = useLang();
   const cards = useMemo(
     () =>
       TRANSCRIPT_PRESETS.map((preset) => ({
         summary: getPresetCardSummary(preset.id, lang),
         defaultFocus: getPresetBriefBundle(preset.id, lang).defaultFocus,
-        turns: plain ? null : buildPresetTurns(preset.id, lang),
       })),
-    [lang, plain],
+    [lang],
   );
 
   return (
     <section className="mm-bento-sec" aria-labelledby="bento-title">
       <h2 id="bento-title" className="mm-home-h2">
-        {plain ? t("bento.title") : t("bento.spot")}
+        {t("bento.title")}
       </h2>
-      <ul className="mm-bento" data-plain={plain ? "true" : undefined}>
-        {cards.map(({ summary, defaultFocus, turns }) => {
+      <ul className="mm-bento" data-plain="true">
+        {cards.map(({ summary, defaultFocus }) => {
           const titleId = `bento-${summary.presetId}`;
           return (
-            <li key={summary.presetId} className="mm-bento-card" data-plain={plain ? "true" : undefined}>
+            <li key={summary.presetId} className="mm-bento-card" data-plain="true">
               <div className="mm-bento-top">
                 <span className="mm-bento-time">{summary.durationLabel}</span>
                 <span className="mm-bento-seats" role="group" aria-labelledby={titleId}>
@@ -99,7 +70,6 @@ export function ScenarioBento({
                   {summary.title}
                 </h3>
               </div>
-              {turns ? <Fingerprint map={turns} /> : null}
               <div className="mm-bento-foot">
                 <div className="mm-bento-facts">
                   <p className="mm-bento-missing">
@@ -109,7 +79,7 @@ export function ScenarioBento({
                     </span>
                   </p>
                   <p className="mm-bento-count">
-                    {turns ? t("bento.count", { n: turns.totalTurns, open: summary.gapCount }) : summary.missingLine}
+                    {summary.missingLine}
                   </p>
                 </div>
                 <span className="mm-bento-go" aria-hidden="true">

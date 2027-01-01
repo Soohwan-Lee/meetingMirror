@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
 import {
@@ -57,10 +57,10 @@ export function useSpeakerMask(): {
   speakers: string[];
 } {
   const { lang } = useLang();
-  const { parsedTranscript, attendeeProfiles, studyCondition, facilitatorUnlocked, groupFramingExplicit, groupFramingMode } =
+  const { parsedTranscript, attendeeProfiles, studyCondition, facilitatorUnlocked, groupFramingMode } =
     useMeetingMirror();
   const participantLocked = (studyCondition === "C1" || studyCondition === "C2") && !facilitatorUnlocked;
-  const namesLocked = participantLocked || (groupFramingExplicit && groupFramingMode === "anon");
+  const namesLocked = participantLocked || groupFramingMode === "anon";
   const turns = parsedTranscript.turns;
 
   const { aliasMap, speakers } = useMemo(() => {
@@ -93,6 +93,35 @@ export function useSpeakerMask(): {
     [speakers, lang, aliasMap],
   );
   return { namesLocked, mask: namesLocked ? maskNames : AS_IS, aliasMap, speakers };
+}
+
+/** The writer sees their own words while typing; once they leave the field, names are hidden in it too. */
+function useMaskedValue(value: string, mask: TextMask) {
+  const [editing, setEditing] = useState(false);
+  return {
+    value: editing ? value : mask(value),
+    onFocus: () => setEditing(true),
+    onBlur: () => setEditing(false),
+  };
+}
+
+export function MaskedInput({
+  mask,
+  value,
+  ...rest
+}: { mask: TextMask; value: string } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onFocus" | "onBlur">) {
+  return <input {...rest} {...useMaskedValue(value, mask)} />;
+}
+
+export function MaskedTextArea({
+  mask,
+  value,
+  ...rest
+}: { mask: TextMask; value: string } & Omit<
+  TextareaHTMLAttributes<HTMLTextAreaElement>,
+  "value" | "onFocus" | "onBlur"
+>) {
+  return <textarea {...rest} {...useMaskedValue(value, mask)} />;
 }
 
 function maskOption(cf: CounterfactualOption, mask: TextMask): CounterfactualOption {

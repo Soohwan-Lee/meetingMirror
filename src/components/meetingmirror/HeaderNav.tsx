@@ -4,25 +4,33 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useMeetingMirror } from "@/context/MeetingMirrorProvider";
 import { useLang } from "@/i18n/LanguageProvider";
-import { BrandMark, CheckIcon, GearIcon, LockIcon } from "./icons";
-import { STEPS, type StepDef } from "./lib";
+import { CheckIcon, GearIcon, LockIcon, MoreIcon } from "./icons";
+import { STEPS, writeClipboard, type StepDef } from "./lib";
 import { Chip, Segmented } from "./primitives";
-import type { MessageKey } from "@/i18n/messages";
+import { useSpeakerMask } from "./SummaryDocument";
 
-const GENERAL_LABELS: Record<string, MessageKey> = {
-  "/": "nav.gSetup",
-  "/predict": "nav.gPredict",
-  "/mirror": "nav.gMirror",
-  "/takeaway": "nav.gTakeaway",
-};
+/** The same mark as src/app/icon.svg, on the theme's brand fill (ink only under data-ink="plain"). */
+function BrandTile() {
+  return (
+    <svg className="mm-brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <rect width="32" height="32" rx="6" fill="var(--pen)" />
+      <g fill="none" stroke="var(--on-pen)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M8 10h16M8 16h6" />
+        <path d="m14 21.5 4 4 7.5-8" />
+      </g>
+    </svg>
+  );
+}
 
 /**
- * One opaque 56px row at every width: brand and descriptor, steps,
- * language and settings. Always the same four steps in general mode, so a
- * step keeps its number on every page; the study protocol keeps its own.
+ * One opaque 52px row at every width.
  *
- * The header also owns the field of the whole page: Personal View turns
- * <html> to obsidian, everything else is daylight.
+ * General mode names the product and the open document, and nothing else: no
+ * steps, no descriptor. A study session keeps its exact protocol steps, their
+ * numbers and their locks.
+ *
+ * Light or dark is the reader's own system setting. Only a study condition
+ * changes it: C0, C1 and C2 are always light, so participants see the same page.
  */
 export function HeaderNav() {
   const pathname = usePathname();
@@ -32,6 +40,10 @@ export function HeaderNav() {
     analysis,
     hasStartedSession,
     parsedTranscript,
+    meetingBrief,
+    recheckProbes,
+    recheckStaleByRow,
+    exportRecheckPacketCode,
     mirrorMode,
     setMirrorMode,
     studyCondition,
@@ -42,9 +54,12 @@ export function HeaderNav() {
     activeMirrorLens,
     studyViewMode,
     isHydrated,
+    isNotesOnlySession,
   } = useMeetingMirror();
 
+  const { mask } = useSpeakerMask();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [codeCopied, setCodeCopied] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const gearRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -82,30 +97,22 @@ export function HeaderNav() {
     pathname === "/predict" ||
     studyCondition === "C0" ||
     (isStudy && pathname === "/") ||
-    (pathname === "/mirror" && studyViewMode === "split" && activeMirrorLens === "personal");
-  // Private means dark. The C0 baseline has no lenses, so it never leaves daylight.
-  const obsidian =
-    pathname === "/mirror" &&
-    studyViewMode === "split" &&
-    activeMirrorLens === "personal" &&
-    studyCondition !== "C0";
-  // Set before paint, so the field and the browser chrome change with the view in one frame.
+    (isStudy && pathname === "/mirror" && studyViewMode === "split" && activeMirrorLens === "personal");
+  // The pre-paint study shield in layout.tsx hands over once the session is known.
   useLayoutEffect(() => {
-    document.documentElement.dataset.surface = obsidian ? "obsidian" : "daylight";
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", obsidian ? "#0B0E14" : "#FFFFFF");
-    if (isHydrated) {
-      delete document.documentElement.dataset.studyPending;
-      delete document.documentElement.dataset.ink;
-    }
-  }, [obsidian, isHydrated]);
+    if (!isHydrated) return;
+    delete document.documentElement.dataset.studyPending;
+    delete document.documentElement.dataset.ink;
+  }, [isHydrated]);
+  useLayoutEffect(() => {
+    if (!isHydrated) return;
+    if (studyCondition !== null) document.documentElement.dataset.theme = "light";
+    else delete document.documentElement.dataset.theme;
+  }, [isHydrated, studyCondition]);
   const steps: StepDef[] =
     studyCondition === "C0"
       ? STEPS.filter((s) => s.route !== "/predict").map((s, i) => ({ ...s, n: i + 1 }))
-      : isStudy
-        ? STEPS
-        : STEPS.map((s) => ({ ...s, labelKey: GENERAL_LABELS[s.route] ?? s.labelKey }));
+      : STEPS;
 
   const activeIndex = steps.findIndex((s) => (s.route === "/" ? pathname === "/" : pathname.startsWith(s.route)));
   const blindProtocol = studyCondition === "C1" || studyCondition === "C2";
@@ -123,22 +130,59 @@ export function HeaderNav() {
     return !analysis;
   }
 
+  const docOpen =
+    !isStudy &&
+    isHydrated &&
+    (Boolean(analysis) || (isNotesOnlySession && hasStartedSession)) &&
+    (pathname === "/mirror" || pathname === "/takeaway");
+  // /mirror prints the title in its own toolbar, right below.
+  const docTitle = docOpen && pathname === "/takeaway" ? mask(meetingBrief.title) : null;
+  // Copying is the only way anything leaves, so after a copy "not shared yet" could be untrue.
+  const copiedOnce =
+    telemetry.patchCopiedCount + telemetry.followUpCopiedCount + telemetry.ledgerCopiedCount > 0;
+  const hasRecheckCode = Object.keys(recheckProbes).some((id) => !recheckStaleByRow[id]);
+
+  function toggleMenu() {
+    setCodeCopied(false);
+    setMenuOpen((v) => !v);
+  }
+
+  async function copyRecheckCode() {
+    if (await writeClipboard(exportRecheckPacketCode())) setCodeCopied(true);
+  }
+
   return (
     <header className="mm-header" data-ink={plainInk ? "plain" : undefined}>
-        {/* Four steps beside the descriptor need more than a third each until the window is wide. */}
-        <div className={`mm-header-inner ${isStudy ? "" : "min-[900px]:max-[1280px]:grid-cols-[auto_minmax(0,1fr)_auto]"}`}>
-          {/* Study sessions get the bare name: a descriptor would tell participants what to expect. */}
-          <button
-            type="button"
-            onClick={() => router.push("/")}
-            className="mm-brand"
-            aria-label={isStudy ? "MeetingMirror" : `MeetingMirror · ${t("nav.descriptor")}`}
-          >
-            <BrandMark className="h-7 w-7 shrink-0" />
-            <span className="hidden sm:inline">MeetingMirror</span>
-            {isStudy ? null : <span className="mm-brand-desc">{t("nav.descriptor")}</span>}
-          </button>
+        <div className="mm-header-inner" data-mode={isStudy ? "study" : undefined}>
+          <div className="mm-header-lead">
+            <button
+              type="button"
+              onClick={() => router.push("/")}
+              className="mm-brand"
+              aria-label="MeetingMirror"
+            >
+              <BrandTile />
+              <span className={docTitle || isStudy ? "hidden sm:inline" : undefined}>
+                MeetingMirror
+              </span>
+            </button>
+            {docOpen ? (
+              <div className="mm-header-doc">
+                {docTitle ? (
+                  <span className="mm-header-doc-title" title={docTitle}>
+                    {docTitle}
+                  </span>
+                ) : null}
+                {copiedOnce ? null : (
+                  <span className="mm-header-doc-state">
+                    {t("header.notShared")}
+                  </span>
+                )}
+              </div>
+            ) : null}
+          </div>
 
+          {isStudy ? (
           <nav aria-label={t("nav.aria")} className="min-w-0 justify-self-center">
             <ol className="mm-stepper">
               {steps.map((step, index) => {
@@ -177,17 +221,12 @@ export function HeaderNav() {
               })}
             </ol>
           </nav>
+          ) : null}
 
           <div className="mm-header-tools">
             {isStudy ? (
               <Chip tone="accent" className="hidden lg:inline-flex">
                 {studyCondition ? t("settings.researchSession", { cond: studyCondition }) : t("research.badge")}
-              </Chip>
-            ) : null}
-            {/* General mode only: in a study the answers go to the study record, so "only you" would be untrue. */}
-            {obsidian && !isStudy ? (
-              <Chip icon={<LockIcon className="h-3.5 w-3.5" />} className="hidden md:inline-flex">
-                {t("lens.personalSub")}
               </Chip>
             ) : null}
             <Segmented
@@ -206,15 +245,45 @@ export function HeaderNav() {
                 ref={gearRef}
                 type="button"
                 className="mm-icon-btn"
-                aria-label={t("settings.open")}
+                aria-label={isStudy ? t("settings.open") : t("header.more")}
                 aria-haspopup="dialog"
                 aria-expanded={menuOpen}
                 aria-controls={menuOpen ? menuId : undefined}
-                onClick={() => setMenuOpen((v) => !v)}
+                onClick={toggleMenu}
               >
-                <GearIcon className="h-[18px] w-[18px]" />
+                {isStudy ? <GearIcon className="h-5 w-5" /> : <MoreIcon className="h-5 w-5" />}
               </button>
-              {menuOpen ? (
+              {menuOpen && !isStudy ? (
+                <div
+                  ref={menuRef}
+                  id={menuId}
+                  role="dialog"
+                  aria-label={t("header.more")}
+                  className="mm-popover mm-header-menu absolute right-0 top-[calc(100%+4px)] z-50"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      router.push("/");
+                    }}
+                  >
+                    {t("header.home")}
+                  </button>
+                  {hasRecheckCode ? (
+                    <button type="button" onClick={copyRecheckCode}>
+                      <span aria-live="polite">
+                        {codeCopied ? t("header.codeCopied") : t("header.copyCode")}
+                      </span>
+                    </button>
+                  ) : null}
+                  {/* Phones have no room for the language switch in the row. */}
+                  <button type="button" className="sm:hidden" onClick={() => setLang(lang === "ko" ? "en" : "ko")}>
+                    {t("header.otherLang")}
+                  </button>
+                </div>
+              ) : null}
+              {menuOpen && isStudy ? (
                 <div
                   ref={menuRef}
                   id={menuId}
@@ -223,7 +292,7 @@ export function HeaderNav() {
                   className="mm-popover absolute right-0 top-[calc(100%+8px)] z-50 w-[min(320px,calc(100vw-24px))]"
                 >
                   <div className="mm-menu-section">
-                    <p className="text-[1.0625rem] font-bold text-ink">{t("settings.title")}</p>
+                    <p className="text-base font-semibold text-ink">{t("settings.title")}</p>
                   </div>
 
                   {studyCondition === null ? (
@@ -260,7 +329,7 @@ export function HeaderNav() {
 
                   <div className="mm-menu-section">
                     <span className="mm-menu-label">{t("settings.privacyTitle")}</span>
-                    <p className="flex items-start gap-2 text-[0.8125rem] leading-5 text-ink-2">
+                    <p className="flex items-start gap-2 text-xs text-ink-2">
                       <LockIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />
                       <span>{t("settings.privacyBody")}</span>
                     </p>
